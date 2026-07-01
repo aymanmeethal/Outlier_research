@@ -449,10 +449,11 @@ def nan_paper_algo2(X):
         to_remove = set()
         
         for x in vertexWithoutNeighbor:
-            y = nn_list_r[x, r - 1]
-            if x in nn_list_r[y]:
-                to_remove.add(x)
-                to_remove.add(y)
+            for y in nn_list_r[x]:
+                if x in nn_list_r[y]:
+                    to_remove.add(x)
+                    to_remove.add(y)
+                    break
                 
         vertexWithoutNeighbor = vertexWithoutNeighbor.difference(to_remove)
         zeroNum_new = len(vertexWithoutNeighbor)
@@ -479,6 +480,9 @@ def nan_paper_algo2(X):
                 rank_x_in_y = np.where(row_y == x)[0][0] + 1
                 
                 w_y_x = max(rank_y_in_x, rank_x_in_y)
+                # Cap at r + 1 to prevent tie-breaking inconsistencies
+                w_y_x = max(w_y_x, r + 1)
+                
                 x_weights.append(w_y_x)
                 
             weights[x] = min(x_weights)
@@ -486,7 +490,7 @@ def nan_paper_algo2(X):
         unique_weights = sorted(list(set(weights.values())))
         k = len(unique_weights)
         
-        lambd = r
+        lambd = unique_weights[-1] if k > 0 else r
         for i in range(k - 1):
             w_i = unique_weights[i]
             w_next = unique_weights[i + 1]

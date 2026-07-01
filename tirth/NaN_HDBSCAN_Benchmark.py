@@ -41,7 +41,7 @@ dataset_mapping = {
 }
 
 def load_data(name, category):
-    base_dir = os.path.join(os.path.dirname(os.path.realpath(__file__)), 'ParameterFree-HDBSCAN-Outlier-Detection', 'datasets')
+    base_dir = os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), 'paper1_repo', 'paper1_repo', 'datasets')
     mapping = dataset_mapping.get(name)
     if not mapping:
         return None
