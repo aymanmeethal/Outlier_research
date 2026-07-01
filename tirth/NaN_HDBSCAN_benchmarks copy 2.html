@@ -1,0 +1,2349 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NaN HDBSCAN Benchmarking Report</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-color: #0f172a;
+            --card-bg: rgba(30, 41, 59, 0.7);
+            --border-color: rgba(255, 255, 255, 0.08);
+            --text-main: #f8fafc;
+            --text-muted: #94a3b8;
+            --winner-bg: rgba(16, 185, 129, 0.15);
+            --winner-text: #34d399;
+            --winner-border: rgba(16, 185, 129, 0.4);
+            --accent-glow: radial-gradient(circle at 50% -20%, rgba(59, 130, 246, 0.15), transparent 80%);
+            --overall-winner-bg: rgba(245, 158, 11, 0.1);
+            --overall-winner-text: #fbbf24;
+            --overall-winner-border: rgba(245, 158, 11, 0.4);
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: var(--bg-color);
+            background-image: var(--accent-glow);
+            color: var(--text-main);
+            margin: 0;
+            padding: 40px 20px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            min-height: 100vh;
+        }
+
+        .container {
+            max-width: 1400px;
+            width: 100%;
+        }
+
+        header {
+            margin-bottom: 45px;
+            text-align: center;
+        }
+
+        h1 {
+            font-size: 2.5rem;
+            font-weight: 700;
+            margin: 0 0 10px 0;
+            background: linear-gradient(to right, #60a5fa, #34d399);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        p.subtitle {
+            color: var(--text-muted);
+            font-size: 1.1rem;
+            margin: 0;
+        }
+
+        /* Summary Dashboard */
+        .summary-dashboard {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+            gap: 20px;
+            margin-bottom: 40px;
+            width: 100%;
+        }
+
+        .summary-card {
+            background: var(--card-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            padding: 24px;
+            text-align: center;
+            position: relative;
+            backdrop-filter: blur(10px);
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.15);
+            overflow: hidden;
+        }
+
+        .summary-card h3 {
+            font-size: 0.95rem;
+            color: var(--text-muted);
+            margin: 0 0 15px 0;
+            font-weight: 500;
+        }
+
+        .summary-card .win-count {
+            font-size: 3rem;
+            font-weight: 700;
+            color: var(--text-main);
+            line-height: 1;
+            margin-bottom: 6px;
+        }
+
+        .summary-card .win-label {
+            font-size: 0.8rem;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+        }
+
+        .card-winner {
+            border-color: var(--overall-winner-border) !important;
+            background: rgba(245, 158, 11, 0.05) !important;
+            box-shadow: 0 4px 25px rgba(245, 158, 11, 0.1);
+        }
+
+        .card-winner h3 {
+            color: var(--overall-winner-text) !important;
+        }
+
+        .card-winner .win-count {
+            color: var(--overall-winner-text) !important;
+        }
+
+        .winner-badge {
+            position: absolute;
+            top: 0;
+            right: 0;
+            background: #f59e0b;
+            color: #0f172a;
+            font-size: 0.6rem;
+            font-weight: 700;
+            padding: 4px 10px;
+            border-bottom-left-radius: 8px;
+            letter-spacing: 0.05em;
+        }
+
+        .table-container {
+            background: var(--card-bg);
+            backdrop-filter: blur(16px);
+            border: 1px solid var(--border-color);
+            border-radius: 16px;
+            padding: 20px;
+            overflow-x: auto;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            text-align: left;
+            font-size: 0.9rem;
+        }
+
+        th {
+            color: var(--text-muted);
+            font-weight: 600;
+            padding: 14px 10px;
+            border-bottom: 2px solid var(--border-color);
+            text-transform: uppercase;
+            font-size: 0.75rem;
+            letter-spacing: 0.05em;
+        }
+
+        td {
+            padding: 12px 10px;
+            border-bottom: 1px solid var(--border-color);
+            transition: background-color 0.2s;
+        }
+
+        tr:hover td {
+            background-color: rgba(255, 255, 255, 0.02);
+        }
+
+        .algo-header {
+            text-align: center;
+            border-left: 1px solid var(--border-color);
+        }
+
+        .algo-cell {
+            border-left: 1px solid var(--border-color);
+            text-align: center;
+        }
+        
+        .time-cell {
+            color: var(--text-muted);
+            font-size: 0.8rem;
+        }
+
+        .winner {
+            background-color: var(--winner-bg) !important;
+            color: var(--winner-text) !important;
+            font-weight: 600;
+        }
+        
+        .winner-border-left {
+            border-left: 2px solid var(--winner-border) !important;
+        }
+        
+        .winner-border-right {
+            border-right: 2px solid var(--winner-border) !important;
+        }
+
+        .legend {
+            display: flex;
+            justify-content: center;
+            gap: 20px;
+            margin-top: 20px;
+            font-size: 0.85rem;
+            color: var(--text-muted);
+        }
+
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .legend-color {
+            width: 16px;
+            height: 16px;
+            border-radius: 4px;
+        }
+
+        .legend-color.winner-color {
+            background-color: var(--winner-bg);
+            border: 1px solid var(--winner-border);
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>NaN HDBSCAN Comparative Benchmark Report</h1>
+            <p class="subtitle">Evaluating 5 Natural Neighbor algorithms integrated with HDBSCAN GLOSH outlier detection</p>
+        </header>
+
+        <div class="summary-dashboard">
+            
+            <div class="summary-card">
+                
+                <h3>No Termination</h3>
+                <div class="win-count">45</div>
+                <div class="win-label">Row Wins</div>
+            </div>
+            <div class="summary-card">
+                
+                <h3>Simple Termination</h3>
+                <div class="win-count">52</div>
+                <div class="win-label">Row Wins</div>
+            </div>
+            <div class="summary-card">
+                
+                <h3>ASNN (Accelerated)</h3>
+                <div class="win-count">35</div>
+                <div class="win-label">Row Wins</div>
+            </div>
+            <div class="summary-card">
+                
+                <h3>ASNN (Current λ)</h3>
+                <div class="win-count">46</div>
+                <div class="win-label">Row Wins</div>
+            </div>
+            <div class="summary-card">
+                
+                <h3>ASNN (Plateau Start)</h3>
+                <div class="win-count">41</div>
+                <div class="win-label">Row Wins</div>
+            </div>
+            <div class="summary-card">
+                
+                <h3>Paper 1 (Current λ)</h3>
+                <div class="win-count">53</div>
+                <div class="win-label">Row Wins</div>
+            </div>
+            <div class="summary-card card-winner">
+                <span class='winner-badge'>OVERALL WINNER</span>
+                <h3>Paper 1 (Plateau Start)</h3>
+                <div class="win-count">54</div>
+                <div class="win-label">Row Wins</div>
+            </div>
+            <div class="summary-card">
+                
+                <h3>Paper 2 (Weight-Gap)</h3>
+                <div class="win-count">51</div>
+                <div class="win-label">Row Wins</div>
+            </div>
+        </div>
+
+        <div class="table-container">
+            <table>
+                <thead>
+                    <tr>
+                        <th rowspan="2">Dataset</th>
+                        <th rowspan="2">Category</th>
+                        <th rowspan="2" style="text-align: center;">Samples</th>
+                        <th colspan="3" class="algo-header">No Termination</th>
+                        <th colspan="3" class="algo-header">Simple Termination</th>
+                        <th colspan="3" class="algo-header">ASNN</th>
+                        <th colspan="3" class="algo-header">ASNN (Current &lambda;)</th>
+                        <th colspan="3" class="algo-header">ASNN (Plateau Start)</th>
+                        <th colspan="3" class="algo-header">Paper 1 (Current &lambda;)</th>
+                        <th colspan="3" class="algo-header">Paper 1 (Plateau Start)</th>
+                        <th colspan="3" class="algo-header">Paper 2</th>
+                    </tr>
+                    <tr>
+                        <!-- NoTermination -->
+                        <th class="algo-header">NNE</th>
+                        <th>P@N</th>
+                        <th>Time</th>
+                        <!-- SimpleTermination -->
+                        <th class="algo-header">NNE</th>
+                        <th>P@N</th>
+                        <th>Time</th>
+                        <!-- ASNN -->
+                        <th class="algo-header">NNE</th>
+                        <th>P@N</th>
+                        <th>Time</th>
+                        <!-- ASNN (Current) -->
+                        <th class="algo-header">NNE</th>
+                        <th>P@N</th>
+                        <th>Time</th>
+                        <!-- ASNN (Plateau) -->
+                        <th class="algo-header">NNE</th>
+                        <th>P@N</th>
+                        <th>Time</th>
+                        <!-- Paper 1 (Current) -->
+                        <th class="algo-header">NNE</th>
+                        <th>P@N</th>
+                        <th>Time</th>
+                        <!-- Paper 1 (Plateau) -->
+                        <th class="algo-header">NNE</th>
+                        <th>P@N</th>
+                        <th>Time</th>
+                        <!-- Paper 2 -->
+                        <th class="algo-header">NNE</th>
+                        <th>P@N</th>
+                        <th>Time</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td>MVTec-AD zipper</td>
+                        <td style='color: var(--text-muted);'>global</td>
+                        <td style='text-align: center; color: var(--text-muted);'>58</td>
+                        <td class='algo-cell winner winner-border-left'>15</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.0090s</td>
+                        <td class='algo-cell winner winner-border-left'>4</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.0089s</td>
+                        <td class='algo-cell'>2</td>
+                        <td class=''>0.0000</td>
+                        <td class='time-cell'>0.0155s</td>
+                        <td class='algo-cell'>2</td>
+                        <td class=''>0.0000</td>
+                        <td class='time-cell'>0.0166s</td>
+                        <td class='algo-cell'>2</td>
+                        <td class=''>0.0000</td>
+                        <td class='time-cell'>0.0159s</td>
+                        <td class='algo-cell winner winner-border-left'>9</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.0240s</td>
+                        <td class='algo-cell winner winner-border-left'>6</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.0221s</td>
+                        <td class='algo-cell winner winner-border-left'>6</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.0087s</td>
+                    </tr>
+                    <tr>
+                        <td>MVTec-AD zipper</td>
+                        <td style='color: var(--text-muted);'>cluster</td>
+                        <td style='text-align: center; color: var(--text-muted);'>58</td>
+                        <td class='algo-cell winner winner-border-left'>14</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.0085s</td>
+                        <td class='algo-cell winner winner-border-left'>5</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.0081s</td>
+                        <td class='algo-cell winner winner-border-left'>14</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.0603s</td>
+                        <td class='algo-cell winner winner-border-left'>6</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.0329s</td>
+                        <td class='algo-cell winner winner-border-left'>4</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.0331s</td>
+                        <td class='algo-cell winner winner-border-left'>10</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.0310s</td>
+                        <td class='algo-cell winner winner-border-left'>7</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.0318s</td>
+                        <td class='algo-cell winner winner-border-left'>7</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.0101s</td>
+                    </tr>
+                    <tr>
+                        <td>MVTec-AD zipper</td>
+                        <td style='color: var(--text-muted);'>local</td>
+                        <td style='text-align: center; color: var(--text-muted);'>55</td>
+                        <td class='algo-cell'>54</td>
+                        <td class=''>0.0000</td>
+                        <td class='time-cell'>0.0109s</td>
+                        <td class='algo-cell winner winner-border-left'>6</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.0083s</td>
+                        <td class='algo-cell'>54</td>
+                        <td class=''>0.0000</td>
+                        <td class='time-cell'>0.0842s</td>
+                        <td class='algo-cell winner winner-border-left'>4</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.0198s</td>
+                        <td class='algo-cell winner winner-border-left'>2</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.0192s</td>
+                        <td class='algo-cell winner winner-border-left'>11</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.0306s</td>
+                        <td class='algo-cell winner winner-border-left'>8</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.0325s</td>
+                        <td class='algo-cell winner winner-border-left'>5</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.0110s</td>
+                    </tr>
+                    <tr>
+                        <td>MVTec-AD zipper</td>
+                        <td style='color: var(--text-muted);'>real</td>
+                        <td style='text-align: center; color: var(--text-muted);'>118</td>
+                        <td class='algo-cell'>62</td>
+                        <td class=''>0.4483</td>
+                        <td class='time-cell'>0.0376s</td>
+                        <td class='algo-cell'>7</td>
+                        <td class=''>0.4828</td>
+                        <td class='time-cell'>0.0290s</td>
+                        <td class='algo-cell'>62</td>
+                        <td class=''>0.4483</td>
+                        <td class='time-cell'>1.2192s</td>
+                        <td class='algo-cell'>5</td>
+                        <td class=''>0.4828</td>
+                        <td class='time-cell'>0.1285s</td>
+                        <td class='algo-cell'>3</td>
+                        <td class=''>0.5172</td>
+                        <td class='time-cell'>0.1143s</td>
+                        <td class='algo-cell'>23</td>
+                        <td class=''>0.5172</td>
+                        <td class='time-cell'>0.1671s</td>
+                        <td class='algo-cell winner winner-border-left'>18</td>
+                        <td class=' winner'>0.5517</td>
+                        <td class='time-cell winner winner-border-right'>0.1602s</td>
+                        <td class='algo-cell'>2</td>
+                        <td class=''>0.5172</td>
+                        <td class='time-cell'>0.0224s</td>
+                    </tr>
+                    <tr>
+                        <td>HEPATITIS</td>
+                        <td style='color: var(--text-muted);'>global</td>
+                        <td style='text-align: center; color: var(--text-muted);'>14</td>
+                        <td class='algo-cell'>13</td>
+                        <td class=''>0.0000</td>
+                        <td class='time-cell'>0.0014s</td>
+                        <td class='algo-cell winner winner-border-left'>6</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.0010s</td>
+                        <td class='algo-cell'>13</td>
+                        <td class=''>0.0000</td>
+                        <td class='time-cell'>0.0088s</td>
+                        <td class='algo-cell winner winner-border-left'>4</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.0025s</td>
+                        <td class='algo-cell winner winner-border-left'>2</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.0023s</td>
+                        <td class='algo-cell winner winner-border-left'>8</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.0032s</td>
+                        <td class='algo-cell winner winner-border-left'>5</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.0032s</td>
+                        <td class='algo-cell winner winner-border-left'>3</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.0014s</td>
+                    </tr>
+                    <tr>
+                        <td>HEPATITIS</td>
+                        <td style='color: var(--text-muted);'>cluster</td>
+                        <td style='text-align: center; color: var(--text-muted);'>14</td>
+                        <td class='algo-cell'>13</td>
+                        <td class=''>0.0000</td>
+                        <td class='time-cell'>0.0012s</td>
+                        <td class='algo-cell winner winner-border-left'>5</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.0011s</td>
+                        <td class='algo-cell'>13</td>
+                        <td class=''>0.0000</td>
+                        <td class='time-cell'>0.0083s</td>
+                        <td class='algo-cell winner winner-border-left'>4</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.0024s</td>
+                        <td class='algo-cell winner winner-border-left'>2</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.0028s</td>
+                        <td class='algo-cell winner winner-border-left'>6</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.0026s</td>
+                        <td class='algo-cell winner winner-border-left'>4</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.0033s</td>
+                        <td class='algo-cell winner winner-border-left'>4</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.0012s</td>
+                    </tr>
+                    <tr>
+                        <td>HEPATITIS</td>
+                        <td style='color: var(--text-muted);'>local</td>
+                        <td style='text-align: center; color: var(--text-muted);'>14</td>
+                        <td class='algo-cell'>13</td>
+                        <td class=''>0.0000</td>
+                        <td class='time-cell'>0.0012s</td>
+                        <td class='algo-cell winner winner-border-left'>5</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.0009s</td>
+                        <td class='algo-cell'>13</td>
+                        <td class=''>0.0000</td>
+                        <td class='time-cell'>0.0096s</td>
+                        <td class='algo-cell winner winner-border-left'>4</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.0027s</td>
+                        <td class='algo-cell winner winner-border-left'>2</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.0028s</td>
+                        <td class='algo-cell winner winner-border-left'>6</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.0075s</td>
+                        <td class='algo-cell winner winner-border-left'>4</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.0024s</td>
+                        <td class='algo-cell winner winner-border-left'>5</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.0011s</td>
+                    </tr>
+                    <tr>
+                        <td>HEPATITIS</td>
+                        <td style='color: var(--text-muted);'>real</td>
+                        <td style='text-align: center; color: var(--text-muted);'>24</td>
+                        <td class='algo-cell winner winner-border-left'>3</td>
+                        <td class=' winner'>0.2500</td>
+                        <td class='time-cell winner winner-border-right'>0.0019s</td>
+                        <td class='algo-cell winner winner-border-left'>3</td>
+                        <td class=' winner'>0.2500</td>
+                        <td class='time-cell winner winner-border-right'>0.0012s</td>
+                        <td class='algo-cell winner winner-border-left'>3</td>
+                        <td class=' winner'>0.2500</td>
+                        <td class='time-cell winner winner-border-right'>0.0025s</td>
+                        <td class='algo-cell winner winner-border-left'>3</td>
+                        <td class=' winner'>0.2500</td>
+                        <td class='time-cell winner winner-border-right'>0.0049s</td>
+                        <td class='algo-cell winner winner-border-left'>3</td>
+                        <td class=' winner'>0.2500</td>
+                        <td class='time-cell winner winner-border-right'>0.0031s</td>
+                        <td class='algo-cell winner winner-border-left'>4</td>
+                        <td class=' winner'>0.2500</td>
+                        <td class='time-cell winner winner-border-right'>0.0026s</td>
+                        <td class='algo-cell winner winner-border-left'>4</td>
+                        <td class=' winner'>0.2500</td>
+                        <td class='time-cell winner winner-border-right'>0.0023s</td>
+                        <td class='algo-cell winner winner-border-left'>3</td>
+                        <td class=' winner'>0.2500</td>
+                        <td class='time-cell winner winner-border-right'>0.0035s</td>
+                    </tr>
+                    <tr>
+                        <td>LETTER</td>
+                        <td style='color: var(--text-muted);'>global</td>
+                        <td style='text-align: center; color: var(--text-muted);'>315</td>
+                        <td class='algo-cell winner winner-border-left'>12</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.0196s</td>
+                        <td class='algo-cell winner winner-border-left'>7</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.0167s</td>
+                        <td class='algo-cell winner winner-border-left'>12</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.0526s</td>
+                        <td class='algo-cell winner winner-border-left'>9</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.0379s</td>
+                        <td class='algo-cell winner winner-border-left'>6</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.0393s</td>
+                        <td class='algo-cell winner winner-border-left'>11</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.0962s</td>
+                        <td class='algo-cell winner winner-border-left'>8</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.0976s</td>
+                        <td class='algo-cell winner winner-border-left'>8</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.0184s</td>
+                    </tr>
+                    <tr>
+                        <td>LETTER</td>
+                        <td style='color: var(--text-muted);'>cluster</td>
+                        <td style='text-align: center; color: var(--text-muted);'>315</td>
+                        <td class='algo-cell winner winner-border-left'>18</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.0172s</td>
+                        <td class='algo-cell'>9</td>
+                        <td class=''>0.0000</td>
+                        <td class='time-cell'>0.0170s</td>
+                        <td class='algo-cell'>3</td>
+                        <td class=''>0.0000</td>
+                        <td class='time-cell'>0.0118s</td>
+                        <td class='algo-cell'>3</td>
+                        <td class=''>0.0000</td>
+                        <td class='time-cell'>0.0120s</td>
+                        <td class='algo-cell'>3</td>
+                        <td class=''>0.0000</td>
+                        <td class='time-cell'>0.0123s</td>
+                        <td class='algo-cell'>12</td>
+                        <td class=''>0.0000</td>
+                        <td class='time-cell'>0.1213s</td>
+                        <td class='algo-cell'>9</td>
+                        <td class=''>0.0000</td>
+                        <td class='time-cell'>0.1306s</td>
+                        <td class='algo-cell'>3</td>
+                        <td class=''>0.0000</td>
+                        <td class='time-cell'>0.0198s</td>
+                    </tr>
+                    <tr>
+                        <td>LETTER</td>
+                        <td style='color: var(--text-muted);'>local</td>
+                        <td style='text-align: center; color: var(--text-muted);'>313</td>
+                        <td class='algo-cell'>197</td>
+                        <td class=''>0.6667</td>
+                        <td class='time-cell'>0.0461s</td>
+                        <td class='algo-cell winner winner-border-left'>9</td>
+                        <td class=' winner'>0.9167</td>
+                        <td class='time-cell winner winner-border-right'>0.0164s</td>
+                        <td class='algo-cell'>214</td>
+                        <td class=''>0.6667</td>
+                        <td class='time-cell'>0.9536s</td>
+                        <td class='algo-cell winner winner-border-left'>4</td>
+                        <td class=' winner'>0.9167</td>
+                        <td class='time-cell winner winner-border-right'>0.0244s</td>
+                        <td class='algo-cell winner winner-border-left'>2</td>
+                        <td class=' winner'>0.9167</td>
+                        <td class='time-cell winner winner-border-right'>0.0220s</td>
+                        <td class='algo-cell'>27</td>
+                        <td class=''>0.8333</td>
+                        <td class='time-cell'>0.4809s</td>
+                        <td class='algo-cell'>22</td>
+                        <td class=''>0.8333</td>
+                        <td class='time-cell'>0.5055s</td>
+                        <td class='algo-cell winner winner-border-left'>7</td>
+                        <td class=' winner'>0.9167</td>
+                        <td class='time-cell winner winner-border-right'>0.0184s</td>
+                    </tr>
+                    <tr>
+                        <td>LETTER</td>
+                        <td style='color: var(--text-muted);'>real</td>
+                        <td style='text-align: center; color: var(--text-muted);'>480</td>
+                        <td class='algo-cell'>52</td>
+                        <td class=''>0.1875</td>
+                        <td class='time-cell'>0.0471s</td>
+                        <td class='algo-cell winner winner-border-left'>12</td>
+                        <td class=' winner'>0.2812</td>
+                        <td class='time-cell winner winner-border-right'>0.0340s</td>
+                        <td class='algo-cell'>52</td>
+                        <td class=''>0.1875</td>
+                        <td class='time-cell'>0.6085s</td>
+                        <td class='algo-cell winner winner-border-left'>8</td>
+                        <td class=' winner'>0.2812</td>
+                        <td class='time-cell winner winner-border-right'>0.1076s</td>
+                        <td class='algo-cell winner winner-border-left'>5</td>
+                        <td class=' winner'>0.2812</td>
+                        <td class='time-cell winner winner-border-right'>0.0937s</td>
+                        <td class='algo-cell winner winner-border-left'>17</td>
+                        <td class=' winner'>0.2812</td>
+                        <td class='time-cell winner winner-border-right'>0.3420s</td>
+                        <td class='algo-cell winner winner-border-left'>13</td>
+                        <td class=' winner'>0.2812</td>
+                        <td class='time-cell winner winner-border-right'>0.3347s</td>
+                        <td class='algo-cell winner winner-border-left'>13</td>
+                        <td class=' winner'>0.2812</td>
+                        <td class='time-cell winner winner-border-right'>0.0425s</td>
+                    </tr>
+                    <tr>
+                        <td>PIMA</td>
+                        <td style='color: var(--text-muted);'>global</td>
+                        <td style='text-align: center; color: var(--text-muted);'>105</td>
+                        <td class='algo-cell winner winner-border-left'>55</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.0058s</td>
+                        <td class='algo-cell winner winner-border-left'>6</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.0023s</td>
+                        <td class='algo-cell winner winner-border-left'>50</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.0388s</td>
+                        <td class='algo-cell winner winner-border-left'>4</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.0035s</td>
+                        <td class='algo-cell winner winner-border-left'>2</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.0041s</td>
+                        <td class='algo-cell winner winner-border-left'>14</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.0468s</td>
+                        <td class='algo-cell winner winner-border-left'>10</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.0468s</td>
+                        <td class='algo-cell winner winner-border-left'>3</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.0041s</td>
+                    </tr>
+                    <tr>
+                        <td>PIMA</td>
+                        <td style='color: var(--text-muted);'>cluster</td>
+                        <td style='text-align: center; color: var(--text-muted);'>105</td>
+                        <td class='algo-cell winner winner-border-left'>29</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.0037s</td>
+                        <td class='algo-cell winner winner-border-left'>7</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.0025s</td>
+                        <td class='algo-cell winner winner-border-left'>29</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.0239s</td>
+                        <td class='algo-cell winner winner-border-left'>8</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.0077s</td>
+                        <td class='algo-cell winner winner-border-left'>5</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.0068s</td>
+                        <td class='algo-cell winner winner-border-left'>12</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.0350s</td>
+                        <td class='algo-cell winner winner-border-left'>9</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.0393s</td>
+                        <td class='algo-cell winner winner-border-left'>9</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.0037s</td>
+                    </tr>
+                    <tr>
+                        <td>PIMA</td>
+                        <td style='color: var(--text-muted);'>local</td>
+                        <td style='text-align: center; color: var(--text-muted);'>105</td>
+                        <td class='algo-cell'>102</td>
+                        <td class=''>0.7500</td>
+                        <td class='time-cell'>0.0080s</td>
+                        <td class='algo-cell winner winner-border-left'>4</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.0030s</td>
+                        <td class='algo-cell'>102</td>
+                        <td class=''>0.7500</td>
+                        <td class='time-cell'>0.0511s</td>
+                        <td class='algo-cell winner winner-border-left'>4</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.0043s</td>
+                        <td class='algo-cell winner winner-border-left'>2</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.0050s</td>
+                        <td class='algo-cell winner winner-border-left'>20</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.1010s</td>
+                        <td class='algo-cell winner winner-border-left'>16</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.1082s</td>
+                        <td class='algo-cell winner winner-border-left'>11</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.0041s</td>
+                    </tr>
+                    <tr>
+                        <td>PIMA</td>
+                        <td style='color: var(--text-muted);'>real</td>
+                        <td style='text-align: center; color: var(--text-muted);'>231</td>
+                        <td class='algo-cell'>49</td>
+                        <td class=''>0.5270</td>
+                        <td class='time-cell'>0.0156s</td>
+                        <td class='algo-cell winner winner-border-left'>10</td>
+                        <td class=' winner'>0.5405</td>
+                        <td class='time-cell winner winner-border-right'>0.0108s</td>
+                        <td class='algo-cell'>49</td>
+                        <td class=''>0.5270</td>
+                        <td class='time-cell'>0.1812s</td>
+                        <td class='algo-cell'>16</td>
+                        <td class=''>0.5135</td>
+                        <td class='time-cell'>0.0502s</td>
+                        <td class='algo-cell'>12</td>
+                        <td class=''>0.5270</td>
+                        <td class='time-cell'>0.0425s</td>
+                        <td class='algo-cell'>16</td>
+                        <td class=''>0.5135</td>
+                        <td class='time-cell'>0.1313s</td>
+                        <td class='algo-cell'>12</td>
+                        <td class=''>0.5270</td>
+                        <td class='time-cell'>0.1341s</td>
+                        <td class='algo-cell'>2</td>
+                        <td class=''>0.4459</td>
+                        <td class='time-cell'>0.0116s</td>
+                    </tr>
+                    <tr>
+                        <td>STAMPS</td>
+                        <td style='color: var(--text-muted);'>global</td>
+                        <td style='text-align: center; color: var(--text-muted);'>65</td>
+                        <td class='algo-cell winner winner-border-left'>62</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.0050s</td>
+                        <td class='algo-cell winner winner-border-left'>8</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.0016s</td>
+                        <td class='algo-cell'>64</td>
+                        <td class=''>0.0000</td>
+                        <td class='time-cell'>0.0323s</td>
+                        <td class='algo-cell winner winner-border-left'>4</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.0026s</td>
+                        <td class='algo-cell winner winner-border-left'>2</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.0032s</td>
+                        <td class='algo-cell winner winner-border-left'>11</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.0190s</td>
+                        <td class='algo-cell winner winner-border-left'>8</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.0199s</td>
+                        <td class='algo-cell winner winner-border-left'>8</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.0026s</td>
+                    </tr>
+                    <tr>
+                        <td>STAMPS</td>
+                        <td style='color: var(--text-muted);'>cluster</td>
+                        <td style='text-align: center; color: var(--text-muted);'>65</td>
+                        <td class='algo-cell winner winner-border-left'>12</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.0019s</td>
+                        <td class='algo-cell winner winner-border-left'>7</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.0016s</td>
+                        <td class='algo-cell winner winner-border-left'>12</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.0085s</td>
+                        <td class='algo-cell winner winner-border-left'>4</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.0027s</td>
+                        <td class='algo-cell'>2</td>
+                        <td class=''>0.0000</td>
+                        <td class='time-cell'>0.0037s</td>
+                        <td class='algo-cell winner winner-border-left'>10</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.0185s</td>
+                        <td class='algo-cell winner winner-border-left'>7</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.0178s</td>
+                        <td class='algo-cell winner winner-border-left'>8</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.0022s</td>
+                    </tr>
+                    <tr>
+                        <td>STAMPS</td>
+                        <td style='color: var(--text-muted);'>local</td>
+                        <td style='text-align: center; color: var(--text-muted);'>65</td>
+                        <td class='algo-cell winner winner-border-left'>60</td>
+                        <td class=' winner'>0.3333</td>
+                        <td class='time-cell winner winner-border-right'>0.0041s</td>
+                        <td class='algo-cell winner winner-border-left'>9</td>
+                        <td class=' winner'>0.3333</td>
+                        <td class='time-cell winner winner-border-right'>0.0017s</td>
+                        <td class='algo-cell winner winner-border-left'>61</td>
+                        <td class=' winner'>0.3333</td>
+                        <td class='time-cell winner winner-border-right'>0.0408s</td>
+                        <td class='algo-cell winner winner-border-left'>4</td>
+                        <td class=' winner'>0.3333</td>
+                        <td class='time-cell winner winner-border-right'>0.0039s</td>
+                        <td class='algo-cell winner winner-border-left'>2</td>
+                        <td class=' winner'>0.3333</td>
+                        <td class='time-cell winner winner-border-right'>0.0057s</td>
+                        <td class='algo-cell winner winner-border-left'>10</td>
+                        <td class=' winner'>0.3333</td>
+                        <td class='time-cell winner winner-border-right'>0.0202s</td>
+                        <td class='algo-cell winner winner-border-left'>7</td>
+                        <td class=' winner'>0.3333</td>
+                        <td class='time-cell winner winner-border-right'>0.0175s</td>
+                        <td class='algo-cell winner winner-border-left'>3</td>
+                        <td class=' winner'>0.3333</td>
+                        <td class='time-cell winner winner-border-right'>0.0029s</td>
+                    </tr>
+                    <tr>
+                        <td>STAMPS</td>
+                        <td style='color: var(--text-muted);'>real</td>
+                        <td style='text-align: center; color: var(--text-muted);'>102</td>
+                        <td class='algo-cell'>100</td>
+                        <td class=''>0.2727</td>
+                        <td class='time-cell'>0.0099s</td>
+                        <td class='algo-cell'>8</td>
+                        <td class=''>0.2727</td>
+                        <td class='time-cell'>0.0023s</td>
+                        <td class='algo-cell'>100</td>
+                        <td class=''>0.2727</td>
+                        <td class='time-cell'>0.0532s</td>
+                        <td class='algo-cell winner winner-border-left'>4</td>
+                        <td class=' winner'>0.3636</td>
+                        <td class='time-cell winner winner-border-right'>0.0033s</td>
+                        <td class='algo-cell'>2</td>
+                        <td class=''>0.2727</td>
+                        <td class='time-cell'>0.0033s</td>
+                        <td class='algo-cell'>10</td>
+                        <td class=''>0.2727</td>
+                        <td class='time-cell'>0.0343s</td>
+                        <td class='algo-cell'>7</td>
+                        <td class=''>0.2727</td>
+                        <td class='time-cell'>0.0315s</td>
+                        <td class='algo-cell'>7</td>
+                        <td class=''>0.2727</td>
+                        <td class='time-cell'>0.0038s</td>
+                    </tr>
+                    <tr>
+                        <td>VERTEBRAL</td>
+                        <td style='color: var(--text-muted);'>global</td>
+                        <td style='text-align: center; color: var(--text-muted);'>44</td>
+                        <td class='algo-cell winner winner-border-left'>29</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.0030s</td>
+                        <td class='algo-cell winner winner-border-left'>6</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.0024s</td>
+                        <td class='algo-cell winner winner-border-left'>29</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.0241s</td>
+                        <td class='algo-cell winner winner-border-left'>4</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.0035s</td>
+                        <td class='algo-cell winner winner-border-left'>2</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.0035s</td>
+                        <td class='algo-cell winner winner-border-left'>11</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.0166s</td>
+                        <td class='algo-cell winner winner-border-left'>8</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.0148s</td>
+                        <td class='algo-cell winner winner-border-left'>5</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.0027s</td>
+                    </tr>
+                    <tr>
+                        <td>VERTEBRAL</td>
+                        <td style='color: var(--text-muted);'>cluster</td>
+                        <td style='text-align: center; color: var(--text-muted);'>44</td>
+                        <td class='algo-cell winner winner-border-left'>6</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.0023s</td>
+                        <td class='algo-cell winner winner-border-left'>4</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.0015s</td>
+                        <td class='algo-cell winner winner-border-left'>2</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.0024s</td>
+                        <td class='algo-cell winner winner-border-left'>2</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.0024s</td>
+                        <td class='algo-cell winner winner-border-left'>2</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.0020s</td>
+                        <td class='algo-cell winner winner-border-left'>6</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.0053s</td>
+                        <td class='algo-cell winner winner-border-left'>6</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.0054s</td>
+                        <td class='algo-cell winner winner-border-left'>2</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.0034s</td>
+                    </tr>
+                    <tr>
+                        <td>VERTEBRAL</td>
+                        <td style='color: var(--text-muted);'>local</td>
+                        <td style='text-align: center; color: var(--text-muted);'>44</td>
+                        <td class='algo-cell winner winner-border-left'>36</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.0027s</td>
+                        <td class='algo-cell winner winner-border-left'>4</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.0016s</td>
+                        <td class='algo-cell winner winner-border-left'>36</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.0291s</td>
+                        <td class='algo-cell winner winner-border-left'>4</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.0042s</td>
+                        <td class='algo-cell winner winner-border-left'>2</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.0036s</td>
+                        <td class='algo-cell winner winner-border-left'>12</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.0164s</td>
+                        <td class='algo-cell winner winner-border-left'>9</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.0184s</td>
+                        <td class='algo-cell winner winner-border-left'>2</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.0020s</td>
+                    </tr>
+                    <tr>
+                        <td>VERTEBRAL</td>
+                        <td style='color: var(--text-muted);'>real</td>
+                        <td style='text-align: center; color: var(--text-muted);'>72</td>
+                        <td class='algo-cell winner winner-border-left'>9</td>
+                        <td class=' winner'>0.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.0024s</td>
+                        <td class='algo-cell winner winner-border-left'>8</td>
+                        <td class=' winner'>0.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.0030s</td>
+                        <td class='algo-cell winner winner-border-left'>7</td>
+                        <td class=' winner'>0.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.0064s</td>
+                        <td class='algo-cell winner winner-border-left'>7</td>
+                        <td class=' winner'>0.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.0078s</td>
+                        <td class='algo-cell winner winner-border-left'>7</td>
+                        <td class=' winner'>0.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.0090s</td>
+                        <td class='algo-cell winner winner-border-left'>9</td>
+                        <td class=' winner'>0.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.0160s</td>
+                        <td class='algo-cell winner winner-border-left'>9</td>
+                        <td class=' winner'>0.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.0159s</td>
+                        <td class='algo-cell winner winner-border-left'>2</td>
+                        <td class=' winner'>0.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.0022s</td>
+                    </tr>
+                    <tr>
+                        <td>VOWELS</td>
+                        <td style='color: var(--text-muted);'>global</td>
+                        <td style='text-align: center; color: var(--text-muted);'>296</td>
+                        <td class='algo-cell'>283</td>
+                        <td class=''>0.9286</td>
+                        <td class='time-cell'>0.0617s</td>
+                        <td class='algo-cell winner winner-border-left'>9</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.0136s</td>
+                        <td class='algo-cell'>283</td>
+                        <td class=''>0.9286</td>
+                        <td class='time-cell'>1.8225s</td>
+                        <td class='algo-cell winner winner-border-left'>5</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.0181s</td>
+                        <td class='algo-cell winner winner-border-left'>3</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.0180s</td>
+                        <td class='algo-cell winner winner-border-left'>17</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.1889s</td>
+                        <td class='algo-cell winner winner-border-left'>13</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.1890s</td>
+                        <td class='algo-cell winner winner-border-left'>3</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.0153s</td>
+                    </tr>
+                    <tr>
+                        <td>VOWELS</td>
+                        <td style='color: var(--text-muted);'>cluster</td>
+                        <td style='text-align: center; color: var(--text-muted);'>296</td>
+                        <td class='algo-cell winner winner-border-left'>258</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.0511s</td>
+                        <td class='algo-cell winner winner-border-left'>8</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.0115s</td>
+                        <td class='algo-cell winner winner-border-left'>258</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>1.3543s</td>
+                        <td class='algo-cell winner winner-border-left'>5</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.0141s</td>
+                        <td class='algo-cell'>3</td>
+                        <td class=''>0.4286</td>
+                        <td class='time-cell'>0.0146s</td>
+                        <td class='algo-cell winner winner-border-left'>22</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.3080s</td>
+                        <td class='algo-cell winner winner-border-left'>17</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.3413s</td>
+                        <td class='algo-cell winner winner-border-left'>7</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.0153s</td>
+                    </tr>
+                    <tr>
+                        <td>VOWELS</td>
+                        <td style='color: var(--text-muted);'>local</td>
+                        <td style='text-align: center; color: var(--text-muted);'>287</td>
+                        <td class='algo-cell winner winner-border-left'>124</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.0284s</td>
+                        <td class='algo-cell winner winner-border-left'>12</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.0118s</td>
+                        <td class='algo-cell winner winner-border-left'>135</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.4382s</td>
+                        <td class='algo-cell winner winner-border-left'>4</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.0121s</td>
+                        <td class='algo-cell winner winner-border-left'>2</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.0127s</td>
+                        <td class='algo-cell winner winner-border-left'>14</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.1308s</td>
+                        <td class='algo-cell winner winner-border-left'>10</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.1345s</td>
+                        <td class='algo-cell winner winner-border-left'>7</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.0141s</td>
+                    </tr>
+                    <tr>
+                        <td>VOWELS</td>
+                        <td style='color: var(--text-muted);'>real</td>
+                        <td style='text-align: center; color: var(--text-muted);'>437</td>
+                        <td class='algo-cell winner winner-border-left'>19</td>
+                        <td class=' winner'>0.3000</td>
+                        <td class='time-cell winner winner-border-right'>0.0277s</td>
+                        <td class='algo-cell winner winner-border-left'>10</td>
+                        <td class=' winner'>0.3000</td>
+                        <td class='time-cell winner winner-border-right'>0.0256s</td>
+                        <td class='algo-cell winner winner-border-left'>19</td>
+                        <td class=' winner'>0.3000</td>
+                        <td class='time-cell winner winner-border-right'>0.0904s</td>
+                        <td class='algo-cell winner winner-border-left'>12</td>
+                        <td class=' winner'>0.3000</td>
+                        <td class='time-cell winner winner-border-right'>0.0568s</td>
+                        <td class='algo-cell winner winner-border-left'>9</td>
+                        <td class=' winner'>0.3000</td>
+                        <td class='time-cell winner winner-border-right'>0.0580s</td>
+                        <td class='algo-cell winner winner-border-left'>20</td>
+                        <td class=' winner'>0.3000</td>
+                        <td class='time-cell winner winner-border-right'>0.4021s</td>
+                        <td class='algo-cell winner winner-border-left'>20</td>
+                        <td class=' winner'>0.3000</td>
+                        <td class='time-cell winner winner-border-right'>0.4266s</td>
+                        <td class='algo-cell winner winner-border-left'>9</td>
+                        <td class=' winner'>0.3000</td>
+                        <td class='time-cell winner winner-border-right'>0.0296s</td>
+                    </tr>
+                    <tr>
+                        <td>WDBC</td>
+                        <td style='color: var(--text-muted);'>global</td>
+                        <td style='text-align: center; color: var(--text-muted);'>75</td>
+                        <td class='algo-cell winner winner-border-left'>11</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.0025s</td>
+                        <td class='algo-cell winner winner-border-left'>6</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.0020s</td>
+                        <td class='algo-cell winner winner-border-left'>3</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.0030s</td>
+                        <td class='algo-cell winner winner-border-left'>3</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.0030s</td>
+                        <td class='algo-cell winner winner-border-left'>3</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.0028s</td>
+                        <td class='algo-cell winner winner-border-left'>11</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.0243s</td>
+                        <td class='algo-cell winner winner-border-left'>11</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.0229s</td>
+                        <td class='algo-cell winner winner-border-left'>6</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.0034s</td>
+                    </tr>
+                    <tr>
+                        <td>WDBC</td>
+                        <td style='color: var(--text-muted);'>cluster</td>
+                        <td style='text-align: center; color: var(--text-muted);'>75</td>
+                        <td class='algo-cell winner winner-border-left'>14</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.0027s</td>
+                        <td class='algo-cell winner winner-border-left'>6</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.0023s</td>
+                        <td class='algo-cell winner winner-border-left'>5</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.0055s</td>
+                        <td class='algo-cell winner winner-border-left'>5</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.0060s</td>
+                        <td class='algo-cell winner winner-border-left'>5</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.0066s</td>
+                        <td class='algo-cell winner winner-border-left'>15</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.0378s</td>
+                        <td class='algo-cell winner winner-border-left'>15</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.0396s</td>
+                        <td class='algo-cell'>2</td>
+                        <td class=''>0.0000</td>
+                        <td class='time-cell'>0.0028s</td>
+                    </tr>
+                    <tr>
+                        <td>WDBC</td>
+                        <td style='color: var(--text-muted);'>local</td>
+                        <td style='text-align: center; color: var(--text-muted);'>72</td>
+                        <td class='algo-cell winner winner-border-left'>68</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.0045s</td>
+                        <td class='algo-cell winner winner-border-left'>6</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.0018s</td>
+                        <td class='algo-cell'>71</td>
+                        <td class=''>0.0000</td>
+                        <td class='time-cell'>0.0404s</td>
+                        <td class='algo-cell winner winner-border-left'>4</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.0040s</td>
+                        <td class='algo-cell winner winner-border-left'>2</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.0032s</td>
+                        <td class='algo-cell winner winner-border-left'>12</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.0261s</td>
+                        <td class='algo-cell winner winner-border-left'>9</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.0266s</td>
+                        <td class='algo-cell winner winner-border-left'>3</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.0046s</td>
+                    </tr>
+                    <tr>
+                        <td>WDBC</td>
+                        <td style='color: var(--text-muted);'>real</td>
+                        <td style='text-align: center; color: var(--text-muted);'>111</td>
+                        <td class='algo-cell winner winner-border-left'>28</td>
+                        <td class=' winner'>0.3333</td>
+                        <td class='time-cell winner winner-border-right'>0.0043s</td>
+                        <td class='algo-cell winner winner-border-left'>7</td>
+                        <td class=' winner'>0.3333</td>
+                        <td class='time-cell winner winner-border-right'>0.0034s</td>
+                        <td class='algo-cell winner winner-border-left'>14</td>
+                        <td class=' winner'>0.3333</td>
+                        <td class='time-cell winner winner-border-right'>0.0170s</td>
+                        <td class='algo-cell winner winner-border-left'>4</td>
+                        <td class=' winner'>0.3333</td>
+                        <td class='time-cell winner winner-border-right'>0.0060s</td>
+                        <td class='algo-cell winner winner-border-left'>2</td>
+                        <td class=' winner'>0.3333</td>
+                        <td class='time-cell winner winner-border-right'>0.0051s</td>
+                        <td class='algo-cell winner winner-border-left'>24</td>
+                        <td class=' winner'>0.3333</td>
+                        <td class='time-cell winner winner-border-right'>0.1453s</td>
+                        <td class='algo-cell winner winner-border-left'>19</td>
+                        <td class=' winner'>0.3333</td>
+                        <td class='time-cell winner winner-border-right'>0.1470s</td>
+                        <td class='algo-cell winner winner-border-left'>2</td>
+                        <td class=' winner'>0.3333</td>
+                        <td class='time-cell winner winner-border-right'>0.0041s</td>
+                    </tr>
+                    <tr>
+                        <td>WINE</td>
+                        <td style='color: var(--text-muted);'>global</td>
+                        <td style='text-align: center; color: var(--text-muted);'>25</td>
+                        <td class='algo-cell'>24</td>
+                        <td class=''>0.0000</td>
+                        <td class='time-cell'>0.0018s</td>
+                        <td class='algo-cell winner winner-border-left'>3</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.0013s</td>
+                        <td class='algo-cell'>24</td>
+                        <td class=''>0.0000</td>
+                        <td class='time-cell'>0.0103s</td>
+                        <td class='algo-cell winner winner-border-left'>4</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.0038s</td>
+                        <td class='algo-cell winner winner-border-left'>2</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.0024s</td>
+                        <td class='algo-cell winner winner-border-left'>10</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.0067s</td>
+                        <td class='algo-cell winner winner-border-left'>7</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.0067s</td>
+                        <td class='algo-cell winner winner-border-left'>2</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.0012s</td>
+                    </tr>
+                    <tr>
+                        <td>WINE</td>
+                        <td style='color: var(--text-muted);'>cluster</td>
+                        <td style='text-align: center; color: var(--text-muted);'>25</td>
+                        <td class='algo-cell'>24</td>
+                        <td class=''>0.0000</td>
+                        <td class='time-cell'>0.0017s</td>
+                        <td class='algo-cell winner winner-border-left'>5</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.0010s</td>
+                        <td class='algo-cell'>24</td>
+                        <td class=''>0.0000</td>
+                        <td class='time-cell'>0.0102s</td>
+                        <td class='algo-cell winner winner-border-left'>4</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.0030s</td>
+                        <td class='algo-cell winner winner-border-left'>2</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.0033s</td>
+                        <td class='algo-cell winner winner-border-left'>12</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.0092s</td>
+                        <td class='algo-cell winner winner-border-left'>9</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.0097s</td>
+                        <td class='algo-cell winner winner-border-left'>3</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.0014s</td>
+                    </tr>
+                    <tr>
+                        <td>WINE</td>
+                        <td style='color: var(--text-muted);'>local</td>
+                        <td style='text-align: center; color: var(--text-muted);'>25</td>
+                        <td class='algo-cell winner winner-border-left'>7</td>
+                        <td class=' winner'>0.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.0013s</td>
+                        <td class='algo-cell winner winner-border-left'>6</td>
+                        <td class=' winner'>0.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.0011s</td>
+                        <td class='algo-cell winner winner-border-left'>7</td>
+                        <td class=' winner'>0.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.0039s</td>
+                        <td class='algo-cell winner winner-border-left'>6</td>
+                        <td class=' winner'>0.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.0034s</td>
+                        <td class='algo-cell winner winner-border-left'>4</td>
+                        <td class=' winner'>0.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.0042s</td>
+                        <td class='algo-cell winner winner-border-left'>7</td>
+                        <td class=' winner'>0.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.0046s</td>
+                        <td class='algo-cell winner winner-border-left'>7</td>
+                        <td class=' winner'>0.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.0040s</td>
+                        <td class='algo-cell winner winner-border-left'>3</td>
+                        <td class=' winner'>0.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.0014s</td>
+                    </tr>
+                    <tr>
+                        <td>WINE</td>
+                        <td style='color: var(--text-muted);'>real</td>
+                        <td style='text-align: center; color: var(--text-muted);'>39</td>
+                        <td class='algo-cell'>11</td>
+                        <td class=''>0.2500</td>
+                        <td class='time-cell'>0.0019s</td>
+                        <td class='algo-cell'>5</td>
+                        <td class=''>0.2500</td>
+                        <td class='time-cell'>0.0012s</td>
+                        <td class='algo-cell'>11</td>
+                        <td class=''>0.2500</td>
+                        <td class='time-cell'>0.0060s</td>
+                        <td class='algo-cell winner winner-border-left'>4</td>
+                        <td class=' winner'>0.5000</td>
+                        <td class='time-cell winner winner-border-right'>0.0027s</td>
+                        <td class='algo-cell'>2</td>
+                        <td class=''>0.0000</td>
+                        <td class='time-cell'>0.0031s</td>
+                        <td class='algo-cell'>11</td>
+                        <td class=''>0.2500</td>
+                        <td class='time-cell'>0.0115s</td>
+                        <td class='algo-cell'>11</td>
+                        <td class=''>0.2500</td>
+                        <td class='time-cell'>0.0119s</td>
+                        <td class='algo-cell'>2</td>
+                        <td class=''>0.0000</td>
+                        <td class='time-cell'>0.0016s</td>
+                    </tr>
+                    <tr>
+                        <td>WPBC</td>
+                        <td style='color: var(--text-muted);'>global</td>
+                        <td style='text-align: center; color: var(--text-muted);'>31</td>
+                        <td class='algo-cell'>30</td>
+                        <td class=''>0.0000</td>
+                        <td class='time-cell'>0.0022s</td>
+                        <td class='algo-cell winner winner-border-left'>3</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.0013s</td>
+                        <td class='algo-cell'>30</td>
+                        <td class=''>0.0000</td>
+                        <td class='time-cell'>0.0135s</td>
+                        <td class='algo-cell winner winner-border-left'>4</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.0025s</td>
+                        <td class='algo-cell winner winner-border-left'>2</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.0029s</td>
+                        <td class='algo-cell winner winner-border-left'>15</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.0160s</td>
+                        <td class='algo-cell winner winner-border-left'>11</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.0173s</td>
+                        <td class='algo-cell winner winner-border-left'>6</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.0027s</td>
+                    </tr>
+                    <tr>
+                        <td>WPBC</td>
+                        <td style='color: var(--text-muted);'>cluster</td>
+                        <td style='text-align: center; color: var(--text-muted);'>32</td>
+                        <td class='algo-cell winner winner-border-left'>9</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.0014s</td>
+                        <td class='algo-cell winner winner-border-left'>6</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.0013s</td>
+                        <td class='algo-cell winner winner-border-left'>9</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.0062s</td>
+                        <td class='algo-cell winner winner-border-left'>8</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.0046s</td>
+                        <td class='algo-cell winner winner-border-left'>5</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.0098s</td>
+                        <td class='algo-cell winner winner-border-left'>9</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.0068s</td>
+                        <td class='algo-cell winner winner-border-left'>9</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.0080s</td>
+                        <td class='algo-cell winner winner-border-left'>4</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.0014s</td>
+                    </tr>
+                    <tr>
+                        <td>WPBC</td>
+                        <td style='color: var(--text-muted);'>local</td>
+                        <td style='text-align: center; color: var(--text-muted);'>32</td>
+                        <td class='algo-cell'>31</td>
+                        <td class=''>0.0000</td>
+                        <td class='time-cell'>0.0020s</td>
+                        <td class='algo-cell winner winner-border-left'>6</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.0011s</td>
+                        <td class='algo-cell'>31</td>
+                        <td class=''>0.0000</td>
+                        <td class='time-cell'>0.0146s</td>
+                        <td class='algo-cell winner winner-border-left'>4</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.0025s</td>
+                        <td class='algo-cell winner winner-border-left'>2</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.0024s</td>
+                        <td class='algo-cell winner winner-border-left'>12</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.0118s</td>
+                        <td class='algo-cell winner winner-border-left'>9</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.0133s</td>
+                        <td class='algo-cell winner winner-border-left'>4</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.0015s</td>
+                    </tr>
+                    <tr>
+                        <td>WPBC</td>
+                        <td style='color: var(--text-muted);'>real</td>
+                        <td style='text-align: center; color: var(--text-muted);'>60</td>
+                        <td class='algo-cell'>13</td>
+                        <td class=''>0.2500</td>
+                        <td class='time-cell'>0.0020s</td>
+                        <td class='algo-cell winner winner-border-left'>6</td>
+                        <td class=' winner'>0.3125</td>
+                        <td class='time-cell winner winner-border-right'>0.0015s</td>
+                        <td class='algo-cell'>13</td>
+                        <td class=''>0.2500</td>
+                        <td class='time-cell'>0.0134s</td>
+                        <td class='algo-cell winner winner-border-left'>6</td>
+                        <td class=' winner'>0.3125</td>
+                        <td class='time-cell winner winner-border-right'>0.0057s</td>
+                        <td class='algo-cell winner winner-border-left'>4</td>
+                        <td class=' winner'>0.3125</td>
+                        <td class='time-cell winner winner-border-right'>0.0059s</td>
+                        <td class='algo-cell'>12</td>
+                        <td class=''>0.2500</td>
+                        <td class='time-cell'>0.0210s</td>
+                        <td class='algo-cell winner winner-border-left'>9</td>
+                        <td class=' winner'>0.3125</td>
+                        <td class='time-cell winner winner-border-right'>0.0201s</td>
+                        <td class='algo-cell'>3</td>
+                        <td class=''>0.2500</td>
+                        <td class='time-cell'>0.0036s</td>
+                    </tr>
+                    <tr>
+                        <td>YEAST</td>
+                        <td style='color: var(--text-muted);'>global</td>
+                        <td style='text-align: center; color: var(--text-muted);'>206</td>
+                        <td class='algo-cell winner winner-border-left'>16</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.0069s</td>
+                        <td class='algo-cell winner winner-border-left'>9</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.0063s</td>
+                        <td class='algo-cell winner winner-border-left'>12</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.0238s</td>
+                        <td class='algo-cell winner winner-border-left'>8</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.0145s</td>
+                        <td class='algo-cell winner winner-border-left'>5</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.0146s</td>
+                        <td class='algo-cell winner winner-border-left'>23</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.2545s</td>
+                        <td class='algo-cell winner winner-border-left'>18</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.2491s</td>
+                        <td class='algo-cell winner winner-border-left'>5</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.0093s</td>
+                    </tr>
+                    <tr>
+                        <td>YEAST</td>
+                        <td style='color: var(--text-muted);'>cluster</td>
+                        <td style='text-align: center; color: var(--text-muted);'>206</td>
+                        <td class='algo-cell'>189</td>
+                        <td class=''>0.3000</td>
+                        <td class='time-cell'>0.0269s</td>
+                        <td class='algo-cell'>11</td>
+                        <td class=''>0.2000</td>
+                        <td class='time-cell'>0.0069s</td>
+                        <td class='algo-cell'>189</td>
+                        <td class=''>0.3000</td>
+                        <td class='time-cell'>0.3937s</td>
+                        <td class='algo-cell'>4</td>
+                        <td class=''>0.2000</td>
+                        <td class='time-cell'>0.0068s</td>
+                        <td class='algo-cell winner winner-border-left'>2</td>
+                        <td class=' winner'>0.4000</td>
+                        <td class='time-cell winner winner-border-right'>0.0059s</td>
+                        <td class='algo-cell'>20</td>
+                        <td class=''>0.2000</td>
+                        <td class='time-cell'>0.1754s</td>
+                        <td class='algo-cell'>16</td>
+                        <td class=''>0.2000</td>
+                        <td class='time-cell'>0.1962s</td>
+                        <td class='algo-cell winner winner-border-left'>2</td>
+                        <td class=' winner'>0.4000</td>
+                        <td class='time-cell winner winner-border-right'>0.0083s</td>
+                    </tr>
+                    <tr>
+                        <td>YEAST</td>
+                        <td style='color: var(--text-muted);'>local</td>
+                        <td style='text-align: center; color: var(--text-muted);'>206</td>
+                        <td class='algo-cell'>115</td>
+                        <td class=''>0.1000</td>
+                        <td class='time-cell'>0.0187s</td>
+                        <td class='algo-cell'>7</td>
+                        <td class=''>0.0000</td>
+                        <td class='time-cell'>0.0076s</td>
+                        <td class='algo-cell'>115</td>
+                        <td class=''>0.1000</td>
+                        <td class='time-cell'>0.2151s</td>
+                        <td class='algo-cell'>9</td>
+                        <td class=''>0.1000</td>
+                        <td class='time-cell'>0.0129s</td>
+                        <td class='algo-cell'>6</td>
+                        <td class=''>0.1000</td>
+                        <td class='time-cell'>0.0126s</td>
+                        <td class='algo-cell'>22</td>
+                        <td class=''>0.0000</td>
+                        <td class='time-cell'>0.2453s</td>
+                        <td class='algo-cell'>17</td>
+                        <td class=''>0.1000</td>
+                        <td class='time-cell'>0.2287s</td>
+                        <td class='algo-cell winner winner-border-left'>3</td>
+                        <td class=' winner'>0.8000</td>
+                        <td class='time-cell winner winner-border-right'>0.0083s</td>
+                    </tr>
+                    <tr>
+                        <td>YEAST</td>
+                        <td style='color: var(--text-muted);'>real</td>
+                        <td style='text-align: center; color: var(--text-muted);'>446</td>
+                        <td class='algo-cell'>169</td>
+                        <td class=''>0.2516</td>
+                        <td class='time-cell'>0.0685s</td>
+                        <td class='algo-cell'>10</td>
+                        <td class=''>0.2642</td>
+                        <td class='time-cell'>0.0255s</td>
+                        <td class='algo-cell'>154</td>
+                        <td class=''>0.2453</td>
+                        <td class='time-cell'>1.1446s</td>
+                        <td class='algo-cell winner winner-border-left'>5</td>
+                        <td class=' winner'>0.2767</td>
+                        <td class='time-cell winner winner-border-right'>0.0230s</td>
+                        <td class='algo-cell'>3</td>
+                        <td class=''>0.2642</td>
+                        <td class='time-cell'>0.0216s</td>
+                        <td class='algo-cell'>17</td>
+                        <td class=''>0.2642</td>
+                        <td class='time-cell'>0.2905s</td>
+                        <td class='algo-cell'>13</td>
+                        <td class=''>0.2579</td>
+                        <td class='time-cell'>0.2927s</td>
+                        <td class='algo-cell'>13</td>
+                        <td class=''>0.2579</td>
+                        <td class='time-cell'>0.0310s</td>
+                    </tr>
+                    <tr>
+                        <td>BREASTW</td>
+                        <td style='color: var(--text-muted);'>global</td>
+                        <td style='text-align: center; color: var(--text-muted);'>94</td>
+                        <td class='algo-cell winner winner-border-left'>11</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.0024s</td>
+                        <td class='algo-cell winner winner-border-left'>9</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.0022s</td>
+                        <td class='algo-cell winner winner-border-left'>11</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.0065s</td>
+                        <td class='algo-cell'>4</td>
+                        <td class=''>0.0000</td>
+                        <td class='time-cell'>0.0029s</td>
+                        <td class='algo-cell'>2</td>
+                        <td class=''>0.0000</td>
+                        <td class='time-cell'>0.0039s</td>
+                        <td class='algo-cell winner winner-border-left'>16</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.0516s</td>
+                        <td class='algo-cell winner winner-border-left'>12</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.0522s</td>
+                        <td class='algo-cell'>4</td>
+                        <td class=''>0.0000</td>
+                        <td class='time-cell'>0.0031s</td>
+                    </tr>
+                    <tr>
+                        <td>BREASTW</td>
+                        <td style='color: var(--text-muted);'>cluster</td>
+                        <td style='text-align: center; color: var(--text-muted);'>94</td>
+                        <td class='algo-cell winner winner-border-left'>18</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.0028s</td>
+                        <td class='algo-cell'>6</td>
+                        <td class=''>0.0000</td>
+                        <td class='time-cell'>0.0022s</td>
+                        <td class='algo-cell'>3</td>
+                        <td class=''>0.0000</td>
+                        <td class='time-cell'>0.0025s</td>
+                        <td class='algo-cell'>3</td>
+                        <td class=''>0.0000</td>
+                        <td class='time-cell'>0.0025s</td>
+                        <td class='algo-cell'>3</td>
+                        <td class=''>0.0000</td>
+                        <td class='time-cell'>0.0034s</td>
+                        <td class='algo-cell winner winner-border-left'>14</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.0405s</td>
+                        <td class='algo-cell winner winner-border-left'>10</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.0443s</td>
+                        <td class='algo-cell'>6</td>
+                        <td class=''>0.0000</td>
+                        <td class='time-cell'>0.0046s</td>
+                    </tr>
+                    <tr>
+                        <td>BREASTW</td>
+                        <td style='color: var(--text-muted);'>local</td>
+                        <td style='text-align: center; color: var(--text-muted);'>94</td>
+                        <td class='algo-cell winner winner-border-left'>44</td>
+                        <td class=' winner'>0.2500</td>
+                        <td class='time-cell winner winner-border-right'>0.0041s</td>
+                        <td class='algo-cell'>8</td>
+                        <td class=''>0.0000</td>
+                        <td class='time-cell'>0.0023s</td>
+                        <td class='algo-cell winner winner-border-left'>44</td>
+                        <td class=' winner'>0.2500</td>
+                        <td class='time-cell winner winner-border-right'>0.0321s</td>
+                        <td class='algo-cell'>8</td>
+                        <td class=''>0.0000</td>
+                        <td class='time-cell'>0.0066s</td>
+                        <td class='algo-cell'>5</td>
+                        <td class=''>0.0000</td>
+                        <td class='time-cell'>0.0067s</td>
+                        <td class='algo-cell'>25</td>
+                        <td class=''>0.0000</td>
+                        <td class='time-cell'>0.1195s</td>
+                        <td class='algo-cell'>20</td>
+                        <td class=''>0.0000</td>
+                        <td class='time-cell'>0.1252s</td>
+                        <td class='algo-cell'>2</td>
+                        <td class=''>0.0000</td>
+                        <td class='time-cell'>0.0057s</td>
+                    </tr>
+                    <tr>
+                        <td>BREASTW</td>
+                        <td style='color: var(--text-muted);'>real</td>
+                        <td style='text-align: center; color: var(--text-muted);'>205</td>
+                        <td class='algo-cell winner winner-border-left'>21</td>
+                        <td class=' winner'>0.9200</td>
+                        <td class='time-cell winner winner-border-right'>0.0091s</td>
+                        <td class='algo-cell'>10</td>
+                        <td class=''>0.9067</td>
+                        <td class='time-cell'>0.0078s</td>
+                        <td class='algo-cell'>15</td>
+                        <td class=''>0.9067</td>
+                        <td class='time-cell'>0.0269s</td>
+                        <td class='algo-cell'>11</td>
+                        <td class=''>0.9067</td>
+                        <td class='time-cell'>0.0221s</td>
+                        <td class='algo-cell'>8</td>
+                        <td class=''>0.3733</td>
+                        <td class='time-cell'>0.0228s</td>
+                        <td class='algo-cell winner winner-border-left'>23</td>
+                        <td class=' winner'>0.9200</td>
+                        <td class='time-cell winner winner-border-right'>0.2578s</td>
+                        <td class='algo-cell'>18</td>
+                        <td class=''>0.9067</td>
+                        <td class='time-cell'>0.2374s</td>
+                        <td class='algo-cell winner winner-border-left'>13</td>
+                        <td class=' winner'>0.9200</td>
+                        <td class='time-cell winner winner-border-right'>0.0084s</td>
+                    </tr>
+                    <tr>
+                        <td>CARDIO</td>
+                        <td style='color: var(--text-muted);'>global</td>
+                        <td style='text-align: center; color: var(--text-muted);'>348</td>
+                        <td class='algo-cell'>336</td>
+                        <td class=''>0.7647</td>
+                        <td class='time-cell'>0.0870s</td>
+                        <td class='algo-cell winner winner-border-left'>9</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.0177s</td>
+                        <td class='algo-cell'>336</td>
+                        <td class=''>0.7647</td>
+                        <td class='time-cell'>2.1894s</td>
+                        <td class='algo-cell winner winner-border-left'>4</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.0207s</td>
+                        <td class='algo-cell winner winner-border-left'>2</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.0190s</td>
+                        <td class='algo-cell winner winner-border-left'>19</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.2841s</td>
+                        <td class='algo-cell winner winner-border-left'>15</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.2968s</td>
+                        <td class='algo-cell winner winner-border-left'>7</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.0208s</td>
+                    </tr>
+                    <tr>
+                        <td>CARDIO</td>
+                        <td style='color: var(--text-muted);'>cluster</td>
+                        <td style='text-align: center; color: var(--text-muted);'>348</td>
+                        <td class='algo-cell'>289</td>
+                        <td class=''>0.7059</td>
+                        <td class='time-cell'>0.0705s</td>
+                        <td class='algo-cell'>8</td>
+                        <td class=''>0.7647</td>
+                        <td class='time-cell'>0.0165s</td>
+                        <td class='algo-cell'>289</td>
+                        <td class=''>0.7059</td>
+                        <td class='time-cell'>1.2895s</td>
+                        <td class='algo-cell winner winner-border-left'>5</td>
+                        <td class=' winner'>0.8235</td>
+                        <td class='time-cell winner winner-border-right'>0.0195s</td>
+                        <td class='algo-cell'>3</td>
+                        <td class=''>0.7059</td>
+                        <td class='time-cell'>0.0198s</td>
+                        <td class='algo-cell'>19</td>
+                        <td class=''>0.7059</td>
+                        <td class='time-cell'>0.2824s</td>
+                        <td class='algo-cell'>15</td>
+                        <td class=''>0.7647</td>
+                        <td class='time-cell'>0.2759s</td>
+                        <td class='algo-cell winner winner-border-left'>6</td>
+                        <td class=' winner'>0.8235</td>
+                        <td class='time-cell winner winner-border-right'>0.0206s</td>
+                    </tr>
+                    <tr>
+                        <td>CARDIO</td>
+                        <td style='color: var(--text-muted);'>local</td>
+                        <td style='text-align: center; color: var(--text-muted);'>348</td>
+                        <td class='algo-cell'>192</td>
+                        <td class=''>0.8235</td>
+                        <td class='time-cell'>0.0515s</td>
+                        <td class='algo-cell'>10</td>
+                        <td class=''>0.8235</td>
+                        <td class='time-cell'>0.0172s</td>
+                        <td class='algo-cell winner winner-border-left'>163</td>
+                        <td class=' winner'>0.8824</td>
+                        <td class='time-cell winner winner-border-right'>0.7025s</td>
+                        <td class='algo-cell winner winner-border-left'>4</td>
+                        <td class=' winner'>0.8824</td>
+                        <td class='time-cell winner winner-border-right'>0.0199s</td>
+                        <td class='algo-cell winner winner-border-left'>2</td>
+                        <td class=' winner'>0.8824</td>
+                        <td class='time-cell winner winner-border-right'>0.0189s</td>
+                        <td class='algo-cell'>15</td>
+                        <td class=''>0.8235</td>
+                        <td class='time-cell'>0.1880s</td>
+                        <td class='algo-cell'>11</td>
+                        <td class=''>0.8235</td>
+                        <td class='time-cell'>0.1835s</td>
+                        <td class='algo-cell winner winner-border-left'>2</td>
+                        <td class=' winner'>0.8824</td>
+                        <td class='time-cell winner winner-border-right'>0.0224s</td>
+                    </tr>
+                    <tr>
+                        <td>CARDIO</td>
+                        <td style='color: var(--text-muted);'>real</td>
+                        <td style='text-align: center; color: var(--text-muted);'>550</td>
+                        <td class='algo-cell winner winner-border-left'>73</td>
+                        <td class=' winner'>0.5745</td>
+                        <td class='time-cell winner winner-border-right'>0.0621s</td>
+                        <td class='algo-cell'>8</td>
+                        <td class=''>0.3404</td>
+                        <td class='time-cell'>0.0435s</td>
+                        <td class='algo-cell winner winner-border-left'>73</td>
+                        <td class=' winner'>0.5745</td>
+                        <td class='time-cell winner winner-border-right'>1.0677s</td>
+                        <td class='algo-cell'>9</td>
+                        <td class=''>0.3404</td>
+                        <td class='time-cell'>0.1162s</td>
+                        <td class='algo-cell'>6</td>
+                        <td class=''>0.3191</td>
+                        <td class='time-cell'>0.1189s</td>
+                        <td class='algo-cell'>15</td>
+                        <td class=''>0.4681</td>
+                        <td class='time-cell'>0.3068s</td>
+                        <td class='algo-cell'>11</td>
+                        <td class=''>0.4043</td>
+                        <td class='time-cell'>0.3107s</td>
+                        <td class='algo-cell'>8</td>
+                        <td class=''>0.3404</td>
+                        <td class='time-cell'>0.0509s</td>
+                    </tr>
+                    <tr>
+                        <td>CARDIOTOCOGRAPHY</td>
+                        <td style='color: var(--text-muted);'>global</td>
+                        <td style='text-align: center; color: var(--text-muted);'>346</td>
+                        <td class='algo-cell winner winner-border-left'>36</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.0227s</td>
+                        <td class='algo-cell winner winner-border-left'>10</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.0175s</td>
+                        <td class='algo-cell winner winner-border-left'>4</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.0145s</td>
+                        <td class='algo-cell winner winner-border-left'>4</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.0137s</td>
+                        <td class='algo-cell winner winner-border-left'>4</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.0146s</td>
+                        <td class='algo-cell winner winner-border-left'>25</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.4626s</td>
+                        <td class='algo-cell winner winner-border-left'>20</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.4865s</td>
+                        <td class='algo-cell winner winner-border-left'>15</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.0215s</td>
+                    </tr>
+                    <tr>
+                        <td>CARDIOTOCOGRAPHY</td>
+                        <td style='color: var(--text-muted);'>cluster</td>
+                        <td style='text-align: center; color: var(--text-muted);'>346</td>
+                        <td class='algo-cell winner winner-border-left'>18</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.0193s</td>
+                        <td class='algo-cell'>11</td>
+                        <td class=''>0.0000</td>
+                        <td class='time-cell'>0.0178s</td>
+                        <td class='algo-cell winner winner-border-left'>18</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.0213s</td>
+                        <td class='algo-cell'>4</td>
+                        <td class=''>0.0000</td>
+                        <td class='time-cell'>0.0118s</td>
+                        <td class='algo-cell'>2</td>
+                        <td class=''>0.0625</td>
+                        <td class='time-cell'>0.0130s</td>
+                        <td class='algo-cell winner winner-border-left'>21</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.3457s</td>
+                        <td class='algo-cell winner winner-border-left'>21</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.3378s</td>
+                        <td class='algo-cell'>2</td>
+                        <td class=''>0.0625</td>
+                        <td class='time-cell'>0.0241s</td>
+                    </tr>
+                    <tr>
+                        <td>CARDIOTOCOGRAPHY</td>
+                        <td style='color: var(--text-muted);'>local</td>
+                        <td style='text-align: center; color: var(--text-muted);'>346</td>
+                        <td class='algo-cell winner winner-border-left'>158</td>
+                        <td class=' winner'>0.8125</td>
+                        <td class='time-cell winner winner-border-right'>0.0432s</td>
+                        <td class='algo-cell winner winner-border-left'>10</td>
+                        <td class=' winner'>0.8125</td>
+                        <td class='time-cell winner winner-border-right'>0.0168s</td>
+                        <td class='algo-cell winner winner-border-left'>158</td>
+                        <td class=' winner'>0.8125</td>
+                        <td class='time-cell winner winner-border-right'>1.2199s</td>
+                        <td class='algo-cell winner winner-border-left'>8</td>
+                        <td class=' winner'>0.8125</td>
+                        <td class='time-cell winner winner-border-right'>0.0435s</td>
+                        <td class='algo-cell winner winner-border-left'>5</td>
+                        <td class=' winner'>0.8125</td>
+                        <td class='time-cell winner winner-border-right'>0.0432s</td>
+                        <td class='algo-cell winner winner-border-left'>20</td>
+                        <td class=' winner'>0.8125</td>
+                        <td class='time-cell winner winner-border-right'>0.3024s</td>
+                        <td class='algo-cell winner winner-border-left'>16</td>
+                        <td class=' winner'>0.8125</td>
+                        <td class='time-cell winner winner-border-right'>0.3109s</td>
+                        <td class='algo-cell winner winner-border-left'>16</td>
+                        <td class=' winner'>0.8125</td>
+                        <td class='time-cell winner winner-border-right'>0.0239s</td>
+                    </tr>
+                    <tr>
+                        <td>CARDIOTOCOGRAPHY</td>
+                        <td style='color: var(--text-muted);'>real</td>
+                        <td style='text-align: center; color: var(--text-muted);'>635</td>
+                        <td class='algo-cell winner winner-border-left'>41</td>
+                        <td class=' winner'>0.4206</td>
+                        <td class='time-cell winner winner-border-right'>0.0751s</td>
+                        <td class='algo-cell'>9</td>
+                        <td class=''>0.3889</td>
+                        <td class='time-cell'>0.0588s</td>
+                        <td class='algo-cell winner winner-border-left'>41</td>
+                        <td class=' winner'>0.4206</td>
+                        <td class='time-cell winner winner-border-right'>0.6201s</td>
+                        <td class='algo-cell'>6</td>
+                        <td class=''>0.3889</td>
+                        <td class='time-cell'>0.0924s</td>
+                        <td class='algo-cell'>4</td>
+                        <td class=''>0.3095</td>
+                        <td class='time-cell'>0.0903s</td>
+                        <td class='algo-cell'>18</td>
+                        <td class=''>0.3889</td>
+                        <td class='time-cell'>0.5012s</td>
+                        <td class='algo-cell'>14</td>
+                        <td class=''>0.3889</td>
+                        <td class='time-cell'>0.5136s</td>
+                        <td class='algo-cell'>2</td>
+                        <td class=''>0.2302</td>
+                        <td class='time-cell'>0.0646s</td>
+                    </tr>
+                    <tr>
+                        <td>20news 3</td>
+                        <td style='color: var(--text-muted);'>global</td>
+                        <td style='text-align: center; color: var(--text-muted);'>123</td>
+                        <td class='algo-cell winner winner-border-left'>52</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.0265s</td>
+                        <td class='algo-cell winner winner-border-left'>9</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.0219s</td>
+                        <td class='algo-cell'>2</td>
+                        <td class=''>0.0000</td>
+                        <td class='time-cell'>0.0415s</td>
+                        <td class='algo-cell'>2</td>
+                        <td class=''>0.0000</td>
+                        <td class='time-cell'>0.0413s</td>
+                        <td class='algo-cell'>2</td>
+                        <td class=''>0.0000</td>
+                        <td class='time-cell'>0.0415s</td>
+                        <td class='algo-cell winner winner-border-left'>14</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.0780s</td>
+                        <td class='algo-cell winner winner-border-left'>10</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.0828s</td>
+                        <td class='algo-cell winner winner-border-left'>10</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.0251s</td>
+                    </tr>
+                    <tr>
+                        <td>20news 3</td>
+                        <td style='color: var(--text-muted);'>cluster</td>
+                        <td style='text-align: center; color: var(--text-muted);'>123</td>
+                        <td class='algo-cell winner winner-border-left'>52</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.0256s</td>
+                        <td class='algo-cell winner winner-border-left'>7</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.0231s</td>
+                        <td class='algo-cell winner winner-border-left'>52</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>1.0035s</td>
+                        <td class='algo-cell'>5</td>
+                        <td class=''>0.0000</td>
+                        <td class='time-cell'>0.1119s</td>
+                        <td class='algo-cell'>3</td>
+                        <td class=''>0.0000</td>
+                        <td class='time-cell'>0.1116s</td>
+                        <td class='algo-cell winner winner-border-left'>15</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.0879s</td>
+                        <td class='algo-cell winner winner-border-left'>11</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.0936s</td>
+                        <td class='algo-cell'>2</td>
+                        <td class=''>0.0000</td>
+                        <td class='time-cell'>0.0234s</td>
+                    </tr>
+                    <tr>
+                        <td>20news 3</td>
+                        <td style='color: var(--text-muted);'>local</td>
+                        <td style='text-align: center; color: var(--text-muted);'>122</td>
+                        <td class='algo-cell winner winner-border-left'>74</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.0314s</td>
+                        <td class='algo-cell winner winner-border-left'>8</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.0226s</td>
+                        <td class='algo-cell winner winner-border-left'>74</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.4503s</td>
+                        <td class='algo-cell winner winner-border-left'>4</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.0709s</td>
+                        <td class='algo-cell winner winner-border-left'>2</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.0706s</td>
+                        <td class='algo-cell winner winner-border-left'>14</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.1064s</td>
+                        <td class='algo-cell winner winner-border-left'>10</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.1012s</td>
+                        <td class='algo-cell winner winner-border-left'>3</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.0238s</td>
+                    </tr>
+                    <tr>
+                        <td>20news 3</td>
+                        <td style='color: var(--text-muted);'>real</td>
+                        <td style='text-align: center; color: var(--text-muted);'>185</td>
+                        <td class='algo-cell winner winner-border-left'>184</td>
+                        <td class=' winner'>0.1429</td>
+                        <td class='time-cell winner winner-border-right'>0.0576s</td>
+                        <td class='algo-cell'>7</td>
+                        <td class=''>0.0000</td>
+                        <td class='time-cell'>0.0409s</td>
+                        <td class='algo-cell winner winner-border-left'>184</td>
+                        <td class=' winner'>0.1429</td>
+                        <td class='time-cell winner winner-border-right'>0.1894s</td>
+                        <td class='algo-cell'>4</td>
+                        <td class=''>0.0000</td>
+                        <td class='time-cell'>0.0660s</td>
+                        <td class='algo-cell'>2</td>
+                        <td class=''>0.0000</td>
+                        <td class='time-cell'>0.0662s</td>
+                        <td class='algo-cell'>22</td>
+                        <td class=''>0.0000</td>
+                        <td class='time-cell'>0.2258s</td>
+                        <td class='algo-cell'>17</td>
+                        <td class=''>0.0000</td>
+                        <td class='time-cell'>0.2188s</td>
+                        <td class='algo-cell'>7</td>
+                        <td class=''>0.0000</td>
+                        <td class='time-cell'>0.0431s</td>
+                    </tr>
+                    <tr>
+                        <td>Anisotropic</td>
+                        <td style='color: var(--text-muted);'>global</td>
+                        <td style='text-align: center; color: var(--text-muted);'>649</td>
+                        <td class='algo-cell winner winner-border-left'>11</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.0494s</td>
+                        <td class='algo-cell winner winner-border-left'>9</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.0482s</td>
+                        <td class='algo-cell'>6</td>
+                        <td class=''>0.5263</td>
+                        <td class='time-cell'>0.0158s</td>
+                        <td class='algo-cell'>6</td>
+                        <td class=''>0.5263</td>
+                        <td class='time-cell'>0.0168s</td>
+                        <td class='algo-cell'>6</td>
+                        <td class=''>0.5263</td>
+                        <td class='time-cell'>0.0151s</td>
+                        <td class='algo-cell winner winner-border-left'>14</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.3299s</td>
+                        <td class='algo-cell winner winner-border-left'>14</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.3252s</td>
+                        <td class='algo-cell'>7</td>
+                        <td class=''>0.6316</td>
+                        <td class='time-cell'>0.0539s</td>
+                    </tr>
+                    <tr>
+                        <td>Anisotropic</td>
+                        <td style='color: var(--text-muted);'>cluster</td>
+                        <td style='text-align: center; color: var(--text-muted);'>649</td>
+                        <td class='algo-cell winner winner-border-left'>16</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.0507s</td>
+                        <td class='algo-cell'>7</td>
+                        <td class=''>0.0000</td>
+                        <td class='time-cell'>0.0483s</td>
+                        <td class='algo-cell winner winner-border-left'>16</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.0441s</td>
+                        <td class='algo-cell'>9</td>
+                        <td class=''>0.4211</td>
+                        <td class='time-cell'>0.0213s</td>
+                        <td class='algo-cell'>6</td>
+                        <td class=''>0.0000</td>
+                        <td class='time-cell'>0.0228s</td>
+                        <td class='algo-cell winner winner-border-left'>15</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.3937s</td>
+                        <td class='algo-cell winner winner-border-left'>11</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.3976s</td>
+                        <td class='algo-cell winner winner-border-left'>11</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.0509s</td>
+                    </tr>
+                    <tr>
+                        <td>Anisotropic</td>
+                        <td style='color: var(--text-muted);'>local</td>
+                        <td style='text-align: center; color: var(--text-muted);'>643</td>
+                        <td class='algo-cell winner winner-border-left'>9</td>
+                        <td class=' winner'>0.5385</td>
+                        <td class='time-cell winner winner-border-right'>0.0492s</td>
+                        <td class='algo-cell winner winner-border-left'>9</td>
+                        <td class=' winner'>0.5385</td>
+                        <td class='time-cell winner winner-border-right'>0.0480s</td>
+                        <td class='algo-cell winner winner-border-left'>4</td>
+                        <td class=' winner'>0.5385</td>
+                        <td class='time-cell winner winner-border-right'>0.0129s</td>
+                        <td class='algo-cell winner winner-border-left'>4</td>
+                        <td class=' winner'>0.5385</td>
+                        <td class='time-cell winner winner-border-right'>0.0128s</td>
+                        <td class='algo-cell winner winner-border-left'>4</td>
+                        <td class=' winner'>0.5385</td>
+                        <td class='time-cell winner winner-border-right'>0.0132s</td>
+                        <td class='algo-cell winner winner-border-left'>9</td>
+                        <td class=' winner'>0.5385</td>
+                        <td class='time-cell winner winner-border-right'>0.1621s</td>
+                        <td class='algo-cell winner winner-border-left'>9</td>
+                        <td class=' winner'>0.5385</td>
+                        <td class='time-cell winner winner-border-right'>0.1681s</td>
+                        <td class='algo-cell'>2</td>
+                        <td class=''>0.4615</td>
+                        <td class='time-cell'>0.0511s</td>
+                    </tr>
+                    <tr>
+                        <td>Banana</td>
+                        <td style='color: var(--text-muted);'>global</td>
+                        <td style='text-align: center; color: var(--text-muted);'>649</td>
+                        <td class='algo-cell winner winner-border-left'>11</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.0508s</td>
+                        <td class='algo-cell winner winner-border-left'>7</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.0480s</td>
+                        <td class='algo-cell'>3</td>
+                        <td class=''>0.5789</td>
+                        <td class='time-cell'>0.0088s</td>
+                        <td class='algo-cell'>3</td>
+                        <td class=''>0.5789</td>
+                        <td class='time-cell'>0.0089s</td>
+                        <td class='algo-cell'>3</td>
+                        <td class=''>0.5789</td>
+                        <td class='time-cell'>0.0099s</td>
+                        <td class='algo-cell winner winner-border-left'>12</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.2517s</td>
+                        <td class='algo-cell winner winner-border-left'>9</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.2572s</td>
+                        <td class='algo-cell winner winner-border-left'>6</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.0515s</td>
+                    </tr>
+                    <tr>
+                        <td>Banana</td>
+                        <td style='color: var(--text-muted);'>cluster</td>
+                        <td style='text-align: center; color: var(--text-muted);'>649</td>
+                        <td class='algo-cell winner winner-border-left'>11</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.0499s</td>
+                        <td class='algo-cell winner winner-border-left'>7</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.0484s</td>
+                        <td class='algo-cell winner winner-border-left'>8</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.0145s</td>
+                        <td class='algo-cell'>5</td>
+                        <td class=''>0.6316</td>
+                        <td class='time-cell'>0.0105s</td>
+                        <td class='algo-cell'>3</td>
+                        <td class=''>0.3158</td>
+                        <td class='time-cell'>0.0109s</td>
+                        <td class='algo-cell winner winner-border-left'>14</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.3405s</td>
+                        <td class='algo-cell winner winner-border-left'>14</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.3277s</td>
+                        <td class='algo-cell winner winner-border-left'>6</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.0558s</td>
+                    </tr>
+                    <tr>
+                        <td>Banana</td>
+                        <td style='color: var(--text-muted);'>local</td>
+                        <td style='text-align: center; color: var(--text-muted);'>643</td>
+                        <td class='algo-cell'>240</td>
+                        <td class=''>0.0769</td>
+                        <td class='time-cell'>0.1285s</td>
+                        <td class='algo-cell winner winner-border-left'>7</td>
+                        <td class=' winner'>0.9231</td>
+                        <td class='time-cell winner winner-border-right'>0.0475s</td>
+                        <td class='algo-cell'>242</td>
+                        <td class=''>0.0769</td>
+                        <td class='time-cell'>1.6678s</td>
+                        <td class='algo-cell'>4</td>
+                        <td class=''>0.8462</td>
+                        <td class='time-cell'>0.0133s</td>
+                        <td class='algo-cell'>2</td>
+                        <td class=''>0.6923</td>
+                        <td class='time-cell'>0.0132s</td>
+                        <td class='algo-cell winner winner-border-left'>20</td>
+                        <td class=' winner'>0.9231</td>
+                        <td class='time-cell winner winner-border-right'>0.6317s</td>
+                        <td class='algo-cell winner winner-border-left'>16</td>
+                        <td class=' winner'>0.9231</td>
+                        <td class='time-cell winner winner-border-right'>0.6058s</td>
+                        <td class='algo-cell winner winner-border-left'>6</td>
+                        <td class=' winner'>0.9231</td>
+                        <td class='time-cell winner winner-border-right'>0.0504s</td>
+                    </tr>
+                    <tr>
+                        <td>Circular</td>
+                        <td style='color: var(--text-muted);'>global</td>
+                        <td style='text-align: center; color: var(--text-muted);'>649</td>
+                        <td class='algo-cell winner winner-border-left'>7</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.0498s</td>
+                        <td class='algo-cell winner winner-border-left'>7</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.0495s</td>
+                        <td class='algo-cell'>3</td>
+                        <td class=''>0.7368</td>
+                        <td class='time-cell'>0.0099s</td>
+                        <td class='algo-cell'>3</td>
+                        <td class=''>0.7368</td>
+                        <td class='time-cell'>0.0101s</td>
+                        <td class='algo-cell'>3</td>
+                        <td class=''>0.7368</td>
+                        <td class='time-cell'>0.0096s</td>
+                        <td class='algo-cell winner winner-border-left'>9</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.1651s</td>
+                        <td class='algo-cell winner winner-border-left'>9</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.1781s</td>
+                        <td class='algo-cell winner winner-border-left'>10</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.0519s</td>
+                    </tr>
+                    <tr>
+                        <td>Circular</td>
+                        <td style='color: var(--text-muted);'>cluster</td>
+                        <td style='text-align: center; color: var(--text-muted);'>649</td>
+                        <td class='algo-cell winner winner-border-left'>7</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.0487s</td>
+                        <td class='algo-cell winner winner-border-left'>7</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.0483s</td>
+                        <td class='algo-cell'>3</td>
+                        <td class=''>0.5789</td>
+                        <td class='time-cell'>0.0075s</td>
+                        <td class='algo-cell'>3</td>
+                        <td class=''>0.5789</td>
+                        <td class='time-cell'>0.0072s</td>
+                        <td class='algo-cell'>3</td>
+                        <td class=''>0.5789</td>
+                        <td class='time-cell'>0.0074s</td>
+                        <td class='algo-cell winner winner-border-left'>9</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.1647s</td>
+                        <td class='algo-cell winner winner-border-left'>9</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.1709s</td>
+                        <td class='algo-cell winner winner-border-left'>12</td>
+                        <td class=' winner'>1.0000</td>
+                        <td class='time-cell winner winner-border-right'>0.0536s</td>
+                    </tr>
+                    <tr>
+                        <td>Circular</td>
+                        <td style='color: var(--text-muted);'>local</td>
+                        <td style='text-align: center; color: var(--text-muted);'>643</td>
+                        <td class='algo-cell winner winner-border-left'>157</td>
+                        <td class=' winner'>0.7692</td>
+                        <td class='time-cell winner winner-border-right'>0.0999s</td>
+                        <td class='algo-cell winner winner-border-left'>9</td>
+                        <td class=' winner'>0.7692</td>
+                        <td class='time-cell winner winner-border-right'>0.0489s</td>
+                        <td class='algo-cell winner winner-border-left'>157</td>
+                        <td class=' winner'>0.7692</td>
+                        <td class='time-cell winner winner-border-right'>0.5465s</td>
+                        <td class='algo-cell winner winner-border-left'>4</td>
+                        <td class=' winner'>0.7692</td>
+                        <td class='time-cell winner winner-border-right'>0.0117s</td>
+                        <td class='algo-cell winner winner-border-left'>2</td>
+                        <td class=' winner'>0.7692</td>
+                        <td class='time-cell winner winner-border-right'>0.0118s</td>
+                        <td class='algo-cell winner winner-border-left'>17</td>
+                        <td class=' winner'>0.7692</td>
+                        <td class='time-cell winner winner-border-right'>0.4499s</td>
+                        <td class='algo-cell winner winner-border-left'>13</td>
+                        <td class=' winner'>0.7692</td>
+                        <td class='time-cell winner winner-border-right'>0.4787s</td>
+                        <td class='algo-cell winner winner-border-left'>13</td>
+                        <td class=' winner'>0.7692</td>
+                        <td class='time-cell winner winner-border-right'>0.0512s</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+
+        <div class="legend">
+            <div class="legend-item">
+                <div class="legend-color winner-color"></div>
+                <span>Highest Precision@N Winner in Row</span>
+            </div>
+        </div>
+    </div>
+</body>
+</html>
