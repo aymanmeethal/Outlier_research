@@ -4,3 +4,4 @@ __pycache__/
 *.npz
 paper1_repo/.git/
 paper1_repo/paper1_repo/.git/
+env
