@@ -11,7 +11,7 @@ def main():
     df = pd.read_csv(csv_path)
     
     # Define the algorithms
-    algos = ['NoTermination', 'SimpleTermination', 'ASNN', 'ASNN_Current', 'ASNN_Plateau', 'Paper1_Current', 'Paper1_Plateau', 'Paper2']
+    algos = ['NoTermination', 'SimpleTermination', 'ASNN', 'ASNN_Current', 'ASNN_Plateau', 'Paper1_Current', 'Paper1_Plateau', 'Paper2', 'Paper2_Strict', 'Paper2_Correct'  ,'Paper2_Final_AllR','Paper2_Final_RTh']
     
     # Calculate win counts
     win_counts = {a: 0 for a in algos}
@@ -56,7 +56,11 @@ def main():
             'ASNN_Plateau': 'ASNN (Plateau Start)',
             'Paper1_Current': 'Paper 1 (Current \u03bb)',
             'Paper1_Plateau': 'Paper 1 (Plateau Start)',
-            'Paper2': 'Paper 2 (Weight-Gap)'
+            'Paper2': 'Paper 2 (Weight-Gap)',
+            'Paper2_Strict': 'Paper 2 (Strict)',
+            'Paper2_Correct': 'Paper 2 (Correct)',
+            'Paper2_Final_AllR': 'Paper 2 (Final AllR)',
+            'Paper2_Final_RTh': 'Paper 2 (Final RTh)',
         }[a]
         
         summary_cards_html += f"""
@@ -79,7 +83,11 @@ def main():
             'ASNN_Plateau': 'ASNN (Plateau Start)',
             'Paper1_Current': 'Paper 1 (Current &lambda;)',
             'Paper1_Plateau': 'Paper 1 (Plateau Start)',
-            'Paper2': 'Paper 2 (Weight-Gap)'
+            'Paper2': 'Paper 2 (Weight-Gap)',
+            'Paper2_Strict': 'Paper 2 (Strict)',
+            'Paper2_Correct': 'Paper 2 (Correct)',
+            'Paper2_Final_AllR': 'Paper 2 (Final AllR)',
+            'Paper2_Final_RTh': 'Paper 2 (Final RTh)',
         }[a]
         checkboxes_html += f'<label class="cb-label"><input type="checkbox" class="algo-cb" value="{a}" checked> {friendly}</label>'
     checkboxes_html += '</div></div>'
@@ -374,6 +382,10 @@ def main():
                         <th colspan="3" class="algo-header" data-algo="Paper1_Current">Paper 1 (Current &lambda;)</th>
                         <th colspan="3" class="algo-header" data-algo="Paper1_Plateau">Paper 1 (Plateau Start)</th>
                         <th colspan="3" class="algo-header" data-algo="Paper2">Paper 2</th>
+                        <th colspan="3" class="algo-header" data-algo="Paper2_Strict">Paper 2 (Strict)</th>
+                        <th colspan="3" class="algo-header" data-algo="Paper2_Correct">Paper 2 (Correct)</th>
+                        <th colspan="3" class="algo-header" data-algo="Paper2_Final_AllR">Paper 2 (Final AllR)</th>
+                        <th colspan="3" class="algo-header" data-algo="Paper2_Final_RTh">Paper 2 (Final RTh)</th>
                     </tr>
                     <tr>
                         <!-- NoTermination -->
@@ -405,6 +417,22 @@ def main():
                         <th>P@N</th>
                         <th>Time</th>
                         <!-- Paper 2 -->
+                        <th class="algo-header">NNE</th>
+                        <th>P@N</th>
+                        <th>Time</th>
+                        <!-- Paper 2 (Strict) -->
+                        <th class="algo-header">NNE</th>
+                        <th>P@N</th>
+                        <th>Time</th>
+                        <!-- Paper 2 (Correct) -->
+                        <th class="algo-header">NNE</th>
+                        <th>P@N</th>
+                        <th>Time</th>
+                        <!-- Paper 2 (Final AllR) -->
+                        <th class="algo-header">NNE</th>
+                        <th>P@N</th>
+                        <th>Time</th>
+                        <!-- Paper 2 (Final RTh) -->
                         <th class="algo-header">NNE</th>
                         <th>P@N</th>
                         <th>Time</th>

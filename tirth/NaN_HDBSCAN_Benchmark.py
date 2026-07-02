@@ -15,7 +15,12 @@ from NaN_Algorithms import (
     asnn_early_term_plateau_start,
     nan_paper_algo1_current_lambda,
     nan_paper_algo1_plateau_start,
-    nan_paper_algo2
+    nan_paper_algo2,
+    nan_paper_algo2_strict,
+    nan_paper_algo2_correct,
+    nan_paper_algo2_final_allr,
+    nan_paper_algo2_final_rth,
+
 )
 
 # Dataset mappings to their respective file directories and file base names
@@ -118,7 +123,11 @@ def main():
         'ASNN_Plateau': asnn_early_term_plateau_start,
         'Paper1_Current': nan_paper_algo1_current_lambda,
         'Paper1_Plateau': nan_paper_algo1_plateau_start,
-        'Paper2': nan_paper_algo2
+        'Paper2': nan_paper_algo2,
+        'Paper2_Strict': nan_paper_algo2_strict,
+        'Paper2_Correct': nan_paper_algo2_correct,
+        'Paper2_Final_AllR': nan_paper_algo2_final_allr,
+        'Paper2_Final_RTh': nan_paper_algo2_final_rth
     }
     
     print("Starting Multi-NaN HDBSCAN benchmarking...")
