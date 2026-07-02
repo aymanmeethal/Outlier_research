@@ -17,6 +17,7 @@ _HERE = Path(__file__).parent
 _PAPER1_CANDIDATES = [
     _HERE / 'paper1_repo' / 'datasets',
     _HERE / 'paper1_repo' / 'paper1_repo' / 'datasets',
+    _HERE.parent / 'paper1_repo' / 'paper1_repo' / 'datasets',
     Path('/tmp/paper1_repo/datasets'),
 ]
 
