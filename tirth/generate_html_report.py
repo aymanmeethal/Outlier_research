@@ -3,7 +3,8 @@ import pandas as pd
 import numpy as np
 
 def main():
-    csv_path = "tirth/NaN_HDBSCAN_benchmarks.csv"
+    script_dir = os.path.dirname(os.path.realpath(__file__))
+    csv_path = os.path.join(script_dir, 'NaN_HDBSCAN_benchmarks.csv')
     if not os.path.exists(csv_path):
         print(f"Error: {csv_path} not found.")
         return
@@ -11,7 +12,7 @@ def main():
     df = pd.read_csv(csv_path)
     
     # Define the algorithms
-    algos = ['NoTermination', 'SimpleTermination', 'ASNN', 'ASNN_Current', 'ASNN_Plateau', 'Paper1_Current', 'Paper1_Plateau', 'Paper2', 'Paper2_Strict', 'Paper2_Correct'  ,'Paper2_Final_AllR','Paper2_Final_RTh']
+    algos = ['NoTermination', 'SimpleTermination', 'ASNN', 'ASNN_Current', 'ASNN_Plateau', 'Paper1_Current', 'Paper1_Plateau', 'Paper2', 'Paper2_Strict', 'Paper2_Correct'  ,'Paper2_Final_AllR','Paper2_Final_RTh','Nan1_reverse_Plateau_Start']
     
     # Calculate win counts
     win_counts = {a: 0 for a in algos}
@@ -61,6 +62,7 @@ def main():
             'Paper2_Correct': 'Paper 2 (Correct)',
             'Paper2_Final_AllR': 'Paper 2 (Final AllR)',
             'Paper2_Final_RTh': 'Paper 2 (Final RTh)',
+            'Nan1_reverse_Plateau_Start': 'Nan1 (Reverse Plateau Start)',
         }[a]
         
         summary_cards_html += f"""
@@ -88,6 +90,7 @@ def main():
             'Paper2_Correct': 'Paper 2 (Correct)',
             'Paper2_Final_AllR': 'Paper 2 (Final AllR)',
             'Paper2_Final_RTh': 'Paper 2 (Final RTh)',
+            'Nan1_reverse_Plateau_Start': 'Nan1 (Reverse Plateau Start)',
         }[a]
         checkboxes_html += f'<label class="cb-label"><input type="checkbox" class="algo-cb" value="{a}" checked> {friendly}</label>'
     checkboxes_html += '</div></div>'
@@ -386,6 +389,7 @@ def main():
                         <th colspan="3" class="algo-header" data-algo="Paper2_Correct">Paper 2 (Correct)</th>
                         <th colspan="3" class="algo-header" data-algo="Paper2_Final_AllR">Paper 2 (Final AllR)</th>
                         <th colspan="3" class="algo-header" data-algo="Paper2_Final_RTh">Paper 2 (Final RTh)</th>
+                        <th colspan="3" class="algo-header" data-algo="Nan1_reverse_Plateau_Start">Nan1 (Reverse Plateau Start)</th>
                     </tr>
                     <tr>
                         <!-- NoTermination -->
@@ -433,6 +437,10 @@ def main():
                         <th>P@N</th>
                         <th>Time</th>
                         <!-- Paper 2 (Final RTh) -->
+                        <th class="algo-header">NNE</th>
+                        <th>P@N</th>
+                        <th>Time</th>
+                        <!-- Nan1 (Reverse Plateau Start) -->
                         <th class="algo-header">NNE</th>
                         <th>P@N</th>
                         <th>Time</th>
@@ -603,7 +611,7 @@ def main():
 </html>
 """
     
-    html_path = 'tirth/NaN_HDBSCAN_benchmarks.html'
+    html_path = os.path.join(script_dir, 'NaN_HDBSCAN_benchmarks.html')
     with open(html_path, 'w', encoding='utf-8') as f:
         f.write(html_content)
         

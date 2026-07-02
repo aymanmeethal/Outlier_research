@@ -883,3 +883,55 @@ def nan_paper_algo2_final_allr(X):
         return lambd
     else:
         return r
+
+
+def nan_reverse_plateau_start(X):
+    """
+    Nan from Autoglosh NNE paper.
+    Uses Reverse Neighbors only.
+    Stopping condition of NaN algorithm 1 of NaN paper.
+    and taking lambda as plateau start.
+    """
+    n = len(X)
+    if n <= 1:
+        return n
+    
+    nbrs = NearestNeighbors(n_neighbors=min(2, n), metric='euclidean', algorithm='kd_tree').fit(X)
+    
+    r = 1
+    nb = np.zeros(n, dtype=int)
+    rep = 0
+    prev_cnt = None
+    plateau_start = 1
+    
+    while True:
+        if r >= n:
+            break
+            
+        _, indices_r = nbrs.kneighbors(X, n_neighbors=int(r + 1))
+        mask = (indices_r == np.arange(n)[:, None])
+        sorted_indices = np.argsort(mask, axis=1, kind='stable')
+        nn_list_r = np.take_along_axis(indices_r, sorted_indices, axis=1)[:, :r]
+        
+        y_array = nn_list_r[:, r - 1]
+        for y in y_array:
+            nb[y] += 1
+            
+        cnt_r = np.sum(nb == 0)
+
+        if cnt_r != prev_cnt:
+            prev_cnt = cnt_r
+            plateau_start = r
+            rep = 0
+        else:
+            rep += 1
+
+        if cnt_r == 0 :
+            return r
+        
+        if rep >= sqrt(max(1,r-rep)):
+            return plateau_start
+
+        r += 1
+
+    return plateau_start

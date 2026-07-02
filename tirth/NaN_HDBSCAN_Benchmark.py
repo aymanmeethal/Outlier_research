@@ -20,7 +20,7 @@ from NaN_Algorithms import (
     nan_paper_algo2_correct,
     nan_paper_algo2_final_allr,
     nan_paper_algo2_final_rth,
-
+    nan_reverse_plateau_start,
 )
 
 # Dataset mappings to their respective file directories and file base names
@@ -42,18 +42,24 @@ dataset_mapping = {
     '20news 3': ('real/NLP_by_BERT/20news_3', '20news_3'),
     'Anisotropic': ('synthetic', 'anisotropic'),
     'Banana': ('synthetic', 'banana'),
-    'Circular': ('synthetic', 'circular')
+    'Circular': ('synthetic', 'circular'),
+    'ANNTHYROID': ('dataset_new', 'annthyroid_21feat_normalised.csv')
 }
 
 def load_data(name, category):
-    base_dir = os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), 'paper1_repo', 'paper1_repo', 'datasets')
+    workspace_root = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
+    base_dir = os.path.join(workspace_root, 'paper1_repo', 'paper1_repo', 'datasets')
     mapping = dataset_mapping.get(name)
     if not mapping:
         return None
     
     dir_name, file_base = mapping
     
-    if name in ['Anisotropic', 'Banana', 'Circular']:
+    if name == 'ANNTHYROID':
+        if category != 'real':
+            return None
+        path = os.path.join(workspace_root, dir_name, file_base)
+    elif name in ['Anisotropic', 'Banana', 'Circular']:
         if category == 'real':
             return None # No mixed category for synthetic
         
@@ -127,7 +133,8 @@ def main():
         'Paper2_Strict': nan_paper_algo2_strict,
         'Paper2_Correct': nan_paper_algo2_correct,
         'Paper2_Final_AllR': nan_paper_algo2_final_allr,
-        'Paper2_Final_RTh': nan_paper_algo2_final_rth
+        'Paper2_Final_RTh': nan_paper_algo2_final_rth,
+        'Nan1_reverse_Plateau_Start':nan_reverse_plateau_start,
     }
     
     print("Starting Multi-NaN HDBSCAN benchmarking...")
