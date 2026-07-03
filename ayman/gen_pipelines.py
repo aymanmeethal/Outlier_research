@@ -2,7 +2,8 @@ import json
 R = json.loads(open('pipeline_results.json', encoding='utf-8').read().split(chr(0))[0])
 METHODS = [('baseline','Auto-GLOSH-NNE','M4 · generic HDBSCAN'),
            ('p1','Pipeline 1','shared KD-tree · reverse-plateau'),
-           ('p2','Pipeline 2','HNSW + FISHDBC · reverse-plateau')]
+           ('p2','Pipeline 2','HNSW + FISHDBC · reverse-plateau'),
+           ('p3','Pipeline 3','HNSW + sparse-HDBSCAN · reverse-plateau')]
 ORDER = ['MVTec','HEPATITIS','LETTER','PIMA','STAMPS','VERTEBRAL','VOWELS','WDBC','WINE',
          'WPBC','YEAST','BREASTW','CARDIO','CARDIOGRAPHY','20news','Anisotropic','Banana','Circular']
 DISP = {'MVTec':'MVTec-AD zipper','CARDIOGRAPHY':'Cardiotocography','20news':'20news_3'}
@@ -106,6 +107,6 @@ html = f"""<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8">
 </div></div><script>{JS}</script></body></html>"""
 open('pipeline_comparison.html', 'w', encoding='utf-8').write(html)
 print('wrote pipeline_comparison.html  rows:', len(rows_html))
-print('mean P@N  base=%.4f p1=%.4f p2=%.4f' % tuple(sum(agg[m]['pn'])/len(agg[m]['pn']) for m,_,_ in METHODS))
-print('total time base=%.2fs p1=%.2fs p2=%.2fs  (p1 speedup %.1fx)' % (agg['baseline']['t'], agg['p1']['t'], agg['p2']['t'], base_t/agg['p1']['t']))
-print('P@N wins base=%d p1=%d p2=%d' % (agg['baseline']['wins'], agg['p1']['wins'], agg['p2']['wins']))
+for m,nm,sub in METHODS:
+    mp=sum(agg[m]['pn'])/len(agg[m]['pn'])
+    print("  %-9s mean P@N=%.4f  total=%6.2fs  %5.1fx vs base  wins=%d" % (nm, mp, agg[m]['t'], (base_t/agg[m]['t'] if agg[m]['t'] else 0), agg[m]['wins']))
