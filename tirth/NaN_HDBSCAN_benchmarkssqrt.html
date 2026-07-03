@@ -1,0 +1,1901 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NaN HDBSCAN Benchmarking Report</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-color: #0f172a;
+            --card-bg: rgba(30, 41, 59, 0.7);
+            --border-color: rgba(255, 255, 255, 0.08);
+            --text-main: #f8fafc;
+            --text-muted: #94a3b8;
+            --winner-bg: rgba(16, 185, 129, 0.15);
+            --winner-text: #34d399;
+            --winner-border: rgba(16, 185, 129, 0.4);
+            --accent-glow: radial-gradient(circle at 50% -20%, rgba(59, 130, 246, 0.15), transparent 80%);
+            --overall-winner-bg: rgba(245, 158, 11, 0.1);
+            --overall-winner-text: #fbbf24;
+            --overall-winner-border: rgba(245, 158, 11, 0.4);
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: var(--bg-color);
+            background-image: var(--accent-glow);
+            color: var(--text-main);
+            margin: 0;
+            padding: 40px 20px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            min-height: 100vh;
+        }
+
+        .container {
+            max-width: 1400px;
+            width: 100%;
+        }
+
+        header {
+            margin-bottom: 45px;
+            text-align: center;
+        }
+
+        h1 {
+            font-size: 2.5rem;
+            font-weight: 700;
+            margin: 0 0 10px 0;
+            background: linear-gradient(to right, #60a5fa, #34d399);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        p.subtitle {
+            color: var(--text-muted);
+            font-size: 1.1rem;
+            margin: 0;
+        }
+
+        /* Summary Dashboard */
+
+        .controls {
+            background: var(--card-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            padding: 20px;
+            margin-bottom: 20px;
+            width: 100%;
+            backdrop-filter: blur(10px);
+            box-sizing: border-box;
+        }
+        .checkbox-group {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 15px;
+        }
+        .cb-label {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            cursor: pointer;
+            font-size: 0.9rem;
+            color: var(--text-main);
+            background: rgba(255,255,255,0.05);
+            padding: 8px 12px;
+            border-radius: 6px;
+            border: 1px solid transparent;
+            transition: all 0.2s;
+        }
+        .cb-label:hover {
+            background: rgba(255,255,255,0.1);
+            border-color: rgba(255,255,255,0.2);
+        }
+        .algo-cb {
+            accent-color: #34d399;
+        }
+
+        .summary-dashboard {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+            gap: 20px;
+            margin-bottom: 40px;
+            width: 100%;
+        }
+
+        .summary-card {
+            background: var(--card-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            padding: 24px;
+            text-align: center;
+            position: relative;
+            backdrop-filter: blur(10px);
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.15);
+            overflow: hidden;
+        }
+
+        .summary-card h3 {
+            font-size: 0.95rem;
+            color: var(--text-muted);
+            margin: 0 0 15px 0;
+            font-weight: 500;
+        }
+
+        .summary-card .win-count {
+            font-size: 3rem;
+            font-weight: 700;
+            color: var(--text-main);
+            line-height: 1;
+            margin-bottom: 6px;
+        }
+
+        .summary-card .win-label {
+            font-size: 0.8rem;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+        }
+
+        .card-winner {
+            border-color: var(--overall-winner-border) !important;
+            background: rgba(245, 158, 11, 0.05) !important;
+            box-shadow: 0 4px 25px rgba(245, 158, 11, 0.1);
+        }
+
+        .card-winner h3 {
+            color: var(--overall-winner-text) !important;
+        }
+
+        .card-winner .win-count {
+            color: var(--overall-winner-text) !important;
+        }
+
+        .winner-badge {
+            position: absolute;
+            top: 0;
+            right: 0;
+            background: #f59e0b;
+            color: #0f172a;
+            font-size: 0.6rem;
+            font-weight: 700;
+            padding: 4px 10px;
+            border-bottom-left-radius: 8px;
+            letter-spacing: 0.05em;
+        }
+
+        .table-container {
+            background: var(--card-bg);
+            backdrop-filter: blur(16px);
+            border: 1px solid var(--border-color);
+            border-radius: 16px;
+            padding: 20px;
+            overflow-x: auto;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            text-align: left;
+            font-size: 0.9rem;
+        }
+
+        th {
+            color: var(--text-muted);
+            font-weight: 600;
+            padding: 14px 10px;
+            border-bottom: 2px solid var(--border-color);
+            text-transform: uppercase;
+            font-size: 0.75rem;
+            letter-spacing: 0.05em;
+        }
+
+        td {
+            padding: 12px 10px;
+            border-bottom: 1px solid var(--border-color);
+            transition: background-color 0.2s;
+        }
+
+        tr:hover td {
+            background-color: rgba(255, 255, 255, 0.02);
+        }
+
+        .algo-header {
+            text-align: center;
+            border-left: 1px solid var(--border-color);
+        }
+
+        .algo-cell {
+            border-left: 1px solid var(--border-color);
+            text-align: center;
+        }
+        
+        .time-cell {
+            color: var(--text-muted);
+            font-size: 0.8rem;
+        }
+
+        .winner {
+            background-color: var(--winner-bg) !important;
+            color: var(--winner-text) !important;
+            font-weight: 600;
+        }
+        
+        .winner-border-left {
+            border-left: 2px solid var(--winner-border) !important;
+        }
+        
+        .winner-border-right {
+            border-right: 2px solid var(--winner-border) !important;
+        }
+
+        .legend {
+            display: flex;
+            justify-content: center;
+            gap: 20px;
+            margin-top: 20px;
+            font-size: 0.85rem;
+            color: var(--text-muted);
+        }
+
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .legend-color {
+            width: 16px;
+            height: 16px;
+            border-radius: 4px;
+        }
+
+        .legend-color.winner-color {
+            background-color: var(--winner-bg);
+            border: 1px solid var(--winner-border);
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>NaN HDBSCAN Comparative Benchmark Report</h1>
+            <p class="subtitle">Evaluating 5 Natural Neighbor algorithms integrated with HDBSCAN GLOSH outlier detection</p>
+        </header>
+
+        <div class="controls"><h3 style="margin-top:0; font-size:1.1rem; color: var(--text-muted); font-weight:500;">Select Algorithms to Compare</h3><div class="checkbox-group"><label class="cb-label"><input type="checkbox" class="algo-cb" value="SimpleTermination" checked> Simple Termination</label><label class="cb-label"><input type="checkbox" class="algo-cb" value="Paper1_Plateau" checked> Paper 1 (Plateau Start)</label><label class="cb-label"><input type="checkbox" class="algo-cb" value="Paper2" checked> Paper 2 (Weight-Gap)</label><label class="cb-label"><input type="checkbox" class="algo-cb" value="Paper2_Final_AllR" checked> Paper 2 (Final AllR)</label><label class="cb-label"><input type="checkbox" class="algo-cb" value="Nan1_reverse_Plateau_Start" checked> Nan1 (Reverse Plateau Start)</label></div></div>
+
+        <div class="summary-dashboard">
+            
+            <div class="summary-card card-winner" data-algo="SimpleTermination">
+                <span class='winner-badge'>OVERALL WINNER</span>
+                <h3>Simple Termination</h3>
+                <div class="win-count">70</div>
+                <div class="win-label">Row Wins</div>
+            </div>
+            <div class="summary-card card-winner" data-algo="Paper1_Plateau">
+                <span class='winner-badge'>OVERALL WINNER</span>
+                <h3>Paper 1 (Plateau Start)</h3>
+                <div class="win-count">70</div>
+                <div class="win-label">Row Wins</div>
+            </div>
+            <div class="summary-card card-winner" data-algo="Paper2">
+                <span class='winner-badge'>OVERALL WINNER</span>
+                <h3>Paper 2 (Weight-Gap)</h3>
+                <div class="win-count">70</div>
+                <div class="win-label">Row Wins</div>
+            </div>
+            <div class="summary-card card-winner" data-algo="Paper2_Final_AllR">
+                <span class='winner-badge'>OVERALL WINNER</span>
+                <h3>Paper 2 (Final AllR)</h3>
+                <div class="win-count">70</div>
+                <div class="win-label">Row Wins</div>
+            </div>
+            <div class="summary-card card-winner" data-algo="Nan1_reverse_Plateau_Start">
+                <span class='winner-badge'>OVERALL WINNER</span>
+                <h3>Nan1 (Reverse Plateau Start)</h3>
+                <div class="win-count">70</div>
+                <div class="win-label">Row Wins</div>
+            </div>
+        </div>
+
+        <div class="table-container">
+            <table>
+                <thead>
+                    <tr>
+                        <th rowspan="2">Dataset</th>
+                        <th rowspan="2">Category</th>
+                        <th rowspan="2" style="text-align: center;">Samples</th>
+                        <th colspan="3" class="algo-header" data-algo="NoTermination">No Termination</th>
+                        <th colspan="3" class="algo-header" data-algo="SimpleTermination">Simple Termination</th>
+                        <th colspan="3" class="algo-header" data-algo="ASNN">ASNN</th>
+                        <th colspan="3" class="algo-header" data-algo="ASNN_Current">ASNN (Current &lambda;)</th>
+                        <th colspan="3" class="algo-header" data-algo="ASNN_Plateau">ASNN (Plateau Start)</th>
+                        <th colspan="3" class="algo-header" data-algo="Paper1_Current">Paper 1 (Current &lambda;)</th>
+                        <th colspan="3" class="algo-header" data-algo="Paper1_Plateau">Paper 1 (Plateau Start)</th>
+                        <th colspan="3" class="algo-header" data-algo="Paper2">Paper 2</th>
+                        <th colspan="3" class="algo-header" data-algo="Paper2_Strict">Paper 2 (Strict)</th>
+                        <th colspan="3" class="algo-header" data-algo="Paper2_Correct">Paper 2 (Correct)</th>
+                        <th colspan="3" class="algo-header" data-algo="Paper2_Final_AllR">Paper 2 (Final AllR)</th>
+                        <th colspan="3" class="algo-header" data-algo="Paper2_Final_RTh">Paper 2 (Final RTh)</th>
+                        <th colspan="3" class="algo-header" data-algo="Nan1_reverse_Plateau_Start">Nan1 (Reverse Plateau Start)</th>
+                    </tr>
+                    <tr>
+                        <!-- NoTermination -->
+                        <th class="algo-header">NNE</th>
+                        <th>P@N</th>
+                        <th>Time</th>
+                        <!-- SimpleTermination -->
+                        <th class="algo-header">NNE</th>
+                        <th>P@N</th>
+                        <th>Time</th>
+                        <!-- ASNN -->
+                        <th class="algo-header">NNE</th>
+                        <th>P@N</th>
+                        <th>Time</th>
+                        <!-- ASNN (Current) -->
+                        <th class="algo-header">NNE</th>
+                        <th>P@N</th>
+                        <th>Time</th>
+                        <!-- ASNN (Plateau) -->
+                        <th class="algo-header">NNE</th>
+                        <th>P@N</th>
+                        <th>Time</th>
+                        <!-- Paper 1 (Current) -->
+                        <th class="algo-header">NNE</th>
+                        <th>P@N</th>
+                        <th>Time</th>
+                        <!-- Paper 1 (Plateau) -->
+                        <th class="algo-header">NNE</th>
+                        <th>P@N</th>
+                        <th>Time</th>
+                        <!-- Paper 2 -->
+                        <th class="algo-header">NNE</th>
+                        <th>P@N</th>
+                        <th>Time</th>
+                        <!-- Paper 2 (Strict) -->
+                        <th class="algo-header">NNE</th>
+                        <th>P@N</th>
+                        <th>Time</th>
+                        <!-- Paper 2 (Correct) -->
+                        <th class="algo-header">NNE</th>
+                        <th>P@N</th>
+                        <th>Time</th>
+                        <!-- Paper 2 (Final AllR) -->
+                        <th class="algo-header">NNE</th>
+                        <th>P@N</th>
+                        <th>Time</th>
+                        <!-- Paper 2 (Final RTh) -->
+                        <th class="algo-header">NNE</th>
+                        <th>P@N</th>
+                        <th>Time</th>
+                        <!-- Nan1 (Reverse Plateau Start) -->
+                        <th class="algo-header">NNE</th>
+                        <th>P@N</th>
+                        <th>Time</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr class="data-row">
+                        <td>MVTec-AD zipper</td>
+                        <td style='color: var(--text-muted);'>global</td>
+                        <td style='text-align: center; color: var(--text-muted);'>58</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='SimpleTermination'>7</td>
+                        <td class='p-cell winner' data-algo='SimpleTermination' data-val='1.0'>1.0000</td>
+                        <td class='time-cell winner winner-border-right' data-algo='SimpleTermination'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Paper1_Plateau'>7</td>
+                        <td class='p-cell winner' data-algo='Paper1_Plateau' data-val='1.0'>1.0000</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Paper1_Plateau'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Paper2'>7</td>
+                        <td class='p-cell winner' data-algo='Paper2' data-val='1.0'>1.0000</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Paper2'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Paper2_Final_AllR'>7</td>
+                        <td class='p-cell winner' data-algo='Paper2_Final_AllR' data-val='1.0'>1.0000</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Paper2_Final_AllR'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Nan1_reverse_Plateau_Start'>7</td>
+                        <td class='p-cell winner' data-algo='Nan1_reverse_Plateau_Start' data-val='1.0'>1.0000</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Nan1_reverse_Plateau_Start'>0.0000s</td>
+                    </tr>
+                    <tr class="data-row">
+                        <td>MVTec-AD zipper</td>
+                        <td style='color: var(--text-muted);'>cluster</td>
+                        <td style='text-align: center; color: var(--text-muted);'>58</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='SimpleTermination'>7</td>
+                        <td class='p-cell winner' data-algo='SimpleTermination' data-val='1.0'>1.0000</td>
+                        <td class='time-cell winner winner-border-right' data-algo='SimpleTermination'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Paper1_Plateau'>7</td>
+                        <td class='p-cell winner' data-algo='Paper1_Plateau' data-val='1.0'>1.0000</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Paper1_Plateau'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Paper2'>7</td>
+                        <td class='p-cell winner' data-algo='Paper2' data-val='1.0'>1.0000</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Paper2'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Paper2_Final_AllR'>7</td>
+                        <td class='p-cell winner' data-algo='Paper2_Final_AllR' data-val='1.0'>1.0000</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Paper2_Final_AllR'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Nan1_reverse_Plateau_Start'>7</td>
+                        <td class='p-cell winner' data-algo='Nan1_reverse_Plateau_Start' data-val='1.0'>1.0000</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Nan1_reverse_Plateau_Start'>0.0000s</td>
+                    </tr>
+                    <tr class="data-row">
+                        <td>MVTec-AD zipper</td>
+                        <td style='color: var(--text-muted);'>local</td>
+                        <td style='text-align: center; color: var(--text-muted);'>55</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='SimpleTermination'>7</td>
+                        <td class='p-cell winner' data-algo='SimpleTermination' data-val='1.0'>1.0000</td>
+                        <td class='time-cell winner winner-border-right' data-algo='SimpleTermination'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Paper1_Plateau'>7</td>
+                        <td class='p-cell winner' data-algo='Paper1_Plateau' data-val='1.0'>1.0000</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Paper1_Plateau'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Paper2'>7</td>
+                        <td class='p-cell winner' data-algo='Paper2' data-val='1.0'>1.0000</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Paper2'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Paper2_Final_AllR'>7</td>
+                        <td class='p-cell winner' data-algo='Paper2_Final_AllR' data-val='1.0'>1.0000</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Paper2_Final_AllR'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Nan1_reverse_Plateau_Start'>7</td>
+                        <td class='p-cell winner' data-algo='Nan1_reverse_Plateau_Start' data-val='1.0'>1.0000</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Nan1_reverse_Plateau_Start'>0.0000s</td>
+                    </tr>
+                    <tr class="data-row">
+                        <td>MVTec-AD zipper</td>
+                        <td style='color: var(--text-muted);'>real</td>
+                        <td style='text-align: center; color: var(--text-muted);'>118</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='SimpleTermination'>10</td>
+                        <td class='p-cell winner' data-algo='SimpleTermination' data-val='0.5517'>0.5517</td>
+                        <td class='time-cell winner winner-border-right' data-algo='SimpleTermination'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Paper1_Plateau'>10</td>
+                        <td class='p-cell winner' data-algo='Paper1_Plateau' data-val='0.5517'>0.5517</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Paper1_Plateau'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Paper2'>10</td>
+                        <td class='p-cell winner' data-algo='Paper2' data-val='0.5517'>0.5517</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Paper2'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Paper2_Final_AllR'>10</td>
+                        <td class='p-cell winner' data-algo='Paper2_Final_AllR' data-val='0.5517'>0.5517</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Paper2_Final_AllR'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Nan1_reverse_Plateau_Start'>10</td>
+                        <td class='p-cell winner' data-algo='Nan1_reverse_Plateau_Start' data-val='0.5517'>0.5517</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Nan1_reverse_Plateau_Start'>0.0000s</td>
+                    </tr>
+                    <tr class="data-row">
+                        <td>HEPATITIS</td>
+                        <td style='color: var(--text-muted);'>global</td>
+                        <td style='text-align: center; color: var(--text-muted);'>14</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='SimpleTermination'>3</td>
+                        <td class='p-cell winner' data-algo='SimpleTermination' data-val='1.0'>1.0000</td>
+                        <td class='time-cell winner winner-border-right' data-algo='SimpleTermination'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Paper1_Plateau'>3</td>
+                        <td class='p-cell winner' data-algo='Paper1_Plateau' data-val='1.0'>1.0000</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Paper1_Plateau'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Paper2'>3</td>
+                        <td class='p-cell winner' data-algo='Paper2' data-val='1.0'>1.0000</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Paper2'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Paper2_Final_AllR'>3</td>
+                        <td class='p-cell winner' data-algo='Paper2_Final_AllR' data-val='1.0'>1.0000</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Paper2_Final_AllR'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Nan1_reverse_Plateau_Start'>3</td>
+                        <td class='p-cell winner' data-algo='Nan1_reverse_Plateau_Start' data-val='1.0'>1.0000</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Nan1_reverse_Plateau_Start'>0.0000s</td>
+                    </tr>
+                    <tr class="data-row">
+                        <td>HEPATITIS</td>
+                        <td style='color: var(--text-muted);'>cluster</td>
+                        <td style='text-align: center; color: var(--text-muted);'>14</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='SimpleTermination'>3</td>
+                        <td class='p-cell winner' data-algo='SimpleTermination' data-val='1.0'>1.0000</td>
+                        <td class='time-cell winner winner-border-right' data-algo='SimpleTermination'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Paper1_Plateau'>3</td>
+                        <td class='p-cell winner' data-algo='Paper1_Plateau' data-val='1.0'>1.0000</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Paper1_Plateau'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Paper2'>3</td>
+                        <td class='p-cell winner' data-algo='Paper2' data-val='1.0'>1.0000</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Paper2'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Paper2_Final_AllR'>3</td>
+                        <td class='p-cell winner' data-algo='Paper2_Final_AllR' data-val='1.0'>1.0000</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Paper2_Final_AllR'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Nan1_reverse_Plateau_Start'>3</td>
+                        <td class='p-cell winner' data-algo='Nan1_reverse_Plateau_Start' data-val='1.0'>1.0000</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Nan1_reverse_Plateau_Start'>0.0000s</td>
+                    </tr>
+                    <tr class="data-row">
+                        <td>HEPATITIS</td>
+                        <td style='color: var(--text-muted);'>local</td>
+                        <td style='text-align: center; color: var(--text-muted);'>14</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='SimpleTermination'>3</td>
+                        <td class='p-cell winner' data-algo='SimpleTermination' data-val='1.0'>1.0000</td>
+                        <td class='time-cell winner winner-border-right' data-algo='SimpleTermination'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Paper1_Plateau'>3</td>
+                        <td class='p-cell winner' data-algo='Paper1_Plateau' data-val='1.0'>1.0000</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Paper1_Plateau'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Paper2'>3</td>
+                        <td class='p-cell winner' data-algo='Paper2' data-val='1.0'>1.0000</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Paper2'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Paper2_Final_AllR'>3</td>
+                        <td class='p-cell winner' data-algo='Paper2_Final_AllR' data-val='1.0'>1.0000</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Paper2_Final_AllR'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Nan1_reverse_Plateau_Start'>3</td>
+                        <td class='p-cell winner' data-algo='Nan1_reverse_Plateau_Start' data-val='1.0'>1.0000</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Nan1_reverse_Plateau_Start'>0.0000s</td>
+                    </tr>
+                    <tr class="data-row">
+                        <td>HEPATITIS</td>
+                        <td style='color: var(--text-muted);'>real</td>
+                        <td style='text-align: center; color: var(--text-muted);'>24</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='SimpleTermination'>4</td>
+                        <td class='p-cell winner' data-algo='SimpleTermination' data-val='0.25'>0.2500</td>
+                        <td class='time-cell winner winner-border-right' data-algo='SimpleTermination'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Paper1_Plateau'>4</td>
+                        <td class='p-cell winner' data-algo='Paper1_Plateau' data-val='0.25'>0.2500</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Paper1_Plateau'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Paper2'>4</td>
+                        <td class='p-cell winner' data-algo='Paper2' data-val='0.25'>0.2500</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Paper2'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Paper2_Final_AllR'>4</td>
+                        <td class='p-cell winner' data-algo='Paper2_Final_AllR' data-val='0.25'>0.2500</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Paper2_Final_AllR'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Nan1_reverse_Plateau_Start'>4</td>
+                        <td class='p-cell winner' data-algo='Nan1_reverse_Plateau_Start' data-val='0.25'>0.2500</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Nan1_reverse_Plateau_Start'>0.0000s</td>
+                    </tr>
+                    <tr class="data-row">
+                        <td>LETTER</td>
+                        <td style='color: var(--text-muted);'>global</td>
+                        <td style='text-align: center; color: var(--text-muted);'>315</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='SimpleTermination'>17</td>
+                        <td class='p-cell winner' data-algo='SimpleTermination' data-val='1.0'>1.0000</td>
+                        <td class='time-cell winner winner-border-right' data-algo='SimpleTermination'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Paper1_Plateau'>17</td>
+                        <td class='p-cell winner' data-algo='Paper1_Plateau' data-val='1.0'>1.0000</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Paper1_Plateau'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Paper2'>17</td>
+                        <td class='p-cell winner' data-algo='Paper2' data-val='1.0'>1.0000</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Paper2'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Paper2_Final_AllR'>17</td>
+                        <td class='p-cell winner' data-algo='Paper2_Final_AllR' data-val='1.0'>1.0000</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Paper2_Final_AllR'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Nan1_reverse_Plateau_Start'>17</td>
+                        <td class='p-cell winner' data-algo='Nan1_reverse_Plateau_Start' data-val='1.0'>1.0000</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Nan1_reverse_Plateau_Start'>0.0000s</td>
+                    </tr>
+                    <tr class="data-row">
+                        <td>LETTER</td>
+                        <td style='color: var(--text-muted);'>cluster</td>
+                        <td style='text-align: center; color: var(--text-muted);'>315</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='SimpleTermination'>17</td>
+                        <td class='p-cell winner' data-algo='SimpleTermination' data-val='1.0'>1.0000</td>
+                        <td class='time-cell winner winner-border-right' data-algo='SimpleTermination'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Paper1_Plateau'>17</td>
+                        <td class='p-cell winner' data-algo='Paper1_Plateau' data-val='1.0'>1.0000</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Paper1_Plateau'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Paper2'>17</td>
+                        <td class='p-cell winner' data-algo='Paper2' data-val='1.0'>1.0000</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Paper2'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Paper2_Final_AllR'>17</td>
+                        <td class='p-cell winner' data-algo='Paper2_Final_AllR' data-val='1.0'>1.0000</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Paper2_Final_AllR'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Nan1_reverse_Plateau_Start'>17</td>
+                        <td class='p-cell winner' data-algo='Nan1_reverse_Plateau_Start' data-val='1.0'>1.0000</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Nan1_reverse_Plateau_Start'>0.0000s</td>
+                    </tr>
+                    <tr class="data-row">
+                        <td>LETTER</td>
+                        <td style='color: var(--text-muted);'>local</td>
+                        <td style='text-align: center; color: var(--text-muted);'>313</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='SimpleTermination'>17</td>
+                        <td class='p-cell winner' data-algo='SimpleTermination' data-val='0.8333'>0.8333</td>
+                        <td class='time-cell winner winner-border-right' data-algo='SimpleTermination'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Paper1_Plateau'>17</td>
+                        <td class='p-cell winner' data-algo='Paper1_Plateau' data-val='0.8333'>0.8333</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Paper1_Plateau'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Paper2'>17</td>
+                        <td class='p-cell winner' data-algo='Paper2' data-val='0.8333'>0.8333</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Paper2'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Paper2_Final_AllR'>17</td>
+                        <td class='p-cell winner' data-algo='Paper2_Final_AllR' data-val='0.8333'>0.8333</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Paper2_Final_AllR'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Nan1_reverse_Plateau_Start'>17</td>
+                        <td class='p-cell winner' data-algo='Nan1_reverse_Plateau_Start' data-val='0.8333'>0.8333</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Nan1_reverse_Plateau_Start'>0.0000s</td>
+                    </tr>
+                    <tr class="data-row">
+                        <td>LETTER</td>
+                        <td style='color: var(--text-muted);'>real</td>
+                        <td style='text-align: center; color: var(--text-muted);'>480</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='SimpleTermination'>21</td>
+                        <td class='p-cell winner' data-algo='SimpleTermination' data-val='0.2188'>0.2188</td>
+                        <td class='time-cell winner winner-border-right' data-algo='SimpleTermination'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Paper1_Plateau'>21</td>
+                        <td class='p-cell winner' data-algo='Paper1_Plateau' data-val='0.2188'>0.2188</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Paper1_Plateau'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Paper2'>21</td>
+                        <td class='p-cell winner' data-algo='Paper2' data-val='0.2188'>0.2188</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Paper2'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Paper2_Final_AllR'>21</td>
+                        <td class='p-cell winner' data-algo='Paper2_Final_AllR' data-val='0.2188'>0.2188</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Paper2_Final_AllR'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Nan1_reverse_Plateau_Start'>21</td>
+                        <td class='p-cell winner' data-algo='Nan1_reverse_Plateau_Start' data-val='0.2188'>0.2188</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Nan1_reverse_Plateau_Start'>0.0000s</td>
+                    </tr>
+                    <tr class="data-row">
+                        <td>PIMA</td>
+                        <td style='color: var(--text-muted);'>global</td>
+                        <td style='text-align: center; color: var(--text-muted);'>105</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='SimpleTermination'>10</td>
+                        <td class='p-cell winner' data-algo='SimpleTermination' data-val='1.0'>1.0000</td>
+                        <td class='time-cell winner winner-border-right' data-algo='SimpleTermination'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Paper1_Plateau'>10</td>
+                        <td class='p-cell winner' data-algo='Paper1_Plateau' data-val='1.0'>1.0000</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Paper1_Plateau'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Paper2'>10</td>
+                        <td class='p-cell winner' data-algo='Paper2' data-val='1.0'>1.0000</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Paper2'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Paper2_Final_AllR'>10</td>
+                        <td class='p-cell winner' data-algo='Paper2_Final_AllR' data-val='1.0'>1.0000</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Paper2_Final_AllR'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Nan1_reverse_Plateau_Start'>10</td>
+                        <td class='p-cell winner' data-algo='Nan1_reverse_Plateau_Start' data-val='1.0'>1.0000</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Nan1_reverse_Plateau_Start'>0.0000s</td>
+                    </tr>
+                    <tr class="data-row">
+                        <td>PIMA</td>
+                        <td style='color: var(--text-muted);'>cluster</td>
+                        <td style='text-align: center; color: var(--text-muted);'>105</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='SimpleTermination'>10</td>
+                        <td class='p-cell winner' data-algo='SimpleTermination' data-val='1.0'>1.0000</td>
+                        <td class='time-cell winner winner-border-right' data-algo='SimpleTermination'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Paper1_Plateau'>10</td>
+                        <td class='p-cell winner' data-algo='Paper1_Plateau' data-val='1.0'>1.0000</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Paper1_Plateau'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Paper2'>10</td>
+                        <td class='p-cell winner' data-algo='Paper2' data-val='1.0'>1.0000</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Paper2'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Paper2_Final_AllR'>10</td>
+                        <td class='p-cell winner' data-algo='Paper2_Final_AllR' data-val='1.0'>1.0000</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Paper2_Final_AllR'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Nan1_reverse_Plateau_Start'>10</td>
+                        <td class='p-cell winner' data-algo='Nan1_reverse_Plateau_Start' data-val='1.0'>1.0000</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Nan1_reverse_Plateau_Start'>0.0000s</td>
+                    </tr>
+                    <tr class="data-row">
+                        <td>PIMA</td>
+                        <td style='color: var(--text-muted);'>local</td>
+                        <td style='text-align: center; color: var(--text-muted);'>105</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='SimpleTermination'>10</td>
+                        <td class='p-cell winner' data-algo='SimpleTermination' data-val='1.0'>1.0000</td>
+                        <td class='time-cell winner winner-border-right' data-algo='SimpleTermination'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Paper1_Plateau'>10</td>
+                        <td class='p-cell winner' data-algo='Paper1_Plateau' data-val='1.0'>1.0000</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Paper1_Plateau'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Paper2'>10</td>
+                        <td class='p-cell winner' data-algo='Paper2' data-val='1.0'>1.0000</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Paper2'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Paper2_Final_AllR'>10</td>
+                        <td class='p-cell winner' data-algo='Paper2_Final_AllR' data-val='1.0'>1.0000</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Paper2_Final_AllR'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Nan1_reverse_Plateau_Start'>10</td>
+                        <td class='p-cell winner' data-algo='Nan1_reverse_Plateau_Start' data-val='1.0'>1.0000</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Nan1_reverse_Plateau_Start'>0.0000s</td>
+                    </tr>
+                    <tr class="data-row">
+                        <td>PIMA</td>
+                        <td style='color: var(--text-muted);'>real</td>
+                        <td style='text-align: center; color: var(--text-muted);'>231</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='SimpleTermination'>15</td>
+                        <td class='p-cell winner' data-algo='SimpleTermination' data-val='0.527'>0.5270</td>
+                        <td class='time-cell winner winner-border-right' data-algo='SimpleTermination'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Paper1_Plateau'>15</td>
+                        <td class='p-cell winner' data-algo='Paper1_Plateau' data-val='0.527'>0.5270</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Paper1_Plateau'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Paper2'>15</td>
+                        <td class='p-cell winner' data-algo='Paper2' data-val='0.527'>0.5270</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Paper2'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Paper2_Final_AllR'>15</td>
+                        <td class='p-cell winner' data-algo='Paper2_Final_AllR' data-val='0.527'>0.5270</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Paper2_Final_AllR'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Nan1_reverse_Plateau_Start'>15</td>
+                        <td class='p-cell winner' data-algo='Nan1_reverse_Plateau_Start' data-val='0.527'>0.5270</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Nan1_reverse_Plateau_Start'>0.0000s</td>
+                    </tr>
+                    <tr class="data-row">
+                        <td>STAMPS</td>
+                        <td style='color: var(--text-muted);'>global</td>
+                        <td style='text-align: center; color: var(--text-muted);'>65</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='SimpleTermination'>8</td>
+                        <td class='p-cell winner' data-algo='SimpleTermination' data-val='1.0'>1.0000</td>
+                        <td class='time-cell winner winner-border-right' data-algo='SimpleTermination'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Paper1_Plateau'>8</td>
+                        <td class='p-cell winner' data-algo='Paper1_Plateau' data-val='1.0'>1.0000</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Paper1_Plateau'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Paper2'>8</td>
+                        <td class='p-cell winner' data-algo='Paper2' data-val='1.0'>1.0000</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Paper2'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Paper2_Final_AllR'>8</td>
+                        <td class='p-cell winner' data-algo='Paper2_Final_AllR' data-val='1.0'>1.0000</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Paper2_Final_AllR'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Nan1_reverse_Plateau_Start'>8</td>
+                        <td class='p-cell winner' data-algo='Nan1_reverse_Plateau_Start' data-val='1.0'>1.0000</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Nan1_reverse_Plateau_Start'>0.0000s</td>
+                    </tr>
+                    <tr class="data-row">
+                        <td>STAMPS</td>
+                        <td style='color: var(--text-muted);'>cluster</td>
+                        <td style='text-align: center; color: var(--text-muted);'>65</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='SimpleTermination'>8</td>
+                        <td class='p-cell winner' data-algo='SimpleTermination' data-val='1.0'>1.0000</td>
+                        <td class='time-cell winner winner-border-right' data-algo='SimpleTermination'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Paper1_Plateau'>8</td>
+                        <td class='p-cell winner' data-algo='Paper1_Plateau' data-val='1.0'>1.0000</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Paper1_Plateau'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Paper2'>8</td>
+                        <td class='p-cell winner' data-algo='Paper2' data-val='1.0'>1.0000</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Paper2'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Paper2_Final_AllR'>8</td>
+                        <td class='p-cell winner' data-algo='Paper2_Final_AllR' data-val='1.0'>1.0000</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Paper2_Final_AllR'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Nan1_reverse_Plateau_Start'>8</td>
+                        <td class='p-cell winner' data-algo='Nan1_reverse_Plateau_Start' data-val='1.0'>1.0000</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Nan1_reverse_Plateau_Start'>0.0000s</td>
+                    </tr>
+                    <tr class="data-row">
+                        <td>STAMPS</td>
+                        <td style='color: var(--text-muted);'>local</td>
+                        <td style='text-align: center; color: var(--text-muted);'>65</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='SimpleTermination'>8</td>
+                        <td class='p-cell winner' data-algo='SimpleTermination' data-val='0.3333'>0.3333</td>
+                        <td class='time-cell winner winner-border-right' data-algo='SimpleTermination'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Paper1_Plateau'>8</td>
+                        <td class='p-cell winner' data-algo='Paper1_Plateau' data-val='0.3333'>0.3333</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Paper1_Plateau'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Paper2'>8</td>
+                        <td class='p-cell winner' data-algo='Paper2' data-val='0.3333'>0.3333</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Paper2'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Paper2_Final_AllR'>8</td>
+                        <td class='p-cell winner' data-algo='Paper2_Final_AllR' data-val='0.3333'>0.3333</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Paper2_Final_AllR'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Nan1_reverse_Plateau_Start'>8</td>
+                        <td class='p-cell winner' data-algo='Nan1_reverse_Plateau_Start' data-val='0.3333'>0.3333</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Nan1_reverse_Plateau_Start'>0.0000s</td>
+                    </tr>
+                    <tr class="data-row">
+                        <td>STAMPS</td>
+                        <td style='color: var(--text-muted);'>real</td>
+                        <td style='text-align: center; color: var(--text-muted);'>102</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='SimpleTermination'>10</td>
+                        <td class='p-cell winner' data-algo='SimpleTermination' data-val='0.2727'>0.2727</td>
+                        <td class='time-cell winner winner-border-right' data-algo='SimpleTermination'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Paper1_Plateau'>10</td>
+                        <td class='p-cell winner' data-algo='Paper1_Plateau' data-val='0.2727'>0.2727</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Paper1_Plateau'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Paper2'>10</td>
+                        <td class='p-cell winner' data-algo='Paper2' data-val='0.2727'>0.2727</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Paper2'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Paper2_Final_AllR'>10</td>
+                        <td class='p-cell winner' data-algo='Paper2_Final_AllR' data-val='0.2727'>0.2727</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Paper2_Final_AllR'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Nan1_reverse_Plateau_Start'>10</td>
+                        <td class='p-cell winner' data-algo='Nan1_reverse_Plateau_Start' data-val='0.2727'>0.2727</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Nan1_reverse_Plateau_Start'>0.0000s</td>
+                    </tr>
+                    <tr class="data-row">
+                        <td>VERTEBRAL</td>
+                        <td style='color: var(--text-muted);'>global</td>
+                        <td style='text-align: center; color: var(--text-muted);'>44</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='SimpleTermination'>6</td>
+                        <td class='p-cell winner' data-algo='SimpleTermination' data-val='1.0'>1.0000</td>
+                        <td class='time-cell winner winner-border-right' data-algo='SimpleTermination'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Paper1_Plateau'>6</td>
+                        <td class='p-cell winner' data-algo='Paper1_Plateau' data-val='1.0'>1.0000</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Paper1_Plateau'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Paper2'>6</td>
+                        <td class='p-cell winner' data-algo='Paper2' data-val='1.0'>1.0000</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Paper2'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Paper2_Final_AllR'>6</td>
+                        <td class='p-cell winner' data-algo='Paper2_Final_AllR' data-val='1.0'>1.0000</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Paper2_Final_AllR'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Nan1_reverse_Plateau_Start'>6</td>
+                        <td class='p-cell winner' data-algo='Nan1_reverse_Plateau_Start' data-val='1.0'>1.0000</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Nan1_reverse_Plateau_Start'>0.0000s</td>
+                    </tr>
+                    <tr class="data-row">
+                        <td>VERTEBRAL</td>
+                        <td style='color: var(--text-muted);'>cluster</td>
+                        <td style='text-align: center; color: var(--text-muted);'>44</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='SimpleTermination'>6</td>
+                        <td class='p-cell winner' data-algo='SimpleTermination' data-val='1.0'>1.0000</td>
+                        <td class='time-cell winner winner-border-right' data-algo='SimpleTermination'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Paper1_Plateau'>6</td>
+                        <td class='p-cell winner' data-algo='Paper1_Plateau' data-val='1.0'>1.0000</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Paper1_Plateau'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Paper2'>6</td>
+                        <td class='p-cell winner' data-algo='Paper2' data-val='1.0'>1.0000</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Paper2'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Paper2_Final_AllR'>6</td>
+                        <td class='p-cell winner' data-algo='Paper2_Final_AllR' data-val='1.0'>1.0000</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Paper2_Final_AllR'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Nan1_reverse_Plateau_Start'>6</td>
+                        <td class='p-cell winner' data-algo='Nan1_reverse_Plateau_Start' data-val='1.0'>1.0000</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Nan1_reverse_Plateau_Start'>0.0000s</td>
+                    </tr>
+                    <tr class="data-row">
+                        <td>VERTEBRAL</td>
+                        <td style='color: var(--text-muted);'>local</td>
+                        <td style='text-align: center; color: var(--text-muted);'>44</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='SimpleTermination'>6</td>
+                        <td class='p-cell winner' data-algo='SimpleTermination' data-val='1.0'>1.0000</td>
+                        <td class='time-cell winner winner-border-right' data-algo='SimpleTermination'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Paper1_Plateau'>6</td>
+                        <td class='p-cell winner' data-algo='Paper1_Plateau' data-val='1.0'>1.0000</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Paper1_Plateau'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Paper2'>6</td>
+                        <td class='p-cell winner' data-algo='Paper2' data-val='1.0'>1.0000</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Paper2'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Paper2_Final_AllR'>6</td>
+                        <td class='p-cell winner' data-algo='Paper2_Final_AllR' data-val='1.0'>1.0000</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Paper2_Final_AllR'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Nan1_reverse_Plateau_Start'>6</td>
+                        <td class='p-cell winner' data-algo='Nan1_reverse_Plateau_Start' data-val='1.0'>1.0000</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Nan1_reverse_Plateau_Start'>0.0000s</td>
+                    </tr>
+                    <tr class="data-row">
+                        <td>VERTEBRAL</td>
+                        <td style='color: var(--text-muted);'>real</td>
+                        <td style='text-align: center; color: var(--text-muted);'>72</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='SimpleTermination'>8</td>
+                        <td class='p-cell winner' data-algo='SimpleTermination' data-val='0.0'>0.0000</td>
+                        <td class='time-cell winner winner-border-right' data-algo='SimpleTermination'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Paper1_Plateau'>8</td>
+                        <td class='p-cell winner' data-algo='Paper1_Plateau' data-val='0.0'>0.0000</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Paper1_Plateau'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Paper2'>8</td>
+                        <td class='p-cell winner' data-algo='Paper2' data-val='0.0'>0.0000</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Paper2'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Paper2_Final_AllR'>8</td>
+                        <td class='p-cell winner' data-algo='Paper2_Final_AllR' data-val='0.0'>0.0000</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Paper2_Final_AllR'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Nan1_reverse_Plateau_Start'>8</td>
+                        <td class='p-cell winner' data-algo='Nan1_reverse_Plateau_Start' data-val='0.0'>0.0000</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Nan1_reverse_Plateau_Start'>0.0000s</td>
+                    </tr>
+                    <tr class="data-row">
+                        <td>VOWELS</td>
+                        <td style='color: var(--text-muted);'>global</td>
+                        <td style='text-align: center; color: var(--text-muted);'>296</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='SimpleTermination'>17</td>
+                        <td class='p-cell winner' data-algo='SimpleTermination' data-val='1.0'>1.0000</td>
+                        <td class='time-cell winner winner-border-right' data-algo='SimpleTermination'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Paper1_Plateau'>17</td>
+                        <td class='p-cell winner' data-algo='Paper1_Plateau' data-val='1.0'>1.0000</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Paper1_Plateau'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Paper2'>17</td>
+                        <td class='p-cell winner' data-algo='Paper2' data-val='1.0'>1.0000</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Paper2'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Paper2_Final_AllR'>17</td>
+                        <td class='p-cell winner' data-algo='Paper2_Final_AllR' data-val='1.0'>1.0000</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Paper2_Final_AllR'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Nan1_reverse_Plateau_Start'>17</td>
+                        <td class='p-cell winner' data-algo='Nan1_reverse_Plateau_Start' data-val='1.0'>1.0000</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Nan1_reverse_Plateau_Start'>0.0000s</td>
+                    </tr>
+                    <tr class="data-row">
+                        <td>VOWELS</td>
+                        <td style='color: var(--text-muted);'>cluster</td>
+                        <td style='text-align: center; color: var(--text-muted);'>296</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='SimpleTermination'>17</td>
+                        <td class='p-cell winner' data-algo='SimpleTermination' data-val='1.0'>1.0000</td>
+                        <td class='time-cell winner winner-border-right' data-algo='SimpleTermination'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Paper1_Plateau'>17</td>
+                        <td class='p-cell winner' data-algo='Paper1_Plateau' data-val='1.0'>1.0000</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Paper1_Plateau'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Paper2'>17</td>
+                        <td class='p-cell winner' data-algo='Paper2' data-val='1.0'>1.0000</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Paper2'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Paper2_Final_AllR'>17</td>
+                        <td class='p-cell winner' data-algo='Paper2_Final_AllR' data-val='1.0'>1.0000</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Paper2_Final_AllR'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Nan1_reverse_Plateau_Start'>17</td>
+                        <td class='p-cell winner' data-algo='Nan1_reverse_Plateau_Start' data-val='1.0'>1.0000</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Nan1_reverse_Plateau_Start'>0.0000s</td>
+                    </tr>
+                    <tr class="data-row">
+                        <td>VOWELS</td>
+                        <td style='color: var(--text-muted);'>local</td>
+                        <td style='text-align: center; color: var(--text-muted);'>287</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='SimpleTermination'>16</td>
+                        <td class='p-cell winner' data-algo='SimpleTermination' data-val='1.0'>1.0000</td>
+                        <td class='time-cell winner winner-border-right' data-algo='SimpleTermination'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Paper1_Plateau'>16</td>
+                        <td class='p-cell winner' data-algo='Paper1_Plateau' data-val='1.0'>1.0000</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Paper1_Plateau'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Paper2'>16</td>
+                        <td class='p-cell winner' data-algo='Paper2' data-val='1.0'>1.0000</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Paper2'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Paper2_Final_AllR'>16</td>
+                        <td class='p-cell winner' data-algo='Paper2_Final_AllR' data-val='1.0'>1.0000</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Paper2_Final_AllR'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Nan1_reverse_Plateau_Start'>16</td>
+                        <td class='p-cell winner' data-algo='Nan1_reverse_Plateau_Start' data-val='1.0'>1.0000</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Nan1_reverse_Plateau_Start'>0.0000s</td>
+                    </tr>
+                    <tr class="data-row">
+                        <td>VOWELS</td>
+                        <td style='color: var(--text-muted);'>real</td>
+                        <td style='text-align: center; color: var(--text-muted);'>437</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='SimpleTermination'>20</td>
+                        <td class='p-cell winner' data-algo='SimpleTermination' data-val='0.3'>0.3000</td>
+                        <td class='time-cell winner winner-border-right' data-algo='SimpleTermination'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Paper1_Plateau'>20</td>
+                        <td class='p-cell winner' data-algo='Paper1_Plateau' data-val='0.3'>0.3000</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Paper1_Plateau'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Paper2'>20</td>
+                        <td class='p-cell winner' data-algo='Paper2' data-val='0.3'>0.3000</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Paper2'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Paper2_Final_AllR'>20</td>
+                        <td class='p-cell winner' data-algo='Paper2_Final_AllR' data-val='0.3'>0.3000</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Paper2_Final_AllR'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Nan1_reverse_Plateau_Start'>20</td>
+                        <td class='p-cell winner' data-algo='Nan1_reverse_Plateau_Start' data-val='0.3'>0.3000</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Nan1_reverse_Plateau_Start'>0.0000s</td>
+                    </tr>
+                    <tr class="data-row">
+                        <td>WDBC</td>
+                        <td style='color: var(--text-muted);'>global</td>
+                        <td style='text-align: center; color: var(--text-muted);'>75</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='SimpleTermination'>8</td>
+                        <td class='p-cell winner' data-algo='SimpleTermination' data-val='1.0'>1.0000</td>
+                        <td class='time-cell winner winner-border-right' data-algo='SimpleTermination'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Paper1_Plateau'>8</td>
+                        <td class='p-cell winner' data-algo='Paper1_Plateau' data-val='1.0'>1.0000</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Paper1_Plateau'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Paper2'>8</td>
+                        <td class='p-cell winner' data-algo='Paper2' data-val='1.0'>1.0000</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Paper2'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Paper2_Final_AllR'>8</td>
+                        <td class='p-cell winner' data-algo='Paper2_Final_AllR' data-val='1.0'>1.0000</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Paper2_Final_AllR'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Nan1_reverse_Plateau_Start'>8</td>
+                        <td class='p-cell winner' data-algo='Nan1_reverse_Plateau_Start' data-val='1.0'>1.0000</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Nan1_reverse_Plateau_Start'>0.0000s</td>
+                    </tr>
+                    <tr class="data-row">
+                        <td>WDBC</td>
+                        <td style='color: var(--text-muted);'>cluster</td>
+                        <td style='text-align: center; color: var(--text-muted);'>75</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='SimpleTermination'>8</td>
+                        <td class='p-cell winner' data-algo='SimpleTermination' data-val='1.0'>1.0000</td>
+                        <td class='time-cell winner winner-border-right' data-algo='SimpleTermination'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Paper1_Plateau'>8</td>
+                        <td class='p-cell winner' data-algo='Paper1_Plateau' data-val='1.0'>1.0000</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Paper1_Plateau'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Paper2'>8</td>
+                        <td class='p-cell winner' data-algo='Paper2' data-val='1.0'>1.0000</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Paper2'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Paper2_Final_AllR'>8</td>
+                        <td class='p-cell winner' data-algo='Paper2_Final_AllR' data-val='1.0'>1.0000</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Paper2_Final_AllR'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Nan1_reverse_Plateau_Start'>8</td>
+                        <td class='p-cell winner' data-algo='Nan1_reverse_Plateau_Start' data-val='1.0'>1.0000</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Nan1_reverse_Plateau_Start'>0.0000s</td>
+                    </tr>
+                    <tr class="data-row">
+                        <td>WDBC</td>
+                        <td style='color: var(--text-muted);'>local</td>
+                        <td style='text-align: center; color: var(--text-muted);'>72</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='SimpleTermination'>8</td>
+                        <td class='p-cell winner' data-algo='SimpleTermination' data-val='1.0'>1.0000</td>
+                        <td class='time-cell winner winner-border-right' data-algo='SimpleTermination'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Paper1_Plateau'>8</td>
+                        <td class='p-cell winner' data-algo='Paper1_Plateau' data-val='1.0'>1.0000</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Paper1_Plateau'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Paper2'>8</td>
+                        <td class='p-cell winner' data-algo='Paper2' data-val='1.0'>1.0000</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Paper2'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Paper2_Final_AllR'>8</td>
+                        <td class='p-cell winner' data-algo='Paper2_Final_AllR' data-val='1.0'>1.0000</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Paper2_Final_AllR'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Nan1_reverse_Plateau_Start'>8</td>
+                        <td class='p-cell winner' data-algo='Nan1_reverse_Plateau_Start' data-val='1.0'>1.0000</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Nan1_reverse_Plateau_Start'>0.0000s</td>
+                    </tr>
+                    <tr class="data-row">
+                        <td>WDBC</td>
+                        <td style='color: var(--text-muted);'>real</td>
+                        <td style='text-align: center; color: var(--text-muted);'>111</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='SimpleTermination'>10</td>
+                        <td class='p-cell winner' data-algo='SimpleTermination' data-val='0.3333'>0.3333</td>
+                        <td class='time-cell winner winner-border-right' data-algo='SimpleTermination'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Paper1_Plateau'>10</td>
+                        <td class='p-cell winner' data-algo='Paper1_Plateau' data-val='0.3333'>0.3333</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Paper1_Plateau'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Paper2'>10</td>
+                        <td class='p-cell winner' data-algo='Paper2' data-val='0.3333'>0.3333</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Paper2'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Paper2_Final_AllR'>10</td>
+                        <td class='p-cell winner' data-algo='Paper2_Final_AllR' data-val='0.3333'>0.3333</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Paper2_Final_AllR'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Nan1_reverse_Plateau_Start'>10</td>
+                        <td class='p-cell winner' data-algo='Nan1_reverse_Plateau_Start' data-val='0.3333'>0.3333</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Nan1_reverse_Plateau_Start'>0.0000s</td>
+                    </tr>
+                    <tr class="data-row">
+                        <td>WINE</td>
+                        <td style='color: var(--text-muted);'>global</td>
+                        <td style='text-align: center; color: var(--text-muted);'>25</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='SimpleTermination'>5</td>
+                        <td class='p-cell winner' data-algo='SimpleTermination' data-val='1.0'>1.0000</td>
+                        <td class='time-cell winner winner-border-right' data-algo='SimpleTermination'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Paper1_Plateau'>5</td>
+                        <td class='p-cell winner' data-algo='Paper1_Plateau' data-val='1.0'>1.0000</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Paper1_Plateau'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Paper2'>5</td>
+                        <td class='p-cell winner' data-algo='Paper2' data-val='1.0'>1.0000</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Paper2'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Paper2_Final_AllR'>5</td>
+                        <td class='p-cell winner' data-algo='Paper2_Final_AllR' data-val='1.0'>1.0000</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Paper2_Final_AllR'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Nan1_reverse_Plateau_Start'>5</td>
+                        <td class='p-cell winner' data-algo='Nan1_reverse_Plateau_Start' data-val='1.0'>1.0000</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Nan1_reverse_Plateau_Start'>0.0000s</td>
+                    </tr>
+                    <tr class="data-row">
+                        <td>WINE</td>
+                        <td style='color: var(--text-muted);'>cluster</td>
+                        <td style='text-align: center; color: var(--text-muted);'>25</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='SimpleTermination'>5</td>
+                        <td class='p-cell winner' data-algo='SimpleTermination' data-val='1.0'>1.0000</td>
+                        <td class='time-cell winner winner-border-right' data-algo='SimpleTermination'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Paper1_Plateau'>5</td>
+                        <td class='p-cell winner' data-algo='Paper1_Plateau' data-val='1.0'>1.0000</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Paper1_Plateau'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Paper2'>5</td>
+                        <td class='p-cell winner' data-algo='Paper2' data-val='1.0'>1.0000</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Paper2'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Paper2_Final_AllR'>5</td>
+                        <td class='p-cell winner' data-algo='Paper2_Final_AllR' data-val='1.0'>1.0000</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Paper2_Final_AllR'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Nan1_reverse_Plateau_Start'>5</td>
+                        <td class='p-cell winner' data-algo='Nan1_reverse_Plateau_Start' data-val='1.0'>1.0000</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Nan1_reverse_Plateau_Start'>0.0000s</td>
+                    </tr>
+                    <tr class="data-row">
+                        <td>WINE</td>
+                        <td style='color: var(--text-muted);'>local</td>
+                        <td style='text-align: center; color: var(--text-muted);'>25</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='SimpleTermination'>5</td>
+                        <td class='p-cell winner' data-algo='SimpleTermination' data-val='0.0'>0.0000</td>
+                        <td class='time-cell winner winner-border-right' data-algo='SimpleTermination'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Paper1_Plateau'>5</td>
+                        <td class='p-cell winner' data-algo='Paper1_Plateau' data-val='0.0'>0.0000</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Paper1_Plateau'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Paper2'>5</td>
+                        <td class='p-cell winner' data-algo='Paper2' data-val='0.0'>0.0000</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Paper2'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Paper2_Final_AllR'>5</td>
+                        <td class='p-cell winner' data-algo='Paper2_Final_AllR' data-val='0.0'>0.0000</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Paper2_Final_AllR'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Nan1_reverse_Plateau_Start'>5</td>
+                        <td class='p-cell winner' data-algo='Nan1_reverse_Plateau_Start' data-val='0.0'>0.0000</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Nan1_reverse_Plateau_Start'>0.0000s</td>
+                    </tr>
+                    <tr class="data-row">
+                        <td>WINE</td>
+                        <td style='color: var(--text-muted);'>real</td>
+                        <td style='text-align: center; color: var(--text-muted);'>39</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='SimpleTermination'>6</td>
+                        <td class='p-cell winner' data-algo='SimpleTermination' data-val='0.25'>0.2500</td>
+                        <td class='time-cell winner winner-border-right' data-algo='SimpleTermination'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Paper1_Plateau'>6</td>
+                        <td class='p-cell winner' data-algo='Paper1_Plateau' data-val='0.25'>0.2500</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Paper1_Plateau'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Paper2'>6</td>
+                        <td class='p-cell winner' data-algo='Paper2' data-val='0.25'>0.2500</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Paper2'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Paper2_Final_AllR'>6</td>
+                        <td class='p-cell winner' data-algo='Paper2_Final_AllR' data-val='0.25'>0.2500</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Paper2_Final_AllR'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Nan1_reverse_Plateau_Start'>6</td>
+                        <td class='p-cell winner' data-algo='Nan1_reverse_Plateau_Start' data-val='0.25'>0.2500</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Nan1_reverse_Plateau_Start'>0.0000s</td>
+                    </tr>
+                    <tr class="data-row">
+                        <td>WPBC</td>
+                        <td style='color: var(--text-muted);'>global</td>
+                        <td style='text-align: center; color: var(--text-muted);'>31</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='SimpleTermination'>5</td>
+                        <td class='p-cell winner' data-algo='SimpleTermination' data-val='1.0'>1.0000</td>
+                        <td class='time-cell winner winner-border-right' data-algo='SimpleTermination'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Paper1_Plateau'>5</td>
+                        <td class='p-cell winner' data-algo='Paper1_Plateau' data-val='1.0'>1.0000</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Paper1_Plateau'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Paper2'>5</td>
+                        <td class='p-cell winner' data-algo='Paper2' data-val='1.0'>1.0000</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Paper2'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Paper2_Final_AllR'>5</td>
+                        <td class='p-cell winner' data-algo='Paper2_Final_AllR' data-val='1.0'>1.0000</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Paper2_Final_AllR'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Nan1_reverse_Plateau_Start'>5</td>
+                        <td class='p-cell winner' data-algo='Nan1_reverse_Plateau_Start' data-val='1.0'>1.0000</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Nan1_reverse_Plateau_Start'>0.0000s</td>
+                    </tr>
+                    <tr class="data-row">
+                        <td>WPBC</td>
+                        <td style='color: var(--text-muted);'>cluster</td>
+                        <td style='text-align: center; color: var(--text-muted);'>32</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='SimpleTermination'>5</td>
+                        <td class='p-cell winner' data-algo='SimpleTermination' data-val='1.0'>1.0000</td>
+                        <td class='time-cell winner winner-border-right' data-algo='SimpleTermination'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Paper1_Plateau'>5</td>
+                        <td class='p-cell winner' data-algo='Paper1_Plateau' data-val='1.0'>1.0000</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Paper1_Plateau'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Paper2'>5</td>
+                        <td class='p-cell winner' data-algo='Paper2' data-val='1.0'>1.0000</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Paper2'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Paper2_Final_AllR'>5</td>
+                        <td class='p-cell winner' data-algo='Paper2_Final_AllR' data-val='1.0'>1.0000</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Paper2_Final_AllR'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Nan1_reverse_Plateau_Start'>5</td>
+                        <td class='p-cell winner' data-algo='Nan1_reverse_Plateau_Start' data-val='1.0'>1.0000</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Nan1_reverse_Plateau_Start'>0.0000s</td>
+                    </tr>
+                    <tr class="data-row">
+                        <td>WPBC</td>
+                        <td style='color: var(--text-muted);'>local</td>
+                        <td style='text-align: center; color: var(--text-muted);'>32</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='SimpleTermination'>5</td>
+                        <td class='p-cell winner' data-algo='SimpleTermination' data-val='1.0'>1.0000</td>
+                        <td class='time-cell winner winner-border-right' data-algo='SimpleTermination'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Paper1_Plateau'>5</td>
+                        <td class='p-cell winner' data-algo='Paper1_Plateau' data-val='1.0'>1.0000</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Paper1_Plateau'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Paper2'>5</td>
+                        <td class='p-cell winner' data-algo='Paper2' data-val='1.0'>1.0000</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Paper2'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Paper2_Final_AllR'>5</td>
+                        <td class='p-cell winner' data-algo='Paper2_Final_AllR' data-val='1.0'>1.0000</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Paper2_Final_AllR'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Nan1_reverse_Plateau_Start'>5</td>
+                        <td class='p-cell winner' data-algo='Nan1_reverse_Plateau_Start' data-val='1.0'>1.0000</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Nan1_reverse_Plateau_Start'>0.0000s</td>
+                    </tr>
+                    <tr class="data-row">
+                        <td>WPBC</td>
+                        <td style='color: var(--text-muted);'>real</td>
+                        <td style='text-align: center; color: var(--text-muted);'>60</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='SimpleTermination'>7</td>
+                        <td class='p-cell winner' data-algo='SimpleTermination' data-val='0.3125'>0.3125</td>
+                        <td class='time-cell winner winner-border-right' data-algo='SimpleTermination'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Paper1_Plateau'>7</td>
+                        <td class='p-cell winner' data-algo='Paper1_Plateau' data-val='0.3125'>0.3125</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Paper1_Plateau'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Paper2'>7</td>
+                        <td class='p-cell winner' data-algo='Paper2' data-val='0.3125'>0.3125</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Paper2'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Paper2_Final_AllR'>7</td>
+                        <td class='p-cell winner' data-algo='Paper2_Final_AllR' data-val='0.3125'>0.3125</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Paper2_Final_AllR'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Nan1_reverse_Plateau_Start'>7</td>
+                        <td class='p-cell winner' data-algo='Nan1_reverse_Plateau_Start' data-val='0.3125'>0.3125</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Nan1_reverse_Plateau_Start'>0.0000s</td>
+                    </tr>
+                    <tr class="data-row">
+                        <td>YEAST</td>
+                        <td style='color: var(--text-muted);'>global</td>
+                        <td style='text-align: center; color: var(--text-muted);'>206</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='SimpleTermination'>14</td>
+                        <td class='p-cell winner' data-algo='SimpleTermination' data-val='1.0'>1.0000</td>
+                        <td class='time-cell winner winner-border-right' data-algo='SimpleTermination'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Paper1_Plateau'>14</td>
+                        <td class='p-cell winner' data-algo='Paper1_Plateau' data-val='1.0'>1.0000</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Paper1_Plateau'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Paper2'>14</td>
+                        <td class='p-cell winner' data-algo='Paper2' data-val='1.0'>1.0000</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Paper2'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Paper2_Final_AllR'>14</td>
+                        <td class='p-cell winner' data-algo='Paper2_Final_AllR' data-val='1.0'>1.0000</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Paper2_Final_AllR'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Nan1_reverse_Plateau_Start'>14</td>
+                        <td class='p-cell winner' data-algo='Nan1_reverse_Plateau_Start' data-val='1.0'>1.0000</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Nan1_reverse_Plateau_Start'>0.0000s</td>
+                    </tr>
+                    <tr class="data-row">
+                        <td>YEAST</td>
+                        <td style='color: var(--text-muted);'>cluster</td>
+                        <td style='text-align: center; color: var(--text-muted);'>206</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='SimpleTermination'>14</td>
+                        <td class='p-cell winner' data-algo='SimpleTermination' data-val='0.2'>0.2000</td>
+                        <td class='time-cell winner winner-border-right' data-algo='SimpleTermination'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Paper1_Plateau'>14</td>
+                        <td class='p-cell winner' data-algo='Paper1_Plateau' data-val='0.2'>0.2000</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Paper1_Plateau'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Paper2'>14</td>
+                        <td class='p-cell winner' data-algo='Paper2' data-val='0.2'>0.2000</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Paper2'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Paper2_Final_AllR'>14</td>
+                        <td class='p-cell winner' data-algo='Paper2_Final_AllR' data-val='0.2'>0.2000</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Paper2_Final_AllR'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Nan1_reverse_Plateau_Start'>14</td>
+                        <td class='p-cell winner' data-algo='Nan1_reverse_Plateau_Start' data-val='0.2'>0.2000</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Nan1_reverse_Plateau_Start'>0.0000s</td>
+                    </tr>
+                    <tr class="data-row">
+                        <td>YEAST</td>
+                        <td style='color: var(--text-muted);'>local</td>
+                        <td style='text-align: center; color: var(--text-muted);'>206</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='SimpleTermination'>14</td>
+                        <td class='p-cell winner' data-algo='SimpleTermination' data-val='0.1'>0.1000</td>
+                        <td class='time-cell winner winner-border-right' data-algo='SimpleTermination'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Paper1_Plateau'>14</td>
+                        <td class='p-cell winner' data-algo='Paper1_Plateau' data-val='0.1'>0.1000</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Paper1_Plateau'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Paper2'>14</td>
+                        <td class='p-cell winner' data-algo='Paper2' data-val='0.1'>0.1000</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Paper2'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Paper2_Final_AllR'>14</td>
+                        <td class='p-cell winner' data-algo='Paper2_Final_AllR' data-val='0.1'>0.1000</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Paper2_Final_AllR'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Nan1_reverse_Plateau_Start'>14</td>
+                        <td class='p-cell winner' data-algo='Nan1_reverse_Plateau_Start' data-val='0.1'>0.1000</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Nan1_reverse_Plateau_Start'>0.0000s</td>
+                    </tr>
+                    <tr class="data-row">
+                        <td>YEAST</td>
+                        <td style='color: var(--text-muted);'>real</td>
+                        <td style='text-align: center; color: var(--text-muted);'>446</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='SimpleTermination'>21</td>
+                        <td class='p-cell winner' data-algo='SimpleTermination' data-val='0.2579'>0.2579</td>
+                        <td class='time-cell winner winner-border-right' data-algo='SimpleTermination'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Paper1_Plateau'>21</td>
+                        <td class='p-cell winner' data-algo='Paper1_Plateau' data-val='0.2579'>0.2579</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Paper1_Plateau'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Paper2'>21</td>
+                        <td class='p-cell winner' data-algo='Paper2' data-val='0.2579'>0.2579</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Paper2'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Paper2_Final_AllR'>21</td>
+                        <td class='p-cell winner' data-algo='Paper2_Final_AllR' data-val='0.2579'>0.2579</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Paper2_Final_AllR'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Nan1_reverse_Plateau_Start'>21</td>
+                        <td class='p-cell winner' data-algo='Nan1_reverse_Plateau_Start' data-val='0.2579'>0.2579</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Nan1_reverse_Plateau_Start'>0.0000s</td>
+                    </tr>
+                    <tr class="data-row">
+                        <td>BREASTW</td>
+                        <td style='color: var(--text-muted);'>global</td>
+                        <td style='text-align: center; color: var(--text-muted);'>94</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='SimpleTermination'>9</td>
+                        <td class='p-cell winner' data-algo='SimpleTermination' data-val='1.0'>1.0000</td>
+                        <td class='time-cell winner winner-border-right' data-algo='SimpleTermination'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Paper1_Plateau'>9</td>
+                        <td class='p-cell winner' data-algo='Paper1_Plateau' data-val='1.0'>1.0000</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Paper1_Plateau'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Paper2'>9</td>
+                        <td class='p-cell winner' data-algo='Paper2' data-val='1.0'>1.0000</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Paper2'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Paper2_Final_AllR'>9</td>
+                        <td class='p-cell winner' data-algo='Paper2_Final_AllR' data-val='1.0'>1.0000</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Paper2_Final_AllR'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Nan1_reverse_Plateau_Start'>9</td>
+                        <td class='p-cell winner' data-algo='Nan1_reverse_Plateau_Start' data-val='1.0'>1.0000</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Nan1_reverse_Plateau_Start'>0.0000s</td>
+                    </tr>
+                    <tr class="data-row">
+                        <td>BREASTW</td>
+                        <td style='color: var(--text-muted);'>cluster</td>
+                        <td style='text-align: center; color: var(--text-muted);'>94</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='SimpleTermination'>9</td>
+                        <td class='p-cell winner' data-algo='SimpleTermination' data-val='1.0'>1.0000</td>
+                        <td class='time-cell winner winner-border-right' data-algo='SimpleTermination'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Paper1_Plateau'>9</td>
+                        <td class='p-cell winner' data-algo='Paper1_Plateau' data-val='1.0'>1.0000</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Paper1_Plateau'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Paper2'>9</td>
+                        <td class='p-cell winner' data-algo='Paper2' data-val='1.0'>1.0000</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Paper2'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Paper2_Final_AllR'>9</td>
+                        <td class='p-cell winner' data-algo='Paper2_Final_AllR' data-val='1.0'>1.0000</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Paper2_Final_AllR'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Nan1_reverse_Plateau_Start'>9</td>
+                        <td class='p-cell winner' data-algo='Nan1_reverse_Plateau_Start' data-val='1.0'>1.0000</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Nan1_reverse_Plateau_Start'>0.0000s</td>
+                    </tr>
+                    <tr class="data-row">
+                        <td>BREASTW</td>
+                        <td style='color: var(--text-muted);'>local</td>
+                        <td style='text-align: center; color: var(--text-muted);'>94</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='SimpleTermination'>9</td>
+                        <td class='p-cell winner' data-algo='SimpleTermination' data-val='0.25'>0.2500</td>
+                        <td class='time-cell winner winner-border-right' data-algo='SimpleTermination'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Paper1_Plateau'>9</td>
+                        <td class='p-cell winner' data-algo='Paper1_Plateau' data-val='0.25'>0.2500</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Paper1_Plateau'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Paper2'>9</td>
+                        <td class='p-cell winner' data-algo='Paper2' data-val='0.25'>0.2500</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Paper2'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Paper2_Final_AllR'>9</td>
+                        <td class='p-cell winner' data-algo='Paper2_Final_AllR' data-val='0.25'>0.2500</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Paper2_Final_AllR'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Nan1_reverse_Plateau_Start'>9</td>
+                        <td class='p-cell winner' data-algo='Nan1_reverse_Plateau_Start' data-val='0.25'>0.2500</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Nan1_reverse_Plateau_Start'>0.0000s</td>
+                    </tr>
+                    <tr class="data-row">
+                        <td>BREASTW</td>
+                        <td style='color: var(--text-muted);'>real</td>
+                        <td style='text-align: center; color: var(--text-muted);'>205</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='SimpleTermination'>14</td>
+                        <td class='p-cell winner' data-algo='SimpleTermination' data-val='0.9067'>0.9067</td>
+                        <td class='time-cell winner winner-border-right' data-algo='SimpleTermination'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Paper1_Plateau'>14</td>
+                        <td class='p-cell winner' data-algo='Paper1_Plateau' data-val='0.9067'>0.9067</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Paper1_Plateau'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Paper2'>14</td>
+                        <td class='p-cell winner' data-algo='Paper2' data-val='0.9067'>0.9067</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Paper2'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Paper2_Final_AllR'>14</td>
+                        <td class='p-cell winner' data-algo='Paper2_Final_AllR' data-val='0.9067'>0.9067</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Paper2_Final_AllR'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Nan1_reverse_Plateau_Start'>14</td>
+                        <td class='p-cell winner' data-algo='Nan1_reverse_Plateau_Start' data-val='0.9067'>0.9067</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Nan1_reverse_Plateau_Start'>0.0000s</td>
+                    </tr>
+                    <tr class="data-row">
+                        <td>CARDIO</td>
+                        <td style='color: var(--text-muted);'>global</td>
+                        <td style='text-align: center; color: var(--text-muted);'>348</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='SimpleTermination'>18</td>
+                        <td class='p-cell winner' data-algo='SimpleTermination' data-val='1.0'>1.0000</td>
+                        <td class='time-cell winner winner-border-right' data-algo='SimpleTermination'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Paper1_Plateau'>18</td>
+                        <td class='p-cell winner' data-algo='Paper1_Plateau' data-val='1.0'>1.0000</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Paper1_Plateau'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Paper2'>18</td>
+                        <td class='p-cell winner' data-algo='Paper2' data-val='1.0'>1.0000</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Paper2'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Paper2_Final_AllR'>18</td>
+                        <td class='p-cell winner' data-algo='Paper2_Final_AllR' data-val='1.0'>1.0000</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Paper2_Final_AllR'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Nan1_reverse_Plateau_Start'>18</td>
+                        <td class='p-cell winner' data-algo='Nan1_reverse_Plateau_Start' data-val='1.0'>1.0000</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Nan1_reverse_Plateau_Start'>0.0000s</td>
+                    </tr>
+                    <tr class="data-row">
+                        <td>CARDIO</td>
+                        <td style='color: var(--text-muted);'>cluster</td>
+                        <td style='text-align: center; color: var(--text-muted);'>348</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='SimpleTermination'>18</td>
+                        <td class='p-cell winner' data-algo='SimpleTermination' data-val='0.7647'>0.7647</td>
+                        <td class='time-cell winner winner-border-right' data-algo='SimpleTermination'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Paper1_Plateau'>18</td>
+                        <td class='p-cell winner' data-algo='Paper1_Plateau' data-val='0.7647'>0.7647</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Paper1_Plateau'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Paper2'>18</td>
+                        <td class='p-cell winner' data-algo='Paper2' data-val='0.7647'>0.7647</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Paper2'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Paper2_Final_AllR'>18</td>
+                        <td class='p-cell winner' data-algo='Paper2_Final_AllR' data-val='0.7647'>0.7647</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Paper2_Final_AllR'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Nan1_reverse_Plateau_Start'>18</td>
+                        <td class='p-cell winner' data-algo='Nan1_reverse_Plateau_Start' data-val='0.7647'>0.7647</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Nan1_reverse_Plateau_Start'>0.0000s</td>
+                    </tr>
+                    <tr class="data-row">
+                        <td>CARDIO</td>
+                        <td style='color: var(--text-muted);'>local</td>
+                        <td style='text-align: center; color: var(--text-muted);'>348</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='SimpleTermination'>18</td>
+                        <td class='p-cell winner' data-algo='SimpleTermination' data-val='0.8824'>0.8824</td>
+                        <td class='time-cell winner winner-border-right' data-algo='SimpleTermination'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Paper1_Plateau'>18</td>
+                        <td class='p-cell winner' data-algo='Paper1_Plateau' data-val='0.8824'>0.8824</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Paper1_Plateau'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Paper2'>18</td>
+                        <td class='p-cell winner' data-algo='Paper2' data-val='0.8824'>0.8824</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Paper2'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Paper2_Final_AllR'>18</td>
+                        <td class='p-cell winner' data-algo='Paper2_Final_AllR' data-val='0.8824'>0.8824</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Paper2_Final_AllR'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Nan1_reverse_Plateau_Start'>18</td>
+                        <td class='p-cell winner' data-algo='Nan1_reverse_Plateau_Start' data-val='0.8824'>0.8824</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Nan1_reverse_Plateau_Start'>0.0000s</td>
+                    </tr>
+                    <tr class="data-row">
+                        <td>CARDIO</td>
+                        <td style='color: var(--text-muted);'>real</td>
+                        <td style='text-align: center; color: var(--text-muted);'>550</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='SimpleTermination'>23</td>
+                        <td class='p-cell winner' data-algo='SimpleTermination' data-val='0.5532'>0.5532</td>
+                        <td class='time-cell winner winner-border-right' data-algo='SimpleTermination'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Paper1_Plateau'>23</td>
+                        <td class='p-cell winner' data-algo='Paper1_Plateau' data-val='0.5532'>0.5532</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Paper1_Plateau'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Paper2'>23</td>
+                        <td class='p-cell winner' data-algo='Paper2' data-val='0.5532'>0.5532</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Paper2'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Paper2_Final_AllR'>23</td>
+                        <td class='p-cell winner' data-algo='Paper2_Final_AllR' data-val='0.5532'>0.5532</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Paper2_Final_AllR'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Nan1_reverse_Plateau_Start'>23</td>
+                        <td class='p-cell winner' data-algo='Nan1_reverse_Plateau_Start' data-val='0.5532'>0.5532</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Nan1_reverse_Plateau_Start'>0.0000s</td>
+                    </tr>
+                    <tr class="data-row">
+                        <td>CARDIOTOCOGRAPHY</td>
+                        <td style='color: var(--text-muted);'>global</td>
+                        <td style='text-align: center; color: var(--text-muted);'>346</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='SimpleTermination'>18</td>
+                        <td class='p-cell winner' data-algo='SimpleTermination' data-val='1.0'>1.0000</td>
+                        <td class='time-cell winner winner-border-right' data-algo='SimpleTermination'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Paper1_Plateau'>18</td>
+                        <td class='p-cell winner' data-algo='Paper1_Plateau' data-val='1.0'>1.0000</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Paper1_Plateau'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Paper2'>18</td>
+                        <td class='p-cell winner' data-algo='Paper2' data-val='1.0'>1.0000</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Paper2'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Paper2_Final_AllR'>18</td>
+                        <td class='p-cell winner' data-algo='Paper2_Final_AllR' data-val='1.0'>1.0000</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Paper2_Final_AllR'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Nan1_reverse_Plateau_Start'>18</td>
+                        <td class='p-cell winner' data-algo='Nan1_reverse_Plateau_Start' data-val='1.0'>1.0000</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Nan1_reverse_Plateau_Start'>0.0000s</td>
+                    </tr>
+                    <tr class="data-row">
+                        <td>CARDIOTOCOGRAPHY</td>
+                        <td style='color: var(--text-muted);'>cluster</td>
+                        <td style='text-align: center; color: var(--text-muted);'>346</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='SimpleTermination'>18</td>
+                        <td class='p-cell winner' data-algo='SimpleTermination' data-val='1.0'>1.0000</td>
+                        <td class='time-cell winner winner-border-right' data-algo='SimpleTermination'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Paper1_Plateau'>18</td>
+                        <td class='p-cell winner' data-algo='Paper1_Plateau' data-val='1.0'>1.0000</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Paper1_Plateau'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Paper2'>18</td>
+                        <td class='p-cell winner' data-algo='Paper2' data-val='1.0'>1.0000</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Paper2'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Paper2_Final_AllR'>18</td>
+                        <td class='p-cell winner' data-algo='Paper2_Final_AllR' data-val='1.0'>1.0000</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Paper2_Final_AllR'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Nan1_reverse_Plateau_Start'>18</td>
+                        <td class='p-cell winner' data-algo='Nan1_reverse_Plateau_Start' data-val='1.0'>1.0000</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Nan1_reverse_Plateau_Start'>0.0000s</td>
+                    </tr>
+                    <tr class="data-row">
+                        <td>CARDIOTOCOGRAPHY</td>
+                        <td style='color: var(--text-muted);'>local</td>
+                        <td style='text-align: center; color: var(--text-muted);'>346</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='SimpleTermination'>18</td>
+                        <td class='p-cell winner' data-algo='SimpleTermination' data-val='0.8125'>0.8125</td>
+                        <td class='time-cell winner winner-border-right' data-algo='SimpleTermination'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Paper1_Plateau'>18</td>
+                        <td class='p-cell winner' data-algo='Paper1_Plateau' data-val='0.8125'>0.8125</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Paper1_Plateau'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Paper2'>18</td>
+                        <td class='p-cell winner' data-algo='Paper2' data-val='0.8125'>0.8125</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Paper2'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Paper2_Final_AllR'>18</td>
+                        <td class='p-cell winner' data-algo='Paper2_Final_AllR' data-val='0.8125'>0.8125</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Paper2_Final_AllR'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Nan1_reverse_Plateau_Start'>18</td>
+                        <td class='p-cell winner' data-algo='Nan1_reverse_Plateau_Start' data-val='0.8125'>0.8125</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Nan1_reverse_Plateau_Start'>0.0000s</td>
+                    </tr>
+                    <tr class="data-row">
+                        <td>CARDIOTOCOGRAPHY</td>
+                        <td style='color: var(--text-muted);'>real</td>
+                        <td style='text-align: center; color: var(--text-muted);'>635</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='SimpleTermination'>25</td>
+                        <td class='p-cell winner' data-algo='SimpleTermination' data-val='0.3968'>0.3968</td>
+                        <td class='time-cell winner winner-border-right' data-algo='SimpleTermination'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Paper1_Plateau'>25</td>
+                        <td class='p-cell winner' data-algo='Paper1_Plateau' data-val='0.3968'>0.3968</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Paper1_Plateau'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Paper2'>25</td>
+                        <td class='p-cell winner' data-algo='Paper2' data-val='0.3968'>0.3968</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Paper2'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Paper2_Final_AllR'>25</td>
+                        <td class='p-cell winner' data-algo='Paper2_Final_AllR' data-val='0.3968'>0.3968</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Paper2_Final_AllR'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Nan1_reverse_Plateau_Start'>25</td>
+                        <td class='p-cell winner' data-algo='Nan1_reverse_Plateau_Start' data-val='0.3968'>0.3968</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Nan1_reverse_Plateau_Start'>0.0000s</td>
+                    </tr>
+                    <tr class="data-row">
+                        <td>20news 3</td>
+                        <td style='color: var(--text-muted);'>global</td>
+                        <td style='text-align: center; color: var(--text-muted);'>123</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='SimpleTermination'>11</td>
+                        <td class='p-cell winner' data-algo='SimpleTermination' data-val='1.0'>1.0000</td>
+                        <td class='time-cell winner winner-border-right' data-algo='SimpleTermination'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Paper1_Plateau'>11</td>
+                        <td class='p-cell winner' data-algo='Paper1_Plateau' data-val='1.0'>1.0000</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Paper1_Plateau'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Paper2'>11</td>
+                        <td class='p-cell winner' data-algo='Paper2' data-val='1.0'>1.0000</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Paper2'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Paper2_Final_AllR'>11</td>
+                        <td class='p-cell winner' data-algo='Paper2_Final_AllR' data-val='1.0'>1.0000</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Paper2_Final_AllR'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Nan1_reverse_Plateau_Start'>11</td>
+                        <td class='p-cell winner' data-algo='Nan1_reverse_Plateau_Start' data-val='1.0'>1.0000</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Nan1_reverse_Plateau_Start'>0.0000s</td>
+                    </tr>
+                    <tr class="data-row">
+                        <td>20news 3</td>
+                        <td style='color: var(--text-muted);'>cluster</td>
+                        <td style='text-align: center; color: var(--text-muted);'>123</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='SimpleTermination'>11</td>
+                        <td class='p-cell winner' data-algo='SimpleTermination' data-val='1.0'>1.0000</td>
+                        <td class='time-cell winner winner-border-right' data-algo='SimpleTermination'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Paper1_Plateau'>11</td>
+                        <td class='p-cell winner' data-algo='Paper1_Plateau' data-val='1.0'>1.0000</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Paper1_Plateau'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Paper2'>11</td>
+                        <td class='p-cell winner' data-algo='Paper2' data-val='1.0'>1.0000</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Paper2'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Paper2_Final_AllR'>11</td>
+                        <td class='p-cell winner' data-algo='Paper2_Final_AllR' data-val='1.0'>1.0000</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Paper2_Final_AllR'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Nan1_reverse_Plateau_Start'>11</td>
+                        <td class='p-cell winner' data-algo='Nan1_reverse_Plateau_Start' data-val='1.0'>1.0000</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Nan1_reverse_Plateau_Start'>0.0000s</td>
+                    </tr>
+                    <tr class="data-row">
+                        <td>20news 3</td>
+                        <td style='color: var(--text-muted);'>local</td>
+                        <td style='text-align: center; color: var(--text-muted);'>122</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='SimpleTermination'>11</td>
+                        <td class='p-cell winner' data-algo='SimpleTermination' data-val='1.0'>1.0000</td>
+                        <td class='time-cell winner winner-border-right' data-algo='SimpleTermination'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Paper1_Plateau'>11</td>
+                        <td class='p-cell winner' data-algo='Paper1_Plateau' data-val='1.0'>1.0000</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Paper1_Plateau'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Paper2'>11</td>
+                        <td class='p-cell winner' data-algo='Paper2' data-val='1.0'>1.0000</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Paper2'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Paper2_Final_AllR'>11</td>
+                        <td class='p-cell winner' data-algo='Paper2_Final_AllR' data-val='1.0'>1.0000</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Paper2_Final_AllR'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Nan1_reverse_Plateau_Start'>11</td>
+                        <td class='p-cell winner' data-algo='Nan1_reverse_Plateau_Start' data-val='1.0'>1.0000</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Nan1_reverse_Plateau_Start'>0.0000s</td>
+                    </tr>
+                    <tr class="data-row">
+                        <td>20news 3</td>
+                        <td style='color: var(--text-muted);'>real</td>
+                        <td style='text-align: center; color: var(--text-muted);'>185</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='SimpleTermination'>13</td>
+                        <td class='p-cell winner' data-algo='SimpleTermination' data-val='0.0'>0.0000</td>
+                        <td class='time-cell winner winner-border-right' data-algo='SimpleTermination'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Paper1_Plateau'>13</td>
+                        <td class='p-cell winner' data-algo='Paper1_Plateau' data-val='0.0'>0.0000</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Paper1_Plateau'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Paper2'>13</td>
+                        <td class='p-cell winner' data-algo='Paper2' data-val='0.0'>0.0000</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Paper2'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Paper2_Final_AllR'>13</td>
+                        <td class='p-cell winner' data-algo='Paper2_Final_AllR' data-val='0.0'>0.0000</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Paper2_Final_AllR'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Nan1_reverse_Plateau_Start'>13</td>
+                        <td class='p-cell winner' data-algo='Nan1_reverse_Plateau_Start' data-val='0.0'>0.0000</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Nan1_reverse_Plateau_Start'>0.0000s</td>
+                    </tr>
+                    <tr class="data-row">
+                        <td>Anisotropic</td>
+                        <td style='color: var(--text-muted);'>global</td>
+                        <td style='text-align: center; color: var(--text-muted);'>649</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='SimpleTermination'>25</td>
+                        <td class='p-cell winner' data-algo='SimpleTermination' data-val='1.0'>1.0000</td>
+                        <td class='time-cell winner winner-border-right' data-algo='SimpleTermination'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Paper1_Plateau'>25</td>
+                        <td class='p-cell winner' data-algo='Paper1_Plateau' data-val='1.0'>1.0000</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Paper1_Plateau'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Paper2'>25</td>
+                        <td class='p-cell winner' data-algo='Paper2' data-val='1.0'>1.0000</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Paper2'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Paper2_Final_AllR'>25</td>
+                        <td class='p-cell winner' data-algo='Paper2_Final_AllR' data-val='1.0'>1.0000</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Paper2_Final_AllR'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Nan1_reverse_Plateau_Start'>25</td>
+                        <td class='p-cell winner' data-algo='Nan1_reverse_Plateau_Start' data-val='1.0'>1.0000</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Nan1_reverse_Plateau_Start'>0.0000s</td>
+                    </tr>
+                    <tr class="data-row">
+                        <td>Anisotropic</td>
+                        <td style='color: var(--text-muted);'>cluster</td>
+                        <td style='text-align: center; color: var(--text-muted);'>649</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='SimpleTermination'>25</td>
+                        <td class='p-cell winner' data-algo='SimpleTermination' data-val='1.0'>1.0000</td>
+                        <td class='time-cell winner winner-border-right' data-algo='SimpleTermination'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Paper1_Plateau'>25</td>
+                        <td class='p-cell winner' data-algo='Paper1_Plateau' data-val='1.0'>1.0000</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Paper1_Plateau'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Paper2'>25</td>
+                        <td class='p-cell winner' data-algo='Paper2' data-val='1.0'>1.0000</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Paper2'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Paper2_Final_AllR'>25</td>
+                        <td class='p-cell winner' data-algo='Paper2_Final_AllR' data-val='1.0'>1.0000</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Paper2_Final_AllR'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Nan1_reverse_Plateau_Start'>25</td>
+                        <td class='p-cell winner' data-algo='Nan1_reverse_Plateau_Start' data-val='1.0'>1.0000</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Nan1_reverse_Plateau_Start'>0.0000s</td>
+                    </tr>
+                    <tr class="data-row">
+                        <td>Anisotropic</td>
+                        <td style='color: var(--text-muted);'>local</td>
+                        <td style='text-align: center; color: var(--text-muted);'>643</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='SimpleTermination'>25</td>
+                        <td class='p-cell winner' data-algo='SimpleTermination' data-val='0.5385'>0.5385</td>
+                        <td class='time-cell winner winner-border-right' data-algo='SimpleTermination'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Paper1_Plateau'>25</td>
+                        <td class='p-cell winner' data-algo='Paper1_Plateau' data-val='0.5385'>0.5385</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Paper1_Plateau'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Paper2'>25</td>
+                        <td class='p-cell winner' data-algo='Paper2' data-val='0.5385'>0.5385</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Paper2'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Paper2_Final_AllR'>25</td>
+                        <td class='p-cell winner' data-algo='Paper2_Final_AllR' data-val='0.5385'>0.5385</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Paper2_Final_AllR'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Nan1_reverse_Plateau_Start'>25</td>
+                        <td class='p-cell winner' data-algo='Nan1_reverse_Plateau_Start' data-val='0.5385'>0.5385</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Nan1_reverse_Plateau_Start'>0.0000s</td>
+                    </tr>
+                    <tr class="data-row">
+                        <td>Banana</td>
+                        <td style='color: var(--text-muted);'>global</td>
+                        <td style='text-align: center; color: var(--text-muted);'>649</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='SimpleTermination'>25</td>
+                        <td class='p-cell winner' data-algo='SimpleTermination' data-val='1.0'>1.0000</td>
+                        <td class='time-cell winner winner-border-right' data-algo='SimpleTermination'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Paper1_Plateau'>25</td>
+                        <td class='p-cell winner' data-algo='Paper1_Plateau' data-val='1.0'>1.0000</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Paper1_Plateau'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Paper2'>25</td>
+                        <td class='p-cell winner' data-algo='Paper2' data-val='1.0'>1.0000</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Paper2'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Paper2_Final_AllR'>25</td>
+                        <td class='p-cell winner' data-algo='Paper2_Final_AllR' data-val='1.0'>1.0000</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Paper2_Final_AllR'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Nan1_reverse_Plateau_Start'>25</td>
+                        <td class='p-cell winner' data-algo='Nan1_reverse_Plateau_Start' data-val='1.0'>1.0000</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Nan1_reverse_Plateau_Start'>0.0000s</td>
+                    </tr>
+                    <tr class="data-row">
+                        <td>Banana</td>
+                        <td style='color: var(--text-muted);'>cluster</td>
+                        <td style='text-align: center; color: var(--text-muted);'>649</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='SimpleTermination'>25</td>
+                        <td class='p-cell winner' data-algo='SimpleTermination' data-val='1.0'>1.0000</td>
+                        <td class='time-cell winner winner-border-right' data-algo='SimpleTermination'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Paper1_Plateau'>25</td>
+                        <td class='p-cell winner' data-algo='Paper1_Plateau' data-val='1.0'>1.0000</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Paper1_Plateau'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Paper2'>25</td>
+                        <td class='p-cell winner' data-algo='Paper2' data-val='1.0'>1.0000</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Paper2'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Paper2_Final_AllR'>25</td>
+                        <td class='p-cell winner' data-algo='Paper2_Final_AllR' data-val='1.0'>1.0000</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Paper2_Final_AllR'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Nan1_reverse_Plateau_Start'>25</td>
+                        <td class='p-cell winner' data-algo='Nan1_reverse_Plateau_Start' data-val='1.0'>1.0000</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Nan1_reverse_Plateau_Start'>0.0000s</td>
+                    </tr>
+                    <tr class="data-row">
+                        <td>Banana</td>
+                        <td style='color: var(--text-muted);'>local</td>
+                        <td style='text-align: center; color: var(--text-muted);'>643</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='SimpleTermination'>25</td>
+                        <td class='p-cell winner' data-algo='SimpleTermination' data-val='0.9231'>0.9231</td>
+                        <td class='time-cell winner winner-border-right' data-algo='SimpleTermination'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Paper1_Plateau'>25</td>
+                        <td class='p-cell winner' data-algo='Paper1_Plateau' data-val='0.9231'>0.9231</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Paper1_Plateau'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Paper2'>25</td>
+                        <td class='p-cell winner' data-algo='Paper2' data-val='0.9231'>0.9231</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Paper2'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Paper2_Final_AllR'>25</td>
+                        <td class='p-cell winner' data-algo='Paper2_Final_AllR' data-val='0.9231'>0.9231</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Paper2_Final_AllR'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Nan1_reverse_Plateau_Start'>25</td>
+                        <td class='p-cell winner' data-algo='Nan1_reverse_Plateau_Start' data-val='0.9231'>0.9231</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Nan1_reverse_Plateau_Start'>0.0000s</td>
+                    </tr>
+                    <tr class="data-row">
+                        <td>Circular</td>
+                        <td style='color: var(--text-muted);'>global</td>
+                        <td style='text-align: center; color: var(--text-muted);'>649</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='SimpleTermination'>25</td>
+                        <td class='p-cell winner' data-algo='SimpleTermination' data-val='1.0'>1.0000</td>
+                        <td class='time-cell winner winner-border-right' data-algo='SimpleTermination'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Paper1_Plateau'>25</td>
+                        <td class='p-cell winner' data-algo='Paper1_Plateau' data-val='1.0'>1.0000</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Paper1_Plateau'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Paper2'>25</td>
+                        <td class='p-cell winner' data-algo='Paper2' data-val='1.0'>1.0000</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Paper2'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Paper2_Final_AllR'>25</td>
+                        <td class='p-cell winner' data-algo='Paper2_Final_AllR' data-val='1.0'>1.0000</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Paper2_Final_AllR'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Nan1_reverse_Plateau_Start'>25</td>
+                        <td class='p-cell winner' data-algo='Nan1_reverse_Plateau_Start' data-val='1.0'>1.0000</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Nan1_reverse_Plateau_Start'>0.0000s</td>
+                    </tr>
+                    <tr class="data-row">
+                        <td>Circular</td>
+                        <td style='color: var(--text-muted);'>cluster</td>
+                        <td style='text-align: center; color: var(--text-muted);'>649</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='SimpleTermination'>25</td>
+                        <td class='p-cell winner' data-algo='SimpleTermination' data-val='1.0'>1.0000</td>
+                        <td class='time-cell winner winner-border-right' data-algo='SimpleTermination'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Paper1_Plateau'>25</td>
+                        <td class='p-cell winner' data-algo='Paper1_Plateau' data-val='1.0'>1.0000</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Paper1_Plateau'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Paper2'>25</td>
+                        <td class='p-cell winner' data-algo='Paper2' data-val='1.0'>1.0000</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Paper2'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Paper2_Final_AllR'>25</td>
+                        <td class='p-cell winner' data-algo='Paper2_Final_AllR' data-val='1.0'>1.0000</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Paper2_Final_AllR'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Nan1_reverse_Plateau_Start'>25</td>
+                        <td class='p-cell winner' data-algo='Nan1_reverse_Plateau_Start' data-val='1.0'>1.0000</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Nan1_reverse_Plateau_Start'>0.0000s</td>
+                    </tr>
+                    <tr class="data-row">
+                        <td>Circular</td>
+                        <td style='color: var(--text-muted);'>local</td>
+                        <td style='text-align: center; color: var(--text-muted);'>643</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='SimpleTermination'>25</td>
+                        <td class='p-cell winner' data-algo='SimpleTermination' data-val='0.7692'>0.7692</td>
+                        <td class='time-cell winner winner-border-right' data-algo='SimpleTermination'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Paper1_Plateau'>25</td>
+                        <td class='p-cell winner' data-algo='Paper1_Plateau' data-val='0.7692'>0.7692</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Paper1_Plateau'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Paper2'>25</td>
+                        <td class='p-cell winner' data-algo='Paper2' data-val='0.7692'>0.7692</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Paper2'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Paper2_Final_AllR'>25</td>
+                        <td class='p-cell winner' data-algo='Paper2_Final_AllR' data-val='0.7692'>0.7692</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Paper2_Final_AllR'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Nan1_reverse_Plateau_Start'>25</td>
+                        <td class='p-cell winner' data-algo='Nan1_reverse_Plateau_Start' data-val='0.7692'>0.7692</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Nan1_reverse_Plateau_Start'>0.0000s</td>
+                    </tr>
+                    <tr class="data-row">
+                        <td>ANNTHYROID</td>
+                        <td style='color: var(--text-muted);'>real</td>
+                        <td style='text-align: center; color: var(--text-muted);'>7200</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='SimpleTermination'>84</td>
+                        <td class='p-cell winner' data-algo='SimpleTermination' data-val='0.0562'>0.0562</td>
+                        <td class='time-cell winner winner-border-right' data-algo='SimpleTermination'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Paper1_Plateau'>84</td>
+                        <td class='p-cell winner' data-algo='Paper1_Plateau' data-val='0.0562'>0.0562</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Paper1_Plateau'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Paper2'>84</td>
+                        <td class='p-cell winner' data-algo='Paper2' data-val='0.0562'>0.0562</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Paper2'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Paper2_Final_AllR'>84</td>
+                        <td class='p-cell winner' data-algo='Paper2_Final_AllR' data-val='0.0562'>0.0562</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Paper2_Final_AllR'>0.0000s</td>
+                        <td class='algo-cell nne-cell winner winner-border-left' data-algo='Nan1_reverse_Plateau_Start'>84</td>
+                        <td class='p-cell winner' data-algo='Nan1_reverse_Plateau_Start' data-val='0.0562'>0.0562</td>
+                        <td class='time-cell winner winner-border-right' data-algo='Nan1_reverse_Plateau_Start'>0.0000s</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+
+        <div class="legend">
+            <div class="legend-item">
+                <div class="legend-color winner-color"></div>
+                <span>Highest Precision@N Winner in Row</span>
+            </div>
+        </div>
+    </div>
+
+    <script>
+    document.addEventListener('DOMContentLoaded', () => {
+        const checkboxes = document.querySelectorAll('.algo-cb');
+        
+        function updateWinners() {
+            const selectedAlgos = Array.from(checkboxes).filter(cb => cb.checked).map(cb => cb.value);
+            
+            // Hide/Show columns
+            document.querySelectorAll('[data-algo]').forEach(el => {
+                if (selectedAlgos.includes(el.getAttribute('data-algo'))) {
+                    el.style.display = '';
+                } else {
+                    el.style.display = 'none';
+                }
+            });
+            
+            // Hide/Show summary cards
+            document.querySelectorAll('.summary-card').forEach(card => {
+                if (selectedAlgos.includes(card.getAttribute('data-algo'))) {
+                    card.style.display = 'block';
+                } else {
+                    card.style.display = 'none';
+                }
+            });
+
+            // Recalculate row winners
+            const winCounts = {};
+            selectedAlgos.forEach(a => winCounts[a] = 0);
+            
+            document.querySelectorAll('.data-row').forEach(row => {
+                // Find max P@N among selected
+                let maxP = -1.0;
+                const pCells = Array.from(row.querySelectorAll('.p-cell')).filter(cell => selectedAlgos.includes(cell.getAttribute('data-algo')));
+                
+                pCells.forEach(cell => {
+                    const val = parseFloat(cell.getAttribute('data-val'));
+                    if (!isNaN(val) && val > maxP) {
+                        maxP = val;
+                    }
+                });
+                
+                // Assign winners and update classes
+                const rowWinners = [];
+                pCells.forEach(cell => {
+                    const algo = cell.getAttribute('data-algo');
+                    const val = parseFloat(cell.getAttribute('data-val'));
+                    const nneCell = row.querySelector(`.nne-cell[data-algo="${algo}"]`);
+                    const timeCell = row.querySelector(`.time-cell[data-algo="${algo}"]`);
+                    
+                    // Clear existing winner classes
+                    nneCell.classList.remove('winner', 'winner-border-left');
+                    cell.classList.remove('winner');
+                    timeCell.classList.remove('winner', 'winner-border-right');
+                    
+                    if (val === maxP && maxP >= 0) {
+                        rowWinners.push(algo);
+                        nneCell.classList.add('winner', 'winner-border-left');
+                        cell.classList.add('winner');
+                        timeCell.classList.add('winner', 'winner-border-right');
+                    }
+                });
+                
+                // Increment win counts
+                rowWinners.forEach(a => {
+                    winCounts[a]++;
+                });
+            });
+            
+            // Update summary cards
+            let maxWins = -1;
+            selectedAlgos.forEach(a => {
+                if (winCounts[a] > maxWins) maxWins = winCounts[a];
+            });
+            
+            document.querySelectorAll('.summary-card').forEach(card => {
+                const algo = card.getAttribute('data-algo');
+                if (!selectedAlgos.includes(algo)) return;
+                
+                const countEl = card.querySelector('.win-count');
+                countEl.textContent = winCounts[algo];
+                
+                const isWinner = winCounts[algo] === maxWins && maxWins > 0;
+                
+                if (isWinner) {
+                    card.classList.add('card-winner');
+                    let badge = card.querySelector('.winner-badge');
+                    if (!badge) {
+                        badge = document.createElement('span');
+                        badge.className = 'winner-badge';
+                        badge.textContent = 'OVERALL WINNER';
+                        card.prepend(badge);
+                    }
+                } else {
+                    card.classList.remove('card-winner');
+                    const badge = card.querySelector('.winner-badge');
+                    if (badge) badge.remove();
+                }
+            });
+        }
+        
+        checkboxes.forEach(cb => cb.addEventListener('change', updateWinners));
+        
+        // Initial run
+        updateWinners();
+    });
+    </script>
+</body>
+</html>

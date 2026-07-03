@@ -6,6 +6,7 @@ import numpy as np
 # pyrefly: ignore [missing-import]
 import hdbscan
 from sklearn.neighbors import NearestNeighbors
+from math import sqrt
 
 from NaN_Algorithms import (
     nan_no_early_term,
@@ -122,19 +123,19 @@ def main():
     results = []
     
     algorithms = {
-        'NoTermination': nan_no_early_term,
+        # 'NoTermination': nan_no_early_term,
         'SimpleTermination': nan_early_term_count,
-        'ASNN': asnn,
-        'ASNN_Current': asnn_early_term_current_lambda,
-        'ASNN_Plateau': asnn_early_term_plateau_start,
+        # 'ASNN': asnn,
+        # 'ASNN_Current': asnn_early_term_current_lambda,
+        # 'ASNN_Plateau': asnn_early_term_plateau_start,
         'Paper1_Current': nan_paper_algo1_current_lambda,
         'Paper1_Plateau': nan_paper_algo1_plateau_start,
         'Paper2': nan_paper_algo2,
-        'Paper2_Strict': nan_paper_algo2_strict,
-        'Paper2_Correct': nan_paper_algo2_correct,
+        # 'Paper2_Strict': nan_paper_algo2_strict,
+        # 'Paper2_Correct': nan_paper_algo2_correct,
         'Paper2_Final_AllR': nan_paper_algo2_final_allr,
-        'Paper2_Final_RTh': nan_paper_algo2_final_rth,
-        'Nan1_reverse_Plateau_Start':nan_reverse_plateau_start,
+        # 'Paper2_Final_RTh': nan_paper_algo2_final_rth,
+        # 'Nan1_reverse_Plateau_Start':nan_reverse_plateau_start,
     }
     
     print("Starting Multi-NaN HDBSCAN benchmarking...")
@@ -161,6 +162,7 @@ def main():
                 nne_time = time.time() - start_time
                 
                 # 2. Run HDBSCAN GLOSH using NNE
+                # nne = int(sqrt(len(X)))
                 scores = run_hdbscan_glosh(X, nne)
                 
                 # 3. Compute Precision@N

@@ -12,7 +12,7 @@ def main():
     df = pd.read_csv(csv_path)
     
     # Define the algorithms
-    algos = ['NoTermination', 'SimpleTermination', 'ASNN', 'ASNN_Current', 'ASNN_Plateau', 'Paper1_Current', 'Paper1_Plateau', 'Paper2', 'Paper2_Strict', 'Paper2_Correct'  ,'Paper2_Final_AllR','Paper2_Final_RTh','Nan1_reverse_Plateau_Start']
+    algos = [ 'SimpleTermination', 'Paper1_Plateau', 'Paper2' ,'Paper2_Final_AllR','Nan1_reverse_Plateau_Start']
     
     # Calculate win counts
     win_counts = {a: 0 for a in algos}
@@ -94,6 +94,31 @@ def main():
         }[a]
         checkboxes_html += f'<label class="cb-label"><input type="checkbox" class="algo-cb" value="{a}" checked> {friendly}</label>'
     checkboxes_html += '</div></div>'
+
+    # Generate table headers HTML dynamically
+    th_row1_list = []
+    th_row2_list = []
+    for a in algos:
+        friendly = {
+            'NoTermination': 'No Termination',
+            'SimpleTermination': 'Simple Termination',
+            'ASNN': 'ASNN (Accelerated)',
+            'ASNN_Current': 'ASNN (Current &lambda;)',
+            'ASNN_Plateau': 'ASNN (Plateau Start)',
+            'Paper1_Current': 'Paper 1 (Current &lambda;)',
+            'Paper1_Plateau': 'Paper 1 (Plateau Start)',
+            'Paper2': 'Paper 2 (Weight-Gap)',
+            'Paper2_Strict': 'Paper 2 (Strict)',
+            'Paper2_Correct': 'Paper 2 (Correct)',
+            'Paper2_Final_AllR': 'Paper 2 (Final AllR)',
+            'Paper2_Final_RTh': 'Paper 2 (Final RTh)',
+            'Nan1_reverse_Plateau_Start': 'Nan1 (Reverse Plateau Start)',
+        }[a]
+        th_row1_list.append(f'<th colspan="3" class="algo-header" data-algo="{a}">{friendly}</th>')
+        th_row2_list.append(f'<th class="algo-header" data-algo="{a}">NNE</th>\n                        <th data-algo="{a}">P@N</th>\n                        <th data-algo="{a}">Time</th>')
+        
+    th_row1_html = "\n                        ".join(th_row1_list)
+    th_row2_html = "\n                        ".join(th_row2_list)
 
     # Generate HTML content
     html_content = f"""<!DOCTYPE html>
@@ -377,73 +402,10 @@ def main():
                         <th rowspan="2">Dataset</th>
                         <th rowspan="2">Category</th>
                         <th rowspan="2" style="text-align: center;">Samples</th>
-                        <th colspan="3" class="algo-header" data-algo="NoTermination">No Termination</th>
-                        <th colspan="3" class="algo-header" data-algo="SimpleTermination">Simple Termination</th>
-                        <th colspan="3" class="algo-header" data-algo="ASNN">ASNN</th>
-                        <th colspan="3" class="algo-header" data-algo="ASNN_Current">ASNN (Current &lambda;)</th>
-                        <th colspan="3" class="algo-header" data-algo="ASNN_Plateau">ASNN (Plateau Start)</th>
-                        <th colspan="3" class="algo-header" data-algo="Paper1_Current">Paper 1 (Current &lambda;)</th>
-                        <th colspan="3" class="algo-header" data-algo="Paper1_Plateau">Paper 1 (Plateau Start)</th>
-                        <th colspan="3" class="algo-header" data-algo="Paper2">Paper 2</th>
-                        <th colspan="3" class="algo-header" data-algo="Paper2_Strict">Paper 2 (Strict)</th>
-                        <th colspan="3" class="algo-header" data-algo="Paper2_Correct">Paper 2 (Correct)</th>
-                        <th colspan="3" class="algo-header" data-algo="Paper2_Final_AllR">Paper 2 (Final AllR)</th>
-                        <th colspan="3" class="algo-header" data-algo="Paper2_Final_RTh">Paper 2 (Final RTh)</th>
-                        <th colspan="3" class="algo-header" data-algo="Nan1_reverse_Plateau_Start">Nan1 (Reverse Plateau Start)</th>
+                        {th_row1_html}
                     </tr>
                     <tr>
-                        <!-- NoTermination -->
-                        <th class="algo-header">NNE</th>
-                        <th>P@N</th>
-                        <th>Time</th>
-                        <!-- SimpleTermination -->
-                        <th class="algo-header">NNE</th>
-                        <th>P@N</th>
-                        <th>Time</th>
-                        <!-- ASNN -->
-                        <th class="algo-header">NNE</th>
-                        <th>P@N</th>
-                        <th>Time</th>
-                        <!-- ASNN (Current) -->
-                        <th class="algo-header">NNE</th>
-                        <th>P@N</th>
-                        <th>Time</th>
-                        <!-- ASNN (Plateau) -->
-                        <th class="algo-header">NNE</th>
-                        <th>P@N</th>
-                        <th>Time</th>
-                        <!-- Paper 1 (Current) -->
-                        <th class="algo-header">NNE</th>
-                        <th>P@N</th>
-                        <th>Time</th>
-                        <!-- Paper 1 (Plateau) -->
-                        <th class="algo-header">NNE</th>
-                        <th>P@N</th>
-                        <th>Time</th>
-                        <!-- Paper 2 -->
-                        <th class="algo-header">NNE</th>
-                        <th>P@N</th>
-                        <th>Time</th>
-                        <!-- Paper 2 (Strict) -->
-                        <th class="algo-header">NNE</th>
-                        <th>P@N</th>
-                        <th>Time</th>
-                        <!-- Paper 2 (Correct) -->
-                        <th class="algo-header">NNE</th>
-                        <th>P@N</th>
-                        <th>Time</th>
-                        <!-- Paper 2 (Final AllR) -->
-                        <th class="algo-header">NNE</th>
-                        <th>P@N</th>
-                        <th>Time</th>
-                        <!-- Paper 2 (Final RTh) -->
-                        <th class="algo-header">NNE</th>
-                        <th>P@N</th>
-                        <th>Time</th>
-                        <!-- Nan1 (Reverse Plateau Start) -->
-                        <th class="algo-header">NNE</th>
-                        <th>P@N</th>
-                        <th>Time</th>
+                        {th_row2_html}
                     </tr>
                 </thead>
                 <tbody>
