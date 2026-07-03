@@ -7,6 +7,7 @@ from nan_bench import compute_lambda
 from glosh_corrected import glosh_corrected
 from pipeline1_shared_kdtree import SharedKDTreeAutoGlosh
 from pipeline2_hnsw_fishdbc import HnswFishdbcAutoGlosh
+from pipeline3_hnsw_sparse_hdbscan import HnswSparseHdbscanAutoGlosh
 
 CSV = 'annthyroid_21feat_normalised.csv'
 JF = 'annthyroid_results.json'
@@ -45,5 +46,8 @@ for method in sys.argv[1:]:
     elif method == 'p2':
         r = HnswFishdbcAutoGlosh().run(X)
         res['p2'] = {'lam': r['lam'], 'pn': round(pn(r['scores'], y), 4), 'time': round(r['time'], 4)}
+    elif method == 'p3':
+        r = HnswSparseHdbscanAutoGlosh().run(X)
+        res['p3'] = {'lam': r['lam'], 'pn': round(pn(r['scores'], y), 4), 'time': round(r['time'], 4)}
     print(method, res[method], flush=True)
 json.dump(res, open(JF, 'w'), indent=2)
