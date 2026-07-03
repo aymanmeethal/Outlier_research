@@ -1,0 +1,2 @@
+Dataset,Category,N_Samples,SimpleTermination_NNE,SimpleTermination_P@n,SimpleTermination_Time,Paper1_Current_NNE,Paper1_Current_P@n,Paper1_Current_Time,Paper1_Plateau_NNE,Paper1_Plateau_P@n,Paper1_Plateau_Time,Paper2_NNE,Paper2_P@n,Paper2_Time,Paper2_Final_AllR_NNE,Paper2_Final_AllR_P@n,Paper2_Final_AllR_Time,Nan1_reverse_Plateau_Start_NNE,Nan1_reverse_Plateau_Start_P@n,Nan1_reverse_Plateau_Start_Time
+MUSK,real,3062,9,0.0206,11.9964s,10,0.0000,12.8807s,10,0.0000,13.1223s,9,0.0206,10.6710s,9,0.0206,10.4008s,9,0.0206,10.5971s

@@ -1,0 +1,2 @@
+Dataset,Category,N_Samples,SimpleTermination_NNE,SimpleTermination_P@n,SimpleTermination_Time,Paper1_Current_NNE,Paper1_Current_P@n,Paper1_Current_Time,Paper1_Plateau_NNE,Paper1_Plateau_P@n,Paper1_Plateau_Time,Paper2_NNE,Paper2_P@n,Paper2_Time,Paper2_Final_AllR_NNE,Paper2_Final_AllR_P@n,Paper2_Final_AllR_Time,Nan1_reverse_Plateau_Start_NNE,Nan1_reverse_Plateau_Start_P@n,Nan1_reverse_Plateau_Start_Time
+ANNTHYROID_Continuous,real,7200,21,0.2659,3.7044s,54,0.2528,55.1936s,47,0.2566,56.0128s,59,0.2547,3.7267s,59,0.2547,4.4885s,25,0.2622,4.7243s

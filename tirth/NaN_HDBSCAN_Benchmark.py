@@ -135,7 +135,7 @@ def main():
         # 'Paper2_Correct': nan_paper_algo2_correct,
         'Paper2_Final_AllR': nan_paper_algo2_final_allr,
         # 'Paper2_Final_RTh': nan_paper_algo2_final_rth,
-        # 'Nan1_reverse_Plateau_Start':nan_reverse_plateau_start,
+        'Nan1_reverse_Plateau_Start':nan_reverse_plateau_start,
     }
     
     print("Starting Multi-NaN HDBSCAN benchmarking...")
@@ -159,7 +159,7 @@ def main():
                 start_time = time.time()
                 # 1. Compute NNE
                 nne = alg_func(X)
-                nne_time = time.time() - start_time
+                # nne_time = time.time() - start_time
                 
                 # 2. Run HDBSCAN GLOSH using NNE
                 # nne = int(sqrt(len(X)))
@@ -167,11 +167,11 @@ def main():
                 
                 # 3. Compute Precision@N
                 p_n = precision_at_n(scores, labels)
-                
+                hdbscan_time = time.time() - start_time
                 # Save results for this algorithm
                 row[f"{alg_name}_NNE"] = nne
                 row[f"{alg_name}_P@n"] = f"{p_n:.4f}"
-                row[f"{alg_name}_Time"] = f"{nne_time:.4f}s"
+                row[f"{alg_name}_Time"] = f"{hdbscan_time:.4f}s"
                 
             results.append(row)
             
