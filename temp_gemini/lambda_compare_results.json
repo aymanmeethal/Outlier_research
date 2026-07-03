@@ -1,0 +1,44 @@
+[
+  {
+    "dataset": "HEPATITIS",
+    "N": 24,
+    "d": 19,
+    "M1_asnn_strict_lam": 3,
+    "M1_ms": 0.7487000548280776,
+    "M2_asnn_nanstop_lam": 3,
+    "M2_ms": 0.5832999595440924,
+    "M3_nan_orig_lam": 3,
+    "M3_ms": 0.5517000099644065,
+    "M4_autoglosh_lam": 3,
+    "M4_ms": 0.6740999524481595,
+    "strict_supk": 3
+  },
+  {
+    "dataset": "STAMPS",
+    "N": 102,
+    "d": 9,
+    "M1_asnn_strict_lam": 100,
+    "M1_ms": 3.2478999928571284,
+    "M2_asnn_nanstop_lam": 1,
+    "M2_ms": 3.3588000223971903,
+    "M3_nan_orig_lam": 13,
+    "M3_ms": 4.946500004734844,
+    "M4_autoglosh_lam": 8,
+    "M4_ms": 4.2990000220015645,
+    "strict_supk": 100
+  },
+  {
+    "dataset": "VOWELS",
+    "N": 437,
+    "d": 12,
+    "M1_asnn_strict_lam": 19,
+    "M1_ms": 59.19719999656081,
+    "M2_asnn_nanstop_lam": 9,
+    "M2_ms": 55.5694000213407,
+    "M3_nan_orig_lam": 9,
+    "M3_ms": 55.852800025604665,
+    "M4_autoglosh_lam": 10,
+    "M4_ms": 48.8484000088647,
+    "strict_supk": 19
+  }
+]

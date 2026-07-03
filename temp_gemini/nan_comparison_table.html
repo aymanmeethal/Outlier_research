@@ -1,0 +1,143 @@
+
+<style>
+table { border-collapse: collapse; width: 100%; font-family: 'Georgia', serif; font-size: 13px; text-align: center; }
+th, td { border: 2px solid #ccc; padding: 8px; }
+th { background-color: #f2f2f2; font-weight: bold; color: #333; }
+.time { color: #666; font-size: 10px; margin-top: 2px; }
+.lambda { font-weight: bold; font-size: 14px; color: #111; }
+.m4-col { background-color: #d4edda; color: #155724; }
+.m1-stamps { background-color: #f8d7da; color: #721c24; }
+.m2-suspicious { background-color: #fff3cd; color: #856404; }
+.bold-dataset { font-weight: bold; font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; font-size: 13px; }
+</style>
+<table>
+  <tr>
+    <th>Dataset</th>
+    <th>N</th>
+    <th>d</th>
+    <th>M1<br>ASNN-strict</th>
+    <th>M2<br>ASNN+NaN-stop</th>
+    <th>M3<br>NaN-original</th>
+    <th>M4<br>AutoGLOSH (ours)</th>
+  </tr>
+
+  <tr>
+    <td class="bold-dataset">STAMPS</td>
+    <td>102</td>
+    <td>9</td>
+    <td class="m1-stamps"><div class="lambda">λ=100</div><div class="time">1.50 ms</div></td>
+    <td class="m2-suspicious"><div class="lambda">λ=1</div><div class="time">1.26 ms</div></td>
+    <td><div class="lambda">λ=13</div><div class="time">0.09 ms</div></td>
+    <td class="m4-col"><div class="lambda">λ=8</div><div class="time">0.03 ms</div></td>
+  </tr>
+
+  <tr>
+    <td class="bold-dataset">PIMA</td>
+    <td>231</td>
+    <td>8</td>
+    <td><div class="lambda">λ=49</div><div class="time">8.98 ms</div></td>
+    <td><div class="lambda">λ=12</div><div class="time">6.80 ms</div></td>
+    <td><div class="lambda">λ=12</div><div class="time">0.07 ms</div></td>
+    <td class="m4-col"><div class="lambda">λ=10</div><div class="time">0.03 ms</div></td>
+  </tr>
+
+  <tr>
+    <td class="bold-dataset">YEAST</td>
+    <td>446</td>
+    <td>8</td>
+    <td><div class="lambda">λ=154</div><div class="time">49.67 ms</div></td>
+    <td class="m2-suspicious"><div class="lambda">λ=3</div><div class="time">31.96 ms</div></td>
+    <td><div class="lambda">λ=17</div><div class="time">0.07 ms</div></td>
+    <td class="m4-col"><div class="lambda">λ=10</div><div class="time">0.02 ms</div></td>
+  </tr>
+
+  <tr>
+    <td class="bold-dataset">BREASTW</td>
+    <td>205</td>
+    <td>9</td>
+    <td><div class="lambda">λ=15</div><div class="time">4.37 ms</div></td>
+    <td><div class="lambda">λ=7</div><div class="time">5.67 ms</div></td>
+    <td><div class="lambda">λ=9</div><div class="time">0.10 ms</div></td>
+    <td class="m4-col"><div class="lambda">λ=10</div><div class="time">0.07 ms</div></td>
+  </tr>
+
+  <tr>
+    <td class="bold-dataset">VOWELS</td>
+    <td>437</td>
+    <td>12</td>
+    <td><div class="lambda">λ=19</div><div class="time">48.47 ms</div></td>
+    <td><div class="lambda">λ=9</div><div class="time">36.49 ms</div></td>
+    <td><div class="lambda">λ=9</div><div class="time">0.03 ms</div></td>
+    <td class="m4-col"><div class="lambda">λ=10</div><div class="time">0.02 ms</div></td>
+  </tr>
+
+  <tr>
+    <td class="bold-dataset">HEPATITIS</td>
+    <td>24</td>
+    <td>19</td>
+    <td><div class="lambda">λ=3</div><div class="time">0.72 ms</div></td>
+    <td><div class="lambda">λ=3</div><div class="time">1.01 ms</div></td>
+    <td><div class="lambda">λ=3</div><div class="time">0.02 ms</div></td>
+    <td class="m4-col"><div class="lambda">λ=3</div><div class="time">0.02 ms</div></td>
+  </tr>
+
+  <tr>
+    <td class="bold-dataset">CARDIO</td>
+    <td>550</td>
+    <td>21</td>
+    <td><div class="lambda">λ=73</div><div class="time">79.88 ms</div></td>
+    <td><div class="lambda">λ=6</div><div class="time">65.53 ms</div></td>
+    <td><div class="lambda">λ=11</div><div class="time">0.05 ms</div></td>
+    <td class="m4-col"><div class="lambda">λ=8</div><div class="time">0.03 ms</div></td>
+  </tr>
+
+  <tr>
+    <td class="bold-dataset">CARDIOGRAPHY</td>
+    <td>635</td>
+    <td>21</td>
+    <td><div class="lambda">λ=41</div><div class="time">93.02 ms</div></td>
+    <td class="m2-suspicious"><div class="lambda">λ=4</div><div class="time">88.17 ms</div></td>
+    <td><div class="lambda">λ=14</div><div class="time">0.09 ms</div></td>
+    <td class="m4-col"><div class="lambda">λ=9</div><div class="time">0.03 ms</div></td>
+  </tr>
+
+  <tr>
+    <td class="bold-dataset">LETTER</td>
+    <td>480</td>
+    <td>32</td>
+    <td><div class="lambda">λ=52</div><div class="time">69.28 ms</div></td>
+    <td><div class="lambda">λ=5</div><div class="time">74.10 ms</div></td>
+    <td><div class="lambda">λ=13</div><div class="time">0.12 ms</div></td>
+    <td class="m4-col"><div class="lambda">λ=12</div><div class="time">0.07 ms</div></td>
+  </tr>
+
+  <tr>
+    <td class="bold-dataset">WPBC</td>
+    <td>60</td>
+    <td>33</td>
+    <td><div class="lambda">λ=13</div><div class="time">1.09 ms</div></td>
+    <td class="m2-suspicious"><div class="lambda">λ=4</div><div class="time">2.09 ms</div></td>
+    <td><div class="lambda">λ=9</div><div class="time">0.14 ms</div></td>
+    <td class="m4-col"><div class="lambda">λ=6</div><div class="time">0.05 ms</div></td>
+  </tr>
+
+  <tr>
+    <td class="bold-dataset">20news</td>
+    <td>185</td>
+    <td>768</td>
+    <td><div class="lambda">λ=184</div><div class="time">141.40 ms</div></td>
+    <td class="m2-suspicious"><div class="lambda">λ=1</div><div class="time">160.85 ms</div></td>
+    <td><div class="lambda">λ=12</div><div class="time">0.05 ms</div></td>
+    <td class="m4-col"><div class="lambda">λ=7</div><div class="time">0.01 ms</div></td>
+  </tr>
+
+  <tr>
+    <td class="bold-dataset">MVTec-AD_zipper</td>
+    <td>118</td>
+    <td>1000</td>
+    <td><div class="lambda">λ=62</div><div class="time">113.11 ms</div></td>
+    <td class="m2-suspicious"><div class="lambda">λ=3</div><div class="time">88.87 ms</div></td>
+    <td><div class="lambda">λ=10</div><div class="time">0.07 ms</div></td>
+    <td class="m4-col"><div class="lambda">λ=7</div><div class="time">0.02 ms</div></td>
+  </tr>
+</table>
