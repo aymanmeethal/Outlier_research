@@ -1,0 +1,26 @@
+we need to use three papers :
+
+emst.pdf Fast Euclidean Minimum Spanning Tree: Algorithm,
+
+Analysis, and Applications
+
+
+
+coverTrees-Nearest-Neighbor.pdf Cover Trees for Nearest Neighbor 
+
+
+i have many approaches for my research paper.
+
+in every approach the first phase is same , to find NNE , from NaN algorithm Natural neighbor.
+
+so we use different trees and graph in all aproaches to find NNE , and pass that NNE value as K or min_pts and min_samples
+
+
+
+
+NaN-HNSW and FISHDBC.
+NaN-cover tree and hdbscan with cover tree.
+NaN-HNSW and fast_hdbscan with Pynndecsent.
+NaN-HNSW also extract ANN ,then Fast_hdbscan takes the ANN and does rest.
+NaN-HNSW and ANN then famst , then MST pass it to fast_hdbscan
+NaN-HNSW and sparse matrix and then hdbscan.
