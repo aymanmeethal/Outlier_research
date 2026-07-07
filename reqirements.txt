@@ -1,5 +1,6 @@
 colorama==0.4.6
 contourpy==1.3.3
+covertree==1.0.0
 cycler==0.12.1
 Cython==3.2.8
 fonttools==4.63.0
@@ -16,6 +17,7 @@ numpy==2.5.0
 packaging==26.2
 pandas==3.0.4
 pillow==12.2.0
+psutil==7.2.2
 pyparsing==3.3.2
 pypdf==6.14.2
 python-dateutil==2.9.0.post0

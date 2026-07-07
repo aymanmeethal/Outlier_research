@@ -26,3 +26,5 @@ NaN-HNSW and ANN(in NaN paper algorithm 1 is for extracting NaNG which can be us
 NaN-HNSW and sparse matrix and then hdbscan.
 
 
+https://github.com/hoijui/CoverTree
+https://github.com/manzilzaheer/CoverTree
