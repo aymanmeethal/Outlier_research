@@ -4,7 +4,7 @@ import numpy as np
 
 def main():
     script_dir = os.path.dirname(os.path.realpath(__file__))
-    csv_path = os.path.join(script_dir, 'NaN_HDBSCAN_benchmarks.csv')
+    csv_path = os.path.join(script_dir, 'NaN_HDBSCAN_CoverTree_benchmarks.csv')
     if not os.path.exists(csv_path):
         print(f"Error: {csv_path} not found.")
         return
@@ -12,7 +12,7 @@ def main():
     df = pd.read_csv(csv_path)
     
     # Define the algorithms
-    algos = [ 'SimpleTermination', 'Paper1_Plateau', 'Paper2' ,'Paper2_Final_AllR','Nan1_reverse_Plateau_Start']
+    algos = [ 'SimpleTermination', 'Paper1_Plateau',  'Paper2_Final_AllR','Nan1_reverse_Plateau_Start']
     
     # Calculate win counts
     win_counts = {a: 0 for a in algos}
@@ -573,7 +573,7 @@ def main():
 </html>
 """
     
-    html_path = os.path.join(script_dir, 'NaN_HDBSCAN_benchmarks.html')
+    html_path = os.path.join(script_dir, 'NaN_HDBSCAN_CoverTree_benchmarks.html')
     with open(html_path, 'w', encoding='utf-8') as f:
         f.write(html_content)
         

@@ -1,0 +1,2 @@
+Dataset,Category,N_Samples,SimpleTermination_NNE,SimpleTermination_P@n,SimpleTermination_Time,Paper1_Plateau_NNE,Paper1_Plateau_P@n,Paper1_Plateau_Time,Paper2_Final_AllR_NNE,Paper2_Final_AllR_P@n,Paper2_Final_AllR_Time,Nan1_reverse_Plateau_Start_NNE,Nan1_reverse_Plateau_Start_P@n,Nan1_reverse_Plateau_Start_Time
+ALOI,real,3010,19,0.7069,5.2708s,69,0.5279,59.0448s,69,0.5279,7.1901s,18,0.7069,4.8085s
