@@ -31,7 +31,14 @@ from ._hdbscan_tree import (
 )
 from ._hdbscan_reachability import mutual_reachability, sparse_mutual_reachability
 
-from ._hdbscan_boruvka import KDTreeBoruvkaAlgorithm, BallTreeBoruvkaAlgorithm
+import os
+import sys
+
+_parent_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
+if _parent_dir not in sys.path:
+    sys.path.insert(0, _parent_dir)
+
+from ._hdbscan_boruvka import KDTreeBoruvkaAlgorithm, BallTreeBoruvkaAlgorithm, CoverTreeBoruvkaAlgorithm
 from .dist_metrics import DistanceMetric
 
 from .plots import CondensedTree, SingleLinkageTree, MinimumSpanningTree
@@ -54,6 +61,7 @@ BALLTREE_VALID_METRICS = KDTREE_VALID_METRICS + [
     "sokalsneath",
 ]
 FAST_METRICS = KDTREE_VALID_METRICS + BALLTREE_VALID_METRICS + ["cosine", "arccos"]
+COVERTREE_VALID_METRICS = ["euclidean", "manhattan", "chebyshev"]
 
 # Author: Leland McInnes <leland.mcinnes@gmail.com>
 #         Steve Astels <sastels@gmail.com>
@@ -380,6 +388,44 @@ def _hdbscan_boruvka_balltree(
         min_samples,
         metric=metric,
         leaf_size=leaf_size // 3,
+        approx_min_span_tree=approx_min_span_tree,
+        n_jobs=core_dist_n_jobs,
+        **kwargs
+    )
+    min_spanning_tree = alg.spanning_tree()
+    # Sort edges of the min_spanning_tree by weight
+    min_spanning_tree = min_spanning_tree[np.argsort(min_spanning_tree.T[2]), :]
+    # Convert edge list into standard hierarchical clustering format
+    single_linkage_tree = label(min_spanning_tree)
+
+    if gen_min_span_tree:
+        return single_linkage_tree, min_spanning_tree
+    else:
+        return single_linkage_tree, None
+
+
+def _hdbscan_boruvka_covertree(
+    X,
+    min_samples=5,
+    alpha=1.0,
+    metric="euclidean",
+    p=2,
+    approx_min_span_tree=True,
+    gen_min_span_tree=False,
+    core_dist_n_jobs=4,
+    **kwargs
+):
+    if core_dist_n_jobs < 1:
+        core_dist_n_jobs = max(cpu_count() + 1 + core_dist_n_jobs, 1)
+
+    if X.dtype != np.float64:
+        X = X.astype(np.float64)
+
+    alg = CoverTreeBoruvkaAlgorithm(
+        X,
+        min_samples,
+        metric=metric,
+        alpha=alpha,
         approx_min_span_tree=approx_min_span_tree,
         n_jobs=core_dist_n_jobs,
         **kwargs
@@ -827,6 +873,22 @@ def hdbscan(
                 core_dist_n_jobs,
                 **kwargs
             )
+        elif algorithm == "boruvka_covertree":
+            if metric not in COVERTREE_VALID_METRICS:
+                raise ValueError("Cannot use Boruvka with CoverTree for this metric!")
+            (single_linkage_tree, result_min_span_tree) = memory.cache(
+                _hdbscan_boruvka_covertree
+            )(
+                X,
+                min_samples,
+                alpha,
+                metric,
+                p,
+                approx_min_span_tree,
+                gen_min_span_tree,
+                core_dist_n_jobs,
+                **kwargs
+            )
         else:
             raise TypeError("Unknown algorithm type %s specified" % algorithm)
     else:
@@ -973,6 +1035,7 @@ class HDBSCAN(BaseEstimator, ClusterMixin):
             * ``prims_balltree``
             * ``boruvka_kdtree``
             * ``boruvka_balltree``
+            * ``boruvka_covertree``
 
     leaf_size: int, optional (default=40)
         If using a space tree algorithm (kdtree, or balltree) the number

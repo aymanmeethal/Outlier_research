@@ -71,6 +71,11 @@ cimport hdbscan.dist_metrics as dist_metrics
 
 from joblib import Parallel, delayed
 
+from libc.stdlib cimport malloc, free
+from libc.string cimport memcpy
+from CoverTree._cover_tree cimport CoverTreeNode
+from CoverTree._cover_tree import CoverTree
+
 cdef np.double_t INF = np.inf
 
 
@@ -1451,6 +1456,533 @@ cdef class BallTreeBoruvkaAlgorithm (object):
 
         num_components = self.tree.data.shape[0]
         num_nodes = self.tree.node_data.shape[0]
+        while num_components > 1:
+            self.dual_tree_traversal(0, 0)
+            num_components = self.update_components()
+
+        return self.edges
+
+
+cdef class CoverTreeBoruvkaAlgorithm (object):
+    """A Dual Tree Boruvka Algorithm implemented for the custom Cython CoverTree.
+    """
+
+    cdef object tree
+    cdef dist_metrics.DistanceMetric dist
+    cdef np.ndarray _data
+    cdef np.double_t[:, ::1] _raw_data
+    cdef np.double_t alpha
+    cdef np.int8_t approx_min_span_tree
+    cdef np.intp_t n_jobs
+    cdef np.intp_t min_samples
+    cdef np.intp_t num_points
+    cdef np.intp_t num_features
+
+    cdef public np.double_t[::1] core_distance
+    cdef public np.double_t[::1] bounds
+    cdef public np.intp_t[::1] component_of_point
+    cdef public np.intp_t[::1] component_of_node
+    cdef public np.intp_t[::1] candidate_neighbor
+    cdef public np.intp_t[::1] candidate_point
+    cdef public np.double_t[::1] candidate_distance
+    cdef BoruvkaUnionFind component_union_find
+    cdef np.ndarray edges
+    cdef np.intp_t num_edges
+
+    # Flattened tree representation arrays
+    cdef np.intp_t num_nodes
+    cdef public np.intp_t[::1] node_point_index
+    cdef public int[::1] node_level
+    cdef public np.double_t[::1] node_max_dist
+    cdef public np.intp_t[::1] node_num_children
+    cdef public np.intp_t[::1] node_children_start
+    cdef public np.intp_t[::1] node_parent
+    cdef public np.int8_t[::1] node_is_leaf
+    cdef public np.intp_t[::1] children_val
+    cdef public np.double_t[::1] node_max_core_dist
+
+    # Fast pointers
+    cdef np.intp_t *component_of_point_ptr
+    cdef np.intp_t *component_of_node_ptr
+    cdef np.double_t *candidate_distance_ptr
+    cdef np.intp_t *candidate_neighbor_ptr
+    cdef np.intp_t *candidate_point_ptr
+    cdef np.double_t *core_distance_ptr
+    cdef np.double_t *bounds_ptr
+    cdef np.double_t *raw_data_ptr
+
+    cdef np.ndarray components
+    cdef public np.ndarray core_distance_arr
+    cdef public np.ndarray neighbor_arr
+    cdef np.ndarray bounds_arr
+    cdef np.ndarray component_of_point_arr
+    cdef np.ndarray component_of_node_arr
+    cdef np.ndarray candidate_point_arr
+    cdef np.ndarray candidate_neighbor_arr
+    cdef np.ndarray candidate_distance_arr
+
+    # backing arrays for flattened structure
+    cdef np.ndarray node_point_index_arr
+    cdef np.ndarray node_level_arr
+    cdef np.ndarray node_max_dist_arr
+    cdef np.ndarray node_num_children_arr
+    cdef np.ndarray node_children_start_arr
+    cdef np.ndarray node_parent_arr
+    cdef np.ndarray node_is_leaf_arr
+    cdef np.ndarray children_val_arr
+    cdef np.ndarray node_max_core_dist_arr
+
+    def __init__(self, data, min_samples=5, metric='euclidean',
+                 alpha=1.0, approx_min_span_tree=False, n_jobs=4,
+                 **kwargs):
+        self.tree = CoverTree.build(data, metric=metric, shuffle=True)
+        self._data = np.ascontiguousarray(self.tree.data_arr, dtype=np.float64)
+        self._raw_data = self._data
+        self.min_samples = min_samples
+        self.alpha = alpha
+        self.approx_min_span_tree = approx_min_span_tree
+        self.n_jobs = n_jobs
+
+        self.num_points = self._data.shape[0]
+        self.num_features = self._data.shape[1]
+
+        self.dist = dist_metrics.DistanceMetric.get_metric(metric, **kwargs)
+
+        self.components = np.arange(self.num_points)
+
+        # Build flattened cover tree structure
+        self._flatten_tree()
+
+        self.bounds_arr = np.empty(self.num_nodes, np.double)
+        self.component_of_point_arr = np.empty(self.num_points, dtype=np.intp)
+        self.component_of_node_arr = np.empty(self.num_nodes, dtype=np.intp)
+        self.candidate_neighbor_arr = np.empty(self.num_points, dtype=np.intp)
+        self.candidate_point_arr = np.empty(self.num_points, dtype=np.intp)
+        self.candidate_distance_arr = np.empty(self.num_points, dtype=np.double)
+        self.component_union_find = BoruvkaUnionFind(self.num_points)
+
+        self.edges = np.empty((self.num_points - 1, 3))
+        self.num_edges = 0
+
+        self.bounds = (<np.double_t[:self.num_nodes:1]> (<np.double_t *> self.bounds_arr.data))
+        self.component_of_point = (<np.intp_t[:self.num_points:1]> (<np.intp_t *> self.component_of_point_arr.data))
+        self.component_of_node = (<np.intp_t[:self.num_nodes:1]> (<np.intp_t *> self.component_of_node_arr.data))
+        self.candidate_neighbor = (<np.intp_t[:self.num_points:1]> (<np.intp_t *> self.candidate_neighbor_arr.data))
+        self.candidate_point = (<np.intp_t[:self.num_points:1]> (<np.intp_t *> self.candidate_point_arr.data))
+        self.candidate_distance = (<np.double_t[:self.num_points:1]> (<np.double_t *> self.candidate_distance_arr.data))
+
+        self._initialize_components()
+        self._compute_bounds()
+
+        # Set up fast pointer access to arrays
+        self.component_of_point_ptr = <np.intp_t *> &self.component_of_point[0]
+        self.component_of_node_ptr = <np.intp_t *> &self.component_of_node[0]
+        self.candidate_distance_ptr = <np.double_t *> &self.candidate_distance[0]
+        self.candidate_neighbor_ptr = <np.intp_t *> &self.candidate_neighbor[0]
+        self.candidate_point_ptr = <np.intp_t *> &self.candidate_point[0]
+        self.core_distance_ptr = <np.double_t *> &self.core_distance[0]
+        self.bounds_ptr = <np.double_t *> &self.bounds[0]
+        self.raw_data_ptr = <np.double_t *> &self._raw_data[0, 0]
+
+    cdef _collect_flat_nodes(self, CoverTreeNode node, list flat_list):
+        if node._is_leaf():
+            flat_list.append((node, False))
+            return
+
+        flat_list.append((node, False))
+        flat_list.append((node, True)) # synthetic leaf
+
+        cdef CoverTreeNode ch
+        cdef Py_ssize_t i, n = node._n_children()
+        for i in range(n):
+            ch = node._child(i)
+            self._collect_flat_nodes(ch, flat_list)
+
+    cdef _flatten_tree(self):
+        cdef list flat_list = []
+        if self.tree.root is not None:
+            self._collect_flat_nodes(self.tree.root, flat_list)
+
+        cdef np.intp_t num_nodes = len(flat_list)
+        self.num_nodes = num_nodes
+
+        self.node_point_index_arr = np.empty(num_nodes, dtype=np.intp)
+        self.node_level_arr = np.empty(num_nodes, dtype=np.int32)
+        self.node_max_dist_arr = np.empty(num_nodes, dtype=np.double)
+        self.node_num_children_arr = np.empty(num_nodes, dtype=np.intp)
+        self.node_children_start_arr = np.empty(num_nodes, dtype=np.intp)
+        self.node_parent_arr = np.empty(num_nodes, dtype=np.intp)
+        self.node_is_leaf_arr = np.empty(num_nodes, dtype=np.int8)
+        self.node_max_core_dist_arr = np.zeros(num_nodes, dtype=np.double)
+
+        self.node_point_index = (<np.intp_t[:num_nodes:1]> (<np.intp_t *> self.node_point_index_arr.data))
+        self.node_level = (<int[:num_nodes:1]> (<int *> self.node_level_arr.data))
+        self.node_max_dist = (<np.double_t[:num_nodes:1]> (<np.double_t *> self.node_max_dist_arr.data))
+        self.node_num_children = (<np.intp_t[:num_nodes:1]> (<np.intp_t *> self.node_num_children_arr.data))
+        self.node_children_start = (<np.intp_t[:num_nodes:1]> (<np.intp_t *> self.node_children_start_arr.data))
+        self.node_parent = (<np.intp_t[:num_nodes:1]> (<np.intp_t *> self.node_parent_arr.data))
+        self.node_is_leaf = (<np.int8_t[:num_nodes:1]> (<np.int8_t *> self.node_is_leaf_arr.data))
+        self.node_max_core_dist = (<np.double_t[:num_nodes:1]> (<np.double_t *> self.node_max_core_dist_arr.data))
+
+        cdef dict node_to_id = {}
+        cdef np.intp_t idx
+        cdef CoverTreeNode node
+        cdef bint is_synthetic
+
+        for idx in range(num_nodes):
+            node, is_synthetic = flat_list[idx]
+            node_to_id[(id(node), is_synthetic)] = idx
+
+        cdef list children_lists = [[] for _ in range(num_nodes)]
+
+        for idx in range(num_nodes):
+            self.node_parent[idx] = -1
+
+        cdef CoverTreeNode child_node
+        cdef np.intp_t child_id
+        for idx in range(num_nodes):
+            node, is_synthetic = flat_list[idx]
+            if is_synthetic:
+                self.node_point_index[idx] = node.point_index
+                self.node_level[idx] = node.level - 1
+                self.node_max_dist[idx] = 0.0
+                self.node_is_leaf[idx] = 1
+
+                self.node_parent[idx] = idx - 1
+                children_lists[idx - 1].append(idx)
+            else:
+                self.node_point_index[idx] = node.point_index
+                self.node_level[idx] = node.level
+                self.node_max_dist[idx] = node.max_dist
+
+                if node._is_leaf():
+                    self.node_is_leaf[idx] = 1
+                else:
+                    self.node_is_leaf[idx] = 0
+                    for i in range(node._n_children()):
+                        child_node = node._child(i)
+                        child_id = node_to_id[(id(child_node), False)]
+                        children_lists[idx].append(child_id)
+                        self.node_parent[child_id] = idx
+
+        cdef list children_flat_list = []
+        for idx in range(num_nodes):
+            ch_list = children_lists[idx]
+            self.node_num_children[idx] = len(ch_list)
+            if len(ch_list) > 0:
+                self.node_children_start[idx] = len(children_flat_list)
+                children_flat_list.extend(ch_list)
+            else:
+                self.node_children_start[idx] = -1
+
+        cdef np.intp_t total_children = len(children_flat_list)
+        self.children_val_arr = np.empty(total_children, dtype=np.intp)
+        self.children_val = (<np.intp_t[:total_children:1]> (<np.intp_t *> self.children_val_arr.data))
+        for idx in range(total_children):
+            self.children_val[idx] = children_flat_list[idx]
+
+    cdef _compute_bounds(self):
+        cdef np.intp_t n
+        cdef np.intp_t i
+        cdef np.intp_t m
+
+        cdef np.ndarray[np.intp_t, ndim=2] knn_indices
+        cdef np.ndarray[np.double_t, ndim=2] knn_dist
+
+        knn_indices, knn_dist = self.tree.find_all_k_nearest_neighbors(k=self.min_samples)
+
+        self.neighbor_arr = knn_indices
+        self.core_distance_arr = knn_dist[:, self.min_samples - 1].copy()
+        self.core_distance = (<np.double_t[:self.num_points:1]> (
+            <np.double_t *> self.core_distance_arr.data))
+
+        for n in range(self.num_points):
+            for i in range(self.min_samples):
+                m = knn_indices[n, i]
+                if n == m:
+                    continue
+                if self.core_distance[m] <= self.core_distance[n]:
+                    self.candidate_point[n] = n
+                    self.candidate_neighbor[n] = m
+                    self.candidate_distance[n] = self.core_distance[n]
+                    break
+
+        self.update_components()
+
+        # Compute node_max_core_dist bottom-up
+        for n in range(self.num_nodes - 1, -1, -1):
+            p = self.node_point_index[n]
+            val = self.core_distance[p]
+            num_ch = self.node_num_children[n]
+            if num_ch > 0:
+                start = self.node_children_start[n]
+                for i in range(num_ch):
+                    child_id = self.children_val[start + i]
+                    if self.node_max_core_dist[child_id] > val:
+                        val = self.node_max_core_dist[child_id]
+            self.node_max_core_dist[n] = val
+
+        for n in range(self.num_nodes):
+            self.bounds_arr[n] = <np.double_t> DBL_MAX
+
+    cdef _initialize_components(self):
+        cdef np.intp_t n
+        for n in range(self.num_points):
+            self.component_of_point[n] = n
+            self.candidate_neighbor[n] = -1
+            self.candidate_point[n] = -1
+            self.candidate_distance[n] = DBL_MAX
+
+        for n in range(self.num_nodes):
+            self.component_of_node[n] = -(n+1)
+
+    cdef int update_components(self) except -1:
+        cdef np.intp_t source
+        cdef np.intp_t sink
+        cdef np.intp_t c
+        cdef np.intp_t component
+        cdef np.intp_t n
+        cdef np.intp_t i
+        cdef np.intp_t p
+        cdef np.intp_t current_component
+        cdef np.intp_t current_source_component
+        cdef np.intp_t current_sink_component
+        cdef np.intp_t child_id
+        cdef np.intp_t start, num_ch
+
+        for c in range(self.components.shape[0]):
+            component = self.components[c]
+            source = self.candidate_point[component]
+            sink = self.candidate_neighbor[component]
+            if source == -1 or sink == -1:
+                continue
+
+            current_source_component = self.component_union_find.find(source)
+            current_sink_component = self.component_union_find.find(sink)
+            if current_source_component == current_sink_component:
+                self.candidate_point[component] = -1
+                self.candidate_neighbor[component] = -1
+                self.candidate_distance[component] = DBL_MAX
+                continue
+
+            self.edges[self.num_edges, 0] = source
+            self.edges[self.num_edges, 1] = sink
+            self.edges[self.num_edges, 2] = self.candidate_distance[component]
+            self.num_edges += 1
+
+            self.component_union_find.union_(source, sink)
+
+            self.candidate_distance[component] = DBL_MAX
+            if self.num_edges == self.num_points - 1:
+                self.components = self.component_union_find.components()
+                return self.components.shape[0]
+
+        for n in range(self.num_points):
+            self.component_of_point[n] = self.component_union_find.find(n)
+
+        # Update component_of_node bottom-up
+        for n in range(self.num_nodes - 1, -1, -1):
+            if self.node_is_leaf[n]:
+                self.component_of_node[n] = self.component_of_point[self.node_point_index[n]]
+            else:
+                current_component = self.component_of_point[self.node_point_index[n]]
+                num_ch = self.node_num_children[n]
+                start = self.node_children_start[n]
+                for i in range(num_ch):
+                    child_id = self.children_val[start + i]
+                    if self.component_of_node[child_id] != current_component:
+                        self.component_of_node[n] = -1
+                        break
+                else:
+                    self.component_of_node[n] = current_component
+
+        if self.approx_min_span_tree:
+            last_num_components = self.components.shape[0]
+            self.components = self.component_union_find.components()
+            if self.components.shape[0] == last_num_components:
+                for n in range(self.num_nodes):
+                    self.bounds[n] = <np.double_t> DBL_MAX
+        else:
+            self.components = self.component_union_find.components()
+            for n in range(self.num_nodes):
+                self.bounds[n] = <np.double_t> DBL_MAX
+
+        return self.components.shape[0]
+
+    cdef int dual_tree_traversal(self, np.intp_t node1, np.intp_t node2) except -1:
+        cdef double node_dist
+        cdef double q_max_dist = self.node_max_dist[node1]
+        cdef double r_max_dist = self.node_max_dist[node2]
+        cdef np.intp_t p = self.node_point_index[node1]
+        cdef np.intp_t q = self.node_point_index[node2]
+
+        # 1. Distance-based prune: min possible distance between subtrees
+        cdef double d_pivots = self.dist.dist(&self.raw_data_ptr[self.num_features * p],
+                                              &self.raw_data_ptr[self.num_features * q],
+                                              self.num_features)
+
+        node_dist = d_pivots - q_max_dist - r_max_dist
+        if node_dist < 0.0:
+            node_dist = 0.0
+
+        if node_dist >= self.bounds[node1]:
+            return 0
+
+        # 2. Component-based prune
+        if (self.component_of_node[node1] == self.component_of_node[node2] and
+                self.component_of_node[node1] >= 0):
+            return 0
+
+        # Case 1: Both nodes are leaves
+        cdef np.intp_t component1, component2
+        cdef double d, mr_dist
+        cdef np.intp_t curr_node, parent_node, c_id
+        cdef double max_ch_bound
+        cdef np.intp_t ch_start, ch_num, ch_idx
+
+        if self.node_is_leaf[node1] and self.node_is_leaf[node2]:
+            if p == q:
+                return 0
+
+            component1 = self.component_of_point[p]
+            component2 = self.component_of_point[q]
+
+            if self.core_distance[p] > self.candidate_distance[component1]:
+                return 0
+            if self.core_distance[q] > self.candidate_distance[component1]:
+                return 0
+
+            if component1 != component2:
+                d = self.dist.dist(&self.raw_data_ptr[self.num_features * p],
+                                   &self.raw_data_ptr[self.num_features * q],
+                                   self.num_features)
+
+                if self.alpha != 1.0:
+                    mr_dist = max(d / self.alpha, self.core_distance[p], self.core_distance[q])
+                else:
+                    mr_dist = max(d, self.core_distance[p], self.core_distance[q])
+
+                if mr_dist < self.candidate_distance[component1]:
+                    self.candidate_distance[component1] = mr_dist
+                    self.candidate_neighbor[component1] = q
+                    self.candidate_point[component1] = p
+
+                if mr_dist < self.candidate_distance[component2]:
+                    self.candidate_distance[component2] = mr_dist
+                    self.candidate_neighbor[component2] = p
+                    self.candidate_point[component2] = q
+
+            curr_node = node1
+            if self.candidate_distance[component1] < self.bounds[curr_node]:
+                self.bounds[curr_node] = self.candidate_distance[component1]
+
+                parent_node = self.node_parent[curr_node]
+                while parent_node != -1:
+                    max_ch_bound = 0.0
+                    ch_start = self.node_children_start[parent_node]
+                    ch_num = self.node_num_children[parent_node]
+                    for ch_idx in range(ch_num):
+                        c_id = self.children_val[ch_start + ch_idx]
+                        if self.bounds[c_id] > max_ch_bound:
+                            max_ch_bound = self.bounds[c_id]
+
+                    if max_ch_bound < self.bounds[parent_node]:
+                        self.bounds[parent_node] = max_ch_bound
+                        curr_node = parent_node
+                        parent_node = self.node_parent[curr_node]
+                    else:
+                        break
+            return 0
+
+        # Case 2: Recursion step
+        cdef np.intp_t children_ids[256]
+        cdef double children_dists[256]
+        cdef np.intp_t* c_ids = children_ids
+        cdef double* c_dists = children_dists
+        cdef bint temp_alloc = False
+
+        cdef np.intp_t num_ch, start, idx, pt_c
+        cdef np.intp_t i_sort, j_sort, tmp_id
+        cdef double tmp_dist
+
+        if self.node_is_leaf[node1] or (not self.node_is_leaf[node2] and
+                                        self.node_max_dist[node2] > self.node_max_dist[node1]):
+            # Descend node2 (reference tree)
+            num_ch = self.node_num_children[node2]
+            start = self.node_children_start[node2]
+
+            if num_ch > 256:
+                c_ids = <np.intp_t*> malloc(num_ch * sizeof(np.intp_t))
+                c_dists = <double*> malloc(num_ch * sizeof(double))
+                temp_alloc = True
+
+            for idx in range(num_ch):
+                c_id = self.children_val[start + idx]
+                pt_c = self.node_point_index[c_id]
+                c_ids[idx] = c_id
+                c_dists[idx] = self.dist.dist(&self.raw_data_ptr[self.num_features * p],
+                                              &self.raw_data_ptr[self.num_features * pt_c],
+                                              self.num_features)
+
+            for i_sort in range(1, num_ch):
+                j_sort = i_sort
+                while j_sort > 0 and c_dists[j_sort] < c_dists[j_sort - 1]:
+                    tmp_id = c_ids[j_sort]
+                    c_ids[j_sort] = c_ids[j_sort - 1]
+                    c_ids[j_sort - 1] = tmp_id
+
+                    tmp_dist = c_dists[j_sort]
+                    c_dists[j_sort] = c_dists[j_sort - 1]
+                    c_dists[j_sort - 1] = tmp_dist
+
+                    j_sort -= 1
+
+            for idx in range(num_ch):
+                self.dual_tree_traversal(node1, c_ids[idx])
+
+        else:
+            # Descend node1 (query tree)
+            num_ch = self.node_num_children[node1]
+            start = self.node_children_start[node1]
+
+            if num_ch > 256:
+                c_ids = <np.intp_t*> malloc(num_ch * sizeof(np.intp_t))
+                c_dists = <double*> malloc(num_ch * sizeof(double))
+                temp_alloc = True
+
+            for idx in range(num_ch):
+                c_id = self.children_val[start + idx]
+                pt_c = self.node_point_index[c_id]
+                c_ids[idx] = c_id
+                c_dists[idx] = self.dist.dist(&self.raw_data_ptr[self.num_features * pt_c],
+                                              &self.raw_data_ptr[self.num_features * q],
+                                              self.num_features)
+
+            for i_sort in range(1, num_ch):
+                j_sort = i_sort
+                while j_sort > 0 and c_dists[j_sort] < c_dists[j_sort - 1]:
+                    tmp_id = c_ids[j_sort]
+                    c_ids[j_sort] = c_ids[j_sort - 1]
+                    c_ids[j_sort - 1] = tmp_id
+
+                    tmp_dist = c_dists[j_sort]
+                    c_dists[j_sort] = c_dists[j_sort - 1]
+                    c_dists[j_sort - 1] = tmp_dist
+
+                    j_sort -= 1
+
+            for idx in range(num_ch):
+                self.dual_tree_traversal(c_ids[idx], node2)
+
+        if temp_alloc:
+            free(c_ids)
+            free(c_dists)
+
+        return 0
+
+    cpdef spanning_tree(self):
+        cdef np.intp_t num_components
+        num_components = self.num_points
         while num_components > 1:
             self.dual_tree_traversal(0, 0)
             num_components = self.update_components()
