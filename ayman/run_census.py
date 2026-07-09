@@ -8,6 +8,7 @@ from glosh_corrected import glosh_corrected
 from pipeline1_shared_kdtree import SharedKDTreeAutoGlosh
 from pipeline2_hnsw_fishdbc import HnswFishdbcAutoGlosh
 from pipeline3_hnsw_sparse_hdbscan import HnswSparseHdbscanAutoGlosh
+from pipeline4_hnsw_fasthdbscan import HnswFastHdbscanAutoGlosh
 
 CSV = 'census_10k.csv'
 JF = 'census_results.json'
@@ -49,5 +50,8 @@ for method in sys.argv[1:]:
     elif method == 'p3':
         r = HnswSparseHdbscanAutoGlosh().run(X)
         res['p3'] = {'lam': r['lam'], 'pn': round(pn(r['scores'], y), 4), 'time': round(r['time'], 4)}
+    elif method == 'p4':
+        r = HnswFastHdbscanAutoGlosh().run(X)
+        res['p4'] = {'lam': r['lam'], 'pn': round(pn(r['scores'], y), 4), 'time': round(r['time'], 4)}
     print(method, res.get(method), flush=True)
 json.dump(res, open(JF, 'w', encoding='utf-8'), indent=2)

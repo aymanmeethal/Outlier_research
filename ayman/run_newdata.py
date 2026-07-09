@@ -9,6 +9,7 @@ from glosh_corrected import glosh_corrected
 from pipeline1_shared_kdtree import SharedKDTreeAutoGlosh
 from pipeline2_hnsw_fishdbc import HnswFishdbcAutoGlosh
 from pipeline3_hnsw_sparse_hdbscan import HnswSparseHdbscanAutoGlosh
+from pipeline4_hnsw_fasthdbscan import HnswFastHdbscanAutoGlosh
 
 DDIR = Path(__file__).resolve().parent.parent / 'dataset_new' / 'df_to_consider'
 JF = 'newdata_results.json'
@@ -58,17 +59,18 @@ def baseline(X, y):
 P1 = SharedKDTreeAutoGlosh()
 P2 = HnswFishdbcAutoGlosh()
 P3 = HnswSparseHdbscanAutoGlosh()
+P4 = HnswFastHdbscanAutoGlosh()
 
 
 def run_method(method, X, y):
     if method == 'baseline':
         return baseline(X, y)
-    r = {'p1': P1, 'p2': P2, 'p3': P3}[method].run(X)
+    r = {'p1': P1, 'p2': P2, 'p3': P3, 'p4': P4}[method].run(X)
     return {'lam': r['lam'], 'pn': round(pn(r['scores'], y), 4), 'time': round(r['time'], 4)}
 
 
 if __name__ == '__main__':
-    methods = sys.argv[1:] or ['baseline', 'p1', 'p2', 'p3']
+    methods = sys.argv[1:] or ['baseline', 'p1', 'p2', 'p3', 'p4']
     res = json.loads(open(JF, encoding='utf-8').read().split(chr(0))[0]) if os.path.exists(JF) else {}
     for name, loader in DATASETS.items():
         X, y = loader()

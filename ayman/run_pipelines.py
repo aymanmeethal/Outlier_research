@@ -9,6 +9,7 @@ from glosh_corrected import glosh_corrected
 from pipeline1_shared_kdtree import SharedKDTreeAutoGlosh
 from pipeline2_hnsw_fishdbc import HnswFishdbcAutoGlosh
 from pipeline3_hnsw_sparse_hdbscan import HnswSparseHdbscanAutoGlosh
+from pipeline4_hnsw_fasthdbscan import HnswFastHdbscanAutoGlosh
 
 REPO = Path('/sessions/laughing-ecstatic-ptolemy/mnt/outlier_detection_final/paper1_repo/paper1_repo')
 DS = REPO / 'datasets'
@@ -63,17 +64,19 @@ def baseline(X, y):
 P1 = SharedKDTreeAutoGlosh()
 P2 = HnswFishdbcAutoGlosh()
 P3 = HnswSparseHdbscanAutoGlosh()
+P4 = HnswFastHdbscanAutoGlosh()
 
 
 def three(X, y):
     b = baseline(X, y)
-    r1 = P1.run(X); r2 = P2.run(X); r3 = P3.run(X)
+    r1 = P1.run(X); r2 = P2.run(X); r3 = P3.run(X); r4 = P4.run(X)
     return {
         'n': int(len(X)), 'dim': int(X.shape[1]), 'nout': int(y.sum()),
         'baseline': b,
         'p1': {'lam': r1['lam'], 'pn': round(pn(r1['scores'], y), 4), 'time': round(r1['time'], 5)},
         'p2': {'lam': r2['lam'], 'pn': round(pn(r2['scores'], y), 4), 'time': round(r2['time'], 5)},
         'p3': {'lam': r3['lam'], 'pn': round(pn(r3['scores'], y), 4), 'time': round(r3['time'], 5)},
+        'p4': {'lam': r4['lam'], 'pn': round(pn(r4['scores'], y), 4), 'time': round(r4['time'], 5)},
     }
 
 
