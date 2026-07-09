@@ -415,14 +415,16 @@ def _hdbscan_boruvka_covertree(
     core_dist_n_jobs=4,
     **kwargs
 ):
+    # print("<------------------Boruvka Cover tree function------------>")
     if core_dist_n_jobs < 1:
         core_dist_n_jobs = max(cpu_count() + 1 + core_dist_n_jobs, 1)
 
-    if X.dtype != np.float64:
-        X = X.astype(np.float64)
-
+    
+    from CoverTree._cover_tree import CoverTree
+    tree = CoverTree.build(X, metric=metric, shuffle=True)
+    
     alg = CoverTreeBoruvkaAlgorithm(
-        X,
+        tree,
         min_samples,
         metric=metric,
         alpha=alpha,

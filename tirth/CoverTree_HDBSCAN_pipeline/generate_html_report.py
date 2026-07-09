@@ -126,8 +126,8 @@ def main():
             'Nan1_reverse_Plateau_Start_MLPACK': 'Nan1 (Reverse Plateau Start)(MLPACK)',
             'Nan1_reverse_Plateau_Start_Py': 'Nan1 (Reverse Plateau Start)(Python)',
         }[a]
-        th_row1_list.append(f'<th colspan="3" class="algo-header" data-algo="{a}">{friendly}</th>')
-        th_row2_list.append(f'<th class="algo-header" data-algo="{a}">NNE</th>\n                        <th data-algo="{a}">P@N</th>\n                        <th data-algo="{a}">Time</th>')
+        th_row1_list.append(f'<th colspan="5" class="algo-header" data-algo="{a}">{friendly}</th>')
+        th_row2_list.append(f'<th class="algo-header" data-algo="{a}">NNE</th>\n                        <th data-algo="{a}">P@N</th>\n                        <th data-algo="{a}">NNE_Time</th>\n                        <th data-algo="{a}">HDBSCAN_Time</th>\n                        <th data-algo="{a}">Total_Time</th>')
         
     th_row1_html = "\n                        ".join(th_row1_list)
     th_row2_html = "\n                        ".join(th_row2_list)
@@ -448,7 +448,9 @@ def main():
             winner_class = " winner" if is_winner else ""
             nne_val = row[f"{a}_NNE"]
             p_val = row[f"{a}_P@n"]
-            time_val = row[f"{a}_Time"]
+            NNE_time_val = row[f"{a}_NNE_Time"]
+            HDBSCAN_time_val = row[f"{a}_HDBSCAN_Time"]
+            Total_time_val = row[f"{a}_Total_Time"]
             
             # Format outputs
             p_formatted = f"{float(p_val):.4f}" if p_val != '-' else '-'
@@ -459,7 +461,9 @@ def main():
             
             html_content += f"                        <td class='algo-cell nne-cell{winner_class}{border_left}' data-algo='{a}'>{nne_val}</td>\n"
             html_content += f"                        <td class='p-cell{winner_class}' data-algo='{a}' data-val='{p_raw}'>{p_formatted}</td>\n"
-            html_content += f"                        <td class='time-cell{winner_class}{border_right}' data-algo='{a}'>{time_val}</td>\n"
+            html_content += f"                        <td class='time-cell{winner_class}{border_right}' data-algo='{a}'>{NNE_time_val}</td>\n"
+            html_content += f"                        <td class='time-cell{winner_class}{border_right}' data-algo='{a}'>{HDBSCAN_time_val}</td>\n"
+            html_content += f"                        <td class='time-cell{winner_class}{border_right}' data-algo='{a}'>{Total_time_val}</td>\n"
             
         html_content += f"                    </tr>\n"
         

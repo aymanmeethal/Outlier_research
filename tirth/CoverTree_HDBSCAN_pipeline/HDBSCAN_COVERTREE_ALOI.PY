@@ -107,19 +107,26 @@ def main():
         # 1. Compute NNE
         nne = alg_func(X)
         
+        nne_time = time.time() - start_time
+        
+        start_hdbscan = time.time()
         # 2. Run HDBSCAN GLOSH using NNE
         scores = run_hdbscan_glosh(X, nne)
         
         # 3. Compute Precision@N
         p_n = precision_at_n(scores, labels)
         
-        nne_time = time.time() - start_time
+        hdbscan_time = time.time() - start_hdbscan
+        
+        total_time = time.time() - start_time
         
         # Save results for this algorithm
         row[f"{alg_name}_NNE"] = nne
         row[f"{alg_name}_P@n"] = f"{p_n:.4f}"
-        row[f"{alg_name}_Time"] = f"{nne_time:.4f}s"
-        print(f" - {alg_name}: NNE={nne}, P@N={p_n:.4f}, Time={nne_time:.4f}s")
+        row[f"{alg_name}_NNE_Time"] = f"{nne_time:.4f}s"
+        row[f"{alg_name}_HDBSCAN_Time"] = f"{hdbscan_time:.4f}s"
+        row[f"{alg_name}_Total_Time"] = f"{total_time:.4f}s"
+        print(f" - {alg_name}: NNE={nne}, P@N={p_n:.4f}, NNE Time={nne_time:.4f}s, HDBSCAN Time={hdbscan_time:.4f}s, Total Time={total_time:.4f}s")
         
     results.append(row)
     df_results = pd.DataFrame(results)

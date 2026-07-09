@@ -1532,10 +1532,10 @@ cdef class CoverTreeBoruvkaAlgorithm (object):
     cdef np.ndarray children_val_arr
     cdef np.ndarray node_max_core_dist_arr
 
-    def __init__(self, data, min_samples=5, metric='euclidean',
+    def __init__(self, tree, min_samples=5, metric='euclidean',
                  alpha=1.0, approx_min_span_tree=False, n_jobs=4,
                  **kwargs):
-        self.tree = CoverTree.build(data, metric=metric, shuffle=True)
+        self.tree = tree
         self._data = np.ascontiguousarray(self.tree.data_arr, dtype=np.float64)
         self._raw_data = self._data
         self.min_samples = min_samples
