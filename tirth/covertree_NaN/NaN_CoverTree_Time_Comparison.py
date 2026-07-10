@@ -78,9 +78,9 @@ def run_benchmark(n_runs=5):
         ksqrt = min(int(np.sqrt(N)), N - 1)
         
         # Warm up MLPACK
-        warm_out = knn(reference=X_double, k=1, tree_type='cover')
+        warm_out = knn(reference=X_double, k=1, tree_type='cover',algorithm='dual_tree')
         warm_model = warm_out['output_model']
-        _ = knn(input_model=warm_model, k=int(k10))
+        _ = knn(input_model=warm_model, k=int(k10),algorithm='dual_tree')
         
         # Warm up Py CoverTree
         warm_ct = CoverTree.build(X)
@@ -90,7 +90,7 @@ def run_benchmark(n_runs=5):
         mlpack_build_times = []
         for _ in range(n_runs):
             t0 = time.perf_counter()
-            init_out = knn(reference=X_double, k=1, tree_type='cover')
+            init_out = knn(reference=X_double, k=1, tree_type='cover',algorithm='dual_tree')
             _ = init_out['output_model']
             mlpack_build_times.append(time.perf_counter() - t0)
         mlpack_build_time = np.mean(mlpack_build_times)
@@ -104,7 +104,7 @@ def run_benchmark(n_runs=5):
         py_build_time = np.mean(py_build_times)
         
         # Build models for query tests
-        init_out = knn(reference=X_double, k=1, tree_type='cover')
+        init_out = knn(reference=X_double, k=1, tree_type='cover',algorithm='dual_tree')
         mlpack_model = init_out['output_model']
         py_ct = CoverTree.build(X)
         
@@ -112,7 +112,7 @@ def run_benchmark(n_runs=5):
         mlpack_q10_times = []
         for _ in range(n_runs):
             t0 = time.perf_counter()
-            output_r = knn(input_model=mlpack_model, k=int(k10))
+            output_r = knn(input_model=mlpack_model, k=int(k10),algorithm='dual_tree')
             _ = output_r['neighbors']
             mlpack_q10_times.append(time.perf_counter() - t0)
         mlpack_q10_time = np.mean(mlpack_q10_times)
@@ -129,7 +129,7 @@ def run_benchmark(n_runs=5):
         mlpack_qsqrt_times = []
         for _ in range(n_runs):
             t0 = time.perf_counter()
-            output_r = knn(input_model=mlpack_model, k=int(ksqrt))
+            output_r = knn(input_model=mlpack_model, k=int(ksqrt),algorithm='dual_tree')
             _ = output_r['neighbors']
             mlpack_qsqrt_times.append(time.perf_counter() - t0)
         mlpack_qsqrt_time = np.mean(mlpack_qsqrt_times)
