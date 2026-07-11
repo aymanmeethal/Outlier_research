@@ -13,6 +13,7 @@ from pipeline2_hnsw_fishdbc import HnswFishdbcAutoGlosh
 from pipeline3_hnsw_sparse_hdbscan import HnswSparseHdbscanAutoGlosh
 from pipeline4_hnsw_fasthdbscan import HnswFastHdbscanAutoGlosh
 from pipeline5_covertree import CoverTreeAutoGlosh
+from pipeline6_covertree_mlpack import CoverTreeMlpackAutoGlosh
 
 HERE = Path(__file__).resolve().parent
 DN = HERE.parent / 'dataset_new'
@@ -52,13 +53,17 @@ def baseline(X, y):
 P1, P2 = SharedKDTreeAutoGlosh(), HnswFishdbcAutoGlosh()
 P3, P4 = HnswSparseHdbscanAutoGlosh(), HnswFastHdbscanAutoGlosh()
 P5 = CoverTreeAutoGlosh()
+P6 = CoverTreeMlpackAutoGlosh()
 
 
 def run_method(m, X, y):
     if m == 'baseline':
         return baseline(X, y)
-    r = {'p1': P1, 'p2': P2, 'p3': P3, 'p4': P4, 'p5': P5}[m].run(X)
-    return {'lam': r['lam'], 'pn': round(pn(r['scores'], y), 4), 'time': round(r['time'], 4)}
+    r = {'p1': P1, 'p2': P2, 'p3': P3, 'p4': P4, 'p5': P5, 'p6': P6}[m].run(X)
+    out = {'lam': r['lam'], 'pn': round(pn(r['scores'], y), 4), 'time': round(r['time'], 4)}
+    if r.get('mem_mb') is not None:
+        out['mem_mb'] = r['mem_mb']
+    return out
 
 
 def run_with_mem(m, X, y):
@@ -77,12 +82,12 @@ def run_with_mem(m, X, y):
     th = threading.Thread(target=poll, daemon=True); th.start()
     r = run_method(m, X, y)
     stop[0] = True; th.join()
-    if isinstance(r, dict):
+    if isinstance(r, dict) and r.get('mem_mb') is None:
         r['mem_mb'] = round(max(0.0, (peak[0] - rss0) / 1e6), 1) if r.get('time') is not None else None
     return r
 
 
-methods = [a for a in sys.argv[1:] if a in ('baseline', 'p1', 'p2', 'p3', 'p4', 'p5')] or ['baseline', 'p1', 'p3', 'p4', 'p5']
+methods = [a for a in sys.argv[1:] if a in ('baseline', 'p1', 'p2', 'p3', 'p4', 'p5', 'p6')] or ['baseline', 'p1', 'p3', 'p4', 'p5', 'p6']
 res = json.loads(open(JF, encoding='utf-8').read().split(chr(0))[0]) if os.path.exists(JF) else {}
 rng = np.random.RandomState(0)
 for name, path, nrows in MANIFEST:
@@ -92,7 +97,10 @@ for name, path, nrows in MANIFEST:
         X, y = X[idx], y[idx]
     res.setdefault(name, {'n': int(len(X)), 'dim': int(X.shape[1]), 'nout': int(y.sum())})
     for m in methods:
-        res[name][m] = run_with_mem(m, X, y)
+        try:
+            res[name][m] = run_with_mem(m, X, y)
+        except Exception as e:
+            res[name][m] = {'lam': None, 'pn': None, 'time': None, 'mem_mb': None, 'error': str(e)[:200]}
         r = res[name][m]
         print("  %-16s %-9s pn=%s t=%s mem=%sMB" % (name, m, r.get('pn'), r.get('time'), r.get('mem_mb')), flush=True)
     json.dump(res, open(JF, 'w', encoding='utf-8'), indent=2)

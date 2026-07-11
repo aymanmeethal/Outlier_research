@@ -1,30 +1,32 @@
-import time
+import os
+import sys
+import json
+import tempfile
+import subprocess
 import numpy as np
-from CoverTree import CoverTree
-from hdbscan._hdbscan_boruvka import CoverTreeBoruvkaAlgorithm
-from hdbscan._hdbscan_linkage import label
-from hdbscan._hdbscan_tree import condense_tree
-from nne import reverse_plateau_lambda, nne_cap
-from glosh_corrected import glosh_from_condensed
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+WORKER = os.path.join(HERE, 'covertree_engine', 'run_p5.py')
 
 
 class CoverTreeAutoGlosh:
     def run(self, X):
         X = np.ascontiguousarray(X, dtype=np.float64)
-        n = len(X)
-        t0 = time.perf_counter()
-        tree = CoverTree.build(X, metric='euclidean', shuffle=True)
-        k = nne_cap(n)
-        idx, _ = tree.find_all_k_nearest_neighbors(k=k)
-        neighbors = np.ascontiguousarray(idx[:, :k], dtype=np.int64)
-        lam = max(2, reverse_plateau_lambda(neighbors))
-        mpts = int(min(lam, n - 1))
-        alg = CoverTreeBoruvkaAlgorithm(X, min_samples=mpts, metric='euclidean',
-                                        alpha=1.0, approx_min_span_tree=False)
-        mst = alg.spanning_tree()
-        mst = mst[np.argsort(mst.T[2]), :]
-        slt = label(mst)
-        cond = condense_tree(slt, mpts)
-        scores = glosh_from_condensed(cond)
-        elapsed = time.perf_counter() - t0
-        return {'lam': int(lam), 'scores': scores, 'time': elapsed}
+        d = tempfile.mkdtemp(prefix='p5_')
+        xin = os.path.join(d, 'x.npy')
+        xout = os.path.join(d, 's.npy')
+        np.save(xin, X)
+        try:
+            out = subprocess.run([sys.executable, WORKER, xin, xout],
+                                 capture_output=True, text=True)
+            if out.returncode != 0:
+                raise RuntimeError('cover-tree worker failed:\n' + out.stderr[-2000:])
+            meta = json.loads(out.stdout.strip().splitlines()[-1])
+            scores = np.load(xout)
+        finally:
+            for f in (xin, xout):
+                if os.path.exists(f):
+                    os.remove(f)
+            os.rmdir(d)
+        return {'lam': int(meta['lam']), 'scores': scores,
+                'time': float(meta['time']), 'mem_mb': meta.get('mem_mb')}
