@@ -11,6 +11,7 @@ sys.path.insert(0, os.path.dirname(HERE))
 sys.path.insert(0, HERE)
 
 from CoverTree import CoverTree
+from covertree_knn import all_knn_parallel
 from hdbscan._hdbscan_boruvka import CoverTreeBoruvkaAlgorithm
 from hdbscan._hdbscan_linkage import label
 from hdbscan._hdbscan_tree import condense_tree
@@ -40,7 +41,7 @@ def main():
     t0 = time.perf_counter()
     tree = CoverTree.build(X, metric='euclidean', shuffle=True)
     cap = nne_cap(n)
-    idx, dist = tree.find_all_k_nearest_neighbors(k=cap)
+    idx, dist = all_knn_parallel(tree, cap)
     idx = np.ascontiguousarray(idx, dtype=np.intp)
     dist = np.ascontiguousarray(dist, dtype=np.double)
     lam = max(2, reverse_plateau_lambda(idx[:, :cap]))

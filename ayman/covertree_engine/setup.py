@@ -1,10 +1,13 @@
 import os
+import sys
 import numpy
 from setuptools import Extension, setup
 from setuptools.command.build_ext import build_ext
 from Cython.Build import cythonize
 
 root = os.path.abspath(os.path.dirname(__file__))
+omp = ["/openmp"] if sys.platform == "win32" else ["-fopenmp"]
+omp_link = [] if sys.platform == "win32" else ["-fopenmp"]
 
 
 class BuildExt(build_ext):
@@ -16,6 +19,8 @@ class BuildExt(build_ext):
 
 extensions = [
     Extension("CoverTree._cover_tree", ["CoverTree/_cover_tree.pyx"]),
+    Extension("covertree_knn", ["covertree_knn.pyx"],
+              extra_compile_args=omp, extra_link_args=omp_link),
     Extension("hdbscan._hdbscan_tree", ["hdbscan/_hdbscan_tree.pyx"]),
     Extension("hdbscan._hdbscan_linkage", ["hdbscan/_hdbscan_linkage.pyx"]),
     Extension("hdbscan._hdbscan_boruvka", ["hdbscan/_hdbscan_boruvka.pyx"],

@@ -6,8 +6,9 @@ METHODS = [('baseline', 'Auto-GLOSH-NNE', 'M4 + KD-tree Boruvka · 2 trees'),
            ('p3', 'Pipeline 3', 'HNSW + sparse-HDBSCAN'),
            ('p4', 'Pipeline 4', 'HNSW + fast_hdbscan'),
            ('p5', 'Pipeline 5', 'shared cover-tree · exact'),
-           ('p6', 'Pipeline 6', 'shared cover-tree + mlpack kNN')]
-order = sorted(R.keys(), key=lambda k: (R[k].get('dim', 0), R[k].get('n', 0)))
+           ('p6', 'Pipeline 6', 'shared cover-tree + mlpack kNN'),
+           ('p7', 'Pipeline 7', 'mlpack C++ cover-tree · exact')]
+order = sorted(R.keys(), key=lambda k: (1 if ('lowrank' in k or 'mnist' in k) else 0, R[k].get('dim', 0), R[k].get('n', 0)))
 
 
 def has(r, k):
@@ -93,8 +94,8 @@ cbs.forEach(c=>c.addEventListener('change',u));u();});"""
 html = f"""<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0"><title>Real + Synthetic — 7-Method Comparison</title>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">{CSS}</head>
-<body><div class="container"><header><h1>Auto-GLOSH-NNE vs P1–P6 — Real + Synthetic Sweep</h1>
-<p class="subtitle">7 methods &middot; P@N &middot; wall-clock time &middot; peak memory &middot; 6 real + 3 synthetic, sorted by dimension</p></header>
+<body><div class="container"><header><h1>Auto-GLOSH-NNE vs P1–P7 — Real + Synthetic Sweep</h1>
+<p class="subtitle">7 methods &middot; P@N &middot; wall-clock time &middot; peak memory &middot; real + synthetic, low-intrinsic sets last</p></header>
 <div class="controls"><h3 style="margin-top:0;font-size:1.1rem;color:var(--text-muted);font-weight:500;">Select Methods to Compare</h3>
 <div class="checkbox-group">{cbs}</div></div>
 <div class="summary-dashboard">{''.join(cards)}</div>

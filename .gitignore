@@ -15,3 +15,15 @@ build/
 
 # Python cache
 __pycache__/
+# Compiled extension modules (Linux/macOS .so — e.g. sandbox-built)
+*.so
+
+# C / C++ build outputs
+*.exe
+*.dll
+*.obj
+*.lib
+*.exp
+
+# Packaging
+*.egg-info/

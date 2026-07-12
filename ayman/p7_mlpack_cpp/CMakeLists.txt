@@ -1,0 +1,22 @@
+cmake_minimum_required(VERSION 3.15)
+project(covertree_mrd_boruvka CXX)
+
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+if(NOT CMAKE_BUILD_TYPE)
+  set(CMAKE_BUILD_TYPE Release)
+endif()
+if(NOT MSVC)
+  set(CMAKE_CXX_FLAGS_RELEASE "-O3")
+endif()
+
+find_package(Armadillo REQUIRED)
+find_package(OpenMP)
+find_path(MLPACK_INCLUDE_DIR mlpack.hpp)
+
+add_executable(covertree_mrd_boruvka covertree_mrd_boruvka.cpp)
+target_include_directories(covertree_mrd_boruvka PRIVATE ${ARMADILLO_INCLUDE_DIRS} ${MLPACK_INCLUDE_DIR})
+target_link_libraries(covertree_mrd_boruvka ${ARMADILLO_LIBRARIES})
+if(OpenMP_CXX_FOUND)
+  target_link_libraries(covertree_mrd_boruvka OpenMP::OpenMP_CXX)
+endif()
