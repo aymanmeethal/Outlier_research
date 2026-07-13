@@ -5,6 +5,7 @@ Usage:
     python setup.py build_ext --inplace
 """
 import numpy as np
+import sys
 from setuptools import setup, Extension
 
 try:
@@ -13,12 +14,19 @@ try:
 except ImportError:
     USE_CYTHON = False
 
+if sys.platform == "win32":
+    extra_compile_args = ['/O2', '/fp:fast']
+else:
+    extra_compile_args = ['-O3', '-ffast-math', '-march=native']
+
 if USE_CYTHON:
     extensions = [
         Extension(
             "_cover_tree",
             sources=["_cover_tree.pyx"],
             include_dirs=[np.get_include()],
+            language="c++",
+            extra_compile_args=extra_compile_args,
             define_macros=[("NPY_NO_DEPRECATED_API", "NPY_1_7_API_VERSION")],
         )
     ]

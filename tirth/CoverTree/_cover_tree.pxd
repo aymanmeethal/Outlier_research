@@ -1,6 +1,29 @@
 import numpy as np
 cimport numpy as np
 
+from libcpp.vector cimport vector
+
+cdef extern from *:
+    """
+    #include <algorithm>
+    struct ChildData {
+        double d;
+        double dpiv;
+        Py_ssize_t idx;
+        bool operator<(const ChildData& o) const {
+            return d < o.d;
+        }
+    };
+    """
+    cdef cppclass ChildData:
+        double d
+        double dpiv
+        Py_ssize_t idx
+        ChildData()
+
+cdef extern from "<algorithm>" namespace "std":
+    void std_sort "std::sort"[Iter](Iter first, Iter last) nogil
+
 cdef class CoverTreeNode:
     cdef public Py_ssize_t point_index
     cdef public int level
@@ -55,8 +78,8 @@ cdef class CoverTree:
     cdef double _get_max_d_k(self, CoverTreeNode node, NeighborHeap* heaps) noexcept
     cdef void _nn_ex(self, CoverTreeNode node, const double* q, Py_ssize_t ex, double d_node, Py_ssize_t* bi, double* bd)
     cdef void _knn_ex(self, CoverTreeNode node, const double* q, Py_ssize_t ex, double d_node, NeighborHeap* H)
-    cdef void _dt_knn_ex(self, CoverTreeNode nq, CoverTreeNode nr, bint q_only, bint r_only, double dpiv, NeighborHeap* heaps)
-    cdef void _dt_range(self, CoverTreeNode nq, CoverTreeNode nr, bint q_only, bint r_only, double dpiv, double radius, list all_ri, list all_rd)
+    cdef void _dt_knn_ex(self, CoverTreeNode nq, CoverTreeNode nr, bint q_only, bint r_only, double dpiv, NeighborHeap* heaps, ChildData* workspace, Py_ssize_t* ws_offset)
+    cdef void _dt_range(self, CoverTreeNode nq, CoverTreeNode nr, bint q_only, bint r_only, double dpiv, double radius, list all_ri, list all_rd, ChildData* workspace, Py_ssize_t* ws_offset)
     
     # rest
     cpdef void tighten_max_dist(self)
