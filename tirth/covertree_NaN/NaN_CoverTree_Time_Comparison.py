@@ -24,32 +24,54 @@ def load_npz_dataset(filepath):
     y = data['y'] if 'y' in data else None
     return X, y
 
+def load_csv_dataset(filepath):
+    df = pd.read_csv(filepath)
+    if 'Unnamed: 0' in df.columns:
+        df = df.drop(columns=['Unnamed: 0'])
+    X = df.iloc[:, :-1].values.astype(np.float64)
+    y = df.iloc[:, -1].values if df.shape[1] > 1 else None
+    return X, y
+
+def load_dataset(filepath):
+    if filepath.endswith('.npz'):
+        return load_npz_dataset(filepath)
+    elif filepath.endswith('.csv'):
+        return load_csv_dataset(filepath)
+    else:
+        raise ValueError(f"Unsupported file format: {filepath}")
+
 def run_benchmark(n_runs=1):
     workspace_root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.realpath(__file__))))
     test_datasets_dir = os.path.join(workspace_root, 'ayman', 'test_datasets')
+    dataset_new_dir = os.path.join(workspace_root, 'dataset_new')
     
-    if not os.path.exists(test_datasets_dir):
-        print(f"Error: test_datasets directory not found at {test_datasets_dir}")
-        return
-        
-    npz_files = sorted([f for f in os.listdir(test_datasets_dir) if f.endswith('.npz')])
+    target_datasets = [
+        ('lowrank_100d_10000n', os.path.join(test_datasets_dir, 'lowrank_100d_10000n.npz')),
+        ('lowrank_300d_10000n', os.path.join(test_datasets_dir, 'lowrank_300d_10000n.npz')),
+        ('lowrank_500d_10000n', os.path.join(test_datasets_dir, 'lowrank_500d_10000n.npz')),
+        ('sep_300d_10000n', os.path.join(test_datasets_dir, 'sep_300d_10000n.npz')),
+        ('5_campaign', os.path.join(dataset_new_dir, '5_campaign.npz')),
+        ('6_cardio_test', os.path.join(dataset_new_dir, '6_cardio_test.csv')),
+        ('13_fraud', os.path.join(dataset_new_dir, '13_fraud.npz')),
+        ('25_musk', os.path.join(dataset_new_dir, '25_musk.npz')),
+        ('26_optdigits', os.path.join(dataset_new_dir, '26_optdigits.npz')),
+        ('37_Stamps', os.path.join(dataset_new_dir, '37_Stamps.npz')),
+        ('annthyroid', os.path.join(dataset_new_dir, 'annthyroid_21feat_normalised.csv')),
+    ]
     
-    if not npz_files:
-        print(f"No .npz files found in {test_datasets_dir}")
-        return
-        
     results = []
     
     print(f"Starting Cover Tree and sklearn KDTree Build and Query Time Benchmarking on ayman/test_datasets (Iterations: {n_runs})...")
     print(f"{'Dataset':<25} | {'N':<6} | {'D':<4} | {'ML Build':<9} | {'Py Build':<9} | {'SK Build':<9} | {'ML Q(10)':<9} | {'Py Q10 DT':<9} | {'Py Q10 ST':<9} | {'SK Q(10)':<9} | {'ML Q(Sqrt)':<10} | {'Py QSq DT':<9} | {'Py QSq ST':<9} | {'SK QSq':<9}")
     print("-" * 180)
     
-    for filename in npz_files:
-        name = filename.replace('.npz', '')
-        filepath = os.path.join(test_datasets_dir, filename)
-        
+    for name, filepath in target_datasets:
+        if not os.path.exists(filepath):
+            print(f"Dataset {name} not found at {filepath}, skipping.")
+            continue
+            
         try:
-            X, _ = load_npz_dataset(filepath)
+            X, _ = load_dataset(filepath)
         except Exception as e:
             print(f"Error loading dataset {name}: {e}")
             continue
