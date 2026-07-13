@@ -12,7 +12,7 @@ def main():
     df = pd.read_csv(csv_path)
     
     # Define the algorithms
-    algos = [ 'SimpleTermination_MLPACK', 'SimpleTermination_Py',  'Paper1_Plateau_MLPACK', 'Paper1_Plateau_Py', 'Paper2_Final_AllR_MLPACK', 'Paper2_Final_AllR_Py', 'Nan1_reverse_Plateau_Start_MLPACK', 'Nan1_reverse_Plateau_Start_Py']
+    algos = [ 'Nan1_reverse_Plateau_Start_MLPACK', 'Nan1_reverse_Plateau_Start_Py']
     
     # Calculate win counts
     win_counts = {a: 0 for a in algos}
@@ -50,21 +50,21 @@ def main():
         
         # Human-friendly labels
         friendly_name = {
-            'NoTermination': 'No Termination',
-            'SimpleTermination_MLPACK': 'Simple Termination(MLPACK)',
-            'SimpleTermination_Py': 'Simple Termination(Python)',
-            'ASNN': 'ASNN (Accelerated)',
-            'ASNN_Current': 'ASNN (Current \u03bb)',
-            'ASNN_Plateau': 'ASNN (Plateau Start)',
-            'Paper1_Current': 'Paper 1 (Current \u03bb)',
-            'Paper1_Plateau_MLPACK': 'Paper 1 (Plateau Start)(MLPACK)',
-            'Paper1_Plateau_Py': 'Paper 1 (Plateau Start)(Python)',
-            'Paper2': 'Paper 2 (Weight-Gap)',
-            'Paper2_Strict': 'Paper 2 (Strict)',
-            'Paper2_Correct': 'Paper 2 (Correct)',
-            'Paper2_Final_AllR_MLPACK': 'Paper 2 (Final AllR)(MLPACK)',
-            'Paper2_Final_AllR_Py': 'Paper 2 (Final AllR)(Python)',
-            'Paper2_Final_RTh': 'Paper 2 (Final RTh)',
+            # 'NoTermination': 'No Termination',
+            # 'SimpleTermination_MLPACK': 'Simple Termination(MLPACK)',
+            # 'SimpleTermination_Py': 'Simple Termination(Python)',
+            # 'ASNN': 'ASNN (Accelerated)',
+            # 'ASNN_Current': 'ASNN (Current \u03bb)',
+            # 'ASNN_Plateau': 'ASNN (Plateau Start)',
+            # 'Paper1_Current': 'Paper 1 (Current \u03bb)',
+            # 'Paper1_Plateau_MLPACK': 'Paper 1 (Plateau Start)(MLPACK)',
+            # 'Paper1_Plateau_Py': 'Paper 1 (Plateau Start)(Python)',
+            # 'Paper2': 'Paper 2 (Weight-Gap)',
+            # 'Paper2_Strict': 'Paper 2 (Strict)',
+            # 'Paper2_Correct': 'Paper 2 (Correct)',
+            # 'Paper2_Final_AllR_MLPACK': 'Paper 2 (Final AllR)(MLPACK)',
+            # 'Paper2_Final_AllR_Py': 'Paper 2 (Final AllR)(Python)',
+            # 'Paper2_Final_RTh': 'Paper 2 (Final RTh)',
             'Nan1_reverse_Plateau_Start_MLPACK': 'Nan1 (Reverse Plateau Start)(MLPACK)',
             'Nan1_reverse_Plateau_Start_Py': 'Nan1 (Reverse Plateau Start)(Python)',
         }[a]
@@ -82,21 +82,21 @@ def main():
     checkboxes_html = '<div class="controls"><h3 style="margin-top:0; font-size:1.1rem; color: var(--text-muted); font-weight:500;">Select Algorithms to Compare</h3><div class="checkbox-group">'
     for a in algos:
         friendly = {
-            'NoTermination': 'No Termination',
-            'SimpleTermination_MLPACK': 'Simple Termination(MLPACK)',
-            'SimpleTermination_Py': 'Simple Termination(Python)',
-            'ASNN': 'ASNN (Accelerated)',
-            'ASNN_Current': 'ASNN (Current &lambda;)',
-            'ASNN_Plateau': 'ASNN (Plateau Start)',
-            'Paper1_Current': 'Paper 1 (Current &lambda;)',
-            'Paper1_Plateau_MLPACK': 'Paper 1 (Plateau Start)(MLPACK)',
-            'Paper1_Plateau_Py': 'Paper 1 (Plateau Start)(Python)',
-            'Paper2': 'Paper 2 (Weight-Gap)',
-            'Paper2_Strict': 'Paper 2 (Strict)',
-            'Paper2_Correct': 'Paper 2 (Correct)',
-            'Paper2_Final_AllR_MLPACK': 'Paper 2 (Final AllR)(MLPACK)',
-            'Paper2_Final_AllR_Py': 'Paper 2 (Final AllR)(Python)',
-            'Paper2_Final_RTh': 'Paper 2 (Final RTh)',
+            # 'NoTermination': 'No Termination',
+            # 'SimpleTermination_MLPACK': 'Simple Termination(MLPACK)',
+            # 'SimpleTermination_Py': 'Simple Termination(Python)',
+            # 'ASNN': 'ASNN (Accelerated)',
+            # 'ASNN_Current': 'ASNN (Current &lambda;)',
+            # 'ASNN_Plateau': 'ASNN (Plateau Start)',
+            # 'Paper1_Current': 'Paper 1 (Current &lambda;)',
+            # 'Paper1_Plateau_MLPACK': 'Paper 1 (Plateau Start)(MLPACK)',
+            # 'Paper1_Plateau_Py': 'Paper 1 (Plateau Start)(Python)',
+            # 'Paper2': 'Paper 2 (Weight-Gap)',
+            # 'Paper2_Strict': 'Paper 2 (Strict)',
+            # 'Paper2_Correct': 'Paper 2 (Correct)',
+            # 'Paper2_Final_AllR_MLPACK': 'Paper 2 (Final AllR)(MLPACK)',
+            # 'Paper2_Final_AllR_Py': 'Paper 2 (Final AllR)(Python)',
+            # 'Paper2_Final_RTh': 'Paper 2 (Final RTh)',
             'Nan1_reverse_Plateau_Start_MLPACK': 'Nan1 (Reverse Plateau Start)(MLPACK)',
             'Nan1_reverse_Plateau_Start_Py': 'Nan1 (Reverse Plateau Start)(Python)',
         }[a]
@@ -108,21 +108,21 @@ def main():
     th_row2_list = []
     for a in algos:
         friendly = {
-            'NoTermination': 'No Termination',
-            'SimpleTermination_MLPACK': 'Simple Termination(MLPACK)',
-            'SimpleTermination_Py': 'Simple Termination(Python)',
-            'ASNN': 'ASNN (Accelerated)',
-            'ASNN_Current': 'ASNN (Current &lambda;)',
-            'ASNN_Plateau': 'ASNN (Plateau Start)',
-            'Paper1_Current': 'Paper 1 (Current &lambda;)',
-            'Paper1_Plateau_MLPACK': 'Paper 1 (Plateau Start)(MLPACK)',
-            'Paper1_Plateau_Py': 'Paper 1 (Plateau Start)(Python)',
-            'Paper2': 'Paper 2 (Weight-Gap)',
-            'Paper2_Strict': 'Paper 2 (Strict)',
-            'Paper2_Correct': 'Paper 2 (Correct)',
-            'Paper2_Final_AllR_MLPACK': 'Paper 2 (Final AllR)(MLPACK)',
-            'Paper2_Final_AllR_Py': 'Paper 2 (Final AllR)(Python)',
-            'Paper2_Final_RTh': 'Paper 2 (Final RTh)',
+            # 'NoTermination': 'No Termination',
+            # 'SimpleTermination_MLPACK': 'Simple Termination(MLPACK)',
+            # 'SimpleTermination_Py': 'Simple Termination(Python)',
+            # 'ASNN': 'ASNN (Accelerated)',
+            # 'ASNN_Current': 'ASNN (Current &lambda;)',
+            # 'ASNN_Plateau': 'ASNN (Plateau Start)',
+            # 'Paper1_Current': 'Paper 1 (Current &lambda;)',
+            # 'Paper1_Plateau_MLPACK': 'Paper 1 (Plateau Start)(MLPACK)',
+            # 'Paper1_Plateau_Py': 'Paper 1 (Plateau Start)(Python)',
+            # 'Paper2': 'Paper 2 (Weight-Gap)',
+            # 'Paper2_Strict': 'Paper 2 (Strict)',
+            # 'Paper2_Correct': 'Paper 2 (Correct)',
+            # 'Paper2_Final_AllR_MLPACK': 'Paper 2 (Final AllR)(MLPACK)',
+            # 'Paper2_Final_AllR_Py': 'Paper 2 (Final AllR)(Python)',
+            # 'Paper2_Final_RTh': 'Paper 2 (Final RTh)',
             'Nan1_reverse_Plateau_Start_MLPACK': 'Nan1 (Reverse Plateau Start)(MLPACK)',
             'Nan1_reverse_Plateau_Start_Py': 'Nan1 (Reverse Plateau Start)(Python)',
         }[a]

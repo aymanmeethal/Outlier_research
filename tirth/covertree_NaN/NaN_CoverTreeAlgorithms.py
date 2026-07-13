@@ -255,7 +255,7 @@ def nan_paper_algo2_final_allr_MLPACK(X):
         return r
 
 
-def nan_reverse_plateau_start_MLPACK(X):
+def nan_reverse_plateau_start_MLPACK(X,algorithm='dual_tree'):
     """
     cover tree implementation
     Nan from Autoglosh NNE paper.
@@ -272,7 +272,7 @@ def nan_reverse_plateau_start_MLPACK(X):
     
     # Build the Cover Tree model once at the beginning
     # We query with k=1 to build the tree model and get output_model
-    init_out = knn(reference=X_double, k=1, tree_type='cover')
+    init_out = knn(reference=X_double, k=1, tree_type='cover',algorithm=algorithm)
     model = init_out['output_model']
 
     r = 1

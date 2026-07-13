@@ -10,18 +10,19 @@
             ]
         ],
         "depends": [
-            "e:\\Research_paper\\Implementation\\Outlier_research\\env\\Lib\\site-packages\\numpy\\_core\\include\\numpy\\arrayobject.h",
-            "e:\\Research_paper\\Implementation\\Outlier_research\\env\\Lib\\site-packages\\numpy\\_core\\include\\numpy\\arrayscalars.h",
-            "e:\\Research_paper\\Implementation\\Outlier_research\\env\\Lib\\site-packages\\numpy\\_core\\include\\numpy\\ndarrayobject.h",
-            "e:\\Research_paper\\Implementation\\Outlier_research\\env\\Lib\\site-packages\\numpy\\_core\\include\\numpy\\ndarraytypes.h",
-            "e:\\Research_paper\\Implementation\\Outlier_research\\env\\Lib\\site-packages\\numpy\\_core\\include\\numpy\\ufuncobject.h"
+            "E:\\Research_paper\\Implementation\\Outlier_research\\env\\Lib\\site-packages\\numpy\\_core\\include\\numpy\\arrayobject.h",
+            "E:\\Research_paper\\Implementation\\Outlier_research\\env\\Lib\\site-packages\\numpy\\_core\\include\\numpy\\arrayscalars.h",
+            "E:\\Research_paper\\Implementation\\Outlier_research\\env\\Lib\\site-packages\\numpy\\_core\\include\\numpy\\ndarrayobject.h",
+            "E:\\Research_paper\\Implementation\\Outlier_research\\env\\Lib\\site-packages\\numpy\\_core\\include\\numpy\\ndarraytypes.h",
+            "E:\\Research_paper\\Implementation\\Outlier_research\\env\\Lib\\site-packages\\numpy\\_core\\include\\numpy\\ufuncobject.h"
         ],
         "extra_compile_args": [
             "/O2",
-            "/fp:fast"
+            "/fp:fast",
+            "/arch:AVX2"
         ],
         "include_dirs": [
-            "e:\\Research_paper\\Implementation\\Outlier_research\\env\\Lib\\site-packages\\numpy\\_core\\include"
+            "E:\\Research_paper\\Implementation\\Outlier_research\\env\\Lib\\site-packages\\numpy\\_core\\include"
         ],
         "language": "c++",
         "name": "_cover_tree",
@@ -1179,6 +1180,9 @@ static int __Pyx_init_co_variables(void) {
 #include <vector>
 
     #include <algorithm>
+    #include <cmath>
+    #include <immintrin.h>
+
     struct ChildData {
         double d;
         double dpiv;
@@ -1187,6 +1191,83 @@ static int __Pyx_init_co_variables(void) {
             return d < o.d;
         }
     };
+
+    inline double euclidean_avx2(const double* a, const double* b, Py_ssize_t dim) noexcept {
+        Py_ssize_t i = 0;
+        __m256d sum_vec = _mm256_setzero_pd();
+        
+        for (; i + 3 < dim; i += 4) {
+            __m256d va = _mm256_loadu_pd(a + i);
+            __m256d vb = _mm256_loadu_pd(b + i);
+            __m256d diff = _mm256_sub_pd(va, vb);
+            __m256d sq = _mm256_mul_pd(diff, diff);
+            sum_vec = _mm256_add_pd(sum_vec, sq);
+        }
+        
+        double temp[4];
+        _mm256_storeu_pd(temp, sum_vec);
+        double sum = temp[0] + temp[1] + temp[2] + temp[3];
+        
+        for (; i < dim; ++i) {
+            double diff = a[i] - b[i];
+            sum += diff * diff;
+        }
+        return std::sqrt(sum);
+    }
+
+    inline double manhattan_avx2(const double* a, const double* b, Py_ssize_t dim) noexcept {
+        Py_ssize_t i = 0;
+        __m256d sum_vec = _mm256_setzero_pd();
+        
+        const __m256d sign_mask = _mm256_castsi256_pd(_mm256_set1_epi64x(0x7FFFFFFFFFFFFFFFll));
+        
+        for (; i + 3 < dim; i += 4) {
+            __m256d va = _mm256_loadu_pd(a + i);
+            __m256d vb = _mm256_loadu_pd(b + i);
+            __m256d diff = _mm256_sub_pd(va, vb);
+            __m256d abs_diff = _mm256_and_pd(diff, sign_mask);
+            sum_vec = _mm256_add_pd(sum_vec, abs_diff);
+        }
+        
+        double temp[4];
+        _mm256_storeu_pd(temp, sum_vec);
+        double sum = temp[0] + temp[1] + temp[2] + temp[3];
+        
+        for (; i < dim; ++i) {
+            sum += std::abs(a[i] - b[i]);
+        }
+        return sum;
+    }
+
+    inline double chebyshev_avx2(const double* a, const double* b, Py_ssize_t dim) noexcept {
+        Py_ssize_t i = 0;
+        __m256d max_vec = _mm256_setzero_pd();
+        
+        const __m256d sign_mask = _mm256_castsi256_pd(_mm256_set1_epi64x(0x7FFFFFFFFFFFFFFFll));
+        
+        for (; i + 3 < dim; i += 4) {
+            __m256d va = _mm256_loadu_pd(a + i);
+            __m256d vb = _mm256_loadu_pd(b + i);
+            __m256d diff = _mm256_sub_pd(va, vb);
+            __m256d abs_diff = _mm256_and_pd(diff, sign_mask);
+            max_vec = _mm256_max_pd(max_vec, abs_diff);
+        }
+        
+        double temp[4];
+        _mm256_storeu_pd(temp, max_vec);
+        double m = temp[0];
+        if (temp[1] > m) m = temp[1];
+        if (temp[2] > m) m = temp[2];
+        if (temp[3] > m) m = temp[3];
+        
+        for (; i < dim; ++i) {
+            double abs_diff = std::abs(a[i] - b[i]);
+            if (abs_diff > m) {
+                m = abs_diff;
+            }
+        }
+        return m;
+    }
     
 #include <algorithm>
 #include <math.h>
@@ -1888,7 +1969,7 @@ struct __pyx_memoryview_obj;
 struct __pyx_memoryviewslice_obj;
 struct __pyx_t_11_cover_tree_NeighborHeap;
 
-/* "_cover_tree.pxd":38
+/* "_cover_tree.pxd":122
  *     cdef inline CoverTreeNode _child(self, Py_ssize_t i)
  * 
  * cdef struct NeighborHeap:             # <<<<<<<<<<<<<<
@@ -1902,7 +1983,7 @@ struct __pyx_t_11_cover_tree_NeighborHeap {
   Py_ssize_t cap;
 };
 
-/* "_cover_tree.pxd":27
+/* "_cover_tree.pxd":111
  *     void std_sort "std::sort"[Iter](Iter first, Iter last) nogil
  * 
  * cdef class CoverTreeNode:             # <<<<<<<<<<<<<<
@@ -1921,7 +2002,7 @@ struct __pyx_obj_11_cover_tree_CoverTreeNode {
 };
 
 
-/* "_cover_tree.pxd":44
+/* "_cover_tree.pxd":128
  *     Py_ssize_t cap
  * 
  * cdef class CoverTree:             # <<<<<<<<<<<<<<
@@ -1947,7 +2028,7 @@ struct __pyx_obj_11_cover_tree_CoverTree {
 };
 
 
-/* "_cover_tree.pyx":1124
+/* "_cover_tree.pyx":1100
  *     #  Traversal utilities
  *     # ==================================================================
  *     def depth_first(self):             # <<<<<<<<<<<<<<
@@ -1964,7 +2045,7 @@ struct __pyx_obj_11_cover_tree___pyx_scope_struct__depth_first {
 };
 
 
-/* "_cover_tree.pyx":1139
+/* "_cover_tree.pyx":1115
  *                 stack.append((nd._child(i), dep + 1))
  * 
  *     def breadth_first(self):             # <<<<<<<<<<<<<<
@@ -2059,7 +2140,7 @@ struct __pyx_memoryviewslice_obj {
 
 
 
-/* "_cover_tree.pyx":142
+/* "_cover_tree.pyx":127
  * #  CoverTreeNode
  * # ===================================================================
  * cdef class CoverTreeNode:             # <<<<<<<<<<<<<<
@@ -2078,7 +2159,7 @@ static CYTHON_INLINE Py_ssize_t __pyx_f_11_cover_tree_13CoverTreeNode__n_childre
 static CYTHON_INLINE struct __pyx_obj_11_cover_tree_CoverTreeNode *__pyx_f_11_cover_tree_13CoverTreeNode__child(struct __pyx_obj_11_cover_tree_CoverTreeNode *, Py_ssize_t);
 
 
-/* "_cover_tree.pyx":179
+/* "_cover_tree.pyx":164
  * #  CoverTree
  * # ===================================================================
  * cdef class CoverTree:             # <<<<<<<<<<<<<<
@@ -2979,14 +3060,6 @@ static int __Pyx_IternextUnpackEndCheck(PyObject *retval, Py_ssize_t expected);
 
 /* PyUnicode_Unicode.proto */
 static CYTHON_INLINE PyObject* __Pyx_PyUnicode_Unicode(PyObject *obj);
-
-/* PyLongBinop.proto */
-#if !CYTHON_COMPILING_IN_PYPY
-static CYTHON_INLINE PyObject* __Pyx_PyLong_SubtractObjC(PyObject *op1, PyObject *op2, long intval, int inplace, int zerodivision_check);
-#else
-#define __Pyx_PyLong_SubtractObjC(op1, op2, intval, inplace, zerodivision_check)\
-    (inplace ? PyNumber_InPlaceSubtract(op1, op2) : PyNumber_Subtract(op1, op2))
-#endif
 
 #define __Pyx_BufPtrStrided2d(type, buf, i0, s0, i1, s1) (type)((char*)buf + i0 * s0 + i1 * s1)
 /* WriteUnraisableException.proto */
@@ -4103,7 +4176,7 @@ typedef struct {
   PyObject *__pyx_slice[1];
   PyObject *__pyx_tuple[7];
   PyObject *__pyx_codeobj_tab[23];
-  PyObject *__pyx_string_tab[311];
+  PyObject *__pyx_string_tab[308];
   PyObject *__pyx_number_tab[7];
 /* #### Code section: module_state_contents ### */
 
@@ -4317,33 +4390,33 @@ static __pyx_mstatetype * const __pyx_mstate_global = &__pyx_mstate_global_stati
 #define __pyx_n_u_enumerate __pyx_string_tab[151]
 #define __pyx_n_u_error __pyx_string_tab[152]
 #define __pyx_n_u_euclidean __pyx_string_tab[153]
-#define __pyx_n_u_find_all_k_nearest_neighbors __pyx_string_tab[154]
-#define __pyx_n_u_find_all_nearest_neighbors __pyx_string_tab[155]
-#define __pyx_n_u_find_all_within_range __pyx_string_tab[156]
-#define __pyx_n_u_find_k_nearest_neighbors __pyx_string_tab[157]
-#define __pyx_n_u_find_nearest_neighbor __pyx_string_tab[158]
-#define __pyx_n_u_find_within_range __pyx_string_tab[159]
-#define __pyx_n_u_flags __pyx_string_tab[160]
-#define __pyx_n_u_float64 __pyx_string_tab[161]
-#define __pyx_n_u_format __pyx_string_tab[162]
-#define __pyx_n_u_fortran __pyx_string_tab[163]
-#define __pyx_n_u_full __pyx_string_tab[164]
-#define __pyx_n_u_func __pyx_string_tab[165]
-#define __pyx_n_u_get_all_point_indices __pyx_string_tab[166]
-#define __pyx_n_u_getstate __pyx_string_tab[167]
-#define __pyx_n_u_hd __pyx_string_tab[168]
-#define __pyx_n_u_hi __pyx_string_tab[169]
-#define __pyx_n_u_i __pyx_string_tab[170]
-#define __pyx_n_u_id __pyx_string_tab[171]
-#define __pyx_n_u_import __pyx_string_tab[172]
-#define __pyx_n_u_index __pyx_string_tab[173]
-#define __pyx_n_u_insert __pyx_string_tab[174]
-#define __pyx_n_u_intp __pyx_string_tab[175]
-#define __pyx_n_u_is_coroutine __pyx_string_tab[176]
-#define __pyx_n_u_items __pyx_string_tab[177]
-#define __pyx_n_u_itemsize __pyx_string_tab[178]
-#define __pyx_n_u_j __pyx_string_tab[179]
-#define __pyx_n_u_jj __pyx_string_tab[180]
+#define __pyx_n_u_final_sort_buf __pyx_string_tab[154]
+#define __pyx_n_u_find_all_k_nearest_neighbors __pyx_string_tab[155]
+#define __pyx_n_u_find_all_nearest_neighbors __pyx_string_tab[156]
+#define __pyx_n_u_find_all_within_range __pyx_string_tab[157]
+#define __pyx_n_u_find_k_nearest_neighbors __pyx_string_tab[158]
+#define __pyx_n_u_find_nearest_neighbor __pyx_string_tab[159]
+#define __pyx_n_u_find_within_range __pyx_string_tab[160]
+#define __pyx_n_u_flags __pyx_string_tab[161]
+#define __pyx_n_u_float64 __pyx_string_tab[162]
+#define __pyx_n_u_format __pyx_string_tab[163]
+#define __pyx_n_u_fortran __pyx_string_tab[164]
+#define __pyx_n_u_full __pyx_string_tab[165]
+#define __pyx_n_u_func __pyx_string_tab[166]
+#define __pyx_n_u_get_all_point_indices __pyx_string_tab[167]
+#define __pyx_n_u_getstate __pyx_string_tab[168]
+#define __pyx_n_u_hd __pyx_string_tab[169]
+#define __pyx_n_u_hi __pyx_string_tab[170]
+#define __pyx_n_u_i __pyx_string_tab[171]
+#define __pyx_n_u_id __pyx_string_tab[172]
+#define __pyx_n_u_import __pyx_string_tab[173]
+#define __pyx_n_u_index __pyx_string_tab[174]
+#define __pyx_n_u_insert __pyx_string_tab[175]
+#define __pyx_n_u_intp __pyx_string_tab[176]
+#define __pyx_n_u_is_coroutine __pyx_string_tab[177]
+#define __pyx_n_u_items __pyx_string_tab[178]
+#define __pyx_n_u_itemsize __pyx_string_tab[179]
+#define __pyx_n_u_j __pyx_string_tab[180]
 #define __pyx_n_u_k __pyx_string_tab[181]
 #define __pyx_n_u_key __pyx_string_tab[182]
 #define __pyx_n_u_knn_d __pyx_string_tab[183]
@@ -4415,65 +4488,62 @@ static __pyx_mstatetype * const __pyx_mstate_global = &__pyx_mstate_global_stati
 #define __pyx_n_u_ri __pyx_string_tab[249]
 #define __pyx_n_u_rng __pyx_string_tab[250]
 #define __pyx_n_u_root_level __pyx_string_tab[251]
-#define __pyx_n_u_sd __pyx_string_tab[252]
-#define __pyx_n_u_self __pyx_string_tab[253]
-#define __pyx_n_u_send __pyx_string_tab[254]
-#define __pyx_n_u_set_name __pyx_string_tab[255]
-#define __pyx_n_u_setdefault __pyx_string_tab[256]
-#define __pyx_n_u_setstate __pyx_string_tab[257]
-#define __pyx_n_u_setstate_cython __pyx_string_tab[258]
-#define __pyx_n_u_shape __pyx_string_tab[259]
-#define __pyx_n_u_shuffle __pyx_string_tab[260]
-#define __pyx_n_u_si __pyx_string_tab[261]
-#define __pyx_n_u_single_tree __pyx_string_tab[262]
-#define __pyx_n_u_size __pyx_string_tab[263]
-#define __pyx_n_u_sort __pyx_string_tab[264]
-#define __pyx_n_u_sort_children __pyx_string_tab[265]
-#define __pyx_n_u_stack __pyx_string_tab[266]
-#define __pyx_n_u_start __pyx_string_tab[267]
-#define __pyx_n_u_state __pyx_string_tab[268]
-#define __pyx_n_u_step __pyx_string_tab[269]
-#define __pyx_n_u_stop __pyx_string_tab[270]
-#define __pyx_n_u_struct __pyx_string_tab[271]
-#define __pyx_n_u_td __pyx_string_tab[272]
-#define __pyx_n_u_test __pyx_string_tab[273]
-#define __pyx_n_u_throw __pyx_string_tab[274]
-#define __pyx_n_u_ti __pyx_string_tab[275]
-#define __pyx_n_u_tighten_max_dist __pyx_string_tab[276]
-#define __pyx_n_u_tot_ch __pyx_string_tab[277]
-#define __pyx_n_u_tree __pyx_string_tab[278]
-#define __pyx_n_u_tree_depth __pyx_string_tab[279]
-#define __pyx_n_u_tree_stats __pyx_string_tab[280]
-#define __pyx_n_u_unpack __pyx_string_tab[281]
-#define __pyx_n_u_update __pyx_string_tab[282]
-#define __pyx_n_u_use_nearest_ancestor __pyx_string_tab[283]
-#define __pyx_n_u_use_setstate __pyx_string_tab[284]
-#define __pyx_n_u_value __pyx_string_tab[285]
-#define __pyx_n_u_values __pyx_string_tab[286]
-#define __pyx_n_u_ws __pyx_string_tab[287]
-#define __pyx_n_u_ws_offset __pyx_string_tab[288]
-#define __pyx_n_u_x __pyx_string_tab[289]
-#define __pyx_kp_b_iso88591_1F __pyx_string_tab[290]
-#define __pyx_kp_b_iso88591_2Q __pyx_string_tab[291]
-#define __pyx_kp_b_iso88591_4vS_D_WCq __pyx_string_tab[292]
-#define __pyx_kp_b_iso88591_7q_D_0_F_A_0_q_19_r_S_U_1_Qd_A __pyx_string_tab[293]
-#define __pyx_kp_b_iso88591_88I_D_0_r_E_0_r_D_9_r_a_q_6_Ba __pyx_string_tab[294]
-#define __pyx_kp_b_iso88591_A __pyx_string_tab[295]
-#define __pyx_kp_b_iso88591_A89_9_1_4vS_Qd_4t6_1_QfF_A_BfAQ __pyx_string_tab[296]
-#define __pyx_kp_b_iso88591_A_1Ct5_Qd_1Ct5_Qd_A_S_U_4q_G1D __pyx_string_tab[297]
-#define __pyx_kp_b_iso88591_A_4vS_1Cq_aq_4uA_T_U_D_WD_1A_z __pyx_string_tab[298]
-#define __pyx_kp_b_iso88591_A_4vS_1_4uM_A_4_A_t_q_G1 __pyx_string_tab[299]
-#define __pyx_kp_b_iso88591_A_4vS_2V1CvRq_IQd_r_vRq __pyx_string_tab[300]
-#define __pyx_kp_b_iso88591_A_4vS_2V1CvRxr_q_6_1_aq_y_WAT_nA __pyx_string_tab[301]
-#define __pyx_kp_b_iso88591_A_4vS_Ks_1_e_4D_Q_L_D_T_Q_r_1_r __pyx_string_tab[302]
-#define __pyx_kp_b_iso88591_A_4vS_Qk_4vQk_U_5_1_4y_Q_5_HAQ_Z __pyx_string_tab[303]
-#define __pyx_kp_b_iso88591_A_4vS_S_Q_2V1CvRxr_q_6_1_aq_6_Ba __pyx_string_tab[304]
-#define __pyx_kp_b_iso88591_A_4vWA_Q __pyx_string_tab[305]
-#define __pyx_kp_b_iso88591_A_4vWA_q_A __pyx_string_tab[306]
-#define __pyx_kp_b_iso88591_Q __pyx_string_tab[307]
-#define __pyx_kp_b_iso88591_T_D_Kt_MTQ__ccd_G1F_a_vWE_Q_q_t __pyx_string_tab[308]
-#define __pyx_kp_b_iso88591_q_0_kQR_7_q0_a_1 __pyx_string_tab[309]
-#define __pyx_n_b_O __pyx_string_tab[310]
+#define __pyx_n_u_self __pyx_string_tab[252]
+#define __pyx_n_u_send __pyx_string_tab[253]
+#define __pyx_n_u_set_name __pyx_string_tab[254]
+#define __pyx_n_u_setdefault __pyx_string_tab[255]
+#define __pyx_n_u_setstate __pyx_string_tab[256]
+#define __pyx_n_u_setstate_cython __pyx_string_tab[257]
+#define __pyx_n_u_shape __pyx_string_tab[258]
+#define __pyx_n_u_shuffle __pyx_string_tab[259]
+#define __pyx_n_u_si __pyx_string_tab[260]
+#define __pyx_n_u_single_tree __pyx_string_tab[261]
+#define __pyx_n_u_size __pyx_string_tab[262]
+#define __pyx_n_u_sort __pyx_string_tab[263]
+#define __pyx_n_u_sort_children __pyx_string_tab[264]
+#define __pyx_n_u_stack __pyx_string_tab[265]
+#define __pyx_n_u_start __pyx_string_tab[266]
+#define __pyx_n_u_state __pyx_string_tab[267]
+#define __pyx_n_u_step __pyx_string_tab[268]
+#define __pyx_n_u_stop __pyx_string_tab[269]
+#define __pyx_n_u_struct __pyx_string_tab[270]
+#define __pyx_n_u_test __pyx_string_tab[271]
+#define __pyx_n_u_throw __pyx_string_tab[272]
+#define __pyx_n_u_tighten_max_dist __pyx_string_tab[273]
+#define __pyx_n_u_tot_ch __pyx_string_tab[274]
+#define __pyx_n_u_tree __pyx_string_tab[275]
+#define __pyx_n_u_tree_depth __pyx_string_tab[276]
+#define __pyx_n_u_tree_stats __pyx_string_tab[277]
+#define __pyx_n_u_unpack __pyx_string_tab[278]
+#define __pyx_n_u_update __pyx_string_tab[279]
+#define __pyx_n_u_use_nearest_ancestor __pyx_string_tab[280]
+#define __pyx_n_u_use_setstate __pyx_string_tab[281]
+#define __pyx_n_u_value __pyx_string_tab[282]
+#define __pyx_n_u_values __pyx_string_tab[283]
+#define __pyx_n_u_ws __pyx_string_tab[284]
+#define __pyx_n_u_ws_offset __pyx_string_tab[285]
+#define __pyx_n_u_x __pyx_string_tab[286]
+#define __pyx_kp_b_iso88591_1F __pyx_string_tab[287]
+#define __pyx_kp_b_iso88591_2Q __pyx_string_tab[288]
+#define __pyx_kp_b_iso88591_4vS_D_WCq __pyx_string_tab[289]
+#define __pyx_kp_b_iso88591_7q_D_0_F_A_0_q_19_r_S_U_1_Qd_A __pyx_string_tab[290]
+#define __pyx_kp_b_iso88591_88I_D_0_r_E_0_r_D_9_r_a_q_V1Bb __pyx_string_tab[291]
+#define __pyx_kp_b_iso88591_A __pyx_string_tab[292]
+#define __pyx_kp_b_iso88591_A89_9_1_4vS_Qd_4t6_1_QfF_A_BfAQ __pyx_string_tab[293]
+#define __pyx_kp_b_iso88591_A_1Ct5_Qd_1Ct5_Qd_A_S_U_4q_G1D __pyx_string_tab[294]
+#define __pyx_kp_b_iso88591_A_4vS_1Cq_aq_4uA_T_U_D_WD_1A_z __pyx_string_tab[295]
+#define __pyx_kp_b_iso88591_A_4vS_1_4uM_A_4_A_t_q_G1 __pyx_string_tab[296]
+#define __pyx_kp_b_iso88591_A_4vS_2V1CvRq_IQd_r_vRq __pyx_string_tab[297]
+#define __pyx_kp_b_iso88591_A_4vS_2V1CvRxr_q_6_1_aq_y_WAT_nA __pyx_string_tab[298]
+#define __pyx_kp_b_iso88591_A_4vS_Ks_1_e_4D_Q_L_D_T_Q_r_1_r __pyx_string_tab[299]
+#define __pyx_kp_b_iso88591_A_4vS_Qk_4vQk_U_5_1_4y_Q_5_HAQ_Z __pyx_string_tab[300]
+#define __pyx_kp_b_iso88591_A_4vS_S_Q_2V1CvRxr_q_6_1_aq_6_Ba __pyx_string_tab[301]
+#define __pyx_kp_b_iso88591_A_4vWA_Q __pyx_string_tab[302]
+#define __pyx_kp_b_iso88591_A_4vWA_q_A __pyx_string_tab[303]
+#define __pyx_kp_b_iso88591_Q __pyx_string_tab[304]
+#define __pyx_kp_b_iso88591_T_D_Kt_MTQ__ccd_G1F_a_vWE_Q_q_t __pyx_string_tab[305]
+#define __pyx_kp_b_iso88591_q_0_kQR_7_q0_a_1 __pyx_string_tab[306]
+#define __pyx_n_b_O __pyx_string_tab[307]
 #define __pyx_float_2_0 __pyx_number_tab[0]
 #define __pyx_int_0 __pyx_number_tab[1]
 #define __pyx_int_neg_1 __pyx_number_tab[2]
@@ -4530,7 +4600,7 @@ static CYTHON_SMALL_CODE int __pyx_m_clear(PyObject *m) {
   for (int i=0; i<1; ++i) { Py_CLEAR(clear_module_state->__pyx_slice[i]); }
   for (int i=0; i<7; ++i) { Py_CLEAR(clear_module_state->__pyx_tuple[i]); }
   for (int i=0; i<23; ++i) { Py_CLEAR(clear_module_state->__pyx_codeobj_tab[i]); }
-  for (int i=0; i<311; ++i) { Py_CLEAR(clear_module_state->__pyx_string_tab[i]); }
+  for (int i=0; i<308; ++i) { Py_CLEAR(clear_module_state->__pyx_string_tab[i]); }
   for (int i=0; i<7; ++i) { Py_CLEAR(clear_module_state->__pyx_number_tab[i]); }
 /* #### Code section: module_state_clear_contents ### */
 /* CommonTypesMetaclass.module_state_clear */
@@ -4592,7 +4662,7 @@ static CYTHON_SMALL_CODE int __pyx_m_traverse(PyObject *m, visitproc visit, void
   for (int i=0; i<1; ++i) { __Pyx_VISIT_CONST(traverse_module_state->__pyx_slice[i]); }
   for (int i=0; i<7; ++i) { __Pyx_VISIT_CONST(traverse_module_state->__pyx_tuple[i]); }
   for (int i=0; i<23; ++i) { __Pyx_VISIT_CONST(traverse_module_state->__pyx_codeobj_tab[i]); }
-  for (int i=0; i<311; ++i) { __Pyx_VISIT_CONST(traverse_module_state->__pyx_string_tab[i]); }
+  for (int i=0; i<308; ++i) { __Pyx_VISIT_CONST(traverse_module_state->__pyx_string_tab[i]); }
   for (int i=0; i<7; ++i) { __Pyx_VISIT_CONST(traverse_module_state->__pyx_number_tab[i]); }
 /* #### Code section: module_state_traverse_contents ### */
 /* CommonTypesMetaclass.module_state_traverse */
@@ -18822,66 +18892,20 @@ static CYTHON_INLINE NPY_DATETIMEUNIT __pyx_f_5numpy_get_datetime64_unit(PyObjec
  * # ---------------------------------------------------------------------------
  * cdef inline double _euclidean_c(const double* a, const double* b,             # <<<<<<<<<<<<<<
  *                                 Py_ssize_t dim) noexcept nogil:
- *     cdef double s = 0.0, diff
+ *     return euclidean_avx2(a, b, dim)
 */
 
 static CYTHON_INLINE double __pyx_f_11_cover_tree__euclidean_c(double const *__pyx_v_a, double const *__pyx_v_b, Py_ssize_t __pyx_v_dim) {
-  double __pyx_v_s;
-  double __pyx_v_diff;
-  Py_ssize_t __pyx_v_i;
   double __pyx_r;
-  Py_ssize_t __pyx_t_1;
-  Py_ssize_t __pyx_t_2;
-  Py_ssize_t __pyx_t_3;
 
   /* "_cover_tree.pyx":34
  * cdef inline double _euclidean_c(const double* a, const double* b,
  *                                 Py_ssize_t dim) noexcept nogil:
- *     cdef double s = 0.0, diff             # <<<<<<<<<<<<<<
- *     cdef Py_ssize_t i
- *     for i in range(dim):
-*/
-  __pyx_v_s = 0.0;
-
-  /* "_cover_tree.pyx":36
- *     cdef double s = 0.0, diff
- *     cdef Py_ssize_t i
- *     for i in range(dim):             # <<<<<<<<<<<<<<
- *         diff = a[i] - b[i]
- *         s += diff * diff
-*/
-  __pyx_t_1 = __pyx_v_dim;
-  __pyx_t_2 = __pyx_t_1;
-  for (__pyx_t_3 = 0; __pyx_t_3 < __pyx_t_2; __pyx_t_3+=1) {
-    __pyx_v_i = __pyx_t_3;
-
-    /* "_cover_tree.pyx":37
- *     cdef Py_ssize_t i
- *     for i in range(dim):
- *         diff = a[i] - b[i]             # <<<<<<<<<<<<<<
- *         s += diff * diff
- *     return sqrt(s)
-*/
-    __pyx_v_diff = ((__pyx_v_a[__pyx_v_i]) - (__pyx_v_b[__pyx_v_i]));
-
-    /* "_cover_tree.pyx":38
- *     for i in range(dim):
- *         diff = a[i] - b[i]
- *         s += diff * diff             # <<<<<<<<<<<<<<
- *     return sqrt(s)
- * 
-*/
-    __pyx_v_s = (__pyx_v_s + (__pyx_v_diff * __pyx_v_diff));
-  }
-
-  /* "_cover_tree.pyx":39
- *         diff = a[i] - b[i]
- *         s += diff * diff
- *     return sqrt(s)             # <<<<<<<<<<<<<<
+ *     return euclidean_avx2(a, b, dim)             # <<<<<<<<<<<<<<
  * 
  * 
 */
-  __pyx_r = sqrt(__pyx_v_s);
+  __pyx_r = euclidean_avx2(__pyx_v_a, __pyx_v_b, __pyx_v_dim);
   goto __pyx_L0;
 
   /* "_cover_tree.pyx":32
@@ -18889,7 +18913,41 @@ static CYTHON_INLINE double __pyx_f_11_cover_tree__euclidean_c(double const *__p
  * # ---------------------------------------------------------------------------
  * cdef inline double _euclidean_c(const double* a, const double* b,             # <<<<<<<<<<<<<<
  *                                 Py_ssize_t dim) noexcept nogil:
- *     cdef double s = 0.0, diff
+ *     return euclidean_avx2(a, b, dim)
+*/
+
+  /* function exit code */
+  __pyx_L0:;
+  return __pyx_r;
+}
+
+/* "_cover_tree.pyx":37
+ * 
+ * 
+ * cdef inline double _manhattan_c(const double* a, const double* b,             # <<<<<<<<<<<<<<
+ *                                 Py_ssize_t dim) noexcept nogil:
+ *     return manhattan_avx2(a, b, dim)
+*/
+
+static CYTHON_INLINE double __pyx_f_11_cover_tree__manhattan_c(double const *__pyx_v_a, double const *__pyx_v_b, Py_ssize_t __pyx_v_dim) {
+  double __pyx_r;
+
+  /* "_cover_tree.pyx":39
+ * cdef inline double _manhattan_c(const double* a, const double* b,
+ *                                 Py_ssize_t dim) noexcept nogil:
+ *     return manhattan_avx2(a, b, dim)             # <<<<<<<<<<<<<<
+ * 
+ * 
+*/
+  __pyx_r = manhattan_avx2(__pyx_v_a, __pyx_v_b, __pyx_v_dim);
+  goto __pyx_L0;
+
+  /* "_cover_tree.pyx":37
+ * 
+ * 
+ * cdef inline double _manhattan_c(const double* a, const double* b,             # <<<<<<<<<<<<<<
+ *                                 Py_ssize_t dim) noexcept nogil:
+ *     return manhattan_avx2(a, b, dim)
 */
 
   /* function exit code */
@@ -18900,66 +18958,30 @@ static CYTHON_INLINE double __pyx_f_11_cover_tree__euclidean_c(double const *__p
 /* "_cover_tree.pyx":42
  * 
  * 
- * cdef inline double _manhattan_c(const double* a, const double* b,             # <<<<<<<<<<<<<<
+ * cdef inline double _chebyshev_c(const double* a, const double* b,             # <<<<<<<<<<<<<<
  *                                 Py_ssize_t dim) noexcept nogil:
- *     cdef double s = 0.0
+ *     return chebyshev_avx2(a, b, dim)
 */
 
-static CYTHON_INLINE double __pyx_f_11_cover_tree__manhattan_c(double const *__pyx_v_a, double const *__pyx_v_b, Py_ssize_t __pyx_v_dim) {
-  double __pyx_v_s;
-  Py_ssize_t __pyx_v_i;
+static CYTHON_INLINE double __pyx_f_11_cover_tree__chebyshev_c(double const *__pyx_v_a, double const *__pyx_v_b, Py_ssize_t __pyx_v_dim) {
   double __pyx_r;
-  Py_ssize_t __pyx_t_1;
-  Py_ssize_t __pyx_t_2;
-  Py_ssize_t __pyx_t_3;
 
   /* "_cover_tree.pyx":44
- * cdef inline double _manhattan_c(const double* a, const double* b,
+ * cdef inline double _chebyshev_c(const double* a, const double* b,
  *                                 Py_ssize_t dim) noexcept nogil:
- *     cdef double s = 0.0             # <<<<<<<<<<<<<<
- *     cdef Py_ssize_t i
- *     for i in range(dim):
-*/
-  __pyx_v_s = 0.0;
-
-  /* "_cover_tree.pyx":46
- *     cdef double s = 0.0
- *     cdef Py_ssize_t i
- *     for i in range(dim):             # <<<<<<<<<<<<<<
- *         s += fabs(a[i] - b[i])
- *     return s
-*/
-  __pyx_t_1 = __pyx_v_dim;
-  __pyx_t_2 = __pyx_t_1;
-  for (__pyx_t_3 = 0; __pyx_t_3 < __pyx_t_2; __pyx_t_3+=1) {
-    __pyx_v_i = __pyx_t_3;
-
-    /* "_cover_tree.pyx":47
- *     cdef Py_ssize_t i
- *     for i in range(dim):
- *         s += fabs(a[i] - b[i])             # <<<<<<<<<<<<<<
- *     return s
- * 
-*/
-    __pyx_v_s = (__pyx_v_s + fabs(((__pyx_v_a[__pyx_v_i]) - (__pyx_v_b[__pyx_v_i]))));
-  }
-
-  /* "_cover_tree.pyx":48
- *     for i in range(dim):
- *         s += fabs(a[i] - b[i])
- *     return s             # <<<<<<<<<<<<<<
+ *     return chebyshev_avx2(a, b, dim)             # <<<<<<<<<<<<<<
  * 
  * 
 */
-  __pyx_r = __pyx_v_s;
+  __pyx_r = chebyshev_avx2(__pyx_v_a, __pyx_v_b, __pyx_v_dim);
   goto __pyx_L0;
 
   /* "_cover_tree.pyx":42
  * 
  * 
- * cdef inline double _manhattan_c(const double* a, const double* b,             # <<<<<<<<<<<<<<
+ * cdef inline double _chebyshev_c(const double* a, const double* b,             # <<<<<<<<<<<<<<
  *                                 Py_ssize_t dim) noexcept nogil:
- *     cdef double s = 0.0
+ *     return chebyshev_avx2(a, b, dim)
 */
 
   /* function exit code */
@@ -18967,107 +18989,7 @@ static CYTHON_INLINE double __pyx_f_11_cover_tree__manhattan_c(double const *__p
   return __pyx_r;
 }
 
-/* "_cover_tree.pyx":51
- * 
- * 
- * cdef inline double _chebyshev_c(const double* a, const double* b,             # <<<<<<<<<<<<<<
- *                                 Py_ssize_t dim) noexcept nogil:
- *     cdef double s = 0.0, diff
-*/
-
-static CYTHON_INLINE double __pyx_f_11_cover_tree__chebyshev_c(double const *__pyx_v_a, double const *__pyx_v_b, Py_ssize_t __pyx_v_dim) {
-  double __pyx_v_s;
-  double __pyx_v_diff;
-  Py_ssize_t __pyx_v_i;
-  double __pyx_r;
-  Py_ssize_t __pyx_t_1;
-  Py_ssize_t __pyx_t_2;
-  Py_ssize_t __pyx_t_3;
-  int __pyx_t_4;
-
-  /* "_cover_tree.pyx":53
- * cdef inline double _chebyshev_c(const double* a, const double* b,
- *                                 Py_ssize_t dim) noexcept nogil:
- *     cdef double s = 0.0, diff             # <<<<<<<<<<<<<<
- *     cdef Py_ssize_t i
- *     for i in range(dim):
-*/
-  __pyx_v_s = 0.0;
-
-  /* "_cover_tree.pyx":55
- *     cdef double s = 0.0, diff
- *     cdef Py_ssize_t i
- *     for i in range(dim):             # <<<<<<<<<<<<<<
- *         diff = fabs(a[i] - b[i])
- *         if diff > s:
-*/
-  __pyx_t_1 = __pyx_v_dim;
-  __pyx_t_2 = __pyx_t_1;
-  for (__pyx_t_3 = 0; __pyx_t_3 < __pyx_t_2; __pyx_t_3+=1) {
-    __pyx_v_i = __pyx_t_3;
-
-    /* "_cover_tree.pyx":56
- *     cdef Py_ssize_t i
- *     for i in range(dim):
- *         diff = fabs(a[i] - b[i])             # <<<<<<<<<<<<<<
- *         if diff > s:
- *             s = diff
-*/
-    __pyx_v_diff = fabs(((__pyx_v_a[__pyx_v_i]) - (__pyx_v_b[__pyx_v_i])));
-
-    /* "_cover_tree.pyx":57
- *     for i in range(dim):
- *         diff = fabs(a[i] - b[i])
- *         if diff > s:             # <<<<<<<<<<<<<<
- *             s = diff
- *     return s
-*/
-    __pyx_t_4 = (__pyx_v_diff > __pyx_v_s);
-    if (__pyx_t_4) {
-
-      /* "_cover_tree.pyx":58
- *         diff = fabs(a[i] - b[i])
- *         if diff > s:
- *             s = diff             # <<<<<<<<<<<<<<
- *     return s
- * 
-*/
-      __pyx_v_s = __pyx_v_diff;
-
-      /* "_cover_tree.pyx":57
- *     for i in range(dim):
- *         diff = fabs(a[i] - b[i])
- *         if diff > s:             # <<<<<<<<<<<<<<
- *             s = diff
- *     return s
-*/
-    }
-  }
-
-  /* "_cover_tree.pyx":59
- *         if diff > s:
- *             s = diff
- *     return s             # <<<<<<<<<<<<<<
- * 
- * 
-*/
-  __pyx_r = __pyx_v_s;
-  goto __pyx_L0;
-
-  /* "_cover_tree.pyx":51
- * 
- * 
- * cdef inline double _chebyshev_c(const double* a, const double* b,             # <<<<<<<<<<<<<<
- *                                 Py_ssize_t dim) noexcept nogil:
- *     cdef double s = 0.0, diff
-*/
-
-  /* function exit code */
-  __pyx_L0:;
-  return __pyx_r;
-}
-
-/* "_cover_tree.pyx":72
+/* "_cover_tree.pyx":57
  * 
  * 
  * cdef inline void _hsift_up(NeighborHeap* h, Py_ssize_t pos) noexcept nogil:             # <<<<<<<<<<<<<<
@@ -19081,7 +19003,7 @@ static CYTHON_INLINE void __pyx_f_11_cover_tree__hsift_up(struct __pyx_t_11_cove
   Py_ssize_t __pyx_v_ti;
   int __pyx_t_1;
 
-  /* "_cover_tree.pyx":76
+  /* "_cover_tree.pyx":61
  *     cdef double td
  *     cdef Py_ssize_t ti
  *     while pos > 0:             # <<<<<<<<<<<<<<
@@ -19092,7 +19014,7 @@ static CYTHON_INLINE void __pyx_f_11_cover_tree__hsift_up(struct __pyx_t_11_cove
     __pyx_t_1 = (__pyx_v_pos > 0);
     if (!__pyx_t_1) break;
 
-    /* "_cover_tree.pyx":77
+    /* "_cover_tree.pyx":62
  *     cdef Py_ssize_t ti
  *     while pos > 0:
  *         parent = (pos - 1) >> 1             # <<<<<<<<<<<<<<
@@ -19101,7 +19023,7 @@ static CYTHON_INLINE void __pyx_f_11_cover_tree__hsift_up(struct __pyx_t_11_cove
 */
     __pyx_v_parent = ((__pyx_v_pos - 1) >> 1);
 
-    /* "_cover_tree.pyx":78
+    /* "_cover_tree.pyx":63
  *     while pos > 0:
  *         parent = (pos - 1) >> 1
  *         if h.dists[pos] > h.dists[parent]:             # <<<<<<<<<<<<<<
@@ -19111,7 +19033,7 @@ static CYTHON_INLINE void __pyx_f_11_cover_tree__hsift_up(struct __pyx_t_11_cove
     __pyx_t_1 = ((__pyx_v_h->dists[__pyx_v_pos]) > (__pyx_v_h->dists[__pyx_v_parent]));
     if (__pyx_t_1) {
 
-      /* "_cover_tree.pyx":79
+      /* "_cover_tree.pyx":64
  *         parent = (pos - 1) >> 1
  *         if h.dists[pos] > h.dists[parent]:
  *             td = h.dists[pos]; h.dists[pos] = h.dists[parent]; h.dists[parent] = td             # <<<<<<<<<<<<<<
@@ -19122,7 +19044,7 @@ static CYTHON_INLINE void __pyx_f_11_cover_tree__hsift_up(struct __pyx_t_11_cove
       (__pyx_v_h->dists[__pyx_v_pos]) = (__pyx_v_h->dists[__pyx_v_parent]);
       (__pyx_v_h->dists[__pyx_v_parent]) = __pyx_v_td;
 
-      /* "_cover_tree.pyx":80
+      /* "_cover_tree.pyx":65
  *         if h.dists[pos] > h.dists[parent]:
  *             td = h.dists[pos]; h.dists[pos] = h.dists[parent]; h.dists[parent] = td
  *             ti = h.idxs[pos]; h.idxs[pos] = h.idxs[parent]; h.idxs[parent] = ti             # <<<<<<<<<<<<<<
@@ -19133,7 +19055,7 @@ static CYTHON_INLINE void __pyx_f_11_cover_tree__hsift_up(struct __pyx_t_11_cove
       (__pyx_v_h->idxs[__pyx_v_pos]) = (__pyx_v_h->idxs[__pyx_v_parent]);
       (__pyx_v_h->idxs[__pyx_v_parent]) = __pyx_v_ti;
 
-      /* "_cover_tree.pyx":81
+      /* "_cover_tree.pyx":66
  *             td = h.dists[pos]; h.dists[pos] = h.dists[parent]; h.dists[parent] = td
  *             ti = h.idxs[pos]; h.idxs[pos] = h.idxs[parent]; h.idxs[parent] = ti
  *             pos = parent             # <<<<<<<<<<<<<<
@@ -19142,7 +19064,7 @@ static CYTHON_INLINE void __pyx_f_11_cover_tree__hsift_up(struct __pyx_t_11_cove
 */
       __pyx_v_pos = __pyx_v_parent;
 
-      /* "_cover_tree.pyx":78
+      /* "_cover_tree.pyx":63
  *     while pos > 0:
  *         parent = (pos - 1) >> 1
  *         if h.dists[pos] > h.dists[parent]:             # <<<<<<<<<<<<<<
@@ -19152,7 +19074,7 @@ static CYTHON_INLINE void __pyx_f_11_cover_tree__hsift_up(struct __pyx_t_11_cove
       goto __pyx_L5;
     }
 
-    /* "_cover_tree.pyx":83
+    /* "_cover_tree.pyx":68
  *             pos = parent
  *         else:
  *             break             # <<<<<<<<<<<<<<
@@ -19166,7 +19088,7 @@ static CYTHON_INLINE void __pyx_f_11_cover_tree__hsift_up(struct __pyx_t_11_cove
   }
   __pyx_L4_break:;
 
-  /* "_cover_tree.pyx":72
+  /* "_cover_tree.pyx":57
  * 
  * 
  * cdef inline void _hsift_up(NeighborHeap* h, Py_ssize_t pos) noexcept nogil:             # <<<<<<<<<<<<<<
@@ -19177,7 +19099,7 @@ static CYTHON_INLINE void __pyx_f_11_cover_tree__hsift_up(struct __pyx_t_11_cove
   /* function exit code */
 }
 
-/* "_cover_tree.pyx":86
+/* "_cover_tree.pyx":71
  * 
  * 
  * cdef inline void _hsift_down(NeighborHeap* h, Py_ssize_t pos) noexcept nogil:             # <<<<<<<<<<<<<<
@@ -19193,7 +19115,7 @@ static CYTHON_INLINE void __pyx_f_11_cover_tree__hsift_down(struct __pyx_t_11_co
   int __pyx_t_1;
   int __pyx_t_2;
 
-  /* "_cover_tree.pyx":90
+  /* "_cover_tree.pyx":75
  *     cdef double td
  *     cdef Py_ssize_t ti
  *     while True:             # <<<<<<<<<<<<<<
@@ -19202,7 +19124,7 @@ static CYTHON_INLINE void __pyx_f_11_cover_tree__hsift_down(struct __pyx_t_11_co
 */
   while (1) {
 
-    /* "_cover_tree.pyx":91
+    /* "_cover_tree.pyx":76
  *     cdef Py_ssize_t ti
  *     while True:
  *         child = 2 * pos + 1             # <<<<<<<<<<<<<<
@@ -19211,7 +19133,7 @@ static CYTHON_INLINE void __pyx_f_11_cover_tree__hsift_down(struct __pyx_t_11_co
 */
     __pyx_v_child = ((2 * __pyx_v_pos) + 1);
 
-    /* "_cover_tree.pyx":92
+    /* "_cover_tree.pyx":77
  *     while True:
  *         child = 2 * pos + 1
  *         if child >= h.size:             # <<<<<<<<<<<<<<
@@ -19221,7 +19143,7 @@ static CYTHON_INLINE void __pyx_f_11_cover_tree__hsift_down(struct __pyx_t_11_co
     __pyx_t_1 = (__pyx_v_child >= __pyx_v_h->size);
     if (__pyx_t_1) {
 
-      /* "_cover_tree.pyx":93
+      /* "_cover_tree.pyx":78
  *         child = 2 * pos + 1
  *         if child >= h.size:
  *             break             # <<<<<<<<<<<<<<
@@ -19230,7 +19152,7 @@ static CYTHON_INLINE void __pyx_f_11_cover_tree__hsift_down(struct __pyx_t_11_co
 */
       goto __pyx_L4_break;
 
-      /* "_cover_tree.pyx":92
+      /* "_cover_tree.pyx":77
  *     while True:
  *         child = 2 * pos + 1
  *         if child >= h.size:             # <<<<<<<<<<<<<<
@@ -19239,7 +19161,7 @@ static CYTHON_INLINE void __pyx_f_11_cover_tree__hsift_down(struct __pyx_t_11_co
 */
     }
 
-    /* "_cover_tree.pyx":94
+    /* "_cover_tree.pyx":79
  *         if child >= h.size:
  *             break
  *         rc = child + 1             # <<<<<<<<<<<<<<
@@ -19248,7 +19170,7 @@ static CYTHON_INLINE void __pyx_f_11_cover_tree__hsift_down(struct __pyx_t_11_co
 */
     __pyx_v_rc = (__pyx_v_child + 1);
 
-    /* "_cover_tree.pyx":95
+    /* "_cover_tree.pyx":80
  *             break
  *         rc = child + 1
  *         if rc < h.size and h.dists[rc] > h.dists[child]:             # <<<<<<<<<<<<<<
@@ -19266,7 +19188,7 @@ static CYTHON_INLINE void __pyx_f_11_cover_tree__hsift_down(struct __pyx_t_11_co
     __pyx_L7_bool_binop_done:;
     if (__pyx_t_1) {
 
-      /* "_cover_tree.pyx":96
+      /* "_cover_tree.pyx":81
  *         rc = child + 1
  *         if rc < h.size and h.dists[rc] > h.dists[child]:
  *             child = rc             # <<<<<<<<<<<<<<
@@ -19275,7 +19197,7 @@ static CYTHON_INLINE void __pyx_f_11_cover_tree__hsift_down(struct __pyx_t_11_co
 */
       __pyx_v_child = __pyx_v_rc;
 
-      /* "_cover_tree.pyx":95
+      /* "_cover_tree.pyx":80
  *             break
  *         rc = child + 1
  *         if rc < h.size and h.dists[rc] > h.dists[child]:             # <<<<<<<<<<<<<<
@@ -19284,7 +19206,7 @@ static CYTHON_INLINE void __pyx_f_11_cover_tree__hsift_down(struct __pyx_t_11_co
 */
     }
 
-    /* "_cover_tree.pyx":97
+    /* "_cover_tree.pyx":82
  *         if rc < h.size and h.dists[rc] > h.dists[child]:
  *             child = rc
  *         if h.dists[child] > h.dists[pos]:             # <<<<<<<<<<<<<<
@@ -19294,7 +19216,7 @@ static CYTHON_INLINE void __pyx_f_11_cover_tree__hsift_down(struct __pyx_t_11_co
     __pyx_t_1 = ((__pyx_v_h->dists[__pyx_v_child]) > (__pyx_v_h->dists[__pyx_v_pos]));
     if (__pyx_t_1) {
 
-      /* "_cover_tree.pyx":98
+      /* "_cover_tree.pyx":83
  *             child = rc
  *         if h.dists[child] > h.dists[pos]:
  *             td = h.dists[pos]; h.dists[pos] = h.dists[child]; h.dists[child] = td             # <<<<<<<<<<<<<<
@@ -19305,7 +19227,7 @@ static CYTHON_INLINE void __pyx_f_11_cover_tree__hsift_down(struct __pyx_t_11_co
       (__pyx_v_h->dists[__pyx_v_pos]) = (__pyx_v_h->dists[__pyx_v_child]);
       (__pyx_v_h->dists[__pyx_v_child]) = __pyx_v_td;
 
-      /* "_cover_tree.pyx":99
+      /* "_cover_tree.pyx":84
  *         if h.dists[child] > h.dists[pos]:
  *             td = h.dists[pos]; h.dists[pos] = h.dists[child]; h.dists[child] = td
  *             ti = h.idxs[pos]; h.idxs[pos] = h.idxs[child]; h.idxs[child] = ti             # <<<<<<<<<<<<<<
@@ -19316,7 +19238,7 @@ static CYTHON_INLINE void __pyx_f_11_cover_tree__hsift_down(struct __pyx_t_11_co
       (__pyx_v_h->idxs[__pyx_v_pos]) = (__pyx_v_h->idxs[__pyx_v_child]);
       (__pyx_v_h->idxs[__pyx_v_child]) = __pyx_v_ti;
 
-      /* "_cover_tree.pyx":100
+      /* "_cover_tree.pyx":85
  *             td = h.dists[pos]; h.dists[pos] = h.dists[child]; h.dists[child] = td
  *             ti = h.idxs[pos]; h.idxs[pos] = h.idxs[child]; h.idxs[child] = ti
  *             pos = child             # <<<<<<<<<<<<<<
@@ -19325,7 +19247,7 @@ static CYTHON_INLINE void __pyx_f_11_cover_tree__hsift_down(struct __pyx_t_11_co
 */
       __pyx_v_pos = __pyx_v_child;
 
-      /* "_cover_tree.pyx":97
+      /* "_cover_tree.pyx":82
  *         if rc < h.size and h.dists[rc] > h.dists[child]:
  *             child = rc
  *         if h.dists[child] > h.dists[pos]:             # <<<<<<<<<<<<<<
@@ -19335,7 +19257,7 @@ static CYTHON_INLINE void __pyx_f_11_cover_tree__hsift_down(struct __pyx_t_11_co
       goto __pyx_L9;
     }
 
-    /* "_cover_tree.pyx":102
+    /* "_cover_tree.pyx":87
  *             pos = child
  *         else:
  *             break             # <<<<<<<<<<<<<<
@@ -19349,7 +19271,7 @@ static CYTHON_INLINE void __pyx_f_11_cover_tree__hsift_down(struct __pyx_t_11_co
   }
   __pyx_L4_break:;
 
-  /* "_cover_tree.pyx":86
+  /* "_cover_tree.pyx":71
  * 
  * 
  * cdef inline void _hsift_down(NeighborHeap* h, Py_ssize_t pos) noexcept nogil:             # <<<<<<<<<<<<<<
@@ -19360,7 +19282,7 @@ static CYTHON_INLINE void __pyx_f_11_cover_tree__hsift_down(struct __pyx_t_11_co
   /* function exit code */
 }
 
-/* "_cover_tree.pyx":105
+/* "_cover_tree.pyx":90
  * 
  * 
  * cdef inline void _hpush(NeighborHeap* h, double d, Py_ssize_t idx) noexcept nogil:             # <<<<<<<<<<<<<<
@@ -19371,7 +19293,7 @@ static CYTHON_INLINE void __pyx_f_11_cover_tree__hsift_down(struct __pyx_t_11_co
 static CYTHON_INLINE void __pyx_f_11_cover_tree__hpush(struct __pyx_t_11_cover_tree_NeighborHeap *__pyx_v_h, double __pyx_v_d, Py_ssize_t __pyx_v_idx) {
   int __pyx_t_1;
 
-  /* "_cover_tree.pyx":106
+  /* "_cover_tree.pyx":91
  * 
  * cdef inline void _hpush(NeighborHeap* h, double d, Py_ssize_t idx) noexcept nogil:
  *     if h.size < h.cap:             # <<<<<<<<<<<<<<
@@ -19381,7 +19303,7 @@ static CYTHON_INLINE void __pyx_f_11_cover_tree__hpush(struct __pyx_t_11_cover_t
   __pyx_t_1 = (__pyx_v_h->size < __pyx_v_h->cap);
   if (__pyx_t_1) {
 
-    /* "_cover_tree.pyx":107
+    /* "_cover_tree.pyx":92
  * cdef inline void _hpush(NeighborHeap* h, double d, Py_ssize_t idx) noexcept nogil:
  *     if h.size < h.cap:
  *         h.dists[h.size] = d             # <<<<<<<<<<<<<<
@@ -19390,7 +19312,7 @@ static CYTHON_INLINE void __pyx_f_11_cover_tree__hpush(struct __pyx_t_11_cover_t
 */
     (__pyx_v_h->dists[__pyx_v_h->size]) = __pyx_v_d;
 
-    /* "_cover_tree.pyx":108
+    /* "_cover_tree.pyx":93
  *     if h.size < h.cap:
  *         h.dists[h.size] = d
  *         h.idxs[h.size] = idx             # <<<<<<<<<<<<<<
@@ -19399,7 +19321,7 @@ static CYTHON_INLINE void __pyx_f_11_cover_tree__hpush(struct __pyx_t_11_cover_t
 */
     (__pyx_v_h->idxs[__pyx_v_h->size]) = __pyx_v_idx;
 
-    /* "_cover_tree.pyx":109
+    /* "_cover_tree.pyx":94
  *         h.dists[h.size] = d
  *         h.idxs[h.size] = idx
  *         h.size += 1             # <<<<<<<<<<<<<<
@@ -19408,7 +19330,7 @@ static CYTHON_INLINE void __pyx_f_11_cover_tree__hpush(struct __pyx_t_11_cover_t
 */
     __pyx_v_h->size = (__pyx_v_h->size + 1);
 
-    /* "_cover_tree.pyx":110
+    /* "_cover_tree.pyx":95
  *         h.idxs[h.size] = idx
  *         h.size += 1
  *         _hsift_up(h, h.size - 1)             # <<<<<<<<<<<<<<
@@ -19417,7 +19339,7 @@ static CYTHON_INLINE void __pyx_f_11_cover_tree__hpush(struct __pyx_t_11_cover_t
 */
     __pyx_f_11_cover_tree__hsift_up(__pyx_v_h, (__pyx_v_h->size - 1));
 
-    /* "_cover_tree.pyx":106
+    /* "_cover_tree.pyx":91
  * 
  * cdef inline void _hpush(NeighborHeap* h, double d, Py_ssize_t idx) noexcept nogil:
  *     if h.size < h.cap:             # <<<<<<<<<<<<<<
@@ -19427,7 +19349,7 @@ static CYTHON_INLINE void __pyx_f_11_cover_tree__hpush(struct __pyx_t_11_cover_t
     goto __pyx_L3;
   }
 
-  /* "_cover_tree.pyx":111
+  /* "_cover_tree.pyx":96
  *         h.size += 1
  *         _hsift_up(h, h.size - 1)
  *     elif d < h.dists[0]:             # <<<<<<<<<<<<<<
@@ -19437,7 +19359,7 @@ static CYTHON_INLINE void __pyx_f_11_cover_tree__hpush(struct __pyx_t_11_cover_t
   __pyx_t_1 = (__pyx_v_d < (__pyx_v_h->dists[0]));
   if (__pyx_t_1) {
 
-    /* "_cover_tree.pyx":112
+    /* "_cover_tree.pyx":97
  *         _hsift_up(h, h.size - 1)
  *     elif d < h.dists[0]:
  *         h.dists[0] = d             # <<<<<<<<<<<<<<
@@ -19446,7 +19368,7 @@ static CYTHON_INLINE void __pyx_f_11_cover_tree__hpush(struct __pyx_t_11_cover_t
 */
     (__pyx_v_h->dists[0]) = __pyx_v_d;
 
-    /* "_cover_tree.pyx":113
+    /* "_cover_tree.pyx":98
  *     elif d < h.dists[0]:
  *         h.dists[0] = d
  *         h.idxs[0] = idx             # <<<<<<<<<<<<<<
@@ -19455,7 +19377,7 @@ static CYTHON_INLINE void __pyx_f_11_cover_tree__hpush(struct __pyx_t_11_cover_t
 */
     (__pyx_v_h->idxs[0]) = __pyx_v_idx;
 
-    /* "_cover_tree.pyx":114
+    /* "_cover_tree.pyx":99
  *         h.dists[0] = d
  *         h.idxs[0] = idx
  *         _hsift_down(h, 0)             # <<<<<<<<<<<<<<
@@ -19464,7 +19386,7 @@ static CYTHON_INLINE void __pyx_f_11_cover_tree__hpush(struct __pyx_t_11_cover_t
 */
     __pyx_f_11_cover_tree__hsift_down(__pyx_v_h, 0);
 
-    /* "_cover_tree.pyx":111
+    /* "_cover_tree.pyx":96
  *         h.size += 1
  *         _hsift_up(h, h.size - 1)
  *     elif d < h.dists[0]:             # <<<<<<<<<<<<<<
@@ -19474,7 +19396,7 @@ static CYTHON_INLINE void __pyx_f_11_cover_tree__hpush(struct __pyx_t_11_cover_t
   }
   __pyx_L3:;
 
-  /* "_cover_tree.pyx":105
+  /* "_cover_tree.pyx":90
  * 
  * 
  * cdef inline void _hpush(NeighborHeap* h, double d, Py_ssize_t idx) noexcept nogil:             # <<<<<<<<<<<<<<
@@ -19485,7 +19407,7 @@ static CYTHON_INLINE void __pyx_f_11_cover_tree__hpush(struct __pyx_t_11_cover_t
   /* function exit code */
 }
 
-/* "_cover_tree.pyx":117
+/* "_cover_tree.pyx":102
  * 
  * 
  * cdef inline double _hmax(NeighborHeap* h) noexcept nogil:             # <<<<<<<<<<<<<<
@@ -19497,7 +19419,7 @@ static CYTHON_INLINE double __pyx_f_11_cover_tree__hmax(struct __pyx_t_11_cover_
   double __pyx_r;
   int __pyx_t_1;
 
-  /* "_cover_tree.pyx":118
+  /* "_cover_tree.pyx":103
  * 
  * cdef inline double _hmax(NeighborHeap* h) noexcept nogil:
  *     if h.size < h.cap:             # <<<<<<<<<<<<<<
@@ -19507,7 +19429,7 @@ static CYTHON_INLINE double __pyx_f_11_cover_tree__hmax(struct __pyx_t_11_cover_
   __pyx_t_1 = (__pyx_v_h->size < __pyx_v_h->cap);
   if (__pyx_t_1) {
 
-    /* "_cover_tree.pyx":119
+    /* "_cover_tree.pyx":104
  * cdef inline double _hmax(NeighborHeap* h) noexcept nogil:
  *     if h.size < h.cap:
  *         return INFINITY             # <<<<<<<<<<<<<<
@@ -19517,7 +19439,7 @@ static CYTHON_INLINE double __pyx_f_11_cover_tree__hmax(struct __pyx_t_11_cover_
     __pyx_r = INFINITY;
     goto __pyx_L0;
 
-    /* "_cover_tree.pyx":118
+    /* "_cover_tree.pyx":103
  * 
  * cdef inline double _hmax(NeighborHeap* h) noexcept nogil:
  *     if h.size < h.cap:             # <<<<<<<<<<<<<<
@@ -19526,7 +19448,7 @@ static CYTHON_INLINE double __pyx_f_11_cover_tree__hmax(struct __pyx_t_11_cover_
 */
   }
 
-  /* "_cover_tree.pyx":120
+  /* "_cover_tree.pyx":105
  *     if h.size < h.cap:
  *         return INFINITY
  *     return h.dists[0]             # <<<<<<<<<<<<<<
@@ -19536,7 +19458,7 @@ static CYTHON_INLINE double __pyx_f_11_cover_tree__hmax(struct __pyx_t_11_cover_
   __pyx_r = (__pyx_v_h->dists[0]);
   goto __pyx_L0;
 
-  /* "_cover_tree.pyx":117
+  /* "_cover_tree.pyx":102
  * 
  * 
  * cdef inline double _hmax(NeighborHeap* h) noexcept nogil:             # <<<<<<<<<<<<<<
@@ -19549,7 +19471,7 @@ static CYTHON_INLINE double __pyx_f_11_cover_tree__hmax(struct __pyx_t_11_cover_
   return __pyx_r;
 }
 
-/* "_cover_tree.pyx":126
+/* "_cover_tree.pyx":111
  * # Insertion-sort on index array by distances (for small n)
  * # ---------------------------------------------------------------------------
  * cdef inline void _isort(Py_ssize_t* order, const double* vals,             # <<<<<<<<<<<<<<
@@ -19567,7 +19489,7 @@ static CYTHON_INLINE void __pyx_f_11_cover_tree__isort(Py_ssize_t *__pyx_v_order
   int __pyx_t_4;
   int __pyx_t_5;
 
-  /* "_cover_tree.pyx":130
+  /* "_cover_tree.pyx":115
  *     """In-place insertion sort of *order* using *vals* as keys."""
  *     cdef Py_ssize_t i, j, tmp
  *     for i in range(1, n):             # <<<<<<<<<<<<<<
@@ -19579,7 +19501,7 @@ static CYTHON_INLINE void __pyx_f_11_cover_tree__isort(Py_ssize_t *__pyx_v_order
   for (__pyx_t_3 = 1; __pyx_t_3 < __pyx_t_2; __pyx_t_3+=1) {
     __pyx_v_i = __pyx_t_3;
 
-    /* "_cover_tree.pyx":131
+    /* "_cover_tree.pyx":116
  *     cdef Py_ssize_t i, j, tmp
  *     for i in range(1, n):
  *         j = i             # <<<<<<<<<<<<<<
@@ -19588,7 +19510,7 @@ static CYTHON_INLINE void __pyx_f_11_cover_tree__isort(Py_ssize_t *__pyx_v_order
 */
     __pyx_v_j = __pyx_v_i;
 
-    /* "_cover_tree.pyx":132
+    /* "_cover_tree.pyx":117
  *     for i in range(1, n):
  *         j = i
  *         while j > 0 and vals[order[j]] < vals[order[j - 1]]:             # <<<<<<<<<<<<<<
@@ -19607,7 +19529,7 @@ static CYTHON_INLINE void __pyx_f_11_cover_tree__isort(Py_ssize_t *__pyx_v_order
       __pyx_L7_bool_binop_done:;
       if (!__pyx_t_4) break;
 
-      /* "_cover_tree.pyx":133
+      /* "_cover_tree.pyx":118
  *         j = i
  *         while j > 0 and vals[order[j]] < vals[order[j - 1]]:
  *             tmp = order[j]             # <<<<<<<<<<<<<<
@@ -19616,7 +19538,7 @@ static CYTHON_INLINE void __pyx_f_11_cover_tree__isort(Py_ssize_t *__pyx_v_order
 */
       __pyx_v_tmp = (__pyx_v_order[__pyx_v_j]);
 
-      /* "_cover_tree.pyx":134
+      /* "_cover_tree.pyx":119
  *         while j > 0 and vals[order[j]] < vals[order[j - 1]]:
  *             tmp = order[j]
  *             order[j] = order[j - 1]             # <<<<<<<<<<<<<<
@@ -19625,7 +19547,7 @@ static CYTHON_INLINE void __pyx_f_11_cover_tree__isort(Py_ssize_t *__pyx_v_order
 */
       (__pyx_v_order[__pyx_v_j]) = (__pyx_v_order[(__pyx_v_j - 1)]);
 
-      /* "_cover_tree.pyx":135
+      /* "_cover_tree.pyx":120
  *             tmp = order[j]
  *             order[j] = order[j - 1]
  *             order[j - 1] = tmp             # <<<<<<<<<<<<<<
@@ -19634,7 +19556,7 @@ static CYTHON_INLINE void __pyx_f_11_cover_tree__isort(Py_ssize_t *__pyx_v_order
 */
       (__pyx_v_order[(__pyx_v_j - 1)]) = __pyx_v_tmp;
 
-      /* "_cover_tree.pyx":136
+      /* "_cover_tree.pyx":121
  *             order[j] = order[j - 1]
  *             order[j - 1] = tmp
  *             j -= 1             # <<<<<<<<<<<<<<
@@ -19645,7 +19567,7 @@ static CYTHON_INLINE void __pyx_f_11_cover_tree__isort(Py_ssize_t *__pyx_v_order
     }
   }
 
-  /* "_cover_tree.pyx":126
+  /* "_cover_tree.pyx":111
  * # Insertion-sort on index array by distances (for small n)
  * # ---------------------------------------------------------------------------
  * cdef inline void _isort(Py_ssize_t* order, const double* vals,             # <<<<<<<<<<<<<<
@@ -19656,7 +19578,7 @@ static CYTHON_INLINE void __pyx_f_11_cover_tree__isort(Py_ssize_t *__pyx_v_order
   /* function exit code */
 }
 
-/* "_cover_tree.pyx":149
+/* "_cover_tree.pyx":134
  *     """
  * 
  *     def __init__(self, Py_ssize_t point_index, int level):             # <<<<<<<<<<<<<<
@@ -19687,39 +19609,39 @@ static int __pyx_pw_11_cover_tree_13CoverTreeNode_1__init__(PyObject *__pyx_v_se
   {
     PyObject ** const __pyx_pyargnames[] = {&__pyx_mstate_global->__pyx_n_u_point_index,&__pyx_mstate_global->__pyx_n_u_level,0};
     const Py_ssize_t __pyx_kwds_len = (__pyx_kwds) ? __Pyx_NumKwargs_VARARGS(__pyx_kwds) : 0;
-    if (unlikely(__pyx_kwds_len < 0)) __PYX_ERR(0, 149, __pyx_L3_error)
+    if (unlikely(__pyx_kwds_len < 0)) __PYX_ERR(0, 134, __pyx_L3_error)
     if (__pyx_kwds_len > 0) {
       switch (__pyx_nargs) {
         case  2:
         values[1] = __Pyx_ArgRef_VARARGS(__pyx_args, 1);
-        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[1])) __PYX_ERR(0, 149, __pyx_L3_error)
+        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[1])) __PYX_ERR(0, 134, __pyx_L3_error)
         CYTHON_FALLTHROUGH;
         case  1:
         values[0] = __Pyx_ArgRef_VARARGS(__pyx_args, 0);
-        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[0])) __PYX_ERR(0, 149, __pyx_L3_error)
+        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[0])) __PYX_ERR(0, 134, __pyx_L3_error)
         CYTHON_FALLTHROUGH;
         case  0: break;
         default: goto __pyx_L5_argtuple_error;
       }
       const Py_ssize_t kwd_pos_args = __pyx_nargs;
-      if (__Pyx_ParseKeywords(__pyx_kwds, __pyx_kwvalues, __pyx_pyargnames, 0, values, kwd_pos_args, __pyx_kwds_len, "__init__", 0) < (0)) __PYX_ERR(0, 149, __pyx_L3_error)
+      if (__Pyx_ParseKeywords(__pyx_kwds, __pyx_kwvalues, __pyx_pyargnames, 0, values, kwd_pos_args, __pyx_kwds_len, "__init__", 0) < (0)) __PYX_ERR(0, 134, __pyx_L3_error)
       for (Py_ssize_t i = __pyx_nargs; i < 2; i++) {
-        if (unlikely(!values[i])) { __Pyx_RaiseArgtupleInvalid("__init__", 1, 2, 2, i); __PYX_ERR(0, 149, __pyx_L3_error) }
+        if (unlikely(!values[i])) { __Pyx_RaiseArgtupleInvalid("__init__", 1, 2, 2, i); __PYX_ERR(0, 134, __pyx_L3_error) }
       }
     } else if (unlikely(__pyx_nargs != 2)) {
       goto __pyx_L5_argtuple_error;
     } else {
       values[0] = __Pyx_ArgRef_VARARGS(__pyx_args, 0);
-      if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[0])) __PYX_ERR(0, 149, __pyx_L3_error)
+      if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[0])) __PYX_ERR(0, 134, __pyx_L3_error)
       values[1] = __Pyx_ArgRef_VARARGS(__pyx_args, 1);
-      if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[1])) __PYX_ERR(0, 149, __pyx_L3_error)
+      if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[1])) __PYX_ERR(0, 134, __pyx_L3_error)
     }
-    __pyx_v_point_index = __Pyx_PyIndex_AsSsize_t(values[0]); if (unlikely((__pyx_v_point_index == (Py_ssize_t)-1) && PyErr_Occurred())) __PYX_ERR(0, 149, __pyx_L3_error)
-    __pyx_v_level = __Pyx_PyLong_As_int(values[1]); if (unlikely((__pyx_v_level == (int)-1) && PyErr_Occurred())) __PYX_ERR(0, 149, __pyx_L3_error)
+    __pyx_v_point_index = __Pyx_PyIndex_AsSsize_t(values[0]); if (unlikely((__pyx_v_point_index == (Py_ssize_t)-1) && PyErr_Occurred())) __PYX_ERR(0, 134, __pyx_L3_error)
+    __pyx_v_level = __Pyx_PyLong_As_int(values[1]); if (unlikely((__pyx_v_level == (int)-1) && PyErr_Occurred())) __PYX_ERR(0, 134, __pyx_L3_error)
   }
   goto __pyx_L6_skip;
   __pyx_L5_argtuple_error:;
-  __Pyx_RaiseArgtupleInvalid("__init__", 1, 2, 2, __pyx_nargs); __PYX_ERR(0, 149, __pyx_L3_error)
+  __Pyx_RaiseArgtupleInvalid("__init__", 1, 2, 2, __pyx_nargs); __PYX_ERR(0, 134, __pyx_L3_error)
   __pyx_L6_skip:;
   goto __pyx_L4_argument_unpacking_done;
   __pyx_L3_error:;
@@ -19749,7 +19671,7 @@ static int __pyx_pf_11_cover_tree_13CoverTreeNode___init__(struct __pyx_obj_11_c
   int __pyx_clineno = 0;
   __Pyx_RefNannySetupContext("__init__", 0);
 
-  /* "_cover_tree.pyx":150
+  /* "_cover_tree.pyx":135
  * 
  *     def __init__(self, Py_ssize_t point_index, int level):
  *         self.point_index = point_index             # <<<<<<<<<<<<<<
@@ -19758,7 +19680,7 @@ static int __pyx_pf_11_cover_tree_13CoverTreeNode___init__(struct __pyx_obj_11_c
 */
   __pyx_v_self->point_index = __pyx_v_point_index;
 
-  /* "_cover_tree.pyx":151
+  /* "_cover_tree.pyx":136
  *     def __init__(self, Py_ssize_t point_index, int level):
  *         self.point_index = point_index
  *         self.level = level             # <<<<<<<<<<<<<<
@@ -19767,14 +19689,14 @@ static int __pyx_pf_11_cover_tree_13CoverTreeNode___init__(struct __pyx_obj_11_c
 */
   __pyx_v_self->level = __pyx_v_level;
 
-  /* "_cover_tree.pyx":152
+  /* "_cover_tree.pyx":137
  *         self.point_index = point_index
  *         self.level = level
  *         self.children = []             # <<<<<<<<<<<<<<
  *         self.max_dist = 0.0
  *         self.num_descendants = 1
 */
-  __pyx_t_1 = PyList_New(0); if (unlikely(!__pyx_t_1)) __PYX_ERR(0, 152, __pyx_L1_error)
+  __pyx_t_1 = PyList_New(0); if (unlikely(!__pyx_t_1)) __PYX_ERR(0, 137, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_1);
   __Pyx_GIVEREF(__pyx_t_1);
   __Pyx_GOTREF(__pyx_v_self->children);
@@ -19782,7 +19704,7 @@ static int __pyx_pf_11_cover_tree_13CoverTreeNode___init__(struct __pyx_obj_11_c
   __pyx_v_self->children = ((PyObject*)__pyx_t_1);
   __pyx_t_1 = 0;
 
-  /* "_cover_tree.pyx":153
+  /* "_cover_tree.pyx":138
  *         self.level = level
  *         self.children = []
  *         self.max_dist = 0.0             # <<<<<<<<<<<<<<
@@ -19791,7 +19713,7 @@ static int __pyx_pf_11_cover_tree_13CoverTreeNode___init__(struct __pyx_obj_11_c
 */
   __pyx_v_self->max_dist = 0.0;
 
-  /* "_cover_tree.pyx":154
+  /* "_cover_tree.pyx":139
  *         self.children = []
  *         self.max_dist = 0.0
  *         self.num_descendants = 1             # <<<<<<<<<<<<<<
@@ -19800,7 +19722,7 @@ static int __pyx_pf_11_cover_tree_13CoverTreeNode___init__(struct __pyx_obj_11_c
 */
   __pyx_v_self->num_descendants = 1;
 
-  /* "_cover_tree.pyx":155
+  /* "_cover_tree.pyx":140
  *         self.max_dist = 0.0
  *         self.num_descendants = 1
  *         self.parent_dist = 0.0             # <<<<<<<<<<<<<<
@@ -19809,7 +19731,7 @@ static int __pyx_pf_11_cover_tree_13CoverTreeNode___init__(struct __pyx_obj_11_c
 */
   __pyx_v_self->parent_dist = 0.0;
 
-  /* "_cover_tree.pyx":149
+  /* "_cover_tree.pyx":134
  *     """
  * 
  *     def __init__(self, Py_ssize_t point_index, int level):             # <<<<<<<<<<<<<<
@@ -19829,7 +19751,7 @@ static int __pyx_pf_11_cover_tree_13CoverTreeNode___init__(struct __pyx_obj_11_c
   return __pyx_r;
 }
 
-/* "_cover_tree.pyx":157
+/* "_cover_tree.pyx":142
  *         self.parent_dist = 0.0
  * 
  *     cdef inline bint _is_leaf(self):             # <<<<<<<<<<<<<<
@@ -19847,7 +19769,7 @@ static CYTHON_INLINE int __pyx_f_11_cover_tree_13CoverTreeNode__is_leaf(struct _
   int __pyx_clineno = 0;
   __Pyx_RefNannySetupContext("_is_leaf", 0);
 
-  /* "_cover_tree.pyx":158
+  /* "_cover_tree.pyx":143
  * 
  *     cdef inline bint _is_leaf(self):
  *         return len(self.children) == 0             # <<<<<<<<<<<<<<
@@ -19858,14 +19780,14 @@ static CYTHON_INLINE int __pyx_f_11_cover_tree_13CoverTreeNode__is_leaf(struct _
   __Pyx_INCREF(__pyx_t_1);
   if (unlikely(__pyx_t_1 == Py_None)) {
     PyErr_SetString(PyExc_TypeError, "object of type 'NoneType' has no len()");
-    __PYX_ERR(0, 158, __pyx_L1_error)
+    __PYX_ERR(0, 143, __pyx_L1_error)
   }
-  __pyx_t_2 = __Pyx_PyList_GET_SIZE(__pyx_t_1); if (unlikely(__pyx_t_2 == ((Py_ssize_t)-1))) __PYX_ERR(0, 158, __pyx_L1_error)
+  __pyx_t_2 = __Pyx_PyList_GET_SIZE(__pyx_t_1); if (unlikely(__pyx_t_2 == ((Py_ssize_t)-1))) __PYX_ERR(0, 143, __pyx_L1_error)
   __Pyx_DECREF(__pyx_t_1); __pyx_t_1 = 0;
   __pyx_r = (__pyx_t_2 == 0);
   goto __pyx_L0;
 
-  /* "_cover_tree.pyx":157
+  /* "_cover_tree.pyx":142
  *         self.parent_dist = 0.0
  * 
  *     cdef inline bint _is_leaf(self):             # <<<<<<<<<<<<<<
@@ -19883,7 +19805,7 @@ static CYTHON_INLINE int __pyx_f_11_cover_tree_13CoverTreeNode__is_leaf(struct _
   return __pyx_r;
 }
 
-/* "_cover_tree.pyx":160
+/* "_cover_tree.pyx":145
  *         return len(self.children) == 0
  * 
  *     cdef inline Py_ssize_t _n_children(self):             # <<<<<<<<<<<<<<
@@ -19901,7 +19823,7 @@ static CYTHON_INLINE Py_ssize_t __pyx_f_11_cover_tree_13CoverTreeNode__n_childre
   int __pyx_clineno = 0;
   __Pyx_RefNannySetupContext("_n_children", 0);
 
-  /* "_cover_tree.pyx":161
+  /* "_cover_tree.pyx":146
  * 
  *     cdef inline Py_ssize_t _n_children(self):
  *         return <Py_ssize_t>len(self.children)             # <<<<<<<<<<<<<<
@@ -19912,14 +19834,14 @@ static CYTHON_INLINE Py_ssize_t __pyx_f_11_cover_tree_13CoverTreeNode__n_childre
   __Pyx_INCREF(__pyx_t_1);
   if (unlikely(__pyx_t_1 == Py_None)) {
     PyErr_SetString(PyExc_TypeError, "object of type 'NoneType' has no len()");
-    __PYX_ERR(0, 161, __pyx_L1_error)
+    __PYX_ERR(0, 146, __pyx_L1_error)
   }
-  __pyx_t_2 = __Pyx_PyList_GET_SIZE(__pyx_t_1); if (unlikely(__pyx_t_2 == ((Py_ssize_t)-1))) __PYX_ERR(0, 161, __pyx_L1_error)
+  __pyx_t_2 = __Pyx_PyList_GET_SIZE(__pyx_t_1); if (unlikely(__pyx_t_2 == ((Py_ssize_t)-1))) __PYX_ERR(0, 146, __pyx_L1_error)
   __Pyx_DECREF(__pyx_t_1); __pyx_t_1 = 0;
   __pyx_r = ((Py_ssize_t)__pyx_t_2);
   goto __pyx_L0;
 
-  /* "_cover_tree.pyx":160
+  /* "_cover_tree.pyx":145
  *         return len(self.children) == 0
  * 
  *     cdef inline Py_ssize_t _n_children(self):             # <<<<<<<<<<<<<<
@@ -19937,7 +19859,7 @@ static CYTHON_INLINE Py_ssize_t __pyx_f_11_cover_tree_13CoverTreeNode__n_childre
   return __pyx_r;
 }
 
-/* "_cover_tree.pyx":163
+/* "_cover_tree.pyx":148
  *         return <Py_ssize_t>len(self.children)
  * 
  *     cdef inline CoverTreeNode _child(self, Py_ssize_t i):             # <<<<<<<<<<<<<<
@@ -19953,7 +19875,7 @@ static CYTHON_INLINE struct __pyx_obj_11_cover_tree_CoverTreeNode *__pyx_f_11_co
   int __pyx_clineno = 0;
   __Pyx_RefNannySetupContext("_child", 0);
 
-  /* "_cover_tree.pyx":164
+  /* "_cover_tree.pyx":149
  * 
  *     cdef inline CoverTreeNode _child(self, Py_ssize_t i):
  *         return <CoverTreeNode>(self.children[i])             # <<<<<<<<<<<<<<
@@ -19963,13 +19885,13 @@ static CYTHON_INLINE struct __pyx_obj_11_cover_tree_CoverTreeNode *__pyx_f_11_co
   __Pyx_XDECREF((PyObject *)__pyx_r);
   if (unlikely(__pyx_v_self->children == Py_None)) {
     PyErr_SetString(PyExc_TypeError, "'NoneType' object is not subscriptable");
-    __PYX_ERR(0, 164, __pyx_L1_error)
+    __PYX_ERR(0, 149, __pyx_L1_error)
   }
   __Pyx_INCREF((PyObject *)((struct __pyx_obj_11_cover_tree_CoverTreeNode *)__Pyx_PyList_GET_ITEM(__pyx_v_self->children, __pyx_v_i)));
   __pyx_r = ((struct __pyx_obj_11_cover_tree_CoverTreeNode *)__Pyx_PyList_GET_ITEM(__pyx_v_self->children, __pyx_v_i));
   goto __pyx_L0;
 
-  /* "_cover_tree.pyx":163
+  /* "_cover_tree.pyx":148
  *         return <Py_ssize_t>len(self.children)
  * 
  *     cdef inline CoverTreeNode _child(self, Py_ssize_t i):             # <<<<<<<<<<<<<<
@@ -19987,7 +19909,7 @@ static CYTHON_INLINE struct __pyx_obj_11_cover_tree_CoverTreeNode *__pyx_f_11_co
   return __pyx_r;
 }
 
-/* "_cover_tree.pyx":166
+/* "_cover_tree.pyx":151
  *         return <CoverTreeNode>(self.children[i])
  * 
  *     @property             # <<<<<<<<<<<<<<
@@ -20020,7 +19942,7 @@ static PyObject *__pyx_pf_11_cover_tree_13CoverTreeNode_7is_leaf___get__(struct 
   int __pyx_clineno = 0;
   __Pyx_RefNannySetupContext("__get__", 0);
 
-  /* "_cover_tree.pyx":168
+  /* "_cover_tree.pyx":153
  *     @property
  *     def is_leaf(self):
  *         return self._is_leaf()             # <<<<<<<<<<<<<<
@@ -20028,14 +19950,14 @@ static PyObject *__pyx_pf_11_cover_tree_13CoverTreeNode_7is_leaf___get__(struct 
  *     def __repr__(self):
 */
   __Pyx_XDECREF(__pyx_r);
-  __pyx_t_1 = __pyx_f_11_cover_tree_13CoverTreeNode__is_leaf(__pyx_v_self); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 168, __pyx_L1_error)
-  __pyx_t_2 = __Pyx_PyBool_FromLong(__pyx_t_1); if (unlikely(!__pyx_t_2)) __PYX_ERR(0, 168, __pyx_L1_error)
+  __pyx_t_1 = __pyx_f_11_cover_tree_13CoverTreeNode__is_leaf(__pyx_v_self); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 153, __pyx_L1_error)
+  __pyx_t_2 = __Pyx_PyBool_FromLong(__pyx_t_1); if (unlikely(!__pyx_t_2)) __PYX_ERR(0, 153, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_2);
   __pyx_r = __pyx_t_2;
   __pyx_t_2 = 0;
   goto __pyx_L0;
 
-  /* "_cover_tree.pyx":166
+  /* "_cover_tree.pyx":151
  *         return <CoverTreeNode>(self.children[i])
  * 
  *     @property             # <<<<<<<<<<<<<<
@@ -20054,7 +19976,7 @@ static PyObject *__pyx_pf_11_cover_tree_13CoverTreeNode_7is_leaf___get__(struct 
   return __pyx_r;
 }
 
-/* "_cover_tree.pyx":170
+/* "_cover_tree.pyx":155
  *         return self._is_leaf()
  * 
  *     def __repr__(self):             # <<<<<<<<<<<<<<
@@ -20093,7 +20015,7 @@ static PyObject *__pyx_pf_11_cover_tree_13CoverTreeNode_2__repr__(struct __pyx_o
   int __pyx_clineno = 0;
   __Pyx_RefNannySetupContext("__repr__", 0);
 
-  /* "_cover_tree.pyx":171
+  /* "_cover_tree.pyx":156
  * 
  *     def __repr__(self):
  *         return (f"CoverTreeNode(idx={self.point_index}, level={self.level}, "             # <<<<<<<<<<<<<<
@@ -20101,35 +20023,35 @@ static PyObject *__pyx_pf_11_cover_tree_13CoverTreeNode_2__repr__(struct __pyx_o
  *                 f"n_desc={self.num_descendants})")
 */
   __Pyx_XDECREF(__pyx_r);
-  __pyx_t_1 = __Pyx_PyUnicode_From_Py_ssize_t(__pyx_v_self->point_index, 0, ' ', 'd'); if (unlikely(!__pyx_t_1)) __PYX_ERR(0, 171, __pyx_L1_error)
+  __pyx_t_1 = __Pyx_PyUnicode_From_Py_ssize_t(__pyx_v_self->point_index, 0, ' ', 'd'); if (unlikely(!__pyx_t_1)) __PYX_ERR(0, 156, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_1);
-  __pyx_t_2 = __Pyx_PyUnicode_From_int(__pyx_v_self->level, 0, ' ', 'd'); if (unlikely(!__pyx_t_2)) __PYX_ERR(0, 171, __pyx_L1_error)
+  __pyx_t_2 = __Pyx_PyUnicode_From_int(__pyx_v_self->level, 0, ' ', 'd'); if (unlikely(!__pyx_t_2)) __PYX_ERR(0, 156, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_2);
 
-  /* "_cover_tree.pyx":172
+  /* "_cover_tree.pyx":157
  *     def __repr__(self):
  *         return (f"CoverTreeNode(idx={self.point_index}, level={self.level}, "
  *                 f"n_children={self._n_children()}, max_dist={self.max_dist:.4f}, "             # <<<<<<<<<<<<<<
  *                 f"n_desc={self.num_descendants})")
  * 
 */
-  __pyx_t_3 = __pyx_f_11_cover_tree_13CoverTreeNode__n_children(__pyx_v_self); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 172, __pyx_L1_error)
-  __pyx_t_4 = __Pyx_PyUnicode_From_Py_ssize_t(__pyx_t_3, 0, ' ', 'd'); if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 172, __pyx_L1_error)
+  __pyx_t_3 = __pyx_f_11_cover_tree_13CoverTreeNode__n_children(__pyx_v_self); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 157, __pyx_L1_error)
+  __pyx_t_4 = __Pyx_PyUnicode_From_Py_ssize_t(__pyx_t_3, 0, ' ', 'd'); if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 157, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_4);
-  __pyx_t_5 = PyFloat_FromDouble(__pyx_v_self->max_dist); if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 172, __pyx_L1_error)
+  __pyx_t_5 = PyFloat_FromDouble(__pyx_v_self->max_dist); if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 157, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_5);
-  __pyx_t_6 = __Pyx_PyObject_Format(__pyx_t_5, __pyx_mstate_global->__pyx_kp_u_4f); if (unlikely(!__pyx_t_6)) __PYX_ERR(0, 172, __pyx_L1_error)
+  __pyx_t_6 = __Pyx_PyObject_Format(__pyx_t_5, __pyx_mstate_global->__pyx_kp_u_4f); if (unlikely(!__pyx_t_6)) __PYX_ERR(0, 157, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_6);
   __Pyx_DECREF(__pyx_t_5); __pyx_t_5 = 0;
 
-  /* "_cover_tree.pyx":173
+  /* "_cover_tree.pyx":158
  *         return (f"CoverTreeNode(idx={self.point_index}, level={self.level}, "
  *                 f"n_children={self._n_children()}, max_dist={self.max_dist:.4f}, "
  *                 f"n_desc={self.num_descendants})")             # <<<<<<<<<<<<<<
  * 
  * 
 */
-  __pyx_t_5 = __Pyx_PyUnicode_From_Py_ssize_t(__pyx_v_self->num_descendants, 0, ' ', 'd'); if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 173, __pyx_L1_error)
+  __pyx_t_5 = __Pyx_PyUnicode_From_Py_ssize_t(__pyx_v_self->num_descendants, 0, ' ', 'd'); if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 158, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_5);
   __pyx_t_7[0] = __pyx_mstate_global->__pyx_kp_u_CoverTreeNode_idx;
   __pyx_t_7[1] = __pyx_t_1;
@@ -20143,7 +20065,7 @@ static PyObject *__pyx_pf_11_cover_tree_13CoverTreeNode_2__repr__(struct __pyx_o
   __pyx_t_7[9] = __pyx_t_5;
   __pyx_t_7[10] = __pyx_mstate_global->__pyx_kp_u__5;
 
-  /* "_cover_tree.pyx":171
+  /* "_cover_tree.pyx":156
  * 
  *     def __repr__(self):
  *         return (f"CoverTreeNode(idx={self.point_index}, level={self.level}, "             # <<<<<<<<<<<<<<
@@ -20151,7 +20073,7 @@ static PyObject *__pyx_pf_11_cover_tree_13CoverTreeNode_2__repr__(struct __pyx_o
  *                 f"n_desc={self.num_descendants})")
 */
   __pyx_t_8 = __Pyx_PyUnicode_Join(__pyx_t_7, 11, 18 + __Pyx_PyUnicode_GET_LENGTH(__pyx_t_1) + 8 + __Pyx_PyUnicode_GET_LENGTH(__pyx_t_2) + 13 + __Pyx_PyUnicode_GET_LENGTH(__pyx_t_4) + 11 + __Pyx_PyUnicode_GET_LENGTH(__pyx_t_6) + 9 + __Pyx_PyUnicode_GET_LENGTH(__pyx_t_5) + 1, 127 | __Pyx_PyUnicode_MAX_CHAR_VALUE(__pyx_t_6));
-  if (unlikely(!__pyx_t_8)) __PYX_ERR(0, 171, __pyx_L1_error)
+  if (unlikely(!__pyx_t_8)) __PYX_ERR(0, 156, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_8);
   __Pyx_DECREF(__pyx_t_1); __pyx_t_1 = 0;
   __Pyx_DECREF(__pyx_t_2); __pyx_t_2 = 0;
@@ -20162,7 +20084,7 @@ static PyObject *__pyx_pf_11_cover_tree_13CoverTreeNode_2__repr__(struct __pyx_o
   __pyx_t_8 = 0;
   goto __pyx_L0;
 
-  /* "_cover_tree.pyx":170
+  /* "_cover_tree.pyx":155
  *         return self._is_leaf()
  * 
  *     def __repr__(self):             # <<<<<<<<<<<<<<
@@ -20186,7 +20108,7 @@ static PyObject *__pyx_pf_11_cover_tree_13CoverTreeNode_2__repr__(struct __pyx_o
   return __pyx_r;
 }
 
-/* "_cover_tree.pxd":28
+/* "_cover_tree.pxd":112
  * 
  * cdef class CoverTreeNode:
  *     cdef public Py_ssize_t point_index             # <<<<<<<<<<<<<<
@@ -20218,7 +20140,7 @@ static PyObject *__pyx_pf_11_cover_tree_13CoverTreeNode_11point_index___get__(st
   int __pyx_clineno = 0;
   __Pyx_RefNannySetupContext("__get__", 0);
   __Pyx_XDECREF(__pyx_r);
-  __pyx_t_1 = PyLong_FromSsize_t(__pyx_v_self->point_index); if (unlikely(!__pyx_t_1)) __PYX_ERR(3, 28, __pyx_L1_error)
+  __pyx_t_1 = PyLong_FromSsize_t(__pyx_v_self->point_index); if (unlikely(!__pyx_t_1)) __PYX_ERR(3, 112, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_1);
   __pyx_r = __pyx_t_1;
   __pyx_t_1 = 0;
@@ -20256,7 +20178,7 @@ static int __pyx_pf_11_cover_tree_13CoverTreeNode_11point_index_2__set__(struct 
   int __pyx_lineno = 0;
   const char *__pyx_filename = NULL;
   int __pyx_clineno = 0;
-  __pyx_t_1 = __Pyx_PyIndex_AsSsize_t(__pyx_v_value); if (unlikely((__pyx_t_1 == (Py_ssize_t)-1) && PyErr_Occurred())) __PYX_ERR(3, 28, __pyx_L1_error)
+  __pyx_t_1 = __Pyx_PyIndex_AsSsize_t(__pyx_v_value); if (unlikely((__pyx_t_1 == (Py_ssize_t)-1) && PyErr_Occurred())) __PYX_ERR(3, 112, __pyx_L1_error)
   __pyx_v_self->point_index = __pyx_t_1;
 
   /* function exit code */
@@ -20269,7 +20191,7 @@ static int __pyx_pf_11_cover_tree_13CoverTreeNode_11point_index_2__set__(struct 
   return __pyx_r;
 }
 
-/* "_cover_tree.pxd":29
+/* "_cover_tree.pxd":113
  * cdef class CoverTreeNode:
  *     cdef public Py_ssize_t point_index
  *     cdef public int level             # <<<<<<<<<<<<<<
@@ -20301,7 +20223,7 @@ static PyObject *__pyx_pf_11_cover_tree_13CoverTreeNode_5level___get__(struct __
   int __pyx_clineno = 0;
   __Pyx_RefNannySetupContext("__get__", 0);
   __Pyx_XDECREF(__pyx_r);
-  __pyx_t_1 = __Pyx_PyLong_From_int(__pyx_v_self->level); if (unlikely(!__pyx_t_1)) __PYX_ERR(3, 29, __pyx_L1_error)
+  __pyx_t_1 = __Pyx_PyLong_From_int(__pyx_v_self->level); if (unlikely(!__pyx_t_1)) __PYX_ERR(3, 113, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_1);
   __pyx_r = __pyx_t_1;
   __pyx_t_1 = 0;
@@ -20339,7 +20261,7 @@ static int __pyx_pf_11_cover_tree_13CoverTreeNode_5level_2__set__(struct __pyx_o
   int __pyx_lineno = 0;
   const char *__pyx_filename = NULL;
   int __pyx_clineno = 0;
-  __pyx_t_1 = __Pyx_PyLong_As_int(__pyx_v_value); if (unlikely((__pyx_t_1 == (int)-1) && PyErr_Occurred())) __PYX_ERR(3, 29, __pyx_L1_error)
+  __pyx_t_1 = __Pyx_PyLong_As_int(__pyx_v_value); if (unlikely((__pyx_t_1 == (int)-1) && PyErr_Occurred())) __PYX_ERR(3, 113, __pyx_L1_error)
   __pyx_v_self->level = __pyx_t_1;
 
   /* function exit code */
@@ -20352,7 +20274,7 @@ static int __pyx_pf_11_cover_tree_13CoverTreeNode_5level_2__set__(struct __pyx_o
   return __pyx_r;
 }
 
-/* "_cover_tree.pxd":30
+/* "_cover_tree.pxd":114
  *     cdef public Py_ssize_t point_index
  *     cdef public int level
  *     cdef public list children             # <<<<<<<<<<<<<<
@@ -20416,7 +20338,7 @@ static int __pyx_pf_11_cover_tree_13CoverTreeNode_8children_2__set__(struct __py
   __Pyx_RefNannySetupContext("__set__", 0);
   __pyx_t_1 = __pyx_v_value;
   __Pyx_INCREF(__pyx_t_1);
-  if (!(likely(PyList_CheckExact(__pyx_t_1))||((__pyx_t_1) == Py_None) || __Pyx_RaiseUnexpectedTypeError("list", __pyx_t_1))) __PYX_ERR(3, 30, __pyx_L1_error)
+  if (!(likely(PyList_CheckExact(__pyx_t_1))||((__pyx_t_1) == Py_None) || __Pyx_RaiseUnexpectedTypeError("list", __pyx_t_1))) __PYX_ERR(3, 114, __pyx_L1_error)
   __Pyx_GIVEREF(__pyx_t_1);
   __Pyx_GOTREF(__pyx_v_self->children);
   __Pyx_DECREF(__pyx_v_self->children);
@@ -20466,7 +20388,7 @@ static int __pyx_pf_11_cover_tree_13CoverTreeNode_8children_4__del__(struct __py
   return __pyx_r;
 }
 
-/* "_cover_tree.pxd":31
+/* "_cover_tree.pxd":115
  *     cdef public int level
  *     cdef public list children
  *     cdef public double max_dist             # <<<<<<<<<<<<<<
@@ -20498,7 +20420,7 @@ static PyObject *__pyx_pf_11_cover_tree_13CoverTreeNode_8max_dist___get__(struct
   int __pyx_clineno = 0;
   __Pyx_RefNannySetupContext("__get__", 0);
   __Pyx_XDECREF(__pyx_r);
-  __pyx_t_1 = PyFloat_FromDouble(__pyx_v_self->max_dist); if (unlikely(!__pyx_t_1)) __PYX_ERR(3, 31, __pyx_L1_error)
+  __pyx_t_1 = PyFloat_FromDouble(__pyx_v_self->max_dist); if (unlikely(!__pyx_t_1)) __PYX_ERR(3, 115, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_1);
   __pyx_r = __pyx_t_1;
   __pyx_t_1 = 0;
@@ -20536,7 +20458,7 @@ static int __pyx_pf_11_cover_tree_13CoverTreeNode_8max_dist_2__set__(struct __py
   int __pyx_lineno = 0;
   const char *__pyx_filename = NULL;
   int __pyx_clineno = 0;
-  __pyx_t_1 = __Pyx_PyFloat_AsDouble(__pyx_v_value); if (unlikely((__pyx_t_1 == (double)-1) && PyErr_Occurred())) __PYX_ERR(3, 31, __pyx_L1_error)
+  __pyx_t_1 = __Pyx_PyFloat_AsDouble(__pyx_v_value); if (unlikely((__pyx_t_1 == (double)-1) && PyErr_Occurred())) __PYX_ERR(3, 115, __pyx_L1_error)
   __pyx_v_self->max_dist = __pyx_t_1;
 
   /* function exit code */
@@ -20549,7 +20471,7 @@ static int __pyx_pf_11_cover_tree_13CoverTreeNode_8max_dist_2__set__(struct __py
   return __pyx_r;
 }
 
-/* "_cover_tree.pxd":32
+/* "_cover_tree.pxd":116
  *     cdef public list children
  *     cdef public double max_dist
  *     cdef public Py_ssize_t num_descendants             # <<<<<<<<<<<<<<
@@ -20581,7 +20503,7 @@ static PyObject *__pyx_pf_11_cover_tree_13CoverTreeNode_15num_descendants___get_
   int __pyx_clineno = 0;
   __Pyx_RefNannySetupContext("__get__", 0);
   __Pyx_XDECREF(__pyx_r);
-  __pyx_t_1 = PyLong_FromSsize_t(__pyx_v_self->num_descendants); if (unlikely(!__pyx_t_1)) __PYX_ERR(3, 32, __pyx_L1_error)
+  __pyx_t_1 = PyLong_FromSsize_t(__pyx_v_self->num_descendants); if (unlikely(!__pyx_t_1)) __PYX_ERR(3, 116, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_1);
   __pyx_r = __pyx_t_1;
   __pyx_t_1 = 0;
@@ -20619,7 +20541,7 @@ static int __pyx_pf_11_cover_tree_13CoverTreeNode_15num_descendants_2__set__(str
   int __pyx_lineno = 0;
   const char *__pyx_filename = NULL;
   int __pyx_clineno = 0;
-  __pyx_t_1 = __Pyx_PyIndex_AsSsize_t(__pyx_v_value); if (unlikely((__pyx_t_1 == (Py_ssize_t)-1) && PyErr_Occurred())) __PYX_ERR(3, 32, __pyx_L1_error)
+  __pyx_t_1 = __Pyx_PyIndex_AsSsize_t(__pyx_v_value); if (unlikely((__pyx_t_1 == (Py_ssize_t)-1) && PyErr_Occurred())) __PYX_ERR(3, 116, __pyx_L1_error)
   __pyx_v_self->num_descendants = __pyx_t_1;
 
   /* function exit code */
@@ -20632,7 +20554,7 @@ static int __pyx_pf_11_cover_tree_13CoverTreeNode_15num_descendants_2__set__(str
   return __pyx_r;
 }
 
-/* "_cover_tree.pxd":33
+/* "_cover_tree.pxd":117
  *     cdef public double max_dist
  *     cdef public Py_ssize_t num_descendants
  *     cdef public double parent_dist             # <<<<<<<<<<<<<<
@@ -20664,7 +20586,7 @@ static PyObject *__pyx_pf_11_cover_tree_13CoverTreeNode_11parent_dist___get__(st
   int __pyx_clineno = 0;
   __Pyx_RefNannySetupContext("__get__", 0);
   __Pyx_XDECREF(__pyx_r);
-  __pyx_t_1 = PyFloat_FromDouble(__pyx_v_self->parent_dist); if (unlikely(!__pyx_t_1)) __PYX_ERR(3, 33, __pyx_L1_error)
+  __pyx_t_1 = PyFloat_FromDouble(__pyx_v_self->parent_dist); if (unlikely(!__pyx_t_1)) __PYX_ERR(3, 117, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_1);
   __pyx_r = __pyx_t_1;
   __pyx_t_1 = 0;
@@ -20702,7 +20624,7 @@ static int __pyx_pf_11_cover_tree_13CoverTreeNode_11parent_dist_2__set__(struct 
   int __pyx_lineno = 0;
   const char *__pyx_filename = NULL;
   int __pyx_clineno = 0;
-  __pyx_t_1 = __Pyx_PyFloat_AsDouble(__pyx_v_value); if (unlikely((__pyx_t_1 == (double)-1) && PyErr_Occurred())) __PYX_ERR(3, 33, __pyx_L1_error)
+  __pyx_t_1 = __Pyx_PyFloat_AsDouble(__pyx_v_value); if (unlikely((__pyx_t_1 == (double)-1) && PyErr_Occurred())) __PYX_ERR(3, 117, __pyx_L1_error)
   __pyx_v_self->parent_dist = __pyx_t_1;
 
   /* function exit code */
@@ -21155,7 +21077,7 @@ static PyObject *__pyx_pf_11_cover_tree_13CoverTreeNode_6__setstate_cython__(str
   return __pyx_r;
 }
 
-/* "_cover_tree.pyx":195
+/* "_cover_tree.pyx":180
  *     #  __init__
  *     # ==================================================================
  *     def __init__(self, np.ndarray data not None,             # <<<<<<<<<<<<<<
@@ -21188,51 +21110,51 @@ static int __pyx_pw_11_cover_tree_9CoverTree_1__init__(PyObject *__pyx_v_self, P
   {
     PyObject ** const __pyx_pyargnames[] = {&__pyx_mstate_global->__pyx_n_u_data,&__pyx_mstate_global->__pyx_n_u_metric,&__pyx_mstate_global->__pyx_n_u_base,&__pyx_mstate_global->__pyx_n_u_use_nearest_ancestor,0};
     const Py_ssize_t __pyx_kwds_len = (__pyx_kwds) ? __Pyx_NumKwargs_VARARGS(__pyx_kwds) : 0;
-    if (unlikely(__pyx_kwds_len < 0)) __PYX_ERR(0, 195, __pyx_L3_error)
+    if (unlikely(__pyx_kwds_len < 0)) __PYX_ERR(0, 180, __pyx_L3_error)
     if (__pyx_kwds_len > 0) {
       switch (__pyx_nargs) {
         case  4:
         values[3] = __Pyx_ArgRef_VARARGS(__pyx_args, 3);
-        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[3])) __PYX_ERR(0, 195, __pyx_L3_error)
+        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[3])) __PYX_ERR(0, 180, __pyx_L3_error)
         CYTHON_FALLTHROUGH;
         case  3:
         values[2] = __Pyx_ArgRef_VARARGS(__pyx_args, 2);
-        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[2])) __PYX_ERR(0, 195, __pyx_L3_error)
+        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[2])) __PYX_ERR(0, 180, __pyx_L3_error)
         CYTHON_FALLTHROUGH;
         case  2:
         values[1] = __Pyx_ArgRef_VARARGS(__pyx_args, 1);
-        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[1])) __PYX_ERR(0, 195, __pyx_L3_error)
+        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[1])) __PYX_ERR(0, 180, __pyx_L3_error)
         CYTHON_FALLTHROUGH;
         case  1:
         values[0] = __Pyx_ArgRef_VARARGS(__pyx_args, 0);
-        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[0])) __PYX_ERR(0, 195, __pyx_L3_error)
+        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[0])) __PYX_ERR(0, 180, __pyx_L3_error)
         CYTHON_FALLTHROUGH;
         case  0: break;
         default: goto __pyx_L5_argtuple_error;
       }
       const Py_ssize_t kwd_pos_args = __pyx_nargs;
-      if (__Pyx_ParseKeywords(__pyx_kwds, __pyx_kwvalues, __pyx_pyargnames, 0, values, kwd_pos_args, __pyx_kwds_len, "__init__", 0) < (0)) __PYX_ERR(0, 195, __pyx_L3_error)
+      if (__Pyx_ParseKeywords(__pyx_kwds, __pyx_kwvalues, __pyx_pyargnames, 0, values, kwd_pos_args, __pyx_kwds_len, "__init__", 0) < (0)) __PYX_ERR(0, 180, __pyx_L3_error)
       if (!values[1]) values[1] = __Pyx_NewRef(((PyObject*)__pyx_mstate_global->__pyx_n_u_euclidean));
       for (Py_ssize_t i = __pyx_nargs; i < 1; i++) {
-        if (unlikely(!values[i])) { __Pyx_RaiseArgtupleInvalid("__init__", 0, 1, 4, i); __PYX_ERR(0, 195, __pyx_L3_error) }
+        if (unlikely(!values[i])) { __Pyx_RaiseArgtupleInvalid("__init__", 0, 1, 4, i); __PYX_ERR(0, 180, __pyx_L3_error) }
       }
     } else {
       switch (__pyx_nargs) {
         case  4:
         values[3] = __Pyx_ArgRef_VARARGS(__pyx_args, 3);
-        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[3])) __PYX_ERR(0, 195, __pyx_L3_error)
+        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[3])) __PYX_ERR(0, 180, __pyx_L3_error)
         CYTHON_FALLTHROUGH;
         case  3:
         values[2] = __Pyx_ArgRef_VARARGS(__pyx_args, 2);
-        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[2])) __PYX_ERR(0, 195, __pyx_L3_error)
+        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[2])) __PYX_ERR(0, 180, __pyx_L3_error)
         CYTHON_FALLTHROUGH;
         case  2:
         values[1] = __Pyx_ArgRef_VARARGS(__pyx_args, 1);
-        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[1])) __PYX_ERR(0, 195, __pyx_L3_error)
+        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[1])) __PYX_ERR(0, 180, __pyx_L3_error)
         CYTHON_FALLTHROUGH;
         case  1:
         values[0] = __Pyx_ArgRef_VARARGS(__pyx_args, 0);
-        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[0])) __PYX_ERR(0, 195, __pyx_L3_error)
+        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[0])) __PYX_ERR(0, 180, __pyx_L3_error)
         break;
         default: goto __pyx_L5_argtuple_error;
       }
@@ -21241,15 +21163,15 @@ static int __pyx_pw_11_cover_tree_9CoverTree_1__init__(PyObject *__pyx_v_self, P
     __pyx_v_data = ((PyArrayObject *)values[0]);
     __pyx_v_metric = ((PyObject*)values[1]);
     if (values[2]) {
-      __pyx_v_base = __Pyx_PyFloat_AsDouble(values[2]); if (unlikely((__pyx_v_base == (double)-1) && PyErr_Occurred())) __PYX_ERR(0, 196, __pyx_L3_error)
+      __pyx_v_base = __Pyx_PyFloat_AsDouble(values[2]); if (unlikely((__pyx_v_base == (double)-1) && PyErr_Occurred())) __PYX_ERR(0, 181, __pyx_L3_error)
     } else {
       __pyx_v_base = ((double)2.0);
     }
     if (values[3]) {
-      __pyx_v_use_nearest_ancestor = __Pyx_PyObject_IsTrue(values[3]); if (unlikely((__pyx_v_use_nearest_ancestor == (int)-1) && PyErr_Occurred())) __PYX_ERR(0, 197, __pyx_L3_error)
+      __pyx_v_use_nearest_ancestor = __Pyx_PyObject_IsTrue(values[3]); if (unlikely((__pyx_v_use_nearest_ancestor == (int)-1) && PyErr_Occurred())) __PYX_ERR(0, 182, __pyx_L3_error)
     } else {
 
-      /* "_cover_tree.pyx":197
+      /* "_cover_tree.pyx":182
  *     def __init__(self, np.ndarray data not None,
  *                  str metric="euclidean", double base=2.0,
  *                  bint use_nearest_ancestor=True):             # <<<<<<<<<<<<<<
@@ -21261,7 +21183,7 @@ static int __pyx_pw_11_cover_tree_9CoverTree_1__init__(PyObject *__pyx_v_self, P
   }
   goto __pyx_L6_skip;
   __pyx_L5_argtuple_error:;
-  __Pyx_RaiseArgtupleInvalid("__init__", 0, 1, 4, __pyx_nargs); __PYX_ERR(0, 195, __pyx_L3_error)
+  __Pyx_RaiseArgtupleInvalid("__init__", 0, 1, 4, __pyx_nargs); __PYX_ERR(0, 180, __pyx_L3_error)
   __pyx_L6_skip:;
   goto __pyx_L4_argument_unpacking_done;
   __pyx_L3_error:;
@@ -21272,11 +21194,11 @@ static int __pyx_pw_11_cover_tree_9CoverTree_1__init__(PyObject *__pyx_v_self, P
   __Pyx_RefNannyFinishContext();
   return -1;
   __pyx_L4_argument_unpacking_done:;
-  if (unlikely(!__Pyx_ArgTypeTest(((PyObject *)__pyx_v_data), __pyx_mstate_global->__pyx_ptype_5numpy_ndarray, 0, "data", 0))) __PYX_ERR(0, 195, __pyx_L1_error)
-  if (unlikely(!__Pyx_ArgTypeTest(((PyObject *)__pyx_v_metric), (&PyUnicode_Type), 1, "metric", 1))) __PYX_ERR(0, 196, __pyx_L1_error)
+  if (unlikely(!__Pyx_ArgTypeTest(((PyObject *)__pyx_v_data), __pyx_mstate_global->__pyx_ptype_5numpy_ndarray, 0, "data", 0))) __PYX_ERR(0, 180, __pyx_L1_error)
+  if (unlikely(!__Pyx_ArgTypeTest(((PyObject *)__pyx_v_metric), (&PyUnicode_Type), 1, "metric", 1))) __PYX_ERR(0, 181, __pyx_L1_error)
   __pyx_r = __pyx_pf_11_cover_tree_9CoverTree___init__(((struct __pyx_obj_11_cover_tree_CoverTree *)__pyx_v_self), __pyx_v_data, __pyx_v_metric, __pyx_v_base, __pyx_v_use_nearest_ancestor);
 
-  /* "_cover_tree.pyx":195
+  /* "_cover_tree.pyx":180
  *     #  __init__
  *     # ==================================================================
  *     def __init__(self, np.ndarray data not None,             # <<<<<<<<<<<<<<
@@ -21331,7 +21253,7 @@ static int __pyx_pf_11_cover_tree_9CoverTree___init__(struct __pyx_obj_11_cover_
   __pyx_pybuffernd_arr.data = NULL;
   __pyx_pybuffernd_arr.rcbuffer = &__pyx_pybuffer_arr;
 
-  /* "_cover_tree.pyx":199
+  /* "_cover_tree.pyx":184
  *                  bint use_nearest_ancestor=True):
  *         cdef np.ndarray[double, ndim=2] arr
  *         if data.ndim == 1:             # <<<<<<<<<<<<<<
@@ -21341,7 +21263,7 @@ static int __pyx_pf_11_cover_tree_9CoverTree___init__(struct __pyx_obj_11_cover_
   __pyx_t_1 = (__pyx_f_5numpy_7ndarray_4ndim_ndim(__pyx_v_data) == 1);
   if (__pyx_t_1) {
 
-    /* "_cover_tree.pyx":200
+    /* "_cover_tree.pyx":185
  *         cdef np.ndarray[double, ndim=2] arr
  *         if data.ndim == 1:
  *             arr = np.ascontiguousarray(data.reshape(1, -1), dtype=np.float64)             # <<<<<<<<<<<<<<
@@ -21349,19 +21271,19 @@ static int __pyx_pf_11_cover_tree_9CoverTree___init__(struct __pyx_obj_11_cover_
  *             arr = np.ascontiguousarray(data, dtype=np.float64)
 */
     __pyx_t_3 = NULL;
-    __Pyx_GetModuleGlobalName(__pyx_t_4, __pyx_mstate_global->__pyx_n_u_np); if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 200, __pyx_L1_error)
+    __Pyx_GetModuleGlobalName(__pyx_t_4, __pyx_mstate_global->__pyx_n_u_np); if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 185, __pyx_L1_error)
     __Pyx_GOTREF(__pyx_t_4);
-    __pyx_t_5 = __Pyx_PyObject_GetAttrStr(__pyx_t_4, __pyx_mstate_global->__pyx_n_u_ascontiguousarray); if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 200, __pyx_L1_error)
+    __pyx_t_5 = __Pyx_PyObject_GetAttrStr(__pyx_t_4, __pyx_mstate_global->__pyx_n_u_ascontiguousarray); if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 185, __pyx_L1_error)
     __Pyx_GOTREF(__pyx_t_5);
     __Pyx_DECREF(__pyx_t_4); __pyx_t_4 = 0;
-    __pyx_t_4 = __Pyx_PyObject_GetAttrStr(((PyObject *)__pyx_v_data), __pyx_mstate_global->__pyx_n_u_reshape); if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 200, __pyx_L1_error)
+    __pyx_t_4 = __Pyx_PyObject_GetAttrStr(((PyObject *)__pyx_v_data), __pyx_mstate_global->__pyx_n_u_reshape); if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 185, __pyx_L1_error)
     __Pyx_GOTREF(__pyx_t_4);
-    __pyx_t_6 = __Pyx_PyObject_Call(__pyx_t_4, __pyx_mstate_global->__pyx_tuple[1], NULL); if (unlikely(!__pyx_t_6)) __PYX_ERR(0, 200, __pyx_L1_error)
+    __pyx_t_6 = __Pyx_PyObject_Call(__pyx_t_4, __pyx_mstate_global->__pyx_tuple[1], NULL); if (unlikely(!__pyx_t_6)) __PYX_ERR(0, 185, __pyx_L1_error)
     __Pyx_GOTREF(__pyx_t_6);
     __Pyx_DECREF(__pyx_t_4); __pyx_t_4 = 0;
-    __Pyx_GetModuleGlobalName(__pyx_t_4, __pyx_mstate_global->__pyx_n_u_np); if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 200, __pyx_L1_error)
+    __Pyx_GetModuleGlobalName(__pyx_t_4, __pyx_mstate_global->__pyx_n_u_np); if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 185, __pyx_L1_error)
     __Pyx_GOTREF(__pyx_t_4);
-    __pyx_t_7 = __Pyx_PyObject_GetAttrStr(__pyx_t_4, __pyx_mstate_global->__pyx_n_u_float64); if (unlikely(!__pyx_t_7)) __PYX_ERR(0, 200, __pyx_L1_error)
+    __pyx_t_7 = __Pyx_PyObject_GetAttrStr(__pyx_t_4, __pyx_mstate_global->__pyx_n_u_float64); if (unlikely(!__pyx_t_7)) __PYX_ERR(0, 185, __pyx_L1_error)
     __Pyx_GOTREF(__pyx_t_7);
     __Pyx_DECREF(__pyx_t_4); __pyx_t_4 = 0;
     __pyx_t_8 = 1;
@@ -21378,19 +21300,19 @@ static int __pyx_pf_11_cover_tree_9CoverTree___init__(struct __pyx_obj_11_cover_
     #endif
     {
       PyObject *__pyx_callargs[2 + ((CYTHON_VECTORCALL) ? 1 : 0)] = {__pyx_t_3, __pyx_t_6};
-      __pyx_t_4 = __Pyx_MakeVectorcallBuilderKwds(1); if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 200, __pyx_L1_error)
+      __pyx_t_4 = __Pyx_MakeVectorcallBuilderKwds(1); if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 185, __pyx_L1_error)
       __Pyx_GOTREF(__pyx_t_4);
-      if (__Pyx_VectorcallBuilder_AddArg(__pyx_mstate_global->__pyx_n_u_dtype, __pyx_t_7, __pyx_t_4, __pyx_callargs+2, 0) < (0)) __PYX_ERR(0, 200, __pyx_L1_error)
+      if (__Pyx_VectorcallBuilder_AddArg(__pyx_mstate_global->__pyx_n_u_dtype, __pyx_t_7, __pyx_t_4, __pyx_callargs+2, 0) < (0)) __PYX_ERR(0, 185, __pyx_L1_error)
       __pyx_t_2 = __Pyx_Object_Vectorcall_CallFromBuilder((PyObject*)__pyx_t_5, __pyx_callargs+__pyx_t_8, (2-__pyx_t_8) | (__pyx_t_8*__Pyx_PY_VECTORCALL_ARGUMENTS_OFFSET), __pyx_t_4);
       __Pyx_XDECREF(__pyx_t_3); __pyx_t_3 = 0;
       __Pyx_DECREF(__pyx_t_6); __pyx_t_6 = 0;
       __Pyx_DECREF(__pyx_t_7); __pyx_t_7 = 0;
       __Pyx_DECREF(__pyx_t_4); __pyx_t_4 = 0;
       __Pyx_DECREF(__pyx_t_5); __pyx_t_5 = 0;
-      if (unlikely(!__pyx_t_2)) __PYX_ERR(0, 200, __pyx_L1_error)
+      if (unlikely(!__pyx_t_2)) __PYX_ERR(0, 185, __pyx_L1_error)
       __Pyx_GOTREF(__pyx_t_2);
     }
-    if (!(likely(((__pyx_t_2) == Py_None) || likely(__Pyx_TypeTest(__pyx_t_2, __pyx_mstate_global->__pyx_ptype_5numpy_ndarray))))) __PYX_ERR(0, 200, __pyx_L1_error)
+    if (!(likely(((__pyx_t_2) == Py_None) || likely(__Pyx_TypeTest(__pyx_t_2, __pyx_mstate_global->__pyx_ptype_5numpy_ndarray))))) __PYX_ERR(0, 185, __pyx_L1_error)
     {
       __Pyx_BufFmt_StackElem __pyx_stack[1];
       __Pyx_SafeReleaseBuffer(&__pyx_pybuffernd_arr.rcbuffer->pybuffer);
@@ -21406,12 +21328,12 @@ static int __pyx_pf_11_cover_tree_9CoverTree___init__(struct __pyx_obj_11_cover_
         __pyx_t_10 = __pyx_t_11 = __pyx_t_12 = 0;
       }
       __pyx_pybuffernd_arr.diminfo[0].strides = __pyx_pybuffernd_arr.rcbuffer->pybuffer.strides[0]; __pyx_pybuffernd_arr.diminfo[0].shape = __pyx_pybuffernd_arr.rcbuffer->pybuffer.shape[0]; __pyx_pybuffernd_arr.diminfo[1].strides = __pyx_pybuffernd_arr.rcbuffer->pybuffer.strides[1]; __pyx_pybuffernd_arr.diminfo[1].shape = __pyx_pybuffernd_arr.rcbuffer->pybuffer.shape[1];
-      if (unlikely((__pyx_t_9 < 0))) __PYX_ERR(0, 200, __pyx_L1_error)
+      if (unlikely((__pyx_t_9 < 0))) __PYX_ERR(0, 185, __pyx_L1_error)
     }
     __pyx_v_arr = ((PyArrayObject *)__pyx_t_2);
     __pyx_t_2 = 0;
 
-    /* "_cover_tree.pyx":199
+    /* "_cover_tree.pyx":184
  *                  bint use_nearest_ancestor=True):
  *         cdef np.ndarray[double, ndim=2] arr
  *         if data.ndim == 1:             # <<<<<<<<<<<<<<
@@ -21421,7 +21343,7 @@ static int __pyx_pf_11_cover_tree_9CoverTree___init__(struct __pyx_obj_11_cover_
     goto __pyx_L3;
   }
 
-  /* "_cover_tree.pyx":202
+  /* "_cover_tree.pyx":187
  *             arr = np.ascontiguousarray(data.reshape(1, -1), dtype=np.float64)
  *         else:
  *             arr = np.ascontiguousarray(data, dtype=np.float64)             # <<<<<<<<<<<<<<
@@ -21430,14 +21352,14 @@ static int __pyx_pf_11_cover_tree_9CoverTree___init__(struct __pyx_obj_11_cover_
 */
   /*else*/ {
     __pyx_t_5 = NULL;
-    __Pyx_GetModuleGlobalName(__pyx_t_4, __pyx_mstate_global->__pyx_n_u_np); if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 202, __pyx_L1_error)
+    __Pyx_GetModuleGlobalName(__pyx_t_4, __pyx_mstate_global->__pyx_n_u_np); if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 187, __pyx_L1_error)
     __Pyx_GOTREF(__pyx_t_4);
-    __pyx_t_7 = __Pyx_PyObject_GetAttrStr(__pyx_t_4, __pyx_mstate_global->__pyx_n_u_ascontiguousarray); if (unlikely(!__pyx_t_7)) __PYX_ERR(0, 202, __pyx_L1_error)
+    __pyx_t_7 = __Pyx_PyObject_GetAttrStr(__pyx_t_4, __pyx_mstate_global->__pyx_n_u_ascontiguousarray); if (unlikely(!__pyx_t_7)) __PYX_ERR(0, 187, __pyx_L1_error)
     __Pyx_GOTREF(__pyx_t_7);
     __Pyx_DECREF(__pyx_t_4); __pyx_t_4 = 0;
-    __Pyx_GetModuleGlobalName(__pyx_t_4, __pyx_mstate_global->__pyx_n_u_np); if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 202, __pyx_L1_error)
+    __Pyx_GetModuleGlobalName(__pyx_t_4, __pyx_mstate_global->__pyx_n_u_np); if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 187, __pyx_L1_error)
     __Pyx_GOTREF(__pyx_t_4);
-    __pyx_t_6 = __Pyx_PyObject_GetAttrStr(__pyx_t_4, __pyx_mstate_global->__pyx_n_u_float64); if (unlikely(!__pyx_t_6)) __PYX_ERR(0, 202, __pyx_L1_error)
+    __pyx_t_6 = __Pyx_PyObject_GetAttrStr(__pyx_t_4, __pyx_mstate_global->__pyx_n_u_float64); if (unlikely(!__pyx_t_6)) __PYX_ERR(0, 187, __pyx_L1_error)
     __Pyx_GOTREF(__pyx_t_6);
     __Pyx_DECREF(__pyx_t_4); __pyx_t_4 = 0;
     __pyx_t_8 = 1;
@@ -21454,18 +21376,18 @@ static int __pyx_pf_11_cover_tree_9CoverTree___init__(struct __pyx_obj_11_cover_
     #endif
     {
       PyObject *__pyx_callargs[2 + ((CYTHON_VECTORCALL) ? 1 : 0)] = {__pyx_t_5, ((PyObject *)__pyx_v_data)};
-      __pyx_t_4 = __Pyx_MakeVectorcallBuilderKwds(1); if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 202, __pyx_L1_error)
+      __pyx_t_4 = __Pyx_MakeVectorcallBuilderKwds(1); if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 187, __pyx_L1_error)
       __Pyx_GOTREF(__pyx_t_4);
-      if (__Pyx_VectorcallBuilder_AddArg(__pyx_mstate_global->__pyx_n_u_dtype, __pyx_t_6, __pyx_t_4, __pyx_callargs+2, 0) < (0)) __PYX_ERR(0, 202, __pyx_L1_error)
+      if (__Pyx_VectorcallBuilder_AddArg(__pyx_mstate_global->__pyx_n_u_dtype, __pyx_t_6, __pyx_t_4, __pyx_callargs+2, 0) < (0)) __PYX_ERR(0, 187, __pyx_L1_error)
       __pyx_t_2 = __Pyx_Object_Vectorcall_CallFromBuilder((PyObject*)__pyx_t_7, __pyx_callargs+__pyx_t_8, (2-__pyx_t_8) | (__pyx_t_8*__Pyx_PY_VECTORCALL_ARGUMENTS_OFFSET), __pyx_t_4);
       __Pyx_XDECREF(__pyx_t_5); __pyx_t_5 = 0;
       __Pyx_DECREF(__pyx_t_6); __pyx_t_6 = 0;
       __Pyx_DECREF(__pyx_t_4); __pyx_t_4 = 0;
       __Pyx_DECREF(__pyx_t_7); __pyx_t_7 = 0;
-      if (unlikely(!__pyx_t_2)) __PYX_ERR(0, 202, __pyx_L1_error)
+      if (unlikely(!__pyx_t_2)) __PYX_ERR(0, 187, __pyx_L1_error)
       __Pyx_GOTREF(__pyx_t_2);
     }
-    if (!(likely(((__pyx_t_2) == Py_None) || likely(__Pyx_TypeTest(__pyx_t_2, __pyx_mstate_global->__pyx_ptype_5numpy_ndarray))))) __PYX_ERR(0, 202, __pyx_L1_error)
+    if (!(likely(((__pyx_t_2) == Py_None) || likely(__Pyx_TypeTest(__pyx_t_2, __pyx_mstate_global->__pyx_ptype_5numpy_ndarray))))) __PYX_ERR(0, 187, __pyx_L1_error)
     {
       __Pyx_BufFmt_StackElem __pyx_stack[1];
       __Pyx_SafeReleaseBuffer(&__pyx_pybuffernd_arr.rcbuffer->pybuffer);
@@ -21481,14 +21403,14 @@ static int __pyx_pf_11_cover_tree_9CoverTree___init__(struct __pyx_obj_11_cover_
         __pyx_t_12 = __pyx_t_11 = __pyx_t_10 = 0;
       }
       __pyx_pybuffernd_arr.diminfo[0].strides = __pyx_pybuffernd_arr.rcbuffer->pybuffer.strides[0]; __pyx_pybuffernd_arr.diminfo[0].shape = __pyx_pybuffernd_arr.rcbuffer->pybuffer.shape[0]; __pyx_pybuffernd_arr.diminfo[1].strides = __pyx_pybuffernd_arr.rcbuffer->pybuffer.strides[1]; __pyx_pybuffernd_arr.diminfo[1].shape = __pyx_pybuffernd_arr.rcbuffer->pybuffer.shape[1];
-      if (unlikely((__pyx_t_9 < 0))) __PYX_ERR(0, 202, __pyx_L1_error)
+      if (unlikely((__pyx_t_9 < 0))) __PYX_ERR(0, 187, __pyx_L1_error)
     }
     __pyx_v_arr = ((PyArrayObject *)__pyx_t_2);
     __pyx_t_2 = 0;
   }
   __pyx_L3:;
 
-  /* "_cover_tree.pyx":203
+  /* "_cover_tree.pyx":188
  *         else:
  *             arr = np.ascontiguousarray(data, dtype=np.float64)
  *         self.data_arr = arr             # <<<<<<<<<<<<<<
@@ -21501,20 +21423,20 @@ static int __pyx_pf_11_cover_tree_9CoverTree___init__(struct __pyx_obj_11_cover_
   __Pyx_DECREF(__pyx_v_self->data_arr);
   __pyx_v_self->data_arr = ((PyObject *)__pyx_v_arr);
 
-  /* "_cover_tree.pyx":204
+  /* "_cover_tree.pyx":189
  *             arr = np.ascontiguousarray(data, dtype=np.float64)
  *         self.data_arr = arr
  *         self._data = arr             # <<<<<<<<<<<<<<
  *         if arr.shape[0] > 0:
  *             self._data_ptr = &self._data[0, 0]
 */
-  __pyx_t_13 = __Pyx_PyObject_to_MemoryviewSlice_d_dc_double(((PyObject *)__pyx_v_arr), PyBUF_WRITABLE); if (unlikely(!__pyx_t_13.memview)) __PYX_ERR(0, 204, __pyx_L1_error)
+  __pyx_t_13 = __Pyx_PyObject_to_MemoryviewSlice_d_dc_double(((PyObject *)__pyx_v_arr), PyBUF_WRITABLE); if (unlikely(!__pyx_t_13.memview)) __PYX_ERR(0, 189, __pyx_L1_error)
   __PYX_XCLEAR_MEMVIEW(&__pyx_v_self->_data, 0);
   __pyx_v_self->_data = __pyx_t_13;
   __pyx_t_13.memview = NULL;
   __pyx_t_13.data = NULL;
 
-  /* "_cover_tree.pyx":205
+  /* "_cover_tree.pyx":190
  *         self.data_arr = arr
  *         self._data = arr
  *         if arr.shape[0] > 0:             # <<<<<<<<<<<<<<
@@ -21524,7 +21446,7 @@ static int __pyx_pf_11_cover_tree_9CoverTree___init__(struct __pyx_obj_11_cover_
   __pyx_t_1 = ((__pyx_f_5numpy_7ndarray_5shape_shape(((PyArrayObject *)__pyx_v_arr))[0]) > 0);
   if (__pyx_t_1) {
 
-    /* "_cover_tree.pyx":206
+    /* "_cover_tree.pyx":191
  *         self._data = arr
  *         if arr.shape[0] > 0:
  *             self._data_ptr = &self._data[0, 0]             # <<<<<<<<<<<<<<
@@ -21535,7 +21457,7 @@ static int __pyx_pf_11_cover_tree_9CoverTree___init__(struct __pyx_obj_11_cover_
     __pyx_t_15 = 0;
     __pyx_v_self->_data_ptr = (&(*((double *) ( /* dim=1 */ ((char *) (((double *) ( /* dim=0 */ (__pyx_v_self->_data.data + __pyx_t_14 * __pyx_v_self->_data.strides[0]) )) + __pyx_t_15)) ))));
 
-    /* "_cover_tree.pyx":205
+    /* "_cover_tree.pyx":190
  *         self.data_arr = arr
  *         self._data = arr
  *         if arr.shape[0] > 0:             # <<<<<<<<<<<<<<
@@ -21545,7 +21467,7 @@ static int __pyx_pf_11_cover_tree_9CoverTree___init__(struct __pyx_obj_11_cover_
     goto __pyx_L4;
   }
 
-  /* "_cover_tree.pyx":208
+  /* "_cover_tree.pyx":193
  *             self._data_ptr = &self._data[0, 0]
  *         else:
  *             self._data_ptr = NULL             # <<<<<<<<<<<<<<
@@ -21557,7 +21479,7 @@ static int __pyx_pf_11_cover_tree_9CoverTree___init__(struct __pyx_obj_11_cover_
   }
   __pyx_L4:;
 
-  /* "_cover_tree.pyx":209
+  /* "_cover_tree.pyx":194
  *         else:
  *             self._data_ptr = NULL
  *         self.n_samples = arr.shape[0]             # <<<<<<<<<<<<<<
@@ -21566,7 +21488,7 @@ static int __pyx_pf_11_cover_tree_9CoverTree___init__(struct __pyx_obj_11_cover_
 */
   __pyx_v_self->n_samples = (__pyx_f_5numpy_7ndarray_5shape_shape(((PyArrayObject *)__pyx_v_arr))[0]);
 
-  /* "_cover_tree.pyx":210
+  /* "_cover_tree.pyx":195
  *             self._data_ptr = NULL
  *         self.n_samples = arr.shape[0]
  *         self.n_features = arr.shape[1]             # <<<<<<<<<<<<<<
@@ -21575,7 +21497,7 @@ static int __pyx_pf_11_cover_tree_9CoverTree___init__(struct __pyx_obj_11_cover_
 */
   __pyx_v_self->n_features = (__pyx_f_5numpy_7ndarray_5shape_shape(((PyArrayObject *)__pyx_v_arr))[1]);
 
-  /* "_cover_tree.pyx":211
+  /* "_cover_tree.pyx":196
  *         self.n_samples = arr.shape[0]
  *         self.n_features = arr.shape[1]
  *         self.root = None             # <<<<<<<<<<<<<<
@@ -21588,7 +21510,7 @@ static int __pyx_pf_11_cover_tree_9CoverTree___init__(struct __pyx_obj_11_cover_
   __Pyx_DECREF((PyObject *)__pyx_v_self->root);
   __pyx_v_self->root = ((struct __pyx_obj_11_cover_tree_CoverTreeNode *)Py_None);
 
-  /* "_cover_tree.pyx":212
+  /* "_cover_tree.pyx":197
  *         self.n_features = arr.shape[1]
  *         self.root = None
  *         self.base = base             # <<<<<<<<<<<<<<
@@ -21597,7 +21519,7 @@ static int __pyx_pf_11_cover_tree_9CoverTree___init__(struct __pyx_obj_11_cover_
 */
   __pyx_v_self->base = __pyx_v_base;
 
-  /* "_cover_tree.pyx":213
+  /* "_cover_tree.pyx":198
  *         self.root = None
  *         self.base = base
  *         self._log_base = log(base)             # <<<<<<<<<<<<<<
@@ -21606,7 +21528,7 @@ static int __pyx_pf_11_cover_tree_9CoverTree___init__(struct __pyx_obj_11_cover_
 */
   __pyx_v_self->_log_base = log(__pyx_v_base);
 
-  /* "_cover_tree.pyx":214
+  /* "_cover_tree.pyx":199
  *         self.base = base
  *         self._log_base = log(base)
  *         self._inv_log_base = 1.0 / self._log_base             # <<<<<<<<<<<<<<
@@ -21615,7 +21537,7 @@ static int __pyx_pf_11_cover_tree_9CoverTree___init__(struct __pyx_obj_11_cover_
 */
   __pyx_v_self->_inv_log_base = (1.0 / __pyx_v_self->_log_base);
 
-  /* "_cover_tree.pyx":215
+  /* "_cover_tree.pyx":200
  *         self._log_base = log(base)
  *         self._inv_log_base = 1.0 / self._log_base
  *         self.distance_computations = 0             # <<<<<<<<<<<<<<
@@ -21624,7 +21546,7 @@ static int __pyx_pf_11_cover_tree_9CoverTree___init__(struct __pyx_obj_11_cover_
 */
   __pyx_v_self->distance_computations = 0;
 
-  /* "_cover_tree.pyx":216
+  /* "_cover_tree.pyx":201
  *         self._inv_log_base = 1.0 / self._log_base
  *         self.distance_computations = 0
  *         self._use_nearest_ancestor = use_nearest_ancestor             # <<<<<<<<<<<<<<
@@ -21633,7 +21555,7 @@ static int __pyx_pf_11_cover_tree_9CoverTree___init__(struct __pyx_obj_11_cover_
 */
   __pyx_v_self->_use_nearest_ancestor = __pyx_v_use_nearest_ancestor;
 
-  /* "_cover_tree.pyx":217
+  /* "_cover_tree.pyx":202
  *         self.distance_computations = 0
  *         self._use_nearest_ancestor = use_nearest_ancestor
  *         self.metric = metric             # <<<<<<<<<<<<<<
@@ -21646,17 +21568,17 @@ static int __pyx_pf_11_cover_tree_9CoverTree___init__(struct __pyx_obj_11_cover_
   __Pyx_DECREF(__pyx_v_self->metric);
   __pyx_v_self->metric = __pyx_v_metric;
 
-  /* "_cover_tree.pyx":218
+  /* "_cover_tree.pyx":203
  *         self._use_nearest_ancestor = use_nearest_ancestor
  *         self.metric = metric
  *         if metric == "euclidean":             # <<<<<<<<<<<<<<
  *             self._metric_id = 0
  *         elif metric == "manhattan":
 */
-  __pyx_t_1 = (__Pyx_PyUnicode_Equals(__pyx_v_metric, __pyx_mstate_global->__pyx_n_u_euclidean, Py_EQ)); if (unlikely((__pyx_t_1 < 0))) __PYX_ERR(0, 218, __pyx_L1_error)
+  __pyx_t_1 = (__Pyx_PyUnicode_Equals(__pyx_v_metric, __pyx_mstate_global->__pyx_n_u_euclidean, Py_EQ)); if (unlikely((__pyx_t_1 < 0))) __PYX_ERR(0, 203, __pyx_L1_error)
   if (__pyx_t_1) {
 
-    /* "_cover_tree.pyx":219
+    /* "_cover_tree.pyx":204
  *         self.metric = metric
  *         if metric == "euclidean":
  *             self._metric_id = 0             # <<<<<<<<<<<<<<
@@ -21665,7 +21587,7 @@ static int __pyx_pf_11_cover_tree_9CoverTree___init__(struct __pyx_obj_11_cover_
 */
     __pyx_v_self->_metric_id = 0;
 
-    /* "_cover_tree.pyx":218
+    /* "_cover_tree.pyx":203
  *         self._use_nearest_ancestor = use_nearest_ancestor
  *         self.metric = metric
  *         if metric == "euclidean":             # <<<<<<<<<<<<<<
@@ -21675,17 +21597,17 @@ static int __pyx_pf_11_cover_tree_9CoverTree___init__(struct __pyx_obj_11_cover_
     goto __pyx_L5;
   }
 
-  /* "_cover_tree.pyx":220
+  /* "_cover_tree.pyx":205
  *         if metric == "euclidean":
  *             self._metric_id = 0
  *         elif metric == "manhattan":             # <<<<<<<<<<<<<<
  *             self._metric_id = 1
  *         elif metric == "chebyshev":
 */
-  __pyx_t_1 = (__Pyx_PyUnicode_Equals(__pyx_v_metric, __pyx_mstate_global->__pyx_n_u_manhattan, Py_EQ)); if (unlikely((__pyx_t_1 < 0))) __PYX_ERR(0, 220, __pyx_L1_error)
+  __pyx_t_1 = (__Pyx_PyUnicode_Equals(__pyx_v_metric, __pyx_mstate_global->__pyx_n_u_manhattan, Py_EQ)); if (unlikely((__pyx_t_1 < 0))) __PYX_ERR(0, 205, __pyx_L1_error)
   if (__pyx_t_1) {
 
-    /* "_cover_tree.pyx":221
+    /* "_cover_tree.pyx":206
  *             self._metric_id = 0
  *         elif metric == "manhattan":
  *             self._metric_id = 1             # <<<<<<<<<<<<<<
@@ -21694,7 +21616,7 @@ static int __pyx_pf_11_cover_tree_9CoverTree___init__(struct __pyx_obj_11_cover_
 */
     __pyx_v_self->_metric_id = 1;
 
-    /* "_cover_tree.pyx":220
+    /* "_cover_tree.pyx":205
  *         if metric == "euclidean":
  *             self._metric_id = 0
  *         elif metric == "manhattan":             # <<<<<<<<<<<<<<
@@ -21704,17 +21626,17 @@ static int __pyx_pf_11_cover_tree_9CoverTree___init__(struct __pyx_obj_11_cover_
     goto __pyx_L5;
   }
 
-  /* "_cover_tree.pyx":222
+  /* "_cover_tree.pyx":207
  *         elif metric == "manhattan":
  *             self._metric_id = 1
  *         elif metric == "chebyshev":             # <<<<<<<<<<<<<<
  *             self._metric_id = 2
  *         else:
 */
-  __pyx_t_1 = (__Pyx_PyUnicode_Equals(__pyx_v_metric, __pyx_mstate_global->__pyx_n_u_chebyshev, Py_EQ)); if (unlikely((__pyx_t_1 < 0))) __PYX_ERR(0, 222, __pyx_L1_error)
+  __pyx_t_1 = (__Pyx_PyUnicode_Equals(__pyx_v_metric, __pyx_mstate_global->__pyx_n_u_chebyshev, Py_EQ)); if (unlikely((__pyx_t_1 < 0))) __PYX_ERR(0, 207, __pyx_L1_error)
   if (likely(__pyx_t_1)) {
 
-    /* "_cover_tree.pyx":223
+    /* "_cover_tree.pyx":208
  *             self._metric_id = 1
  *         elif metric == "chebyshev":
  *             self._metric_id = 2             # <<<<<<<<<<<<<<
@@ -21723,7 +21645,7 @@ static int __pyx_pf_11_cover_tree_9CoverTree___init__(struct __pyx_obj_11_cover_
 */
     __pyx_v_self->_metric_id = 2;
 
-    /* "_cover_tree.pyx":222
+    /* "_cover_tree.pyx":207
  *         elif metric == "manhattan":
  *             self._metric_id = 1
  *         elif metric == "chebyshev":             # <<<<<<<<<<<<<<
@@ -21733,7 +21655,7 @@ static int __pyx_pf_11_cover_tree_9CoverTree___init__(struct __pyx_obj_11_cover_
     goto __pyx_L5;
   }
 
-  /* "_cover_tree.pyx":225
+  /* "_cover_tree.pyx":210
  *             self._metric_id = 2
  *         else:
  *             raise ValueError(f"Unsupported metric: {metric!r}")             # <<<<<<<<<<<<<<
@@ -21742,9 +21664,9 @@ static int __pyx_pf_11_cover_tree_9CoverTree___init__(struct __pyx_obj_11_cover_
 */
   /*else*/ {
     __pyx_t_7 = NULL;
-    __pyx_t_4 = __Pyx_PyObject_FormatSimpleAndDecref(PyObject_Repr(__pyx_v_metric), __pyx_mstate_global->__pyx_empty_unicode); if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 225, __pyx_L1_error)
+    __pyx_t_4 = __Pyx_PyObject_FormatSimpleAndDecref(PyObject_Repr(__pyx_v_metric), __pyx_mstate_global->__pyx_empty_unicode); if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 210, __pyx_L1_error)
     __Pyx_GOTREF(__pyx_t_4);
-    __pyx_t_6 = __Pyx_PyUnicode_Concat(__pyx_mstate_global->__pyx_kp_u_Unsupported_metric, __pyx_t_4); if (unlikely(!__pyx_t_6)) __PYX_ERR(0, 225, __pyx_L1_error)
+    __pyx_t_6 = __Pyx_PyUnicode_Concat(__pyx_mstate_global->__pyx_kp_u_Unsupported_metric, __pyx_t_4); if (unlikely(!__pyx_t_6)) __PYX_ERR(0, 210, __pyx_L1_error)
     __Pyx_GOTREF(__pyx_t_6);
     __Pyx_DECREF(__pyx_t_4); __pyx_t_4 = 0;
     __pyx_t_8 = 1;
@@ -21753,16 +21675,16 @@ static int __pyx_pf_11_cover_tree_9CoverTree___init__(struct __pyx_obj_11_cover_
       __pyx_t_2 = __Pyx_PyObject_FastCall((PyObject*)(((PyTypeObject*)PyExc_ValueError)), __pyx_callargs+__pyx_t_8, (2-__pyx_t_8) | (__pyx_t_8*__Pyx_PY_VECTORCALL_ARGUMENTS_OFFSET));
       __Pyx_XDECREF(__pyx_t_7); __pyx_t_7 = 0;
       __Pyx_DECREF(__pyx_t_6); __pyx_t_6 = 0;
-      if (unlikely(!__pyx_t_2)) __PYX_ERR(0, 225, __pyx_L1_error)
+      if (unlikely(!__pyx_t_2)) __PYX_ERR(0, 210, __pyx_L1_error)
       __Pyx_GOTREF(__pyx_t_2);
     }
     __Pyx_Raise(__pyx_t_2, 0, 0, 0);
     __Pyx_DECREF(__pyx_t_2); __pyx_t_2 = 0;
-    __PYX_ERR(0, 225, __pyx_L1_error)
+    __PYX_ERR(0, 210, __pyx_L1_error)
   }
   __pyx_L5:;
 
-  /* "_cover_tree.pyx":195
+  /* "_cover_tree.pyx":180
  *     #  __init__
  *     # ==================================================================
  *     def __init__(self, np.ndarray data not None,             # <<<<<<<<<<<<<<
@@ -21798,7 +21720,7 @@ static int __pyx_pf_11_cover_tree_9CoverTree___init__(struct __pyx_obj_11_cover_
   return __pyx_r;
 }
 
-/* "_cover_tree.pyx":230
+/* "_cover_tree.pyx":215
  *     #  Distance helpers  (inline, C speed)
  *     # ==================================================================
  *     cdef inline double _dist(self, Py_ssize_t i, Py_ssize_t j):             # <<<<<<<<<<<<<<
@@ -21813,7 +21735,7 @@ static CYTHON_INLINE double __pyx_f_11_cover_tree_9CoverTree__dist(struct __pyx_
   double __pyx_r;
   Py_ssize_t __pyx_t_1;
 
-  /* "_cover_tree.pyx":232
+  /* "_cover_tree.pyx":217
  *     cdef inline double _dist(self, Py_ssize_t i, Py_ssize_t j):
  *         """Distance between data points i and j."""
  *         self.distance_computations += 1             # <<<<<<<<<<<<<<
@@ -21822,7 +21744,7 @@ static CYTHON_INLINE double __pyx_f_11_cover_tree_9CoverTree__dist(struct __pyx_
 */
   __pyx_v_self->distance_computations = (__pyx_v_self->distance_computations + 1);
 
-  /* "_cover_tree.pyx":233
+  /* "_cover_tree.pyx":218
  *         """Distance between data points i and j."""
  *         self.distance_computations += 1
  *         cdef const double* pi = self._data_ptr + i * self.n_features             # <<<<<<<<<<<<<<
@@ -21831,7 +21753,7 @@ static CYTHON_INLINE double __pyx_f_11_cover_tree_9CoverTree__dist(struct __pyx_
 */
   __pyx_v_pi = (__pyx_v_self->_data_ptr + (__pyx_v_i * __pyx_v_self->n_features));
 
-  /* "_cover_tree.pyx":234
+  /* "_cover_tree.pyx":219
  *         self.distance_computations += 1
  *         cdef const double* pi = self._data_ptr + i * self.n_features
  *         cdef const double* pj = self._data_ptr + j * self.n_features             # <<<<<<<<<<<<<<
@@ -21840,7 +21762,7 @@ static CYTHON_INLINE double __pyx_f_11_cover_tree_9CoverTree__dist(struct __pyx_
 */
   __pyx_v_pj = (__pyx_v_self->_data_ptr + (__pyx_v_j * __pyx_v_self->n_features));
 
-  /* "_cover_tree.pyx":235
+  /* "_cover_tree.pyx":220
  *         cdef const double* pi = self._data_ptr + i * self.n_features
  *         cdef const double* pj = self._data_ptr + j * self.n_features
  *         cdef Py_ssize_t d = self.n_features             # <<<<<<<<<<<<<<
@@ -21850,7 +21772,7 @@ static CYTHON_INLINE double __pyx_f_11_cover_tree_9CoverTree__dist(struct __pyx_
   __pyx_t_1 = __pyx_v_self->n_features;
   __pyx_v_d = __pyx_t_1;
 
-  /* "_cover_tree.pyx":236
+  /* "_cover_tree.pyx":221
  *         cdef const double* pj = self._data_ptr + j * self.n_features
  *         cdef Py_ssize_t d = self.n_features
  *         if self._metric_id == 0:             # <<<<<<<<<<<<<<
@@ -21860,7 +21782,7 @@ static CYTHON_INLINE double __pyx_f_11_cover_tree_9CoverTree__dist(struct __pyx_
   switch (__pyx_v_self->_metric_id) {
     case 0:
 
-    /* "_cover_tree.pyx":237
+    /* "_cover_tree.pyx":222
  *         cdef Py_ssize_t d = self.n_features
  *         if self._metric_id == 0:
  *             return _euclidean_c(pi, pj, d)             # <<<<<<<<<<<<<<
@@ -21870,7 +21792,7 @@ static CYTHON_INLINE double __pyx_f_11_cover_tree_9CoverTree__dist(struct __pyx_
     __pyx_r = __pyx_f_11_cover_tree__euclidean_c(__pyx_v_pi, __pyx_v_pj, __pyx_v_d);
     goto __pyx_L0;
 
-    /* "_cover_tree.pyx":236
+    /* "_cover_tree.pyx":221
  *         cdef const double* pj = self._data_ptr + j * self.n_features
  *         cdef Py_ssize_t d = self.n_features
  *         if self._metric_id == 0:             # <<<<<<<<<<<<<<
@@ -21880,7 +21802,7 @@ static CYTHON_INLINE double __pyx_f_11_cover_tree_9CoverTree__dist(struct __pyx_
     break;
     case 1:
 
-    /* "_cover_tree.pyx":239
+    /* "_cover_tree.pyx":224
  *             return _euclidean_c(pi, pj, d)
  *         elif self._metric_id == 1:
  *             return _manhattan_c(pi, pj, d)             # <<<<<<<<<<<<<<
@@ -21890,7 +21812,7 @@ static CYTHON_INLINE double __pyx_f_11_cover_tree_9CoverTree__dist(struct __pyx_
     __pyx_r = __pyx_f_11_cover_tree__manhattan_c(__pyx_v_pi, __pyx_v_pj, __pyx_v_d);
     goto __pyx_L0;
 
-    /* "_cover_tree.pyx":238
+    /* "_cover_tree.pyx":223
  *         if self._metric_id == 0:
  *             return _euclidean_c(pi, pj, d)
  *         elif self._metric_id == 1:             # <<<<<<<<<<<<<<
@@ -21900,7 +21822,7 @@ static CYTHON_INLINE double __pyx_f_11_cover_tree_9CoverTree__dist(struct __pyx_
     break;
     default:
 
-    /* "_cover_tree.pyx":241
+    /* "_cover_tree.pyx":226
  *             return _manhattan_c(pi, pj, d)
  *         else:
  *             return _chebyshev_c(pi, pj, d)             # <<<<<<<<<<<<<<
@@ -21912,7 +21834,7 @@ static CYTHON_INLINE double __pyx_f_11_cover_tree_9CoverTree__dist(struct __pyx_
     break;
   }
 
-  /* "_cover_tree.pyx":230
+  /* "_cover_tree.pyx":215
  *     #  Distance helpers  (inline, C speed)
  *     # ==================================================================
  *     cdef inline double _dist(self, Py_ssize_t i, Py_ssize_t j):             # <<<<<<<<<<<<<<
@@ -21925,7 +21847,7 @@ static CYTHON_INLINE double __pyx_f_11_cover_tree_9CoverTree__dist(struct __pyx_
   return __pyx_r;
 }
 
-/* "_cover_tree.pyx":243
+/* "_cover_tree.pyx":228
  *             return _chebyshev_c(pi, pj, d)
  * 
  *     cdef inline double _qdist(self, Py_ssize_t i, const double* q):             # <<<<<<<<<<<<<<
@@ -21939,7 +21861,7 @@ static CYTHON_INLINE double __pyx_f_11_cover_tree_9CoverTree__qdist(struct __pyx
   double __pyx_r;
   Py_ssize_t __pyx_t_1;
 
-  /* "_cover_tree.pyx":245
+  /* "_cover_tree.pyx":230
  *     cdef inline double _qdist(self, Py_ssize_t i, const double* q):
  *         """Distance from data point i to an external query vector q."""
  *         self.distance_computations += 1             # <<<<<<<<<<<<<<
@@ -21948,7 +21870,7 @@ static CYTHON_INLINE double __pyx_f_11_cover_tree_9CoverTree__qdist(struct __pyx
 */
   __pyx_v_self->distance_computations = (__pyx_v_self->distance_computations + 1);
 
-  /* "_cover_tree.pyx":246
+  /* "_cover_tree.pyx":231
  *         """Distance from data point i to an external query vector q."""
  *         self.distance_computations += 1
  *         cdef const double* pi = self._data_ptr + i * self.n_features             # <<<<<<<<<<<<<<
@@ -21957,7 +21879,7 @@ static CYTHON_INLINE double __pyx_f_11_cover_tree_9CoverTree__qdist(struct __pyx
 */
   __pyx_v_pi = (__pyx_v_self->_data_ptr + (__pyx_v_i * __pyx_v_self->n_features));
 
-  /* "_cover_tree.pyx":247
+  /* "_cover_tree.pyx":232
  *         self.distance_computations += 1
  *         cdef const double* pi = self._data_ptr + i * self.n_features
  *         cdef Py_ssize_t d = self.n_features             # <<<<<<<<<<<<<<
@@ -21967,7 +21889,7 @@ static CYTHON_INLINE double __pyx_f_11_cover_tree_9CoverTree__qdist(struct __pyx
   __pyx_t_1 = __pyx_v_self->n_features;
   __pyx_v_d = __pyx_t_1;
 
-  /* "_cover_tree.pyx":248
+  /* "_cover_tree.pyx":233
  *         cdef const double* pi = self._data_ptr + i * self.n_features
  *         cdef Py_ssize_t d = self.n_features
  *         if self._metric_id == 0:             # <<<<<<<<<<<<<<
@@ -21977,7 +21899,7 @@ static CYTHON_INLINE double __pyx_f_11_cover_tree_9CoverTree__qdist(struct __pyx
   switch (__pyx_v_self->_metric_id) {
     case 0:
 
-    /* "_cover_tree.pyx":249
+    /* "_cover_tree.pyx":234
  *         cdef Py_ssize_t d = self.n_features
  *         if self._metric_id == 0:
  *             return _euclidean_c(pi, q, d)             # <<<<<<<<<<<<<<
@@ -21987,7 +21909,7 @@ static CYTHON_INLINE double __pyx_f_11_cover_tree_9CoverTree__qdist(struct __pyx
     __pyx_r = __pyx_f_11_cover_tree__euclidean_c(__pyx_v_pi, __pyx_v_q, __pyx_v_d);
     goto __pyx_L0;
 
-    /* "_cover_tree.pyx":248
+    /* "_cover_tree.pyx":233
  *         cdef const double* pi = self._data_ptr + i * self.n_features
  *         cdef Py_ssize_t d = self.n_features
  *         if self._metric_id == 0:             # <<<<<<<<<<<<<<
@@ -21997,7 +21919,7 @@ static CYTHON_INLINE double __pyx_f_11_cover_tree_9CoverTree__qdist(struct __pyx
     break;
     case 1:
 
-    /* "_cover_tree.pyx":251
+    /* "_cover_tree.pyx":236
  *             return _euclidean_c(pi, q, d)
  *         elif self._metric_id == 1:
  *             return _manhattan_c(pi, q, d)             # <<<<<<<<<<<<<<
@@ -22007,7 +21929,7 @@ static CYTHON_INLINE double __pyx_f_11_cover_tree_9CoverTree__qdist(struct __pyx
     __pyx_r = __pyx_f_11_cover_tree__manhattan_c(__pyx_v_pi, __pyx_v_q, __pyx_v_d);
     goto __pyx_L0;
 
-    /* "_cover_tree.pyx":250
+    /* "_cover_tree.pyx":235
  *         if self._metric_id == 0:
  *             return _euclidean_c(pi, q, d)
  *         elif self._metric_id == 1:             # <<<<<<<<<<<<<<
@@ -22017,7 +21939,7 @@ static CYTHON_INLINE double __pyx_f_11_cover_tree_9CoverTree__qdist(struct __pyx
     break;
     default:
 
-    /* "_cover_tree.pyx":253
+    /* "_cover_tree.pyx":238
  *             return _manhattan_c(pi, q, d)
  *         else:
  *             return _chebyshev_c(pi, q, d)             # <<<<<<<<<<<<<<
@@ -22029,7 +21951,7 @@ static CYTHON_INLINE double __pyx_f_11_cover_tree_9CoverTree__qdist(struct __pyx
     break;
   }
 
-  /* "_cover_tree.pyx":243
+  /* "_cover_tree.pyx":228
  *             return _chebyshev_c(pi, pj, d)
  * 
  *     cdef inline double _qdist(self, Py_ssize_t i, const double* q):             # <<<<<<<<<<<<<<
@@ -22042,7 +21964,7 @@ static CYTHON_INLINE double __pyx_f_11_cover_tree_9CoverTree__qdist(struct __pyx
   return __pyx_r;
 }
 
-/* "_cover_tree.pyx":258
+/* "_cover_tree.pyx":243
  *     #  Level / distance helpers
  *     # ==================================================================
  *     cdef inline double _covdist(self, CoverTreeNode node):             # <<<<<<<<<<<<<<
@@ -22053,7 +21975,7 @@ static CYTHON_INLINE double __pyx_f_11_cover_tree_9CoverTree__qdist(struct __pyx
 static CYTHON_INLINE double __pyx_f_11_cover_tree_9CoverTree__covdist(struct __pyx_obj_11_cover_tree_CoverTree *__pyx_v_self, struct __pyx_obj_11_cover_tree_CoverTreeNode *__pyx_v_node) {
   double __pyx_r;
 
-  /* "_cover_tree.pyx":260
+  /* "_cover_tree.pyx":245
  *     cdef inline double _covdist(self, CoverTreeNode node):
  *         """Covering distance = base^level."""
  *         return pow(self.base, <double>node.level)             # <<<<<<<<<<<<<<
@@ -22063,7 +21985,7 @@ static CYTHON_INLINE double __pyx_f_11_cover_tree_9CoverTree__covdist(struct __p
   __pyx_r = pow(__pyx_v_self->base, ((double)__pyx_v_node->level));
   goto __pyx_L0;
 
-  /* "_cover_tree.pyx":258
+  /* "_cover_tree.pyx":243
  *     #  Level / distance helpers
  *     # ==================================================================
  *     cdef inline double _covdist(self, CoverTreeNode node):             # <<<<<<<<<<<<<<
@@ -22076,7 +21998,7 @@ static CYTHON_INLINE double __pyx_f_11_cover_tree_9CoverTree__covdist(struct __p
   return __pyx_r;
 }
 
-/* "_cover_tree.pyx":262
+/* "_cover_tree.pyx":247
  *         return pow(self.base, <double>node.level)
  * 
  *     cdef inline double _sepdist(self, CoverTreeNode node):             # <<<<<<<<<<<<<<
@@ -22087,7 +22009,7 @@ static CYTHON_INLINE double __pyx_f_11_cover_tree_9CoverTree__covdist(struct __p
 static CYTHON_INLINE double __pyx_f_11_cover_tree_9CoverTree__sepdist(struct __pyx_obj_11_cover_tree_CoverTree *__pyx_v_self, struct __pyx_obj_11_cover_tree_CoverTreeNode *__pyx_v_node) {
   double __pyx_r;
 
-  /* "_cover_tree.pyx":264
+  /* "_cover_tree.pyx":249
  *     cdef inline double _sepdist(self, CoverTreeNode node):
  *         """Separation distance = base^(level-1)."""
  *         return pow(self.base, <double>(node.level - 1))             # <<<<<<<<<<<<<<
@@ -22097,7 +22019,7 @@ static CYTHON_INLINE double __pyx_f_11_cover_tree_9CoverTree__sepdist(struct __p
   __pyx_r = pow(__pyx_v_self->base, ((double)(__pyx_v_node->level - 1)));
   goto __pyx_L0;
 
-  /* "_cover_tree.pyx":262
+  /* "_cover_tree.pyx":247
  *         return pow(self.base, <double>node.level)
  * 
  *     cdef inline double _sepdist(self, CoverTreeNode node):             # <<<<<<<<<<<<<<
@@ -22110,7 +22032,7 @@ static CYTHON_INLINE double __pyx_f_11_cover_tree_9CoverTree__sepdist(struct __p
   return __pyx_r;
 }
 
-/* "_cover_tree.pyx":266
+/* "_cover_tree.pyx":251
  *         return pow(self.base, <double>(node.level - 1))
  * 
  *     cdef inline int _lvl_up(self, double dist):             # <<<<<<<<<<<<<<
@@ -22122,7 +22044,7 @@ static CYTHON_INLINE int __pyx_f_11_cover_tree_9CoverTree__lvl_up(struct __pyx_o
   int __pyx_r;
   int __pyx_t_1;
 
-  /* "_cover_tree.pyx":268
+  /* "_cover_tree.pyx":253
  *     cdef inline int _lvl_up(self, double dist):
  *         """Smallest level whose covdist >= dist   ceil(log(dist)/log(base))."""
  *         if dist <= 0.0:             # <<<<<<<<<<<<<<
@@ -22132,7 +22054,7 @@ static CYTHON_INLINE int __pyx_f_11_cover_tree_9CoverTree__lvl_up(struct __pyx_o
   __pyx_t_1 = (__pyx_v_dist <= 0.0);
   if (__pyx_t_1) {
 
-    /* "_cover_tree.pyx":269
+    /* "_cover_tree.pyx":254
  *         """Smallest level whose covdist >= dist   ceil(log(dist)/log(base))."""
  *         if dist <= 0.0:
  *             return -2147483647             # <<<<<<<<<<<<<<
@@ -22142,7 +22064,7 @@ static CYTHON_INLINE int __pyx_f_11_cover_tree_9CoverTree__lvl_up(struct __pyx_o
     __pyx_r = -2147483647;
     goto __pyx_L0;
 
-    /* "_cover_tree.pyx":268
+    /* "_cover_tree.pyx":253
  *     cdef inline int _lvl_up(self, double dist):
  *         """Smallest level whose covdist >= dist   ceil(log(dist)/log(base))."""
  *         if dist <= 0.0:             # <<<<<<<<<<<<<<
@@ -22151,7 +22073,7 @@ static CYTHON_INLINE int __pyx_f_11_cover_tree_9CoverTree__lvl_up(struct __pyx_o
 */
   }
 
-  /* "_cover_tree.pyx":270
+  /* "_cover_tree.pyx":255
  *         if dist <= 0.0:
  *             return -2147483647
  *         return <int>ceil(log(dist) * self._inv_log_base)             # <<<<<<<<<<<<<<
@@ -22161,7 +22083,7 @@ static CYTHON_INLINE int __pyx_f_11_cover_tree_9CoverTree__lvl_up(struct __pyx_o
   __pyx_r = ((int)ceil((log(__pyx_v_dist) * __pyx_v_self->_inv_log_base)));
   goto __pyx_L0;
 
-  /* "_cover_tree.pyx":266
+  /* "_cover_tree.pyx":251
  *         return pow(self.base, <double>(node.level - 1))
  * 
  *     cdef inline int _lvl_up(self, double dist):             # <<<<<<<<<<<<<<
@@ -22174,7 +22096,7 @@ static CYTHON_INLINE int __pyx_f_11_cover_tree_9CoverTree__lvl_up(struct __pyx_o
   return __pyx_r;
 }
 
-/* "_cover_tree.pyx":272
+/* "_cover_tree.pyx":257
  *         return <int>ceil(log(dist) * self._inv_log_base)
  * 
  *     cdef inline int _lvl_down(self, double dist):             # <<<<<<<<<<<<<<
@@ -22186,7 +22108,7 @@ static CYTHON_INLINE int __pyx_f_11_cover_tree_9CoverTree__lvl_down(struct __pyx
   int __pyx_r;
   int __pyx_t_1;
 
-  /* "_cover_tree.pyx":274
+  /* "_cover_tree.pyx":259
  *     cdef inline int _lvl_down(self, double dist):
  *         """Largest level whose covdist <= dist   floor(log(dist)/log(base))."""
  *         if dist <= 0.0:             # <<<<<<<<<<<<<<
@@ -22196,7 +22118,7 @@ static CYTHON_INLINE int __pyx_f_11_cover_tree_9CoverTree__lvl_down(struct __pyx
   __pyx_t_1 = (__pyx_v_dist <= 0.0);
   if (__pyx_t_1) {
 
-    /* "_cover_tree.pyx":275
+    /* "_cover_tree.pyx":260
  *         """Largest level whose covdist <= dist   floor(log(dist)/log(base))."""
  *         if dist <= 0.0:
  *             return -2147483647             # <<<<<<<<<<<<<<
@@ -22206,7 +22128,7 @@ static CYTHON_INLINE int __pyx_f_11_cover_tree_9CoverTree__lvl_down(struct __pyx
     __pyx_r = -2147483647;
     goto __pyx_L0;
 
-    /* "_cover_tree.pyx":274
+    /* "_cover_tree.pyx":259
  *     cdef inline int _lvl_down(self, double dist):
  *         """Largest level whose covdist <= dist   floor(log(dist)/log(base))."""
  *         if dist <= 0.0:             # <<<<<<<<<<<<<<
@@ -22215,7 +22137,7 @@ static CYTHON_INLINE int __pyx_f_11_cover_tree_9CoverTree__lvl_down(struct __pyx
 */
   }
 
-  /* "_cover_tree.pyx":276
+  /* "_cover_tree.pyx":261
  *         if dist <= 0.0:
  *             return -2147483647
  *         return <int>floor(log(dist) * self._inv_log_base)             # <<<<<<<<<<<<<<
@@ -22225,7 +22147,7 @@ static CYTHON_INLINE int __pyx_f_11_cover_tree_9CoverTree__lvl_down(struct __pyx
   __pyx_r = ((int)floor((log(__pyx_v_dist) * __pyx_v_self->_inv_log_base)));
   goto __pyx_L0;
 
-  /* "_cover_tree.pyx":272
+  /* "_cover_tree.pyx":257
  *         return <int>ceil(log(dist) * self._inv_log_base)
  * 
  *     cdef inline int _lvl_down(self, double dist):             # <<<<<<<<<<<<<<
@@ -22238,7 +22160,7 @@ static CYTHON_INLINE int __pyx_f_11_cover_tree_9CoverTree__lvl_down(struct __pyx
   return __pyx_r;
 }
 
-/* "_cover_tree.pyx":281
+/* "_cover_tree.pyx":266
  *     #  Internal tree manipulation
  *     # ==================================================================
  *     cdef CoverTreeNode _remove_leaf(self, CoverTreeNode node):             # <<<<<<<<<<<<<<
@@ -22263,17 +22185,17 @@ static struct __pyx_obj_11_cover_tree_CoverTreeNode *__pyx_f_11_cover_tree_9Cove
   int __pyx_clineno = 0;
   __Pyx_RefNannySetupContext("_remove_leaf", 0);
 
-  /* "_cover_tree.pyx":287
+  /* "_cover_tree.pyx":272
  *         itself is a leaf (nothing to remove).
  *         """
  *         cdef Py_ssize_t i, n = node._n_children()             # <<<<<<<<<<<<<<
  *         cdef CoverTreeNode child, leaf
  *         for i in range(n):
 */
-  __pyx_t_1 = __pyx_f_11_cover_tree_13CoverTreeNode__n_children(__pyx_v_node); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 287, __pyx_L1_error)
+  __pyx_t_1 = __pyx_f_11_cover_tree_13CoverTreeNode__n_children(__pyx_v_node); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 272, __pyx_L1_error)
   __pyx_v_n = __pyx_t_1;
 
-  /* "_cover_tree.pyx":289
+  /* "_cover_tree.pyx":274
  *         cdef Py_ssize_t i, n = node._n_children()
  *         cdef CoverTreeNode child, leaf
  *         for i in range(n):             # <<<<<<<<<<<<<<
@@ -22285,29 +22207,29 @@ static struct __pyx_obj_11_cover_tree_CoverTreeNode *__pyx_f_11_cover_tree_9Cove
   for (__pyx_t_3 = 0; __pyx_t_3 < __pyx_t_2; __pyx_t_3+=1) {
     __pyx_v_i = __pyx_t_3;
 
-    /* "_cover_tree.pyx":290
+    /* "_cover_tree.pyx":275
  *         cdef CoverTreeNode child, leaf
  *         for i in range(n):
  *             child = node._child(i)             # <<<<<<<<<<<<<<
  *             if child._is_leaf():
  *                 node.children.pop(i)
 */
-    __pyx_t_4 = ((PyObject *)__pyx_f_11_cover_tree_13CoverTreeNode__child(__pyx_v_node, __pyx_v_i)); if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 290, __pyx_L1_error)
+    __pyx_t_4 = ((PyObject *)__pyx_f_11_cover_tree_13CoverTreeNode__child(__pyx_v_node, __pyx_v_i)); if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 275, __pyx_L1_error)
     __Pyx_GOTREF(__pyx_t_4);
     __Pyx_XDECREF_SET(__pyx_v_child, ((struct __pyx_obj_11_cover_tree_CoverTreeNode *)__pyx_t_4));
     __pyx_t_4 = 0;
 
-    /* "_cover_tree.pyx":291
+    /* "_cover_tree.pyx":276
  *         for i in range(n):
  *             child = node._child(i)
  *             if child._is_leaf():             # <<<<<<<<<<<<<<
  *                 node.children.pop(i)
  *                 node.num_descendants -= 1
 */
-    __pyx_t_5 = __pyx_f_11_cover_tree_13CoverTreeNode__is_leaf(__pyx_v_child); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 291, __pyx_L1_error)
+    __pyx_t_5 = __pyx_f_11_cover_tree_13CoverTreeNode__is_leaf(__pyx_v_child); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 276, __pyx_L1_error)
     if (__pyx_t_5) {
 
-      /* "_cover_tree.pyx":292
+      /* "_cover_tree.pyx":277
  *             child = node._child(i)
  *             if child._is_leaf():
  *                 node.children.pop(i)             # <<<<<<<<<<<<<<
@@ -22316,13 +22238,13 @@ static struct __pyx_obj_11_cover_tree_CoverTreeNode *__pyx_f_11_cover_tree_9Cove
 */
       if (unlikely(__pyx_v_node->children == Py_None)) {
         PyErr_Format(PyExc_AttributeError, "'NoneType' object has no attribute '%.30s'", "pop");
-        __PYX_ERR(0, 292, __pyx_L1_error)
+        __PYX_ERR(0, 277, __pyx_L1_error)
       }
-      __pyx_t_4 = __Pyx_PyList_PopIndex(__pyx_v_node->children, Py_None, __pyx_v_i, 1, Py_ssize_t, PyLong_FromSsize_t); if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 292, __pyx_L1_error)
+      __pyx_t_4 = __Pyx_PyList_PopIndex(__pyx_v_node->children, Py_None, __pyx_v_i, 1, Py_ssize_t, PyLong_FromSsize_t); if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 277, __pyx_L1_error)
       __Pyx_GOTREF(__pyx_t_4);
       __Pyx_DECREF(__pyx_t_4); __pyx_t_4 = 0;
 
-      /* "_cover_tree.pyx":293
+      /* "_cover_tree.pyx":278
  *             if child._is_leaf():
  *                 node.children.pop(i)
  *                 node.num_descendants -= 1             # <<<<<<<<<<<<<<
@@ -22331,7 +22253,7 @@ static struct __pyx_obj_11_cover_tree_CoverTreeNode *__pyx_f_11_cover_tree_9Cove
 */
       __pyx_v_node->num_descendants = (__pyx_v_node->num_descendants - 1);
 
-      /* "_cover_tree.pyx":294
+      /* "_cover_tree.pyx":279
  *                 node.children.pop(i)
  *                 node.num_descendants -= 1
  *                 return child             # <<<<<<<<<<<<<<
@@ -22343,7 +22265,7 @@ static struct __pyx_obj_11_cover_tree_CoverTreeNode *__pyx_f_11_cover_tree_9Cove
       __pyx_r = __pyx_v_child;
       goto __pyx_L0;
 
-      /* "_cover_tree.pyx":291
+      /* "_cover_tree.pyx":276
  *         for i in range(n):
  *             child = node._child(i)
  *             if child._is_leaf():             # <<<<<<<<<<<<<<
@@ -22353,7 +22275,7 @@ static struct __pyx_obj_11_cover_tree_CoverTreeNode *__pyx_f_11_cover_tree_9Cove
     }
   }
 
-  /* "_cover_tree.pyx":296
+  /* "_cover_tree.pyx":281
  *                 return child
  *         # No immediate leaf child  recurse into first child
  *         if n > 0:             # <<<<<<<<<<<<<<
@@ -22363,31 +22285,31 @@ static struct __pyx_obj_11_cover_tree_CoverTreeNode *__pyx_f_11_cover_tree_9Cove
   __pyx_t_5 = (__pyx_v_n > 0);
   if (__pyx_t_5) {
 
-    /* "_cover_tree.pyx":297
+    /* "_cover_tree.pyx":282
  *         # No immediate leaf child  recurse into first child
  *         if n > 0:
  *             child = node._child(0)             # <<<<<<<<<<<<<<
  *             leaf = self._remove_leaf(child)
  *             if leaf is not None:
 */
-    __pyx_t_4 = ((PyObject *)__pyx_f_11_cover_tree_13CoverTreeNode__child(__pyx_v_node, 0)); if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 297, __pyx_L1_error)
+    __pyx_t_4 = ((PyObject *)__pyx_f_11_cover_tree_13CoverTreeNode__child(__pyx_v_node, 0)); if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 282, __pyx_L1_error)
     __Pyx_GOTREF(__pyx_t_4);
     __Pyx_XDECREF_SET(__pyx_v_child, ((struct __pyx_obj_11_cover_tree_CoverTreeNode *)__pyx_t_4));
     __pyx_t_4 = 0;
 
-    /* "_cover_tree.pyx":298
+    /* "_cover_tree.pyx":283
  *         if n > 0:
  *             child = node._child(0)
  *             leaf = self._remove_leaf(child)             # <<<<<<<<<<<<<<
  *             if leaf is not None:
  *                 node.num_descendants -= 1
 */
-    __pyx_t_4 = ((PyObject *)((struct __pyx_vtabstruct_11_cover_tree_CoverTree *)__pyx_v_self->__pyx_vtab)->_remove_leaf(__pyx_v_self, __pyx_v_child)); if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 298, __pyx_L1_error)
+    __pyx_t_4 = ((PyObject *)((struct __pyx_vtabstruct_11_cover_tree_CoverTree *)__pyx_v_self->__pyx_vtab)->_remove_leaf(__pyx_v_self, __pyx_v_child)); if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 283, __pyx_L1_error)
     __Pyx_GOTREF(__pyx_t_4);
     __pyx_v_leaf = ((struct __pyx_obj_11_cover_tree_CoverTreeNode *)__pyx_t_4);
     __pyx_t_4 = 0;
 
-    /* "_cover_tree.pyx":299
+    /* "_cover_tree.pyx":284
  *             child = node._child(0)
  *             leaf = self._remove_leaf(child)
  *             if leaf is not None:             # <<<<<<<<<<<<<<
@@ -22397,7 +22319,7 @@ static struct __pyx_obj_11_cover_tree_CoverTreeNode *__pyx_f_11_cover_tree_9Cove
     __pyx_t_5 = (((PyObject *)__pyx_v_leaf) != Py_None);
     if (__pyx_t_5) {
 
-      /* "_cover_tree.pyx":300
+      /* "_cover_tree.pyx":285
  *             leaf = self._remove_leaf(child)
  *             if leaf is not None:
  *                 node.num_descendants -= 1             # <<<<<<<<<<<<<<
@@ -22406,7 +22328,7 @@ static struct __pyx_obj_11_cover_tree_CoverTreeNode *__pyx_f_11_cover_tree_9Cove
 */
       __pyx_v_node->num_descendants = (__pyx_v_node->num_descendants - 1);
 
-      /* "_cover_tree.pyx":299
+      /* "_cover_tree.pyx":284
  *             child = node._child(0)
  *             leaf = self._remove_leaf(child)
  *             if leaf is not None:             # <<<<<<<<<<<<<<
@@ -22415,7 +22337,7 @@ static struct __pyx_obj_11_cover_tree_CoverTreeNode *__pyx_f_11_cover_tree_9Cove
 */
     }
 
-    /* "_cover_tree.pyx":301
+    /* "_cover_tree.pyx":286
  *             if leaf is not None:
  *                 node.num_descendants -= 1
  *             return leaf             # <<<<<<<<<<<<<<
@@ -22427,7 +22349,7 @@ static struct __pyx_obj_11_cover_tree_CoverTreeNode *__pyx_f_11_cover_tree_9Cove
     __pyx_r = __pyx_v_leaf;
     goto __pyx_L0;
 
-    /* "_cover_tree.pyx":296
+    /* "_cover_tree.pyx":281
  *                 return child
  *         # No immediate leaf child  recurse into first child
  *         if n > 0:             # <<<<<<<<<<<<<<
@@ -22436,7 +22358,7 @@ static struct __pyx_obj_11_cover_tree_CoverTreeNode *__pyx_f_11_cover_tree_9Cove
 */
   }
 
-  /* "_cover_tree.pyx":302
+  /* "_cover_tree.pyx":287
  *                 node.num_descendants -= 1
  *             return leaf
  *         return None             # <<<<<<<<<<<<<<
@@ -22447,7 +22369,7 @@ static struct __pyx_obj_11_cover_tree_CoverTreeNode *__pyx_f_11_cover_tree_9Cove
   __pyx_r = ((struct __pyx_obj_11_cover_tree_CoverTreeNode *)Py_None); __Pyx_INCREF(Py_None);
   goto __pyx_L0;
 
-  /* "_cover_tree.pyx":281
+  /* "_cover_tree.pyx":266
  *     #  Internal tree manipulation
  *     # ==================================================================
  *     cdef CoverTreeNode _remove_leaf(self, CoverTreeNode node):             # <<<<<<<<<<<<<<
@@ -22468,7 +22390,7 @@ static struct __pyx_obj_11_cover_tree_CoverTreeNode *__pyx_f_11_cover_tree_9Cove
   return __pyx_r;
 }
 
-/* "_cover_tree.pyx":304
+/* "_cover_tree.pyx":289
  *         return None
  * 
  *     cdef void _raise_root(self, int target_level):             # <<<<<<<<<<<<<<
@@ -22493,7 +22415,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__raise_root(struct __pyx_obj_11_cov
   int __pyx_clineno = 0;
   __Pyx_RefNannySetupContext("_raise_root", 0);
 
-  /* "_cover_tree.pyx":313
+  /* "_cover_tree.pyx":298
  *         cdef CoverTreeNode leaf, new_root
  *         cdef double d
  *         while self.root.level < target_level:             # <<<<<<<<<<<<<<
@@ -22504,17 +22426,17 @@ static void __pyx_f_11_cover_tree_9CoverTree__raise_root(struct __pyx_obj_11_cov
     __pyx_t_1 = (__pyx_v_self->root->level < __pyx_v_target_level);
     if (!__pyx_t_1) break;
 
-    /* "_cover_tree.pyx":314
+    /* "_cover_tree.pyx":299
  *         cdef double d
  *         while self.root.level < target_level:
  *             if self.root._is_leaf():             # <<<<<<<<<<<<<<
  *                 self.root.level = target_level
  *                 break
 */
-    __pyx_t_1 = __pyx_f_11_cover_tree_13CoverTreeNode__is_leaf(__pyx_v_self->root); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 314, __pyx_L1_error)
+    __pyx_t_1 = __pyx_f_11_cover_tree_13CoverTreeNode__is_leaf(__pyx_v_self->root); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 299, __pyx_L1_error)
     if (__pyx_t_1) {
 
-      /* "_cover_tree.pyx":315
+      /* "_cover_tree.pyx":300
  *         while self.root.level < target_level:
  *             if self.root._is_leaf():
  *                 self.root.level = target_level             # <<<<<<<<<<<<<<
@@ -22523,7 +22445,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__raise_root(struct __pyx_obj_11_cov
 */
       __pyx_v_self->root->level = __pyx_v_target_level;
 
-      /* "_cover_tree.pyx":316
+      /* "_cover_tree.pyx":301
  *             if self.root._is_leaf():
  *                 self.root.level = target_level
  *                 break             # <<<<<<<<<<<<<<
@@ -22532,7 +22454,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__raise_root(struct __pyx_obj_11_cov
 */
       goto __pyx_L4_break;
 
-      /* "_cover_tree.pyx":314
+      /* "_cover_tree.pyx":299
  *         cdef double d
  *         while self.root.level < target_level:
  *             if self.root._is_leaf():             # <<<<<<<<<<<<<<
@@ -22541,7 +22463,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__raise_root(struct __pyx_obj_11_cov
 */
     }
 
-    /* "_cover_tree.pyx":317
+    /* "_cover_tree.pyx":302
  *                 self.root.level = target_level
  *                 break
  *             leaf = self._remove_leaf(self.root)             # <<<<<<<<<<<<<<
@@ -22550,13 +22472,13 @@ static void __pyx_f_11_cover_tree_9CoverTree__raise_root(struct __pyx_obj_11_cov
 */
     __pyx_t_2 = ((PyObject *)__pyx_v_self->root);
     __Pyx_INCREF(__pyx_t_2);
-    __pyx_t_3 = ((PyObject *)((struct __pyx_vtabstruct_11_cover_tree_CoverTree *)__pyx_v_self->__pyx_vtab)->_remove_leaf(__pyx_v_self, ((struct __pyx_obj_11_cover_tree_CoverTreeNode *)__pyx_t_2))); if (unlikely(!__pyx_t_3)) __PYX_ERR(0, 317, __pyx_L1_error)
+    __pyx_t_3 = ((PyObject *)((struct __pyx_vtabstruct_11_cover_tree_CoverTree *)__pyx_v_self->__pyx_vtab)->_remove_leaf(__pyx_v_self, ((struct __pyx_obj_11_cover_tree_CoverTreeNode *)__pyx_t_2))); if (unlikely(!__pyx_t_3)) __PYX_ERR(0, 302, __pyx_L1_error)
     __Pyx_GOTREF(__pyx_t_3);
     __Pyx_DECREF(__pyx_t_2); __pyx_t_2 = 0;
     __Pyx_XDECREF_SET(__pyx_v_leaf, ((struct __pyx_obj_11_cover_tree_CoverTreeNode *)__pyx_t_3));
     __pyx_t_3 = 0;
 
-    /* "_cover_tree.pyx":318
+    /* "_cover_tree.pyx":303
  *                 break
  *             leaf = self._remove_leaf(self.root)
  *             if leaf is None:             # <<<<<<<<<<<<<<
@@ -22566,7 +22488,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__raise_root(struct __pyx_obj_11_cov
     __pyx_t_1 = (((PyObject *)__pyx_v_leaf) == Py_None);
     if (__pyx_t_1) {
 
-      /* "_cover_tree.pyx":319
+      /* "_cover_tree.pyx":304
  *             leaf = self._remove_leaf(self.root)
  *             if leaf is None:
  *                 self.root.level = target_level             # <<<<<<<<<<<<<<
@@ -22575,7 +22497,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__raise_root(struct __pyx_obj_11_cov
 */
       __pyx_v_self->root->level = __pyx_v_target_level;
 
-      /* "_cover_tree.pyx":320
+      /* "_cover_tree.pyx":305
  *             if leaf is None:
  *                 self.root.level = target_level
  *                 break             # <<<<<<<<<<<<<<
@@ -22584,7 +22506,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__raise_root(struct __pyx_obj_11_cov
 */
       goto __pyx_L4_break;
 
-      /* "_cover_tree.pyx":318
+      /* "_cover_tree.pyx":303
  *                 break
  *             leaf = self._remove_leaf(self.root)
  *             if leaf is None:             # <<<<<<<<<<<<<<
@@ -22593,17 +22515,17 @@ static void __pyx_f_11_cover_tree_9CoverTree__raise_root(struct __pyx_obj_11_cov
 */
     }
 
-    /* "_cover_tree.pyx":321
+    /* "_cover_tree.pyx":306
  *                 self.root.level = target_level
  *                 break
  *             d = self._dist(leaf.point_index, self.root.point_index)             # <<<<<<<<<<<<<<
  *             new_root = CoverTreeNode(leaf.point_index, self.root.level + 1)
  *             new_root.children = [self.root]
 */
-    __pyx_t_4 = __pyx_f_11_cover_tree_9CoverTree__dist(__pyx_v_self, __pyx_v_leaf->point_index, __pyx_v_self->root->point_index); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 321, __pyx_L1_error)
+    __pyx_t_4 = __pyx_f_11_cover_tree_9CoverTree__dist(__pyx_v_self, __pyx_v_leaf->point_index, __pyx_v_self->root->point_index); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 306, __pyx_L1_error)
     __pyx_v_d = __pyx_t_4;
 
-    /* "_cover_tree.pyx":322
+    /* "_cover_tree.pyx":307
  *                 break
  *             d = self._dist(leaf.point_index, self.root.point_index)
  *             new_root = CoverTreeNode(leaf.point_index, self.root.level + 1)             # <<<<<<<<<<<<<<
@@ -22611,9 +22533,9 @@ static void __pyx_f_11_cover_tree_9CoverTree__raise_root(struct __pyx_obj_11_cov
  *             new_root.num_descendants = self.root.num_descendants + 1
 */
     __pyx_t_2 = NULL;
-    __pyx_t_5 = PyLong_FromSsize_t(__pyx_v_leaf->point_index); if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 322, __pyx_L1_error)
+    __pyx_t_5 = PyLong_FromSsize_t(__pyx_v_leaf->point_index); if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 307, __pyx_L1_error)
     __Pyx_GOTREF(__pyx_t_5);
-    __pyx_t_6 = __Pyx_PyLong_From_long((__pyx_v_self->root->level + 1)); if (unlikely(!__pyx_t_6)) __PYX_ERR(0, 322, __pyx_L1_error)
+    __pyx_t_6 = __Pyx_PyLong_From_long((__pyx_v_self->root->level + 1)); if (unlikely(!__pyx_t_6)) __PYX_ERR(0, 307, __pyx_L1_error)
     __Pyx_GOTREF(__pyx_t_6);
     __pyx_t_7 = 1;
     {
@@ -22622,31 +22544,31 @@ static void __pyx_f_11_cover_tree_9CoverTree__raise_root(struct __pyx_obj_11_cov
       __Pyx_XDECREF(__pyx_t_2); __pyx_t_2 = 0;
       __Pyx_DECREF(__pyx_t_5); __pyx_t_5 = 0;
       __Pyx_DECREF(__pyx_t_6); __pyx_t_6 = 0;
-      if (unlikely(!__pyx_t_3)) __PYX_ERR(0, 322, __pyx_L1_error)
+      if (unlikely(!__pyx_t_3)) __PYX_ERR(0, 307, __pyx_L1_error)
       __Pyx_GOTREF((PyObject *)__pyx_t_3);
     }
     __Pyx_XDECREF_SET(__pyx_v_new_root, ((struct __pyx_obj_11_cover_tree_CoverTreeNode *)__pyx_t_3));
     __pyx_t_3 = 0;
 
-    /* "_cover_tree.pyx":323
+    /* "_cover_tree.pyx":308
  *             d = self._dist(leaf.point_index, self.root.point_index)
  *             new_root = CoverTreeNode(leaf.point_index, self.root.level + 1)
  *             new_root.children = [self.root]             # <<<<<<<<<<<<<<
  *             new_root.num_descendants = self.root.num_descendants + 1
  *             new_root.max_dist = d + self.root.max_dist
 */
-    __pyx_t_3 = PyList_New(1); if (unlikely(!__pyx_t_3)) __PYX_ERR(0, 323, __pyx_L1_error)
+    __pyx_t_3 = PyList_New(1); if (unlikely(!__pyx_t_3)) __PYX_ERR(0, 308, __pyx_L1_error)
     __Pyx_GOTREF(__pyx_t_3);
     __Pyx_INCREF((PyObject *)__pyx_v_self->root);
     __Pyx_GIVEREF((PyObject *)__pyx_v_self->root);
-    if (__Pyx_PyList_SET_ITEM(__pyx_t_3, 0, ((PyObject *)__pyx_v_self->root)) != (0)) __PYX_ERR(0, 323, __pyx_L1_error);
+    if (__Pyx_PyList_SET_ITEM(__pyx_t_3, 0, ((PyObject *)__pyx_v_self->root)) != (0)) __PYX_ERR(0, 308, __pyx_L1_error);
     __Pyx_GIVEREF(__pyx_t_3);
     __Pyx_GOTREF(__pyx_v_new_root->children);
     __Pyx_DECREF(__pyx_v_new_root->children);
     __pyx_v_new_root->children = ((PyObject*)__pyx_t_3);
     __pyx_t_3 = 0;
 
-    /* "_cover_tree.pyx":324
+    /* "_cover_tree.pyx":309
  *             new_root = CoverTreeNode(leaf.point_index, self.root.level + 1)
  *             new_root.children = [self.root]
  *             new_root.num_descendants = self.root.num_descendants + 1             # <<<<<<<<<<<<<<
@@ -22655,7 +22577,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__raise_root(struct __pyx_obj_11_cov
 */
     __pyx_v_new_root->num_descendants = (__pyx_v_self->root->num_descendants + 1);
 
-    /* "_cover_tree.pyx":325
+    /* "_cover_tree.pyx":310
  *             new_root.children = [self.root]
  *             new_root.num_descendants = self.root.num_descendants + 1
  *             new_root.max_dist = d + self.root.max_dist             # <<<<<<<<<<<<<<
@@ -22664,7 +22586,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__raise_root(struct __pyx_obj_11_cov
 */
     __pyx_v_new_root->max_dist = (__pyx_v_d + __pyx_v_self->root->max_dist);
 
-    /* "_cover_tree.pyx":326
+    /* "_cover_tree.pyx":311
  *             new_root.num_descendants = self.root.num_descendants + 1
  *             new_root.max_dist = d + self.root.max_dist
  *             self.root.parent_dist = d             # <<<<<<<<<<<<<<
@@ -22673,7 +22595,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__raise_root(struct __pyx_obj_11_cov
 */
     __pyx_v_self->root->parent_dist = __pyx_v_d;
 
-    /* "_cover_tree.pyx":327
+    /* "_cover_tree.pyx":312
  *             new_root.max_dist = d + self.root.max_dist
  *             self.root.parent_dist = d
  *             self.root = new_root             # <<<<<<<<<<<<<<
@@ -22688,7 +22610,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__raise_root(struct __pyx_obj_11_cov
   }
   __pyx_L4_break:;
 
-  /* "_cover_tree.pyx":304
+  /* "_cover_tree.pyx":289
  *         return None
  * 
  *     cdef void _raise_root(self, int target_level):             # <<<<<<<<<<<<<<
@@ -22710,7 +22632,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__raise_root(struct __pyx_obj_11_cov
   __Pyx_RefNannyFinishContext();
 }
 
-/* "_cover_tree.pyx":332
+/* "_cover_tree.pyx":317
  *     #  Insertion  (simplified cover tree, optionally nearest-ancestor)
  *     # ==================================================================
  *     cpdef void insert(self, Py_ssize_t point_idx):             # <<<<<<<<<<<<<<
@@ -22761,13 +22683,13 @@ static void __pyx_f_11_cover_tree_9CoverTree_insert(struct __pyx_obj_11_cover_tr
     if (unlikely(!__Pyx_object_dict_version_matches(((PyObject *)__pyx_v_self), __pyx_tp_dict_version, __pyx_obj_dict_version))) {
       PY_UINT64_T __pyx_typedict_guard = __Pyx_get_tp_dict_version(((PyObject *)__pyx_v_self));
       #endif
-      __pyx_t_1 = __Pyx_PyObject_GetAttrStr(((PyObject *)__pyx_v_self), __pyx_mstate_global->__pyx_n_u_insert); if (unlikely(!__pyx_t_1)) __PYX_ERR(0, 332, __pyx_L1_error)
+      __pyx_t_1 = __Pyx_PyObject_GetAttrStr(((PyObject *)__pyx_v_self), __pyx_mstate_global->__pyx_n_u_insert); if (unlikely(!__pyx_t_1)) __PYX_ERR(0, 317, __pyx_L1_error)
       __Pyx_GOTREF(__pyx_t_1);
       if (!__Pyx_IsSameCFunction(__pyx_t_1, (void(*)(void)) __pyx_pw_11_cover_tree_9CoverTree_3insert)) {
         __pyx_t_3 = NULL;
         __Pyx_INCREF(__pyx_t_1);
         __pyx_t_4 = __pyx_t_1; 
-        __pyx_t_5 = PyLong_FromSsize_t(__pyx_v_point_idx); if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 332, __pyx_L1_error)
+        __pyx_t_5 = PyLong_FromSsize_t(__pyx_v_point_idx); if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 317, __pyx_L1_error)
         __Pyx_GOTREF(__pyx_t_5);
         __pyx_t_6 = 1;
         #if CYTHON_UNPACK_METHODS
@@ -22787,7 +22709,7 @@ static void __pyx_f_11_cover_tree_9CoverTree_insert(struct __pyx_obj_11_cover_tr
           __Pyx_XDECREF(__pyx_t_3); __pyx_t_3 = 0;
           __Pyx_DECREF(__pyx_t_5); __pyx_t_5 = 0;
           __Pyx_DECREF(__pyx_t_4); __pyx_t_4 = 0;
-          if (unlikely(!__pyx_t_2)) __PYX_ERR(0, 332, __pyx_L1_error)
+          if (unlikely(!__pyx_t_2)) __PYX_ERR(0, 317, __pyx_L1_error)
           __Pyx_GOTREF(__pyx_t_2);
         }
         __Pyx_DECREF(__pyx_t_2); __pyx_t_2 = 0;
@@ -22807,7 +22729,7 @@ static void __pyx_f_11_cover_tree_9CoverTree_insert(struct __pyx_obj_11_cover_tr
     #endif
   }
 
-  /* "_cover_tree.pyx":334
+  /* "_cover_tree.pyx":319
  *     cpdef void insert(self, Py_ssize_t point_idx):
  *         """Insert data point *point_idx* into the tree."""
  *         if self.root is None:             # <<<<<<<<<<<<<<
@@ -22817,7 +22739,7 @@ static void __pyx_f_11_cover_tree_9CoverTree_insert(struct __pyx_obj_11_cover_tr
   __pyx_t_7 = (((PyObject *)__pyx_v_self->root) == Py_None);
   if (__pyx_t_7) {
 
-    /* "_cover_tree.pyx":335
+    /* "_cover_tree.pyx":320
  *         """Insert data point *point_idx* into the tree."""
  *         if self.root is None:
  *             self.root = CoverTreeNode(point_idx, 0)             # <<<<<<<<<<<<<<
@@ -22825,7 +22747,7 @@ static void __pyx_f_11_cover_tree_9CoverTree_insert(struct __pyx_obj_11_cover_tr
  * 
 */
     __pyx_t_2 = NULL;
-    __pyx_t_4 = PyLong_FromSsize_t(__pyx_v_point_idx); if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 335, __pyx_L1_error)
+    __pyx_t_4 = PyLong_FromSsize_t(__pyx_v_point_idx); if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 320, __pyx_L1_error)
     __Pyx_GOTREF(__pyx_t_4);
     __pyx_t_6 = 1;
     {
@@ -22833,7 +22755,7 @@ static void __pyx_f_11_cover_tree_9CoverTree_insert(struct __pyx_obj_11_cover_tr
       __pyx_t_1 = __Pyx_PyObject_FastCall((PyObject*)__pyx_mstate_global->__pyx_ptype_11_cover_tree_CoverTreeNode, __pyx_callargs+__pyx_t_6, (3-__pyx_t_6) | (__pyx_t_6*__Pyx_PY_VECTORCALL_ARGUMENTS_OFFSET));
       __Pyx_XDECREF(__pyx_t_2); __pyx_t_2 = 0;
       __Pyx_DECREF(__pyx_t_4); __pyx_t_4 = 0;
-      if (unlikely(!__pyx_t_1)) __PYX_ERR(0, 335, __pyx_L1_error)
+      if (unlikely(!__pyx_t_1)) __PYX_ERR(0, 320, __pyx_L1_error)
       __Pyx_GOTREF((PyObject *)__pyx_t_1);
     }
     __Pyx_GIVEREF((PyObject *)__pyx_t_1);
@@ -22842,7 +22764,7 @@ static void __pyx_f_11_cover_tree_9CoverTree_insert(struct __pyx_obj_11_cover_tr
     __pyx_v_self->root = ((struct __pyx_obj_11_cover_tree_CoverTreeNode *)__pyx_t_1);
     __pyx_t_1 = 0;
 
-    /* "_cover_tree.pyx":336
+    /* "_cover_tree.pyx":321
  *         if self.root is None:
  *             self.root = CoverTreeNode(point_idx, 0)
  *             return             # <<<<<<<<<<<<<<
@@ -22851,7 +22773,7 @@ static void __pyx_f_11_cover_tree_9CoverTree_insert(struct __pyx_obj_11_cover_tr
 */
     goto __pyx_L0;
 
-    /* "_cover_tree.pyx":334
+    /* "_cover_tree.pyx":319
  *     cpdef void insert(self, Py_ssize_t point_idx):
  *         """Insert data point *point_idx* into the tree."""
  *         if self.root is None:             # <<<<<<<<<<<<<<
@@ -22860,17 +22782,17 @@ static void __pyx_f_11_cover_tree_9CoverTree_insert(struct __pyx_obj_11_cover_tr
 */
   }
 
-  /* "_cover_tree.pyx":338
+  /* "_cover_tree.pyx":323
  *             return
  * 
  *         cdef double dist = self._dist(point_idx, self.root.point_index)             # <<<<<<<<<<<<<<
  *         if dist == 0.0:
  *             return  # duplicate point at root
 */
-  __pyx_t_8 = __pyx_f_11_cover_tree_9CoverTree__dist(__pyx_v_self, __pyx_v_point_idx, __pyx_v_self->root->point_index); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 338, __pyx_L1_error)
+  __pyx_t_8 = __pyx_f_11_cover_tree_9CoverTree__dist(__pyx_v_self, __pyx_v_point_idx, __pyx_v_self->root->point_index); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 323, __pyx_L1_error)
   __pyx_v_dist = __pyx_t_8;
 
-  /* "_cover_tree.pyx":339
+  /* "_cover_tree.pyx":324
  * 
  *         cdef double dist = self._dist(point_idx, self.root.point_index)
  *         if dist == 0.0:             # <<<<<<<<<<<<<<
@@ -22880,7 +22802,7 @@ static void __pyx_f_11_cover_tree_9CoverTree_insert(struct __pyx_obj_11_cover_tr
   __pyx_t_7 = (__pyx_v_dist == 0.0);
   if (__pyx_t_7) {
 
-    /* "_cover_tree.pyx":340
+    /* "_cover_tree.pyx":325
  *         cdef double dist = self._dist(point_idx, self.root.point_index)
  *         if dist == 0.0:
  *             return  # duplicate point at root             # <<<<<<<<<<<<<<
@@ -22889,7 +22811,7 @@ static void __pyx_f_11_cover_tree_9CoverTree_insert(struct __pyx_obj_11_cover_tr
 */
     goto __pyx_L0;
 
-    /* "_cover_tree.pyx":339
+    /* "_cover_tree.pyx":324
  * 
  *         cdef double dist = self._dist(point_idx, self.root.point_index)
  *         if dist == 0.0:             # <<<<<<<<<<<<<<
@@ -22898,7 +22820,7 @@ static void __pyx_f_11_cover_tree_9CoverTree_insert(struct __pyx_obj_11_cover_tr
 */
   }
 
-  /* "_cover_tree.pyx":342
+  /* "_cover_tree.pyx":327
  *             return  # duplicate point at root
  * 
  *         cdef double covd = self._covdist(self.root)             # <<<<<<<<<<<<<<
@@ -22907,11 +22829,11 @@ static void __pyx_f_11_cover_tree_9CoverTree_insert(struct __pyx_obj_11_cover_tr
 */
   __pyx_t_1 = ((PyObject *)__pyx_v_self->root);
   __Pyx_INCREF(__pyx_t_1);
-  __pyx_t_8 = __pyx_f_11_cover_tree_9CoverTree__covdist(__pyx_v_self, ((struct __pyx_obj_11_cover_tree_CoverTreeNode *)__pyx_t_1)); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 342, __pyx_L1_error)
+  __pyx_t_8 = __pyx_f_11_cover_tree_9CoverTree__covdist(__pyx_v_self, ((struct __pyx_obj_11_cover_tree_CoverTreeNode *)__pyx_t_1)); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 327, __pyx_L1_error)
   __Pyx_DECREF(__pyx_t_1); __pyx_t_1 = 0;
   __pyx_v_covd = __pyx_t_8;
 
-  /* "_cover_tree.pyx":346
+  /* "_cover_tree.pyx":331
  *         cdef int new_level
  * 
  *         if dist > covd:             # <<<<<<<<<<<<<<
@@ -22921,17 +22843,17 @@ static void __pyx_f_11_cover_tree_9CoverTree_insert(struct __pyx_obj_11_cover_tr
   __pyx_t_7 = (__pyx_v_dist > __pyx_v_covd);
   if (__pyx_t_7) {
 
-    /* "_cover_tree.pyx":348
+    /* "_cover_tree.pyx":333
  *         if dist > covd:
  *             # Point outside root cover  raise then re-root
  *             new_level = self._lvl_up(dist)             # <<<<<<<<<<<<<<
  *             target = new_level - 1
  *             if target > self.root.level:
 */
-    __pyx_t_9 = __pyx_f_11_cover_tree_9CoverTree__lvl_up(__pyx_v_self, __pyx_v_dist); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 348, __pyx_L1_error)
+    __pyx_t_9 = __pyx_f_11_cover_tree_9CoverTree__lvl_up(__pyx_v_self, __pyx_v_dist); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 333, __pyx_L1_error)
     __pyx_v_new_level = __pyx_t_9;
 
-    /* "_cover_tree.pyx":349
+    /* "_cover_tree.pyx":334
  *             # Point outside root cover  raise then re-root
  *             new_level = self._lvl_up(dist)
  *             target = new_level - 1             # <<<<<<<<<<<<<<
@@ -22940,7 +22862,7 @@ static void __pyx_f_11_cover_tree_9CoverTree_insert(struct __pyx_obj_11_cover_tr
 */
     __pyx_v_target = (__pyx_v_new_level - 1);
 
-    /* "_cover_tree.pyx":350
+    /* "_cover_tree.pyx":335
  *             new_level = self._lvl_up(dist)
  *             target = new_level - 1
  *             if target > self.root.level:             # <<<<<<<<<<<<<<
@@ -22950,16 +22872,16 @@ static void __pyx_f_11_cover_tree_9CoverTree_insert(struct __pyx_obj_11_cover_tr
     __pyx_t_7 = (__pyx_v_target > __pyx_v_self->root->level);
     if (__pyx_t_7) {
 
-      /* "_cover_tree.pyx":351
+      /* "_cover_tree.pyx":336
  *             target = new_level - 1
  *             if target > self.root.level:
  *                 self._raise_root(target)             # <<<<<<<<<<<<<<
  *             new_root = CoverTreeNode(point_idx, new_level)
  *             new_root.children = [self.root]
 */
-      ((struct __pyx_vtabstruct_11_cover_tree_CoverTree *)__pyx_v_self->__pyx_vtab)->_raise_root(__pyx_v_self, __pyx_v_target); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 351, __pyx_L1_error)
+      ((struct __pyx_vtabstruct_11_cover_tree_CoverTree *)__pyx_v_self->__pyx_vtab)->_raise_root(__pyx_v_self, __pyx_v_target); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 336, __pyx_L1_error)
 
-      /* "_cover_tree.pyx":350
+      /* "_cover_tree.pyx":335
  *             new_level = self._lvl_up(dist)
  *             target = new_level - 1
  *             if target > self.root.level:             # <<<<<<<<<<<<<<
@@ -22968,7 +22890,7 @@ static void __pyx_f_11_cover_tree_9CoverTree_insert(struct __pyx_obj_11_cover_tr
 */
     }
 
-    /* "_cover_tree.pyx":352
+    /* "_cover_tree.pyx":337
  *             if target > self.root.level:
  *                 self._raise_root(target)
  *             new_root = CoverTreeNode(point_idx, new_level)             # <<<<<<<<<<<<<<
@@ -22976,9 +22898,9 @@ static void __pyx_f_11_cover_tree_9CoverTree_insert(struct __pyx_obj_11_cover_tr
  *             new_root.num_descendants = self.root.num_descendants + 1
 */
     __pyx_t_4 = NULL;
-    __pyx_t_2 = PyLong_FromSsize_t(__pyx_v_point_idx); if (unlikely(!__pyx_t_2)) __PYX_ERR(0, 352, __pyx_L1_error)
+    __pyx_t_2 = PyLong_FromSsize_t(__pyx_v_point_idx); if (unlikely(!__pyx_t_2)) __PYX_ERR(0, 337, __pyx_L1_error)
     __Pyx_GOTREF(__pyx_t_2);
-    __pyx_t_5 = __Pyx_PyLong_From_int(__pyx_v_new_level); if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 352, __pyx_L1_error)
+    __pyx_t_5 = __Pyx_PyLong_From_int(__pyx_v_new_level); if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 337, __pyx_L1_error)
     __Pyx_GOTREF(__pyx_t_5);
     __pyx_t_6 = 1;
     {
@@ -22987,31 +22909,31 @@ static void __pyx_f_11_cover_tree_9CoverTree_insert(struct __pyx_obj_11_cover_tr
       __Pyx_XDECREF(__pyx_t_4); __pyx_t_4 = 0;
       __Pyx_DECREF(__pyx_t_2); __pyx_t_2 = 0;
       __Pyx_DECREF(__pyx_t_5); __pyx_t_5 = 0;
-      if (unlikely(!__pyx_t_1)) __PYX_ERR(0, 352, __pyx_L1_error)
+      if (unlikely(!__pyx_t_1)) __PYX_ERR(0, 337, __pyx_L1_error)
       __Pyx_GOTREF((PyObject *)__pyx_t_1);
     }
     __pyx_v_new_root = ((struct __pyx_obj_11_cover_tree_CoverTreeNode *)__pyx_t_1);
     __pyx_t_1 = 0;
 
-    /* "_cover_tree.pyx":353
+    /* "_cover_tree.pyx":338
  *                 self._raise_root(target)
  *             new_root = CoverTreeNode(point_idx, new_level)
  *             new_root.children = [self.root]             # <<<<<<<<<<<<<<
  *             new_root.num_descendants = self.root.num_descendants + 1
  *             new_root.max_dist = dist + self.root.max_dist
 */
-    __pyx_t_1 = PyList_New(1); if (unlikely(!__pyx_t_1)) __PYX_ERR(0, 353, __pyx_L1_error)
+    __pyx_t_1 = PyList_New(1); if (unlikely(!__pyx_t_1)) __PYX_ERR(0, 338, __pyx_L1_error)
     __Pyx_GOTREF(__pyx_t_1);
     __Pyx_INCREF((PyObject *)__pyx_v_self->root);
     __Pyx_GIVEREF((PyObject *)__pyx_v_self->root);
-    if (__Pyx_PyList_SET_ITEM(__pyx_t_1, 0, ((PyObject *)__pyx_v_self->root)) != (0)) __PYX_ERR(0, 353, __pyx_L1_error);
+    if (__Pyx_PyList_SET_ITEM(__pyx_t_1, 0, ((PyObject *)__pyx_v_self->root)) != (0)) __PYX_ERR(0, 338, __pyx_L1_error);
     __Pyx_GIVEREF(__pyx_t_1);
     __Pyx_GOTREF(__pyx_v_new_root->children);
     __Pyx_DECREF(__pyx_v_new_root->children);
     __pyx_v_new_root->children = ((PyObject*)__pyx_t_1);
     __pyx_t_1 = 0;
 
-    /* "_cover_tree.pyx":354
+    /* "_cover_tree.pyx":339
  *             new_root = CoverTreeNode(point_idx, new_level)
  *             new_root.children = [self.root]
  *             new_root.num_descendants = self.root.num_descendants + 1             # <<<<<<<<<<<<<<
@@ -23020,7 +22942,7 @@ static void __pyx_f_11_cover_tree_9CoverTree_insert(struct __pyx_obj_11_cover_tr
 */
     __pyx_v_new_root->num_descendants = (__pyx_v_self->root->num_descendants + 1);
 
-    /* "_cover_tree.pyx":355
+    /* "_cover_tree.pyx":340
  *             new_root.children = [self.root]
  *             new_root.num_descendants = self.root.num_descendants + 1
  *             new_root.max_dist = dist + self.root.max_dist             # <<<<<<<<<<<<<<
@@ -23029,7 +22951,7 @@ static void __pyx_f_11_cover_tree_9CoverTree_insert(struct __pyx_obj_11_cover_tr
 */
     __pyx_v_new_root->max_dist = (__pyx_v_dist + __pyx_v_self->root->max_dist);
 
-    /* "_cover_tree.pyx":356
+    /* "_cover_tree.pyx":341
  *             new_root.num_descendants = self.root.num_descendants + 1
  *             new_root.max_dist = dist + self.root.max_dist
  *             self.root.parent_dist = dist             # <<<<<<<<<<<<<<
@@ -23038,7 +22960,7 @@ static void __pyx_f_11_cover_tree_9CoverTree_insert(struct __pyx_obj_11_cover_tr
 */
     __pyx_v_self->root->parent_dist = __pyx_v_dist;
 
-    /* "_cover_tree.pyx":357
+    /* "_cover_tree.pyx":342
  *             new_root.max_dist = dist + self.root.max_dist
  *             self.root.parent_dist = dist
  *             self.root = new_root             # <<<<<<<<<<<<<<
@@ -23051,7 +22973,7 @@ static void __pyx_f_11_cover_tree_9CoverTree_insert(struct __pyx_obj_11_cover_tr
     __Pyx_DECREF((PyObject *)__pyx_v_self->root);
     __pyx_v_self->root = __pyx_v_new_root;
 
-    /* "_cover_tree.pyx":346
+    /* "_cover_tree.pyx":331
  *         cdef int new_level
  * 
  *         if dist > covd:             # <<<<<<<<<<<<<<
@@ -23061,7 +22983,7 @@ static void __pyx_f_11_cover_tree_9CoverTree_insert(struct __pyx_obj_11_cover_tr
     goto __pyx_L5;
   }
 
-  /* "_cover_tree.pyx":359
+  /* "_cover_tree.pyx":344
  *             self.root = new_root
  *         else:
  *             self._insert_under(self.root, point_idx, dist)             # <<<<<<<<<<<<<<
@@ -23071,12 +22993,12 @@ static void __pyx_f_11_cover_tree_9CoverTree_insert(struct __pyx_obj_11_cover_tr
   /*else*/ {
     __pyx_t_1 = ((PyObject *)__pyx_v_self->root);
     __Pyx_INCREF(__pyx_t_1);
-    ((struct __pyx_vtabstruct_11_cover_tree_CoverTree *)__pyx_v_self->__pyx_vtab)->_insert_under(__pyx_v_self, ((struct __pyx_obj_11_cover_tree_CoverTreeNode *)__pyx_t_1), __pyx_v_point_idx, __pyx_v_dist); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 359, __pyx_L1_error)
+    ((struct __pyx_vtabstruct_11_cover_tree_CoverTree *)__pyx_v_self->__pyx_vtab)->_insert_under(__pyx_v_self, ((struct __pyx_obj_11_cover_tree_CoverTreeNode *)__pyx_t_1), __pyx_v_point_idx, __pyx_v_dist); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 344, __pyx_L1_error)
     __Pyx_DECREF(__pyx_t_1); __pyx_t_1 = 0;
   }
   __pyx_L5:;
 
-  /* "_cover_tree.pyx":332
+  /* "_cover_tree.pyx":317
  *     #  Insertion  (simplified cover tree, optionally nearest-ancestor)
  *     # ==================================================================
  *     cpdef void insert(self, Py_ssize_t point_idx):             # <<<<<<<<<<<<<<
@@ -23138,32 +23060,32 @@ PyObject *__pyx_args, PyObject *__pyx_kwds
   {
     PyObject ** const __pyx_pyargnames[] = {&__pyx_mstate_global->__pyx_n_u_point_idx,0};
     const Py_ssize_t __pyx_kwds_len = (__pyx_kwds) ? __Pyx_NumKwargs_FASTCALL(__pyx_kwds) : 0;
-    if (unlikely(__pyx_kwds_len < 0)) __PYX_ERR(0, 332, __pyx_L3_error)
+    if (unlikely(__pyx_kwds_len < 0)) __PYX_ERR(0, 317, __pyx_L3_error)
     if (__pyx_kwds_len > 0) {
       switch (__pyx_nargs) {
         case  1:
         values[0] = __Pyx_ArgRef_FASTCALL(__pyx_args, 0);
-        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[0])) __PYX_ERR(0, 332, __pyx_L3_error)
+        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[0])) __PYX_ERR(0, 317, __pyx_L3_error)
         CYTHON_FALLTHROUGH;
         case  0: break;
         default: goto __pyx_L5_argtuple_error;
       }
       const Py_ssize_t kwd_pos_args = __pyx_nargs;
-      if (__Pyx_ParseKeywords(__pyx_kwds, __pyx_kwvalues, __pyx_pyargnames, 0, values, kwd_pos_args, __pyx_kwds_len, "insert", 0) < (0)) __PYX_ERR(0, 332, __pyx_L3_error)
+      if (__Pyx_ParseKeywords(__pyx_kwds, __pyx_kwvalues, __pyx_pyargnames, 0, values, kwd_pos_args, __pyx_kwds_len, "insert", 0) < (0)) __PYX_ERR(0, 317, __pyx_L3_error)
       for (Py_ssize_t i = __pyx_nargs; i < 1; i++) {
-        if (unlikely(!values[i])) { __Pyx_RaiseArgtupleInvalid("insert", 1, 1, 1, i); __PYX_ERR(0, 332, __pyx_L3_error) }
+        if (unlikely(!values[i])) { __Pyx_RaiseArgtupleInvalid("insert", 1, 1, 1, i); __PYX_ERR(0, 317, __pyx_L3_error) }
       }
     } else if (unlikely(__pyx_nargs != 1)) {
       goto __pyx_L5_argtuple_error;
     } else {
       values[0] = __Pyx_ArgRef_FASTCALL(__pyx_args, 0);
-      if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[0])) __PYX_ERR(0, 332, __pyx_L3_error)
+      if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[0])) __PYX_ERR(0, 317, __pyx_L3_error)
     }
-    __pyx_v_point_idx = __Pyx_PyIndex_AsSsize_t(values[0]); if (unlikely((__pyx_v_point_idx == (Py_ssize_t)-1) && PyErr_Occurred())) __PYX_ERR(0, 332, __pyx_L3_error)
+    __pyx_v_point_idx = __Pyx_PyIndex_AsSsize_t(values[0]); if (unlikely((__pyx_v_point_idx == (Py_ssize_t)-1) && PyErr_Occurred())) __PYX_ERR(0, 317, __pyx_L3_error)
   }
   goto __pyx_L6_skip;
   __pyx_L5_argtuple_error:;
-  __Pyx_RaiseArgtupleInvalid("insert", 1, 1, 1, __pyx_nargs); __PYX_ERR(0, 332, __pyx_L3_error)
+  __Pyx_RaiseArgtupleInvalid("insert", 1, 1, 1, __pyx_nargs); __PYX_ERR(0, 317, __pyx_L3_error)
   __pyx_L6_skip:;
   goto __pyx_L4_argument_unpacking_done;
   __pyx_L3_error:;
@@ -23193,8 +23115,8 @@ static PyObject *__pyx_pf_11_cover_tree_9CoverTree_2insert(struct __pyx_obj_11_c
   int __pyx_clineno = 0;
   __Pyx_RefNannySetupContext("insert", 0);
   __Pyx_XDECREF(__pyx_r);
-  __pyx_f_11_cover_tree_9CoverTree_insert(__pyx_v_self, __pyx_v_point_idx, 1); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 332, __pyx_L1_error)
-  __pyx_t_1 = __Pyx_void_to_None(NULL); if (unlikely(!__pyx_t_1)) __PYX_ERR(0, 332, __pyx_L1_error)
+  __pyx_f_11_cover_tree_9CoverTree_insert(__pyx_v_self, __pyx_v_point_idx, 1); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 317, __pyx_L1_error)
+  __pyx_t_1 = __Pyx_void_to_None(NULL); if (unlikely(!__pyx_t_1)) __PYX_ERR(0, 317, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_1);
   __pyx_r = __pyx_t_1;
   __pyx_t_1 = 0;
@@ -23211,7 +23133,7 @@ static PyObject *__pyx_pf_11_cover_tree_9CoverTree_2insert(struct __pyx_obj_11_c
   return __pyx_r;
 }
 
-/* "_cover_tree.pyx":361
+/* "_cover_tree.pyx":346
  *             self._insert_under(self.root, point_idx, dist)
  * 
  *     cdef void _insert_under(self, CoverTreeNode node,             # <<<<<<<<<<<<<<
@@ -23246,17 +23168,17 @@ static void __pyx_f_11_cover_tree_9CoverTree__insert_under(struct __pyx_obj_11_c
   int __pyx_clineno = 0;
   __Pyx_RefNannySetupContext("_insert_under", 0);
 
-  /* "_cover_tree.pyx":367
+  /* "_cover_tree.pyx":352
  *         Pre: d(pt, node) <= covdist(node).
  *         """
  *         cdef Py_ssize_t i, n = node._n_children()             # <<<<<<<<<<<<<<
  *         cdef CoverTreeNode child
  *         cdef double d_to_child, child_cov
 */
-  __pyx_t_1 = __pyx_f_11_cover_tree_13CoverTreeNode__n_children(__pyx_v_node); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 367, __pyx_L1_error)
+  __pyx_t_1 = __pyx_f_11_cover_tree_13CoverTreeNode__n_children(__pyx_v_node); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 352, __pyx_L1_error)
   __pyx_v_n = __pyx_t_1;
 
-  /* "_cover_tree.pyx":372
+  /* "_cover_tree.pyx":357
  * 
  *         # --- find a covering child ---
  *         cdef double best_d = INFINITY             # <<<<<<<<<<<<<<
@@ -23265,7 +23187,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__insert_under(struct __pyx_obj_11_c
 */
   __pyx_v_best_d = INFINITY;
 
-  /* "_cover_tree.pyx":373
+  /* "_cover_tree.pyx":358
  *         # --- find a covering child ---
  *         cdef double best_d = INFINITY
  *         cdef Py_ssize_t best_i = -1             # <<<<<<<<<<<<<<
@@ -23274,7 +23196,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__insert_under(struct __pyx_obj_11_c
 */
   __pyx_v_best_i = -1L;
 
-  /* "_cover_tree.pyx":375
+  /* "_cover_tree.pyx":360
  *         cdef Py_ssize_t best_i = -1
  * 
  *         for i in range(n):             # <<<<<<<<<<<<<<
@@ -23286,39 +23208,39 @@ static void __pyx_f_11_cover_tree_9CoverTree__insert_under(struct __pyx_obj_11_c
   for (__pyx_t_3 = 0; __pyx_t_3 < __pyx_t_2; __pyx_t_3+=1) {
     __pyx_v_i = __pyx_t_3;
 
-    /* "_cover_tree.pyx":376
+    /* "_cover_tree.pyx":361
  * 
  *         for i in range(n):
  *             child = node._child(i)             # <<<<<<<<<<<<<<
  *             d_to_child = self._dist(pt, child.point_index)
  *             child_cov = self._covdist(child)
 */
-    __pyx_t_4 = ((PyObject *)__pyx_f_11_cover_tree_13CoverTreeNode__child(__pyx_v_node, __pyx_v_i)); if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 376, __pyx_L1_error)
+    __pyx_t_4 = ((PyObject *)__pyx_f_11_cover_tree_13CoverTreeNode__child(__pyx_v_node, __pyx_v_i)); if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 361, __pyx_L1_error)
     __Pyx_GOTREF(__pyx_t_4);
     __Pyx_XDECREF_SET(__pyx_v_child, ((struct __pyx_obj_11_cover_tree_CoverTreeNode *)__pyx_t_4));
     __pyx_t_4 = 0;
 
-    /* "_cover_tree.pyx":377
+    /* "_cover_tree.pyx":362
  *         for i in range(n):
  *             child = node._child(i)
  *             d_to_child = self._dist(pt, child.point_index)             # <<<<<<<<<<<<<<
  *             child_cov = self._covdist(child)
  *             if d_to_child <= child_cov:
 */
-    __pyx_t_5 = __pyx_f_11_cover_tree_9CoverTree__dist(__pyx_v_self, __pyx_v_pt, __pyx_v_child->point_index); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 377, __pyx_L1_error)
+    __pyx_t_5 = __pyx_f_11_cover_tree_9CoverTree__dist(__pyx_v_self, __pyx_v_pt, __pyx_v_child->point_index); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 362, __pyx_L1_error)
     __pyx_v_d_to_child = __pyx_t_5;
 
-    /* "_cover_tree.pyx":378
+    /* "_cover_tree.pyx":363
  *             child = node._child(i)
  *             d_to_child = self._dist(pt, child.point_index)
  *             child_cov = self._covdist(child)             # <<<<<<<<<<<<<<
  *             if d_to_child <= child_cov:
  *                 if self._use_nearest_ancestor:
 */
-    __pyx_t_5 = __pyx_f_11_cover_tree_9CoverTree__covdist(__pyx_v_self, __pyx_v_child); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 378, __pyx_L1_error)
+    __pyx_t_5 = __pyx_f_11_cover_tree_9CoverTree__covdist(__pyx_v_self, __pyx_v_child); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 363, __pyx_L1_error)
     __pyx_v_child_cov = __pyx_t_5;
 
-    /* "_cover_tree.pyx":379
+    /* "_cover_tree.pyx":364
  *             d_to_child = self._dist(pt, child.point_index)
  *             child_cov = self._covdist(child)
  *             if d_to_child <= child_cov:             # <<<<<<<<<<<<<<
@@ -23328,7 +23250,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__insert_under(struct __pyx_obj_11_c
     __pyx_t_6 = (__pyx_v_d_to_child <= __pyx_v_child_cov);
     if (__pyx_t_6) {
 
-      /* "_cover_tree.pyx":380
+      /* "_cover_tree.pyx":365
  *             child_cov = self._covdist(child)
  *             if d_to_child <= child_cov:
  *                 if self._use_nearest_ancestor:             # <<<<<<<<<<<<<<
@@ -23337,7 +23259,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__insert_under(struct __pyx_obj_11_c
 */
       if (__pyx_v_self->_use_nearest_ancestor) {
 
-        /* "_cover_tree.pyx":381
+        /* "_cover_tree.pyx":366
  *             if d_to_child <= child_cov:
  *                 if self._use_nearest_ancestor:
  *                     if d_to_child < best_d:             # <<<<<<<<<<<<<<
@@ -23347,7 +23269,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__insert_under(struct __pyx_obj_11_c
         __pyx_t_6 = (__pyx_v_d_to_child < __pyx_v_best_d);
         if (__pyx_t_6) {
 
-          /* "_cover_tree.pyx":382
+          /* "_cover_tree.pyx":367
  *                 if self._use_nearest_ancestor:
  *                     if d_to_child < best_d:
  *                         best_d = d_to_child             # <<<<<<<<<<<<<<
@@ -23356,7 +23278,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__insert_under(struct __pyx_obj_11_c
 */
           __pyx_v_best_d = __pyx_v_d_to_child;
 
-          /* "_cover_tree.pyx":383
+          /* "_cover_tree.pyx":368
  *                     if d_to_child < best_d:
  *                         best_d = d_to_child
  *                         best_i = i             # <<<<<<<<<<<<<<
@@ -23365,7 +23287,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__insert_under(struct __pyx_obj_11_c
 */
           __pyx_v_best_i = __pyx_v_i;
 
-          /* "_cover_tree.pyx":381
+          /* "_cover_tree.pyx":366
  *             if d_to_child <= child_cov:
  *                 if self._use_nearest_ancestor:
  *                     if d_to_child < best_d:             # <<<<<<<<<<<<<<
@@ -23374,7 +23296,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__insert_under(struct __pyx_obj_11_c
 */
         }
 
-        /* "_cover_tree.pyx":380
+        /* "_cover_tree.pyx":365
  *             child_cov = self._covdist(child)
  *             if d_to_child <= child_cov:
  *                 if self._use_nearest_ancestor:             # <<<<<<<<<<<<<<
@@ -23384,7 +23306,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__insert_under(struct __pyx_obj_11_c
         goto __pyx_L6;
       }
 
-      /* "_cover_tree.pyx":386
+      /* "_cover_tree.pyx":371
  *                 else:
  *                     # Simplified: take the first covering child
  *                     self._insert_under(child, pt, d_to_child)             # <<<<<<<<<<<<<<
@@ -23392,9 +23314,9 @@ static void __pyx_f_11_cover_tree_9CoverTree__insert_under(struct __pyx_obj_11_c
  *                     if d_to_node > node.max_dist:
 */
       /*else*/ {
-        ((struct __pyx_vtabstruct_11_cover_tree_CoverTree *)__pyx_v_self->__pyx_vtab)->_insert_under(__pyx_v_self, __pyx_v_child, __pyx_v_pt, __pyx_v_d_to_child); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 386, __pyx_L1_error)
+        ((struct __pyx_vtabstruct_11_cover_tree_CoverTree *)__pyx_v_self->__pyx_vtab)->_insert_under(__pyx_v_self, __pyx_v_child, __pyx_v_pt, __pyx_v_d_to_child); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 371, __pyx_L1_error)
 
-        /* "_cover_tree.pyx":387
+        /* "_cover_tree.pyx":372
  *                     # Simplified: take the first covering child
  *                     self._insert_under(child, pt, d_to_child)
  *                     node.num_descendants += 1             # <<<<<<<<<<<<<<
@@ -23403,7 +23325,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__insert_under(struct __pyx_obj_11_c
 */
         __pyx_v_node->num_descendants = (__pyx_v_node->num_descendants + 1);
 
-        /* "_cover_tree.pyx":388
+        /* "_cover_tree.pyx":373
  *                     self._insert_under(child, pt, d_to_child)
  *                     node.num_descendants += 1
  *                     if d_to_node > node.max_dist:             # <<<<<<<<<<<<<<
@@ -23413,7 +23335,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__insert_under(struct __pyx_obj_11_c
         __pyx_t_6 = (__pyx_v_d_to_node > __pyx_v_node->max_dist);
         if (__pyx_t_6) {
 
-          /* "_cover_tree.pyx":389
+          /* "_cover_tree.pyx":374
  *                     node.num_descendants += 1
  *                     if d_to_node > node.max_dist:
  *                         node.max_dist = d_to_node             # <<<<<<<<<<<<<<
@@ -23422,7 +23344,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__insert_under(struct __pyx_obj_11_c
 */
           __pyx_v_node->max_dist = __pyx_v_d_to_node;
 
-          /* "_cover_tree.pyx":388
+          /* "_cover_tree.pyx":373
  *                     self._insert_under(child, pt, d_to_child)
  *                     node.num_descendants += 1
  *                     if d_to_node > node.max_dist:             # <<<<<<<<<<<<<<
@@ -23431,7 +23353,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__insert_under(struct __pyx_obj_11_c
 */
         }
 
-        /* "_cover_tree.pyx":390
+        /* "_cover_tree.pyx":375
  *                     if d_to_node > node.max_dist:
  *                         node.max_dist = d_to_node
  *                     return             # <<<<<<<<<<<<<<
@@ -23442,7 +23364,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__insert_under(struct __pyx_obj_11_c
       }
       __pyx_L6:;
 
-      /* "_cover_tree.pyx":379
+      /* "_cover_tree.pyx":364
  *             d_to_child = self._dist(pt, child.point_index)
  *             child_cov = self._covdist(child)
  *             if d_to_child <= child_cov:             # <<<<<<<<<<<<<<
@@ -23452,7 +23374,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__insert_under(struct __pyx_obj_11_c
     }
   }
 
-  /* "_cover_tree.pyx":392
+  /* "_cover_tree.pyx":377
  *                     return
  * 
  *         if self._use_nearest_ancestor and best_i >= 0:             # <<<<<<<<<<<<<<
@@ -23469,28 +23391,28 @@ static void __pyx_f_11_cover_tree_9CoverTree__insert_under(struct __pyx_obj_11_c
   __pyx_L10_bool_binop_done:;
   if (__pyx_t_6) {
 
-    /* "_cover_tree.pyx":393
+    /* "_cover_tree.pyx":378
  * 
  *         if self._use_nearest_ancestor and best_i >= 0:
  *             child = node._child(best_i)             # <<<<<<<<<<<<<<
  *             self._insert_under(child, pt, best_d)
  *             node.num_descendants += 1
 */
-    __pyx_t_4 = ((PyObject *)__pyx_f_11_cover_tree_13CoverTreeNode__child(__pyx_v_node, __pyx_v_best_i)); if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 393, __pyx_L1_error)
+    __pyx_t_4 = ((PyObject *)__pyx_f_11_cover_tree_13CoverTreeNode__child(__pyx_v_node, __pyx_v_best_i)); if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 378, __pyx_L1_error)
     __Pyx_GOTREF(__pyx_t_4);
     __Pyx_XDECREF_SET(__pyx_v_child, ((struct __pyx_obj_11_cover_tree_CoverTreeNode *)__pyx_t_4));
     __pyx_t_4 = 0;
 
-    /* "_cover_tree.pyx":394
+    /* "_cover_tree.pyx":379
  *         if self._use_nearest_ancestor and best_i >= 0:
  *             child = node._child(best_i)
  *             self._insert_under(child, pt, best_d)             # <<<<<<<<<<<<<<
  *             node.num_descendants += 1
  *             if d_to_node > node.max_dist:
 */
-    ((struct __pyx_vtabstruct_11_cover_tree_CoverTree *)__pyx_v_self->__pyx_vtab)->_insert_under(__pyx_v_self, __pyx_v_child, __pyx_v_pt, __pyx_v_best_d); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 394, __pyx_L1_error)
+    ((struct __pyx_vtabstruct_11_cover_tree_CoverTree *)__pyx_v_self->__pyx_vtab)->_insert_under(__pyx_v_self, __pyx_v_child, __pyx_v_pt, __pyx_v_best_d); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 379, __pyx_L1_error)
 
-    /* "_cover_tree.pyx":395
+    /* "_cover_tree.pyx":380
  *             child = node._child(best_i)
  *             self._insert_under(child, pt, best_d)
  *             node.num_descendants += 1             # <<<<<<<<<<<<<<
@@ -23499,7 +23421,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__insert_under(struct __pyx_obj_11_c
 */
     __pyx_v_node->num_descendants = (__pyx_v_node->num_descendants + 1);
 
-    /* "_cover_tree.pyx":396
+    /* "_cover_tree.pyx":381
  *             self._insert_under(child, pt, best_d)
  *             node.num_descendants += 1
  *             if d_to_node > node.max_dist:             # <<<<<<<<<<<<<<
@@ -23509,7 +23431,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__insert_under(struct __pyx_obj_11_c
     __pyx_t_6 = (__pyx_v_d_to_node > __pyx_v_node->max_dist);
     if (__pyx_t_6) {
 
-      /* "_cover_tree.pyx":397
+      /* "_cover_tree.pyx":382
  *             node.num_descendants += 1
  *             if d_to_node > node.max_dist:
  *                 node.max_dist = d_to_node             # <<<<<<<<<<<<<<
@@ -23518,7 +23440,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__insert_under(struct __pyx_obj_11_c
 */
       __pyx_v_node->max_dist = __pyx_v_d_to_node;
 
-      /* "_cover_tree.pyx":396
+      /* "_cover_tree.pyx":381
  *             self._insert_under(child, pt, best_d)
  *             node.num_descendants += 1
  *             if d_to_node > node.max_dist:             # <<<<<<<<<<<<<<
@@ -23527,7 +23449,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__insert_under(struct __pyx_obj_11_c
 */
     }
 
-    /* "_cover_tree.pyx":398
+    /* "_cover_tree.pyx":383
  *             if d_to_node > node.max_dist:
  *                 node.max_dist = d_to_node
  *             return             # <<<<<<<<<<<<<<
@@ -23536,7 +23458,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__insert_under(struct __pyx_obj_11_c
 */
     goto __pyx_L0;
 
-    /* "_cover_tree.pyx":392
+    /* "_cover_tree.pyx":377
  *                     return
  * 
  *         if self._use_nearest_ancestor and best_i >= 0:             # <<<<<<<<<<<<<<
@@ -23545,7 +23467,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__insert_under(struct __pyx_obj_11_c
 */
   }
 
-  /* "_cover_tree.pyx":401
+  /* "_cover_tree.pyx":386
  * 
  *         # --- no covering child  add as new child ---
  *         cdef CoverTreeNode nc = CoverTreeNode(pt, node.level - 1)             # <<<<<<<<<<<<<<
@@ -23553,9 +23475,9 @@ static void __pyx_f_11_cover_tree_9CoverTree__insert_under(struct __pyx_obj_11_c
  *         node.children.append(nc)
 */
   __pyx_t_8 = NULL;
-  __pyx_t_9 = PyLong_FromSsize_t(__pyx_v_pt); if (unlikely(!__pyx_t_9)) __PYX_ERR(0, 401, __pyx_L1_error)
+  __pyx_t_9 = PyLong_FromSsize_t(__pyx_v_pt); if (unlikely(!__pyx_t_9)) __PYX_ERR(0, 386, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_9);
-  __pyx_t_10 = __Pyx_PyLong_From_long((__pyx_v_node->level - 1)); if (unlikely(!__pyx_t_10)) __PYX_ERR(0, 401, __pyx_L1_error)
+  __pyx_t_10 = __Pyx_PyLong_From_long((__pyx_v_node->level - 1)); if (unlikely(!__pyx_t_10)) __PYX_ERR(0, 386, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_10);
   __pyx_t_11 = 1;
   {
@@ -23564,13 +23486,13 @@ static void __pyx_f_11_cover_tree_9CoverTree__insert_under(struct __pyx_obj_11_c
     __Pyx_XDECREF(__pyx_t_8); __pyx_t_8 = 0;
     __Pyx_DECREF(__pyx_t_9); __pyx_t_9 = 0;
     __Pyx_DECREF(__pyx_t_10); __pyx_t_10 = 0;
-    if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 401, __pyx_L1_error)
+    if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 386, __pyx_L1_error)
     __Pyx_GOTREF((PyObject *)__pyx_t_4);
   }
   __pyx_v_nc = ((struct __pyx_obj_11_cover_tree_CoverTreeNode *)__pyx_t_4);
   __pyx_t_4 = 0;
 
-  /* "_cover_tree.pyx":402
+  /* "_cover_tree.pyx":387
  *         # --- no covering child  add as new child ---
  *         cdef CoverTreeNode nc = CoverTreeNode(pt, node.level - 1)
  *         nc.parent_dist = d_to_node             # <<<<<<<<<<<<<<
@@ -23579,7 +23501,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__insert_under(struct __pyx_obj_11_c
 */
   __pyx_v_nc->parent_dist = __pyx_v_d_to_node;
 
-  /* "_cover_tree.pyx":403
+  /* "_cover_tree.pyx":388
  *         cdef CoverTreeNode nc = CoverTreeNode(pt, node.level - 1)
  *         nc.parent_dist = d_to_node
  *         node.children.append(nc)             # <<<<<<<<<<<<<<
@@ -23588,11 +23510,11 @@ static void __pyx_f_11_cover_tree_9CoverTree__insert_under(struct __pyx_obj_11_c
 */
   if (unlikely(__pyx_v_node->children == Py_None)) {
     PyErr_Format(PyExc_AttributeError, "'NoneType' object has no attribute '%.30s'", "append");
-    __PYX_ERR(0, 403, __pyx_L1_error)
+    __PYX_ERR(0, 388, __pyx_L1_error)
   }
-  __pyx_t_12 = __Pyx_PyList_Append(__pyx_v_node->children, ((PyObject *)__pyx_v_nc)); if (unlikely(__pyx_t_12 == ((int)-1))) __PYX_ERR(0, 403, __pyx_L1_error)
+  __pyx_t_12 = __Pyx_PyList_Append(__pyx_v_node->children, ((PyObject *)__pyx_v_nc)); if (unlikely(__pyx_t_12 == ((int)-1))) __PYX_ERR(0, 388, __pyx_L1_error)
 
-  /* "_cover_tree.pyx":404
+  /* "_cover_tree.pyx":389
  *         nc.parent_dist = d_to_node
  *         node.children.append(nc)
  *         node.num_descendants += 1             # <<<<<<<<<<<<<<
@@ -23601,7 +23523,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__insert_under(struct __pyx_obj_11_c
 */
   __pyx_v_node->num_descendants = (__pyx_v_node->num_descendants + 1);
 
-  /* "_cover_tree.pyx":405
+  /* "_cover_tree.pyx":390
  *         node.children.append(nc)
  *         node.num_descendants += 1
  *         if d_to_node > node.max_dist:             # <<<<<<<<<<<<<<
@@ -23611,7 +23533,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__insert_under(struct __pyx_obj_11_c
   __pyx_t_6 = (__pyx_v_d_to_node > __pyx_v_node->max_dist);
   if (__pyx_t_6) {
 
-    /* "_cover_tree.pyx":406
+    /* "_cover_tree.pyx":391
  *         node.num_descendants += 1
  *         if d_to_node > node.max_dist:
  *             node.max_dist = d_to_node             # <<<<<<<<<<<<<<
@@ -23620,7 +23542,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__insert_under(struct __pyx_obj_11_c
 */
     __pyx_v_node->max_dist = __pyx_v_d_to_node;
 
-    /* "_cover_tree.pyx":405
+    /* "_cover_tree.pyx":390
  *         node.children.append(nc)
  *         node.num_descendants += 1
  *         if d_to_node > node.max_dist:             # <<<<<<<<<<<<<<
@@ -23629,7 +23551,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__insert_under(struct __pyx_obj_11_c
 */
   }
 
-  /* "_cover_tree.pyx":361
+  /* "_cover_tree.pyx":346
  *             self._insert_under(self.root, point_idx, dist)
  * 
  *     cdef void _insert_under(self, CoverTreeNode node,             # <<<<<<<<<<<<<<
@@ -23651,7 +23573,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__insert_under(struct __pyx_obj_11_c
   __Pyx_RefNannyFinishContext();
 }
 
-/* "_cover_tree.pyx":411
+/* "_cover_tree.pyx":396
  *     #  Nearest-neighbour (single query)
  *     # ==================================================================
  *     def find_nearest_neighbor(self, np.ndarray[double, ndim=1] query not None):             # <<<<<<<<<<<<<<
@@ -23699,32 +23621,32 @@ PyObject *__pyx_args, PyObject *__pyx_kwds
   {
     PyObject ** const __pyx_pyargnames[] = {&__pyx_mstate_global->__pyx_n_u_query,0};
     const Py_ssize_t __pyx_kwds_len = (__pyx_kwds) ? __Pyx_NumKwargs_FASTCALL(__pyx_kwds) : 0;
-    if (unlikely(__pyx_kwds_len < 0)) __PYX_ERR(0, 411, __pyx_L3_error)
+    if (unlikely(__pyx_kwds_len < 0)) __PYX_ERR(0, 396, __pyx_L3_error)
     if (__pyx_kwds_len > 0) {
       switch (__pyx_nargs) {
         case  1:
         values[0] = __Pyx_ArgRef_FASTCALL(__pyx_args, 0);
-        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[0])) __PYX_ERR(0, 411, __pyx_L3_error)
+        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[0])) __PYX_ERR(0, 396, __pyx_L3_error)
         CYTHON_FALLTHROUGH;
         case  0: break;
         default: goto __pyx_L5_argtuple_error;
       }
       const Py_ssize_t kwd_pos_args = __pyx_nargs;
-      if (__Pyx_ParseKeywords(__pyx_kwds, __pyx_kwvalues, __pyx_pyargnames, 0, values, kwd_pos_args, __pyx_kwds_len, "find_nearest_neighbor", 0) < (0)) __PYX_ERR(0, 411, __pyx_L3_error)
+      if (__Pyx_ParseKeywords(__pyx_kwds, __pyx_kwvalues, __pyx_pyargnames, 0, values, kwd_pos_args, __pyx_kwds_len, "find_nearest_neighbor", 0) < (0)) __PYX_ERR(0, 396, __pyx_L3_error)
       for (Py_ssize_t i = __pyx_nargs; i < 1; i++) {
-        if (unlikely(!values[i])) { __Pyx_RaiseArgtupleInvalid("find_nearest_neighbor", 1, 1, 1, i); __PYX_ERR(0, 411, __pyx_L3_error) }
+        if (unlikely(!values[i])) { __Pyx_RaiseArgtupleInvalid("find_nearest_neighbor", 1, 1, 1, i); __PYX_ERR(0, 396, __pyx_L3_error) }
       }
     } else if (unlikely(__pyx_nargs != 1)) {
       goto __pyx_L5_argtuple_error;
     } else {
       values[0] = __Pyx_ArgRef_FASTCALL(__pyx_args, 0);
-      if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[0])) __PYX_ERR(0, 411, __pyx_L3_error)
+      if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[0])) __PYX_ERR(0, 396, __pyx_L3_error)
     }
     __pyx_v_query = ((PyArrayObject *)values[0]);
   }
   goto __pyx_L6_skip;
   __pyx_L5_argtuple_error:;
-  __Pyx_RaiseArgtupleInvalid("find_nearest_neighbor", 1, 1, 1, __pyx_nargs); __PYX_ERR(0, 411, __pyx_L3_error)
+  __Pyx_RaiseArgtupleInvalid("find_nearest_neighbor", 1, 1, 1, __pyx_nargs); __PYX_ERR(0, 396, __pyx_L3_error)
   __pyx_L6_skip:;
   goto __pyx_L4_argument_unpacking_done;
   __pyx_L3_error:;
@@ -23735,7 +23657,7 @@ PyObject *__pyx_args, PyObject *__pyx_kwds
   __Pyx_RefNannyFinishContext();
   return NULL;
   __pyx_L4_argument_unpacking_done:;
-  if (unlikely(!__Pyx_ArgTypeTest(((PyObject *)__pyx_v_query), __pyx_mstate_global->__pyx_ptype_5numpy_ndarray, 0, "query", 0))) __PYX_ERR(0, 411, __pyx_L1_error)
+  if (unlikely(!__Pyx_ArgTypeTest(((PyObject *)__pyx_v_query), __pyx_mstate_global->__pyx_ptype_5numpy_ndarray, 0, "query", 0))) __PYX_ERR(0, 396, __pyx_L1_error)
   __pyx_r = __pyx_pf_11_cover_tree_9CoverTree_4find_nearest_neighbor(((struct __pyx_obj_11_cover_tree_CoverTree *)__pyx_v_self), __pyx_v_query);
 
   /* function exit code */
@@ -23780,11 +23702,11 @@ static PyObject *__pyx_pf_11_cover_tree_9CoverTree_4find_nearest_neighbor(struct
   __pyx_pybuffernd_query.rcbuffer = &__pyx_pybuffer_query;
   {
     __Pyx_BufFmt_StackElem __pyx_stack[1];
-    if (unlikely(__Pyx_GetBufferAndValidate(&__pyx_pybuffernd_query.rcbuffer->pybuffer, (PyObject*)__pyx_v_query, &__Pyx_TypeInfo_double, PyBUF_FORMAT| PyBUF_STRIDES, 1, 0, __pyx_stack) == -1)) __PYX_ERR(0, 411, __pyx_L1_error)
+    if (unlikely(__Pyx_GetBufferAndValidate(&__pyx_pybuffernd_query.rcbuffer->pybuffer, (PyObject*)__pyx_v_query, &__Pyx_TypeInfo_double, PyBUF_FORMAT| PyBUF_STRIDES, 1, 0, __pyx_stack) == -1)) __PYX_ERR(0, 396, __pyx_L1_error)
   }
   __pyx_pybuffernd_query.diminfo[0].strides = __pyx_pybuffernd_query.rcbuffer->pybuffer.strides[0]; __pyx_pybuffernd_query.diminfo[0].shape = __pyx_pybuffernd_query.rcbuffer->pybuffer.shape[0];
 
-  /* "_cover_tree.pyx":413
+  /* "_cover_tree.pyx":398
  *     def find_nearest_neighbor(self, np.ndarray[double, ndim=1] query not None):
  *         """Return ``(index, distance)`` for the nearest neighbour of *query*."""
  *         if self.root is None:             # <<<<<<<<<<<<<<
@@ -23794,7 +23716,7 @@ static PyObject *__pyx_pf_11_cover_tree_9CoverTree_4find_nearest_neighbor(struct
   __pyx_t_1 = (((PyObject *)__pyx_v_self->root) == Py_None);
   if (__pyx_t_1) {
 
-    /* "_cover_tree.pyx":414
+    /* "_cover_tree.pyx":399
  *         """Return ``(index, distance)`` for the nearest neighbour of *query*."""
  *         if self.root is None:
  *             return -1, INFINITY             # <<<<<<<<<<<<<<
@@ -23802,21 +23724,21 @@ static PyObject *__pyx_pf_11_cover_tree_9CoverTree_4find_nearest_neighbor(struct
  *         cdef Py_ssize_t best_idx = self.root.point_index
 */
     __Pyx_XDECREF(__pyx_r);
-    __pyx_t_2 = PyFloat_FromDouble(INFINITY); if (unlikely(!__pyx_t_2)) __PYX_ERR(0, 414, __pyx_L1_error)
+    __pyx_t_2 = PyFloat_FromDouble(INFINITY); if (unlikely(!__pyx_t_2)) __PYX_ERR(0, 399, __pyx_L1_error)
     __Pyx_GOTREF(__pyx_t_2);
-    __pyx_t_3 = PyTuple_New(2); if (unlikely(!__pyx_t_3)) __PYX_ERR(0, 414, __pyx_L1_error)
+    __pyx_t_3 = PyTuple_New(2); if (unlikely(!__pyx_t_3)) __PYX_ERR(0, 399, __pyx_L1_error)
     __Pyx_GOTREF(__pyx_t_3);
     __Pyx_INCREF(__pyx_mstate_global->__pyx_int_neg_1);
     __Pyx_GIVEREF(__pyx_mstate_global->__pyx_int_neg_1);
-    if (__Pyx_PyTuple_SET_ITEM(__pyx_t_3, 0, __pyx_mstate_global->__pyx_int_neg_1) != (0)) __PYX_ERR(0, 414, __pyx_L1_error);
+    if (__Pyx_PyTuple_SET_ITEM(__pyx_t_3, 0, __pyx_mstate_global->__pyx_int_neg_1) != (0)) __PYX_ERR(0, 399, __pyx_L1_error);
     __Pyx_GIVEREF(__pyx_t_2);
-    if (__Pyx_PyTuple_SET_ITEM(__pyx_t_3, 1, __pyx_t_2) != (0)) __PYX_ERR(0, 414, __pyx_L1_error);
+    if (__Pyx_PyTuple_SET_ITEM(__pyx_t_3, 1, __pyx_t_2) != (0)) __PYX_ERR(0, 399, __pyx_L1_error);
     __pyx_t_2 = 0;
     __pyx_r = __pyx_t_3;
     __pyx_t_3 = 0;
     goto __pyx_L0;
 
-    /* "_cover_tree.pyx":413
+    /* "_cover_tree.pyx":398
  *     def find_nearest_neighbor(self, np.ndarray[double, ndim=1] query not None):
  *         """Return ``(index, distance)`` for the nearest neighbour of *query*."""
  *         if self.root is None:             # <<<<<<<<<<<<<<
@@ -23825,7 +23747,7 @@ static PyObject *__pyx_pf_11_cover_tree_9CoverTree_4find_nearest_neighbor(struct
 */
   }
 
-  /* "_cover_tree.pyx":415
+  /* "_cover_tree.pyx":400
  *         if self.root is None:
  *             return -1, INFINITY
  *         cdef const double* qp = &query[0]             # <<<<<<<<<<<<<<
@@ -23835,7 +23757,7 @@ static PyObject *__pyx_pf_11_cover_tree_9CoverTree_4find_nearest_neighbor(struct
   __pyx_t_4 = 0;
   __pyx_v_qp = (&(*__Pyx_BufPtrStrided1d(double *, __pyx_pybuffernd_query.rcbuffer->pybuffer.buf, __pyx_t_4, __pyx_pybuffernd_query.diminfo[0].strides)));
 
-  /* "_cover_tree.pyx":416
+  /* "_cover_tree.pyx":401
  *             return -1, INFINITY
  *         cdef const double* qp = &query[0]
  *         cdef Py_ssize_t best_idx = self.root.point_index             # <<<<<<<<<<<<<<
@@ -23845,17 +23767,17 @@ static PyObject *__pyx_pf_11_cover_tree_9CoverTree_4find_nearest_neighbor(struct
   __pyx_t_5 = __pyx_v_self->root->point_index;
   __pyx_v_best_idx = __pyx_t_5;
 
-  /* "_cover_tree.pyx":417
+  /* "_cover_tree.pyx":402
  *         cdef const double* qp = &query[0]
  *         cdef Py_ssize_t best_idx = self.root.point_index
  *         cdef double best_d = self._qdist(self.root.point_index, qp)             # <<<<<<<<<<<<<<
  *         self._nn(self.root, qp, best_d, &best_idx, &best_d)
  *         return best_idx, best_d
 */
-  __pyx_t_6 = __pyx_f_11_cover_tree_9CoverTree__qdist(__pyx_v_self, __pyx_v_self->root->point_index, __pyx_v_qp); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 417, __pyx_L1_error)
+  __pyx_t_6 = __pyx_f_11_cover_tree_9CoverTree__qdist(__pyx_v_self, __pyx_v_self->root->point_index, __pyx_v_qp); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 402, __pyx_L1_error)
   __pyx_v_best_d = __pyx_t_6;
 
-  /* "_cover_tree.pyx":418
+  /* "_cover_tree.pyx":403
  *         cdef Py_ssize_t best_idx = self.root.point_index
  *         cdef double best_d = self._qdist(self.root.point_index, qp)
  *         self._nn(self.root, qp, best_d, &best_idx, &best_d)             # <<<<<<<<<<<<<<
@@ -23864,10 +23786,10 @@ static PyObject *__pyx_pf_11_cover_tree_9CoverTree_4find_nearest_neighbor(struct
 */
   __pyx_t_3 = ((PyObject *)__pyx_v_self->root);
   __Pyx_INCREF(__pyx_t_3);
-  ((struct __pyx_vtabstruct_11_cover_tree_CoverTree *)__pyx_v_self->__pyx_vtab)->_nn(__pyx_v_self, ((struct __pyx_obj_11_cover_tree_CoverTreeNode *)__pyx_t_3), __pyx_v_qp, __pyx_v_best_d, (&__pyx_v_best_idx), (&__pyx_v_best_d)); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 418, __pyx_L1_error)
+  ((struct __pyx_vtabstruct_11_cover_tree_CoverTree *)__pyx_v_self->__pyx_vtab)->_nn(__pyx_v_self, ((struct __pyx_obj_11_cover_tree_CoverTreeNode *)__pyx_t_3), __pyx_v_qp, __pyx_v_best_d, (&__pyx_v_best_idx), (&__pyx_v_best_d)); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 403, __pyx_L1_error)
   __Pyx_DECREF(__pyx_t_3); __pyx_t_3 = 0;
 
-  /* "_cover_tree.pyx":419
+  /* "_cover_tree.pyx":404
  *         cdef double best_d = self._qdist(self.root.point_index, qp)
  *         self._nn(self.root, qp, best_d, &best_idx, &best_d)
  *         return best_idx, best_d             # <<<<<<<<<<<<<<
@@ -23875,23 +23797,23 @@ static PyObject *__pyx_pf_11_cover_tree_9CoverTree_4find_nearest_neighbor(struct
  *     cdef void _nn(self, CoverTreeNode node, const double* q,
 */
   __Pyx_XDECREF(__pyx_r);
-  __pyx_t_3 = PyLong_FromSsize_t(__pyx_v_best_idx); if (unlikely(!__pyx_t_3)) __PYX_ERR(0, 419, __pyx_L1_error)
+  __pyx_t_3 = PyLong_FromSsize_t(__pyx_v_best_idx); if (unlikely(!__pyx_t_3)) __PYX_ERR(0, 404, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_3);
-  __pyx_t_2 = PyFloat_FromDouble(__pyx_v_best_d); if (unlikely(!__pyx_t_2)) __PYX_ERR(0, 419, __pyx_L1_error)
+  __pyx_t_2 = PyFloat_FromDouble(__pyx_v_best_d); if (unlikely(!__pyx_t_2)) __PYX_ERR(0, 404, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_2);
-  __pyx_t_7 = PyTuple_New(2); if (unlikely(!__pyx_t_7)) __PYX_ERR(0, 419, __pyx_L1_error)
+  __pyx_t_7 = PyTuple_New(2); if (unlikely(!__pyx_t_7)) __PYX_ERR(0, 404, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_7);
   __Pyx_GIVEREF(__pyx_t_3);
-  if (__Pyx_PyTuple_SET_ITEM(__pyx_t_7, 0, __pyx_t_3) != (0)) __PYX_ERR(0, 419, __pyx_L1_error);
+  if (__Pyx_PyTuple_SET_ITEM(__pyx_t_7, 0, __pyx_t_3) != (0)) __PYX_ERR(0, 404, __pyx_L1_error);
   __Pyx_GIVEREF(__pyx_t_2);
-  if (__Pyx_PyTuple_SET_ITEM(__pyx_t_7, 1, __pyx_t_2) != (0)) __PYX_ERR(0, 419, __pyx_L1_error);
+  if (__Pyx_PyTuple_SET_ITEM(__pyx_t_7, 1, __pyx_t_2) != (0)) __PYX_ERR(0, 404, __pyx_L1_error);
   __pyx_t_3 = 0;
   __pyx_t_2 = 0;
   __pyx_r = __pyx_t_7;
   __pyx_t_7 = 0;
   goto __pyx_L0;
 
-  /* "_cover_tree.pyx":411
+  /* "_cover_tree.pyx":396
  *     #  Nearest-neighbour (single query)
  *     # ==================================================================
  *     def find_nearest_neighbor(self, np.ndarray[double, ndim=1] query not None):             # <<<<<<<<<<<<<<
@@ -23921,7 +23843,7 @@ static PyObject *__pyx_pf_11_cover_tree_9CoverTree_4find_nearest_neighbor(struct
   return __pyx_r;
 }
 
-/* "_cover_tree.pyx":421
+/* "_cover_tree.pyx":406
  *         return best_idx, best_d
  * 
  *     cdef void _nn(self, CoverTreeNode node, const double* q,             # <<<<<<<<<<<<<<
@@ -23951,7 +23873,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__nn(struct __pyx_obj_11_cover_tree_
   int __pyx_clineno = 0;
   __Pyx_RefNannySetupContext("_nn", 0);
 
-  /* "_cover_tree.pyx":424
+  /* "_cover_tree.pyx":409
  *                   double d_node, Py_ssize_t* bi, double* bd):
  *         """Depth-first NN with pruning (Algorithm 1, Faster CoverTrees)."""
  *         if d_node < bd[0]:             # <<<<<<<<<<<<<<
@@ -23961,7 +23883,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__nn(struct __pyx_obj_11_cover_tree_
   __pyx_t_1 = (__pyx_v_d_node < (__pyx_v_bd[0]));
   if (__pyx_t_1) {
 
-    /* "_cover_tree.pyx":425
+    /* "_cover_tree.pyx":410
  *         """Depth-first NN with pruning (Algorithm 1, Faster CoverTrees)."""
  *         if d_node < bd[0]:
  *             bd[0] = d_node             # <<<<<<<<<<<<<<
@@ -23970,7 +23892,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__nn(struct __pyx_obj_11_cover_tree_
 */
     (__pyx_v_bd[0]) = __pyx_v_d_node;
 
-    /* "_cover_tree.pyx":426
+    /* "_cover_tree.pyx":411
  *         if d_node < bd[0]:
  *             bd[0] = d_node
  *             bi[0] = node.point_index             # <<<<<<<<<<<<<<
@@ -23980,7 +23902,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__nn(struct __pyx_obj_11_cover_tree_
     __pyx_t_2 = __pyx_v_node->point_index;
     (__pyx_v_bi[0]) = __pyx_t_2;
 
-    /* "_cover_tree.pyx":424
+    /* "_cover_tree.pyx":409
  *                   double d_node, Py_ssize_t* bi, double* bd):
  *         """Depth-first NN with pruning (Algorithm 1, Faster CoverTrees)."""
  *         if d_node < bd[0]:             # <<<<<<<<<<<<<<
@@ -23989,17 +23911,17 @@ static void __pyx_f_11_cover_tree_9CoverTree__nn(struct __pyx_obj_11_cover_tree_
 */
   }
 
-  /* "_cover_tree.pyx":428
+  /* "_cover_tree.pyx":413
  *             bi[0] = node.point_index
  * 
  *         cdef Py_ssize_t n = node._n_children()             # <<<<<<<<<<<<<<
  *         if n == 0:
  *             return
 */
-  __pyx_t_2 = __pyx_f_11_cover_tree_13CoverTreeNode__n_children(__pyx_v_node); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 428, __pyx_L1_error)
+  __pyx_t_2 = __pyx_f_11_cover_tree_13CoverTreeNode__n_children(__pyx_v_node); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 413, __pyx_L1_error)
   __pyx_v_n = __pyx_t_2;
 
-  /* "_cover_tree.pyx":429
+  /* "_cover_tree.pyx":414
  * 
  *         cdef Py_ssize_t n = node._n_children()
  *         if n == 0:             # <<<<<<<<<<<<<<
@@ -24009,7 +23931,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__nn(struct __pyx_obj_11_cover_tree_
   __pyx_t_1 = (__pyx_v_n == 0);
   if (__pyx_t_1) {
 
-    /* "_cover_tree.pyx":430
+    /* "_cover_tree.pyx":415
  *         cdef Py_ssize_t n = node._n_children()
  *         if n == 0:
  *             return             # <<<<<<<<<<<<<<
@@ -24018,7 +23940,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__nn(struct __pyx_obj_11_cover_tree_
 */
     goto __pyx_L0;
 
-    /* "_cover_tree.pyx":429
+    /* "_cover_tree.pyx":414
  * 
  *         cdef Py_ssize_t n = node._n_children()
  *         if n == 0:             # <<<<<<<<<<<<<<
@@ -24027,7 +23949,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__nn(struct __pyx_obj_11_cover_tree_
 */
   }
 
-  /* "_cover_tree.pyx":435
+  /* "_cover_tree.pyx":420
  *         cdef double  buf_d[STACK_BUF]
  *         cdef Py_ssize_t buf_o[STACK_BUF]
  *         cdef double* cd = buf_d             # <<<<<<<<<<<<<<
@@ -24036,7 +23958,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__nn(struct __pyx_obj_11_cover_tree_
 */
   __pyx_v_cd = __pyx_v_buf_d;
 
-  /* "_cover_tree.pyx":436
+  /* "_cover_tree.pyx":421
  *         cdef Py_ssize_t buf_o[STACK_BUF]
  *         cdef double* cd = buf_d
  *         cdef Py_ssize_t* co = buf_o             # <<<<<<<<<<<<<<
@@ -24045,7 +23967,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__nn(struct __pyx_obj_11_cover_tree_
 */
   __pyx_v_co = __pyx_v_buf_o;
 
-  /* "_cover_tree.pyx":437
+  /* "_cover_tree.pyx":422
  *         cdef double* cd = buf_d
  *         cdef Py_ssize_t* co = buf_o
  *         cdef bint heap = False             # <<<<<<<<<<<<<<
@@ -24054,7 +23976,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__nn(struct __pyx_obj_11_cover_tree_
 */
   __pyx_v_heap = 0;
 
-  /* "_cover_tree.pyx":438
+  /* "_cover_tree.pyx":423
  *         cdef Py_ssize_t* co = buf_o
  *         cdef bint heap = False
  *         if n > STACK_BUF:             # <<<<<<<<<<<<<<
@@ -24064,7 +23986,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__nn(struct __pyx_obj_11_cover_tree_
   __pyx_t_1 = (__pyx_v_n > 64);
   if (__pyx_t_1) {
 
-    /* "_cover_tree.pyx":439
+    /* "_cover_tree.pyx":424
  *         cdef bint heap = False
  *         if n > STACK_BUF:
  *             cd = <double*>malloc(n * sizeof(double))             # <<<<<<<<<<<<<<
@@ -24073,7 +23995,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__nn(struct __pyx_obj_11_cover_tree_
 */
     __pyx_v_cd = ((double *)malloc((__pyx_v_n * (sizeof(double)))));
 
-    /* "_cover_tree.pyx":440
+    /* "_cover_tree.pyx":425
  *         if n > STACK_BUF:
  *             cd = <double*>malloc(n * sizeof(double))
  *             co = <Py_ssize_t*>malloc(n * sizeof(Py_ssize_t))             # <<<<<<<<<<<<<<
@@ -24082,7 +24004,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__nn(struct __pyx_obj_11_cover_tree_
 */
     __pyx_v_co = ((Py_ssize_t *)malloc((__pyx_v_n * (sizeof(Py_ssize_t)))));
 
-    /* "_cover_tree.pyx":441
+    /* "_cover_tree.pyx":426
  *             cd = <double*>malloc(n * sizeof(double))
  *             co = <Py_ssize_t*>malloc(n * sizeof(Py_ssize_t))
  *             heap = True             # <<<<<<<<<<<<<<
@@ -24091,7 +24013,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__nn(struct __pyx_obj_11_cover_tree_
 */
     __pyx_v_heap = 1;
 
-    /* "_cover_tree.pyx":438
+    /* "_cover_tree.pyx":423
  *         cdef Py_ssize_t* co = buf_o
  *         cdef bint heap = False
  *         if n > STACK_BUF:             # <<<<<<<<<<<<<<
@@ -24100,7 +24022,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__nn(struct __pyx_obj_11_cover_tree_
 */
   }
 
-  /* "_cover_tree.pyx":445
+  /* "_cover_tree.pyx":430
  *         cdef Py_ssize_t i
  *         cdef CoverTreeNode ch
  *         for i in range(n):             # <<<<<<<<<<<<<<
@@ -24112,29 +24034,29 @@ static void __pyx_f_11_cover_tree_9CoverTree__nn(struct __pyx_obj_11_cover_tree_
   for (__pyx_t_4 = 0; __pyx_t_4 < __pyx_t_3; __pyx_t_4+=1) {
     __pyx_v_i = __pyx_t_4;
 
-    /* "_cover_tree.pyx":446
+    /* "_cover_tree.pyx":431
  *         cdef CoverTreeNode ch
  *         for i in range(n):
  *             ch = node._child(i)             # <<<<<<<<<<<<<<
  *             cd[i] = self._qdist(ch.point_index, q)
  *             co[i] = i
 */
-    __pyx_t_5 = ((PyObject *)__pyx_f_11_cover_tree_13CoverTreeNode__child(__pyx_v_node, __pyx_v_i)); if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 446, __pyx_L1_error)
+    __pyx_t_5 = ((PyObject *)__pyx_f_11_cover_tree_13CoverTreeNode__child(__pyx_v_node, __pyx_v_i)); if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 431, __pyx_L1_error)
     __Pyx_GOTREF(__pyx_t_5);
     __Pyx_XDECREF_SET(__pyx_v_ch, ((struct __pyx_obj_11_cover_tree_CoverTreeNode *)__pyx_t_5));
     __pyx_t_5 = 0;
 
-    /* "_cover_tree.pyx":447
+    /* "_cover_tree.pyx":432
  *         for i in range(n):
  *             ch = node._child(i)
  *             cd[i] = self._qdist(ch.point_index, q)             # <<<<<<<<<<<<<<
  *             co[i] = i
  * 
 */
-    __pyx_t_6 = __pyx_f_11_cover_tree_9CoverTree__qdist(__pyx_v_self, __pyx_v_ch->point_index, __pyx_v_q); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 447, __pyx_L1_error)
+    __pyx_t_6 = __pyx_f_11_cover_tree_9CoverTree__qdist(__pyx_v_self, __pyx_v_ch->point_index, __pyx_v_q); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 432, __pyx_L1_error)
     (__pyx_v_cd[__pyx_v_i]) = __pyx_t_6;
 
-    /* "_cover_tree.pyx":448
+    /* "_cover_tree.pyx":433
  *             ch = node._child(i)
  *             cd[i] = self._qdist(ch.point_index, q)
  *             co[i] = i             # <<<<<<<<<<<<<<
@@ -24144,7 +24066,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__nn(struct __pyx_obj_11_cover_tree_
     (__pyx_v_co[__pyx_v_i]) = __pyx_v_i;
   }
 
-  /* "_cover_tree.pyx":450
+  /* "_cover_tree.pyx":435
  *             co[i] = i
  * 
  *         _isort(co, cd, n)             # <<<<<<<<<<<<<<
@@ -24153,7 +24075,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__nn(struct __pyx_obj_11_cover_tree_
 */
   __pyx_f_11_cover_tree__isort(__pyx_v_co, __pyx_v_cd, __pyx_v_n);
 
-  /* "_cover_tree.pyx":454
+  /* "_cover_tree.pyx":439
  *         # --- recurse with pruning ---
  *         cdef Py_ssize_t idx
  *         for i in range(n):             # <<<<<<<<<<<<<<
@@ -24165,7 +24087,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__nn(struct __pyx_obj_11_cover_tree_
   for (__pyx_t_4 = 0; __pyx_t_4 < __pyx_t_3; __pyx_t_4+=1) {
     __pyx_v_i = __pyx_t_4;
 
-    /* "_cover_tree.pyx":455
+    /* "_cover_tree.pyx":440
  *         cdef Py_ssize_t idx
  *         for i in range(n):
  *             idx = co[i]             # <<<<<<<<<<<<<<
@@ -24174,19 +24096,19 @@ static void __pyx_f_11_cover_tree_9CoverTree__nn(struct __pyx_obj_11_cover_tree_
 */
     __pyx_v_idx = (__pyx_v_co[__pyx_v_i]);
 
-    /* "_cover_tree.pyx":456
+    /* "_cover_tree.pyx":441
  *         for i in range(n):
  *             idx = co[i]
  *             ch = node._child(idx)             # <<<<<<<<<<<<<<
  *             if bd[0] > cd[idx] - ch.max_dist:
  *                 self._nn(ch, q, cd[idx], bi, bd)
 */
-    __pyx_t_5 = ((PyObject *)__pyx_f_11_cover_tree_13CoverTreeNode__child(__pyx_v_node, __pyx_v_idx)); if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 456, __pyx_L1_error)
+    __pyx_t_5 = ((PyObject *)__pyx_f_11_cover_tree_13CoverTreeNode__child(__pyx_v_node, __pyx_v_idx)); if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 441, __pyx_L1_error)
     __Pyx_GOTREF(__pyx_t_5);
     __Pyx_XDECREF_SET(__pyx_v_ch, ((struct __pyx_obj_11_cover_tree_CoverTreeNode *)__pyx_t_5));
     __pyx_t_5 = 0;
 
-    /* "_cover_tree.pyx":457
+    /* "_cover_tree.pyx":442
  *             idx = co[i]
  *             ch = node._child(idx)
  *             if bd[0] > cd[idx] - ch.max_dist:             # <<<<<<<<<<<<<<
@@ -24196,16 +24118,16 @@ static void __pyx_f_11_cover_tree_9CoverTree__nn(struct __pyx_obj_11_cover_tree_
     __pyx_t_1 = ((__pyx_v_bd[0]) > ((__pyx_v_cd[__pyx_v_idx]) - __pyx_v_ch->max_dist));
     if (__pyx_t_1) {
 
-      /* "_cover_tree.pyx":458
+      /* "_cover_tree.pyx":443
  *             ch = node._child(idx)
  *             if bd[0] > cd[idx] - ch.max_dist:
  *                 self._nn(ch, q, cd[idx], bi, bd)             # <<<<<<<<<<<<<<
  * 
  *         if heap:
 */
-      ((struct __pyx_vtabstruct_11_cover_tree_CoverTree *)__pyx_v_self->__pyx_vtab)->_nn(__pyx_v_self, __pyx_v_ch, __pyx_v_q, (__pyx_v_cd[__pyx_v_idx]), __pyx_v_bi, __pyx_v_bd); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 458, __pyx_L1_error)
+      ((struct __pyx_vtabstruct_11_cover_tree_CoverTree *)__pyx_v_self->__pyx_vtab)->_nn(__pyx_v_self, __pyx_v_ch, __pyx_v_q, (__pyx_v_cd[__pyx_v_idx]), __pyx_v_bi, __pyx_v_bd); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 443, __pyx_L1_error)
 
-      /* "_cover_tree.pyx":457
+      /* "_cover_tree.pyx":442
  *             idx = co[i]
  *             ch = node._child(idx)
  *             if bd[0] > cd[idx] - ch.max_dist:             # <<<<<<<<<<<<<<
@@ -24215,7 +24137,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__nn(struct __pyx_obj_11_cover_tree_
     }
   }
 
-  /* "_cover_tree.pyx":460
+  /* "_cover_tree.pyx":445
  *                 self._nn(ch, q, cd[idx], bi, bd)
  * 
  *         if heap:             # <<<<<<<<<<<<<<
@@ -24224,7 +24146,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__nn(struct __pyx_obj_11_cover_tree_
 */
   if (__pyx_v_heap) {
 
-    /* "_cover_tree.pyx":461
+    /* "_cover_tree.pyx":446
  * 
  *         if heap:
  *             free(cd); free(co)             # <<<<<<<<<<<<<<
@@ -24234,7 +24156,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__nn(struct __pyx_obj_11_cover_tree_
     free(__pyx_v_cd);
     free(__pyx_v_co);
 
-    /* "_cover_tree.pyx":460
+    /* "_cover_tree.pyx":445
  *                 self._nn(ch, q, cd[idx], bi, bd)
  * 
  *         if heap:             # <<<<<<<<<<<<<<
@@ -24243,7 +24165,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__nn(struct __pyx_obj_11_cover_tree_
 */
   }
 
-  /* "_cover_tree.pyx":421
+  /* "_cover_tree.pyx":406
  *         return best_idx, best_d
  * 
  *     cdef void _nn(self, CoverTreeNode node, const double* q,             # <<<<<<<<<<<<<<
@@ -24261,7 +24183,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__nn(struct __pyx_obj_11_cover_tree_
   __Pyx_RefNannyFinishContext();
 }
 
-/* "_cover_tree.pyx":466
+/* "_cover_tree.pyx":451
  *     #  k-NN (single query)
  *     # ==================================================================
  *     def find_k_nearest_neighbors(self,             # <<<<<<<<<<<<<<
@@ -24310,48 +24232,48 @@ PyObject *__pyx_args, PyObject *__pyx_kwds
   {
     PyObject ** const __pyx_pyargnames[] = {&__pyx_mstate_global->__pyx_n_u_query,&__pyx_mstate_global->__pyx_n_u_k,0};
     const Py_ssize_t __pyx_kwds_len = (__pyx_kwds) ? __Pyx_NumKwargs_FASTCALL(__pyx_kwds) : 0;
-    if (unlikely(__pyx_kwds_len < 0)) __PYX_ERR(0, 466, __pyx_L3_error)
+    if (unlikely(__pyx_kwds_len < 0)) __PYX_ERR(0, 451, __pyx_L3_error)
     if (__pyx_kwds_len > 0) {
       switch (__pyx_nargs) {
         case  2:
         values[1] = __Pyx_ArgRef_FASTCALL(__pyx_args, 1);
-        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[1])) __PYX_ERR(0, 466, __pyx_L3_error)
+        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[1])) __PYX_ERR(0, 451, __pyx_L3_error)
         CYTHON_FALLTHROUGH;
         case  1:
         values[0] = __Pyx_ArgRef_FASTCALL(__pyx_args, 0);
-        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[0])) __PYX_ERR(0, 466, __pyx_L3_error)
+        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[0])) __PYX_ERR(0, 451, __pyx_L3_error)
         CYTHON_FALLTHROUGH;
         case  0: break;
         default: goto __pyx_L5_argtuple_error;
       }
       const Py_ssize_t kwd_pos_args = __pyx_nargs;
-      if (__Pyx_ParseKeywords(__pyx_kwds, __pyx_kwvalues, __pyx_pyargnames, 0, values, kwd_pos_args, __pyx_kwds_len, "find_k_nearest_neighbors", 0) < (0)) __PYX_ERR(0, 466, __pyx_L3_error)
+      if (__Pyx_ParseKeywords(__pyx_kwds, __pyx_kwvalues, __pyx_pyargnames, 0, values, kwd_pos_args, __pyx_kwds_len, "find_k_nearest_neighbors", 0) < (0)) __PYX_ERR(0, 451, __pyx_L3_error)
       for (Py_ssize_t i = __pyx_nargs; i < 1; i++) {
-        if (unlikely(!values[i])) { __Pyx_RaiseArgtupleInvalid("find_k_nearest_neighbors", 0, 1, 2, i); __PYX_ERR(0, 466, __pyx_L3_error) }
+        if (unlikely(!values[i])) { __Pyx_RaiseArgtupleInvalid("find_k_nearest_neighbors", 0, 1, 2, i); __PYX_ERR(0, 451, __pyx_L3_error) }
       }
     } else {
       switch (__pyx_nargs) {
         case  2:
         values[1] = __Pyx_ArgRef_FASTCALL(__pyx_args, 1);
-        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[1])) __PYX_ERR(0, 466, __pyx_L3_error)
+        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[1])) __PYX_ERR(0, 451, __pyx_L3_error)
         CYTHON_FALLTHROUGH;
         case  1:
         values[0] = __Pyx_ArgRef_FASTCALL(__pyx_args, 0);
-        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[0])) __PYX_ERR(0, 466, __pyx_L3_error)
+        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[0])) __PYX_ERR(0, 451, __pyx_L3_error)
         break;
         default: goto __pyx_L5_argtuple_error;
       }
     }
     __pyx_v_query = ((PyArrayObject *)values[0]);
     if (values[1]) {
-      __pyx_v_k = __Pyx_PyIndex_AsSsize_t(values[1]); if (unlikely((__pyx_v_k == (Py_ssize_t)-1) && PyErr_Occurred())) __PYX_ERR(0, 468, __pyx_L3_error)
+      __pyx_v_k = __Pyx_PyIndex_AsSsize_t(values[1]); if (unlikely((__pyx_v_k == (Py_ssize_t)-1) && PyErr_Occurred())) __PYX_ERR(0, 453, __pyx_L3_error)
     } else {
       __pyx_v_k = ((Py_ssize_t)1);
     }
   }
   goto __pyx_L6_skip;
   __pyx_L5_argtuple_error:;
-  __Pyx_RaiseArgtupleInvalid("find_k_nearest_neighbors", 0, 1, 2, __pyx_nargs); __PYX_ERR(0, 466, __pyx_L3_error)
+  __Pyx_RaiseArgtupleInvalid("find_k_nearest_neighbors", 0, 1, 2, __pyx_nargs); __PYX_ERR(0, 451, __pyx_L3_error)
   __pyx_L6_skip:;
   goto __pyx_L4_argument_unpacking_done;
   __pyx_L3_error:;
@@ -24362,7 +24284,7 @@ PyObject *__pyx_args, PyObject *__pyx_kwds
   __Pyx_RefNannyFinishContext();
   return NULL;
   __pyx_L4_argument_unpacking_done:;
-  if (unlikely(!__Pyx_ArgTypeTest(((PyObject *)__pyx_v_query), __pyx_mstate_global->__pyx_ptype_5numpy_ndarray, 0, "query", 0))) __PYX_ERR(0, 467, __pyx_L1_error)
+  if (unlikely(!__Pyx_ArgTypeTest(((PyObject *)__pyx_v_query), __pyx_mstate_global->__pyx_ptype_5numpy_ndarray, 0, "query", 0))) __PYX_ERR(0, 452, __pyx_L1_error)
   __pyx_r = __pyx_pf_11_cover_tree_9CoverTree_6find_k_nearest_neighbors(((struct __pyx_obj_11_cover_tree_CoverTree *)__pyx_v_self), __pyx_v_query, __pyx_v_k);
 
   /* function exit code */
@@ -24439,11 +24361,11 @@ static PyObject *__pyx_pf_11_cover_tree_9CoverTree_6find_k_nearest_neighbors(str
   __pyx_pybuffernd_query.rcbuffer = &__pyx_pybuffer_query;
   {
     __Pyx_BufFmt_StackElem __pyx_stack[1];
-    if (unlikely(__Pyx_GetBufferAndValidate(&__pyx_pybuffernd_query.rcbuffer->pybuffer, (PyObject*)__pyx_v_query, &__Pyx_TypeInfo_double, PyBUF_FORMAT| PyBUF_STRIDES, 1, 0, __pyx_stack) == -1)) __PYX_ERR(0, 466, __pyx_L1_error)
+    if (unlikely(__Pyx_GetBufferAndValidate(&__pyx_pybuffernd_query.rcbuffer->pybuffer, (PyObject*)__pyx_v_query, &__Pyx_TypeInfo_double, PyBUF_FORMAT| PyBUF_STRIDES, 1, 0, __pyx_stack) == -1)) __PYX_ERR(0, 451, __pyx_L1_error)
   }
   __pyx_pybuffernd_query.diminfo[0].strides = __pyx_pybuffernd_query.rcbuffer->pybuffer.strides[0]; __pyx_pybuffernd_query.diminfo[0].shape = __pyx_pybuffernd_query.rcbuffer->pybuffer.shape[0];
 
-  /* "_cover_tree.pyx":470
+  /* "_cover_tree.pyx":455
  *                                  Py_ssize_t k=1):
  *         """Return ``(indices, distances)`` arrays of the *k* nearest neighbours."""
  *         if self.root is None or k <= 0:             # <<<<<<<<<<<<<<
@@ -24461,7 +24383,7 @@ static PyObject *__pyx_pf_11_cover_tree_9CoverTree_6find_k_nearest_neighbors(str
   __pyx_L4_bool_binop_done:;
   if (__pyx_t_1) {
 
-    /* "_cover_tree.pyx":471
+    /* "_cover_tree.pyx":456
  *         """Return ``(indices, distances)`` arrays of the *k* nearest neighbours."""
  *         if self.root is None or k <= 0:
  *             return np.empty(0, dtype=np.intp), np.empty(0, dtype=np.float64)             # <<<<<<<<<<<<<<
@@ -24470,14 +24392,14 @@ static PyObject *__pyx_pf_11_cover_tree_9CoverTree_6find_k_nearest_neighbors(str
 */
     __Pyx_XDECREF(__pyx_r);
     __pyx_t_4 = NULL;
-    __Pyx_GetModuleGlobalName(__pyx_t_5, __pyx_mstate_global->__pyx_n_u_np); if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 471, __pyx_L1_error)
+    __Pyx_GetModuleGlobalName(__pyx_t_5, __pyx_mstate_global->__pyx_n_u_np); if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 456, __pyx_L1_error)
     __Pyx_GOTREF(__pyx_t_5);
-    __pyx_t_6 = __Pyx_PyObject_GetAttrStr(__pyx_t_5, __pyx_mstate_global->__pyx_n_u_empty); if (unlikely(!__pyx_t_6)) __PYX_ERR(0, 471, __pyx_L1_error)
+    __pyx_t_6 = __Pyx_PyObject_GetAttrStr(__pyx_t_5, __pyx_mstate_global->__pyx_n_u_empty); if (unlikely(!__pyx_t_6)) __PYX_ERR(0, 456, __pyx_L1_error)
     __Pyx_GOTREF(__pyx_t_6);
     __Pyx_DECREF(__pyx_t_5); __pyx_t_5 = 0;
-    __Pyx_GetModuleGlobalName(__pyx_t_5, __pyx_mstate_global->__pyx_n_u_np); if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 471, __pyx_L1_error)
+    __Pyx_GetModuleGlobalName(__pyx_t_5, __pyx_mstate_global->__pyx_n_u_np); if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 456, __pyx_L1_error)
     __Pyx_GOTREF(__pyx_t_5);
-    __pyx_t_7 = __Pyx_PyObject_GetAttrStr(__pyx_t_5, __pyx_mstate_global->__pyx_n_u_intp); if (unlikely(!__pyx_t_7)) __PYX_ERR(0, 471, __pyx_L1_error)
+    __pyx_t_7 = __Pyx_PyObject_GetAttrStr(__pyx_t_5, __pyx_mstate_global->__pyx_n_u_intp); if (unlikely(!__pyx_t_7)) __PYX_ERR(0, 456, __pyx_L1_error)
     __Pyx_GOTREF(__pyx_t_7);
     __Pyx_DECREF(__pyx_t_5); __pyx_t_5 = 0;
     __pyx_t_8 = 1;
@@ -24494,26 +24416,26 @@ static PyObject *__pyx_pf_11_cover_tree_9CoverTree_6find_k_nearest_neighbors(str
     #endif
     {
       PyObject *__pyx_callargs[2 + ((CYTHON_VECTORCALL) ? 1 : 0)] = {__pyx_t_4, __pyx_mstate_global->__pyx_int_0};
-      __pyx_t_5 = __Pyx_MakeVectorcallBuilderKwds(1); if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 471, __pyx_L1_error)
+      __pyx_t_5 = __Pyx_MakeVectorcallBuilderKwds(1); if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 456, __pyx_L1_error)
       __Pyx_GOTREF(__pyx_t_5);
-      if (__Pyx_VectorcallBuilder_AddArg(__pyx_mstate_global->__pyx_n_u_dtype, __pyx_t_7, __pyx_t_5, __pyx_callargs+2, 0) < (0)) __PYX_ERR(0, 471, __pyx_L1_error)
+      if (__Pyx_VectorcallBuilder_AddArg(__pyx_mstate_global->__pyx_n_u_dtype, __pyx_t_7, __pyx_t_5, __pyx_callargs+2, 0) < (0)) __PYX_ERR(0, 456, __pyx_L1_error)
       __pyx_t_3 = __Pyx_Object_Vectorcall_CallFromBuilder((PyObject*)__pyx_t_6, __pyx_callargs+__pyx_t_8, (2-__pyx_t_8) | (__pyx_t_8*__Pyx_PY_VECTORCALL_ARGUMENTS_OFFSET), __pyx_t_5);
       __Pyx_XDECREF(__pyx_t_4); __pyx_t_4 = 0;
       __Pyx_DECREF(__pyx_t_7); __pyx_t_7 = 0;
       __Pyx_DECREF(__pyx_t_5); __pyx_t_5 = 0;
       __Pyx_DECREF(__pyx_t_6); __pyx_t_6 = 0;
-      if (unlikely(!__pyx_t_3)) __PYX_ERR(0, 471, __pyx_L1_error)
+      if (unlikely(!__pyx_t_3)) __PYX_ERR(0, 456, __pyx_L1_error)
       __Pyx_GOTREF(__pyx_t_3);
     }
     __pyx_t_5 = NULL;
-    __Pyx_GetModuleGlobalName(__pyx_t_7, __pyx_mstate_global->__pyx_n_u_np); if (unlikely(!__pyx_t_7)) __PYX_ERR(0, 471, __pyx_L1_error)
+    __Pyx_GetModuleGlobalName(__pyx_t_7, __pyx_mstate_global->__pyx_n_u_np); if (unlikely(!__pyx_t_7)) __PYX_ERR(0, 456, __pyx_L1_error)
     __Pyx_GOTREF(__pyx_t_7);
-    __pyx_t_4 = __Pyx_PyObject_GetAttrStr(__pyx_t_7, __pyx_mstate_global->__pyx_n_u_empty); if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 471, __pyx_L1_error)
+    __pyx_t_4 = __Pyx_PyObject_GetAttrStr(__pyx_t_7, __pyx_mstate_global->__pyx_n_u_empty); if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 456, __pyx_L1_error)
     __Pyx_GOTREF(__pyx_t_4);
     __Pyx_DECREF(__pyx_t_7); __pyx_t_7 = 0;
-    __Pyx_GetModuleGlobalName(__pyx_t_7, __pyx_mstate_global->__pyx_n_u_np); if (unlikely(!__pyx_t_7)) __PYX_ERR(0, 471, __pyx_L1_error)
+    __Pyx_GetModuleGlobalName(__pyx_t_7, __pyx_mstate_global->__pyx_n_u_np); if (unlikely(!__pyx_t_7)) __PYX_ERR(0, 456, __pyx_L1_error)
     __Pyx_GOTREF(__pyx_t_7);
-    __pyx_t_9 = __Pyx_PyObject_GetAttrStr(__pyx_t_7, __pyx_mstate_global->__pyx_n_u_float64); if (unlikely(!__pyx_t_9)) __PYX_ERR(0, 471, __pyx_L1_error)
+    __pyx_t_9 = __Pyx_PyObject_GetAttrStr(__pyx_t_7, __pyx_mstate_global->__pyx_n_u_float64); if (unlikely(!__pyx_t_9)) __PYX_ERR(0, 456, __pyx_L1_error)
     __Pyx_GOTREF(__pyx_t_9);
     __Pyx_DECREF(__pyx_t_7); __pyx_t_7 = 0;
     __pyx_t_8 = 1;
@@ -24530,30 +24452,30 @@ static PyObject *__pyx_pf_11_cover_tree_9CoverTree_6find_k_nearest_neighbors(str
     #endif
     {
       PyObject *__pyx_callargs[2 + ((CYTHON_VECTORCALL) ? 1 : 0)] = {__pyx_t_5, __pyx_mstate_global->__pyx_int_0};
-      __pyx_t_7 = __Pyx_MakeVectorcallBuilderKwds(1); if (unlikely(!__pyx_t_7)) __PYX_ERR(0, 471, __pyx_L1_error)
+      __pyx_t_7 = __Pyx_MakeVectorcallBuilderKwds(1); if (unlikely(!__pyx_t_7)) __PYX_ERR(0, 456, __pyx_L1_error)
       __Pyx_GOTREF(__pyx_t_7);
-      if (__Pyx_VectorcallBuilder_AddArg(__pyx_mstate_global->__pyx_n_u_dtype, __pyx_t_9, __pyx_t_7, __pyx_callargs+2, 0) < (0)) __PYX_ERR(0, 471, __pyx_L1_error)
+      if (__Pyx_VectorcallBuilder_AddArg(__pyx_mstate_global->__pyx_n_u_dtype, __pyx_t_9, __pyx_t_7, __pyx_callargs+2, 0) < (0)) __PYX_ERR(0, 456, __pyx_L1_error)
       __pyx_t_6 = __Pyx_Object_Vectorcall_CallFromBuilder((PyObject*)__pyx_t_4, __pyx_callargs+__pyx_t_8, (2-__pyx_t_8) | (__pyx_t_8*__Pyx_PY_VECTORCALL_ARGUMENTS_OFFSET), __pyx_t_7);
       __Pyx_XDECREF(__pyx_t_5); __pyx_t_5 = 0;
       __Pyx_DECREF(__pyx_t_9); __pyx_t_9 = 0;
       __Pyx_DECREF(__pyx_t_7); __pyx_t_7 = 0;
       __Pyx_DECREF(__pyx_t_4); __pyx_t_4 = 0;
-      if (unlikely(!__pyx_t_6)) __PYX_ERR(0, 471, __pyx_L1_error)
+      if (unlikely(!__pyx_t_6)) __PYX_ERR(0, 456, __pyx_L1_error)
       __Pyx_GOTREF(__pyx_t_6);
     }
-    __pyx_t_4 = PyTuple_New(2); if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 471, __pyx_L1_error)
+    __pyx_t_4 = PyTuple_New(2); if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 456, __pyx_L1_error)
     __Pyx_GOTREF(__pyx_t_4);
     __Pyx_GIVEREF(__pyx_t_3);
-    if (__Pyx_PyTuple_SET_ITEM(__pyx_t_4, 0, __pyx_t_3) != (0)) __PYX_ERR(0, 471, __pyx_L1_error);
+    if (__Pyx_PyTuple_SET_ITEM(__pyx_t_4, 0, __pyx_t_3) != (0)) __PYX_ERR(0, 456, __pyx_L1_error);
     __Pyx_GIVEREF(__pyx_t_6);
-    if (__Pyx_PyTuple_SET_ITEM(__pyx_t_4, 1, __pyx_t_6) != (0)) __PYX_ERR(0, 471, __pyx_L1_error);
+    if (__Pyx_PyTuple_SET_ITEM(__pyx_t_4, 1, __pyx_t_6) != (0)) __PYX_ERR(0, 456, __pyx_L1_error);
     __pyx_t_3 = 0;
     __pyx_t_6 = 0;
     __pyx_r = __pyx_t_4;
     __pyx_t_4 = 0;
     goto __pyx_L0;
 
-    /* "_cover_tree.pyx":470
+    /* "_cover_tree.pyx":455
  *                                  Py_ssize_t k=1):
  *         """Return ``(indices, distances)`` arrays of the *k* nearest neighbours."""
  *         if self.root is None or k <= 0:             # <<<<<<<<<<<<<<
@@ -24562,7 +24484,7 @@ static PyObject *__pyx_pf_11_cover_tree_9CoverTree_6find_k_nearest_neighbors(str
 */
   }
 
-  /* "_cover_tree.pyx":473
+  /* "_cover_tree.pyx":458
  *             return np.empty(0, dtype=np.intp), np.empty(0, dtype=np.float64)
  * 
  *         cdef const double* qp = &query[0]             # <<<<<<<<<<<<<<
@@ -24572,7 +24494,7 @@ static PyObject *__pyx_pf_11_cover_tree_9CoverTree_6find_k_nearest_neighbors(str
   __pyx_t_10 = 0;
   __pyx_v_qp = (&(*__Pyx_BufPtrStrided1d(double *, __pyx_pybuffernd_query.rcbuffer->pybuffer.buf, __pyx_t_10, __pyx_pybuffernd_query.diminfo[0].strides)));
 
-  /* "_cover_tree.pyx":474
+  /* "_cover_tree.pyx":459
  * 
  *         cdef const double* qp = &query[0]
  *         cdef double* hd = <double*>malloc(k * sizeof(double))             # <<<<<<<<<<<<<<
@@ -24581,7 +24503,7 @@ static PyObject *__pyx_pf_11_cover_tree_9CoverTree_6find_k_nearest_neighbors(str
 */
   __pyx_v_hd = ((double *)malloc((__pyx_v_k * (sizeof(double)))));
 
-  /* "_cover_tree.pyx":475
+  /* "_cover_tree.pyx":460
  *         cdef const double* qp = &query[0]
  *         cdef double* hd = <double*>malloc(k * sizeof(double))
  *         cdef Py_ssize_t* hi = <Py_ssize_t*>malloc(k * sizeof(Py_ssize_t))             # <<<<<<<<<<<<<<
@@ -24590,7 +24512,7 @@ static PyObject *__pyx_pf_11_cover_tree_9CoverTree_6find_k_nearest_neighbors(str
 */
   __pyx_v_hi = ((Py_ssize_t *)malloc((__pyx_v_k * (sizeof(Py_ssize_t)))));
 
-  /* "_cover_tree.pyx":477
+  /* "_cover_tree.pyx":462
  *         cdef Py_ssize_t* hi = <Py_ssize_t*>malloc(k * sizeof(Py_ssize_t))
  *         cdef NeighborHeap H
  *         H.dists = hd; H.idxs = hi; H.size = 0; H.cap = k             # <<<<<<<<<<<<<<
@@ -24602,17 +24524,17 @@ static PyObject *__pyx_pf_11_cover_tree_9CoverTree_6find_k_nearest_neighbors(str
   __pyx_v_H.size = 0;
   __pyx_v_H.cap = __pyx_v_k;
 
-  /* "_cover_tree.pyx":479
+  /* "_cover_tree.pyx":464
  *         H.dists = hd; H.idxs = hi; H.size = 0; H.cap = k
  * 
  *         cdef double d0 = self._qdist(self.root.point_index, qp)             # <<<<<<<<<<<<<<
  *         self._knn(self.root, qp, d0, &H)
  * 
 */
-  __pyx_t_11 = __pyx_f_11_cover_tree_9CoverTree__qdist(__pyx_v_self, __pyx_v_self->root->point_index, __pyx_v_qp); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 479, __pyx_L1_error)
+  __pyx_t_11 = __pyx_f_11_cover_tree_9CoverTree__qdist(__pyx_v_self, __pyx_v_self->root->point_index, __pyx_v_qp); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 464, __pyx_L1_error)
   __pyx_v_d0 = __pyx_t_11;
 
-  /* "_cover_tree.pyx":480
+  /* "_cover_tree.pyx":465
  * 
  *         cdef double d0 = self._qdist(self.root.point_index, qp)
  *         self._knn(self.root, qp, d0, &H)             # <<<<<<<<<<<<<<
@@ -24621,10 +24543,10 @@ static PyObject *__pyx_pf_11_cover_tree_9CoverTree_6find_k_nearest_neighbors(str
 */
   __pyx_t_4 = ((PyObject *)__pyx_v_self->root);
   __Pyx_INCREF(__pyx_t_4);
-  ((struct __pyx_vtabstruct_11_cover_tree_CoverTree *)__pyx_v_self->__pyx_vtab)->_knn(__pyx_v_self, ((struct __pyx_obj_11_cover_tree_CoverTreeNode *)__pyx_t_4), __pyx_v_qp, __pyx_v_d0, (&__pyx_v_H)); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 480, __pyx_L1_error)
+  ((struct __pyx_vtabstruct_11_cover_tree_CoverTree *)__pyx_v_self->__pyx_vtab)->_knn(__pyx_v_self, ((struct __pyx_obj_11_cover_tree_CoverTreeNode *)__pyx_t_4), __pyx_v_qp, __pyx_v_d0, (&__pyx_v_H)); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 465, __pyx_L1_error)
   __Pyx_DECREF(__pyx_t_4); __pyx_t_4 = 0;
 
-  /* "_cover_tree.pyx":483
+  /* "_cover_tree.pyx":468
  * 
  *         # extract sorted
  *         cdef Py_ssize_t m = H.size             # <<<<<<<<<<<<<<
@@ -24634,7 +24556,7 @@ static PyObject *__pyx_pf_11_cover_tree_9CoverTree_6find_k_nearest_neighbors(str
   __pyx_t_12 = __pyx_v_H.size;
   __pyx_v_m = __pyx_t_12;
 
-  /* "_cover_tree.pyx":484
+  /* "_cover_tree.pyx":469
  *         # extract sorted
  *         cdef Py_ssize_t m = H.size
  *         cdef np.ndarray[double, ndim=1] out_d = np.empty(m, dtype=np.float64)             # <<<<<<<<<<<<<<
@@ -24642,16 +24564,16 @@ static PyObject *__pyx_pf_11_cover_tree_9CoverTree_6find_k_nearest_neighbors(str
  *         cdef Py_ssize_t j
 */
   __pyx_t_6 = NULL;
-  __Pyx_GetModuleGlobalName(__pyx_t_3, __pyx_mstate_global->__pyx_n_u_np); if (unlikely(!__pyx_t_3)) __PYX_ERR(0, 484, __pyx_L1_error)
+  __Pyx_GetModuleGlobalName(__pyx_t_3, __pyx_mstate_global->__pyx_n_u_np); if (unlikely(!__pyx_t_3)) __PYX_ERR(0, 469, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_3);
-  __pyx_t_7 = __Pyx_PyObject_GetAttrStr(__pyx_t_3, __pyx_mstate_global->__pyx_n_u_empty); if (unlikely(!__pyx_t_7)) __PYX_ERR(0, 484, __pyx_L1_error)
+  __pyx_t_7 = __Pyx_PyObject_GetAttrStr(__pyx_t_3, __pyx_mstate_global->__pyx_n_u_empty); if (unlikely(!__pyx_t_7)) __PYX_ERR(0, 469, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_7);
   __Pyx_DECREF(__pyx_t_3); __pyx_t_3 = 0;
-  __pyx_t_3 = PyLong_FromSsize_t(__pyx_v_m); if (unlikely(!__pyx_t_3)) __PYX_ERR(0, 484, __pyx_L1_error)
+  __pyx_t_3 = PyLong_FromSsize_t(__pyx_v_m); if (unlikely(!__pyx_t_3)) __PYX_ERR(0, 469, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_3);
-  __Pyx_GetModuleGlobalName(__pyx_t_9, __pyx_mstate_global->__pyx_n_u_np); if (unlikely(!__pyx_t_9)) __PYX_ERR(0, 484, __pyx_L1_error)
+  __Pyx_GetModuleGlobalName(__pyx_t_9, __pyx_mstate_global->__pyx_n_u_np); if (unlikely(!__pyx_t_9)) __PYX_ERR(0, 469, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_9);
-  __pyx_t_5 = __Pyx_PyObject_GetAttrStr(__pyx_t_9, __pyx_mstate_global->__pyx_n_u_float64); if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 484, __pyx_L1_error)
+  __pyx_t_5 = __Pyx_PyObject_GetAttrStr(__pyx_t_9, __pyx_mstate_global->__pyx_n_u_float64); if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 469, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_5);
   __Pyx_DECREF(__pyx_t_9); __pyx_t_9 = 0;
   __pyx_t_8 = 1;
@@ -24668,31 +24590,31 @@ static PyObject *__pyx_pf_11_cover_tree_9CoverTree_6find_k_nearest_neighbors(str
   #endif
   {
     PyObject *__pyx_callargs[2 + ((CYTHON_VECTORCALL) ? 1 : 0)] = {__pyx_t_6, __pyx_t_3};
-    __pyx_t_9 = __Pyx_MakeVectorcallBuilderKwds(1); if (unlikely(!__pyx_t_9)) __PYX_ERR(0, 484, __pyx_L1_error)
+    __pyx_t_9 = __Pyx_MakeVectorcallBuilderKwds(1); if (unlikely(!__pyx_t_9)) __PYX_ERR(0, 469, __pyx_L1_error)
     __Pyx_GOTREF(__pyx_t_9);
-    if (__Pyx_VectorcallBuilder_AddArg(__pyx_mstate_global->__pyx_n_u_dtype, __pyx_t_5, __pyx_t_9, __pyx_callargs+2, 0) < (0)) __PYX_ERR(0, 484, __pyx_L1_error)
+    if (__Pyx_VectorcallBuilder_AddArg(__pyx_mstate_global->__pyx_n_u_dtype, __pyx_t_5, __pyx_t_9, __pyx_callargs+2, 0) < (0)) __PYX_ERR(0, 469, __pyx_L1_error)
     __pyx_t_4 = __Pyx_Object_Vectorcall_CallFromBuilder((PyObject*)__pyx_t_7, __pyx_callargs+__pyx_t_8, (2-__pyx_t_8) | (__pyx_t_8*__Pyx_PY_VECTORCALL_ARGUMENTS_OFFSET), __pyx_t_9);
     __Pyx_XDECREF(__pyx_t_6); __pyx_t_6 = 0;
     __Pyx_DECREF(__pyx_t_3); __pyx_t_3 = 0;
     __Pyx_DECREF(__pyx_t_5); __pyx_t_5 = 0;
     __Pyx_DECREF(__pyx_t_9); __pyx_t_9 = 0;
     __Pyx_DECREF(__pyx_t_7); __pyx_t_7 = 0;
-    if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 484, __pyx_L1_error)
+    if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 469, __pyx_L1_error)
     __Pyx_GOTREF(__pyx_t_4);
   }
-  if (!(likely(((__pyx_t_4) == Py_None) || likely(__Pyx_TypeTest(__pyx_t_4, __pyx_mstate_global->__pyx_ptype_5numpy_ndarray))))) __PYX_ERR(0, 484, __pyx_L1_error)
+  if (!(likely(((__pyx_t_4) == Py_None) || likely(__Pyx_TypeTest(__pyx_t_4, __pyx_mstate_global->__pyx_ptype_5numpy_ndarray))))) __PYX_ERR(0, 469, __pyx_L1_error)
   {
     __Pyx_BufFmt_StackElem __pyx_stack[1];
     if (unlikely(__Pyx_GetBufferAndValidate(&__pyx_pybuffernd_out_d.rcbuffer->pybuffer, (PyObject*)((PyArrayObject *)__pyx_t_4), &__Pyx_TypeInfo_double, PyBUF_FORMAT| PyBUF_STRIDES| PyBUF_WRITABLE, 1, 0, __pyx_stack) == -1)) {
       __pyx_v_out_d = ((PyArrayObject *)Py_None); __Pyx_INCREF(Py_None); __pyx_pybuffernd_out_d.rcbuffer->pybuffer.buf = NULL;
-      __PYX_ERR(0, 484, __pyx_L1_error)
+      __PYX_ERR(0, 469, __pyx_L1_error)
     } else {__pyx_pybuffernd_out_d.diminfo[0].strides = __pyx_pybuffernd_out_d.rcbuffer->pybuffer.strides[0]; __pyx_pybuffernd_out_d.diminfo[0].shape = __pyx_pybuffernd_out_d.rcbuffer->pybuffer.shape[0];
     }
   }
   __pyx_v_out_d = ((PyArrayObject *)__pyx_t_4);
   __pyx_t_4 = 0;
 
-  /* "_cover_tree.pyx":485
+  /* "_cover_tree.pyx":470
  *         cdef Py_ssize_t m = H.size
  *         cdef np.ndarray[double, ndim=1] out_d = np.empty(m, dtype=np.float64)
  *         cdef np.ndarray[np.intp_t, ndim=1] out_i = np.empty(m, dtype=np.intp)             # <<<<<<<<<<<<<<
@@ -24700,16 +24622,16 @@ static PyObject *__pyx_pf_11_cover_tree_9CoverTree_6find_k_nearest_neighbors(str
  *         for j in range(m):
 */
   __pyx_t_7 = NULL;
-  __Pyx_GetModuleGlobalName(__pyx_t_9, __pyx_mstate_global->__pyx_n_u_np); if (unlikely(!__pyx_t_9)) __PYX_ERR(0, 485, __pyx_L1_error)
+  __Pyx_GetModuleGlobalName(__pyx_t_9, __pyx_mstate_global->__pyx_n_u_np); if (unlikely(!__pyx_t_9)) __PYX_ERR(0, 470, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_9);
-  __pyx_t_5 = __Pyx_PyObject_GetAttrStr(__pyx_t_9, __pyx_mstate_global->__pyx_n_u_empty); if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 485, __pyx_L1_error)
+  __pyx_t_5 = __Pyx_PyObject_GetAttrStr(__pyx_t_9, __pyx_mstate_global->__pyx_n_u_empty); if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 470, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_5);
   __Pyx_DECREF(__pyx_t_9); __pyx_t_9 = 0;
-  __pyx_t_9 = PyLong_FromSsize_t(__pyx_v_m); if (unlikely(!__pyx_t_9)) __PYX_ERR(0, 485, __pyx_L1_error)
+  __pyx_t_9 = PyLong_FromSsize_t(__pyx_v_m); if (unlikely(!__pyx_t_9)) __PYX_ERR(0, 470, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_9);
-  __Pyx_GetModuleGlobalName(__pyx_t_3, __pyx_mstate_global->__pyx_n_u_np); if (unlikely(!__pyx_t_3)) __PYX_ERR(0, 485, __pyx_L1_error)
+  __Pyx_GetModuleGlobalName(__pyx_t_3, __pyx_mstate_global->__pyx_n_u_np); if (unlikely(!__pyx_t_3)) __PYX_ERR(0, 470, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_3);
-  __pyx_t_6 = __Pyx_PyObject_GetAttrStr(__pyx_t_3, __pyx_mstate_global->__pyx_n_u_intp); if (unlikely(!__pyx_t_6)) __PYX_ERR(0, 485, __pyx_L1_error)
+  __pyx_t_6 = __Pyx_PyObject_GetAttrStr(__pyx_t_3, __pyx_mstate_global->__pyx_n_u_intp); if (unlikely(!__pyx_t_6)) __PYX_ERR(0, 470, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_6);
   __Pyx_DECREF(__pyx_t_3); __pyx_t_3 = 0;
   __pyx_t_8 = 1;
@@ -24726,31 +24648,31 @@ static PyObject *__pyx_pf_11_cover_tree_9CoverTree_6find_k_nearest_neighbors(str
   #endif
   {
     PyObject *__pyx_callargs[2 + ((CYTHON_VECTORCALL) ? 1 : 0)] = {__pyx_t_7, __pyx_t_9};
-    __pyx_t_3 = __Pyx_MakeVectorcallBuilderKwds(1); if (unlikely(!__pyx_t_3)) __PYX_ERR(0, 485, __pyx_L1_error)
+    __pyx_t_3 = __Pyx_MakeVectorcallBuilderKwds(1); if (unlikely(!__pyx_t_3)) __PYX_ERR(0, 470, __pyx_L1_error)
     __Pyx_GOTREF(__pyx_t_3);
-    if (__Pyx_VectorcallBuilder_AddArg(__pyx_mstate_global->__pyx_n_u_dtype, __pyx_t_6, __pyx_t_3, __pyx_callargs+2, 0) < (0)) __PYX_ERR(0, 485, __pyx_L1_error)
+    if (__Pyx_VectorcallBuilder_AddArg(__pyx_mstate_global->__pyx_n_u_dtype, __pyx_t_6, __pyx_t_3, __pyx_callargs+2, 0) < (0)) __PYX_ERR(0, 470, __pyx_L1_error)
     __pyx_t_4 = __Pyx_Object_Vectorcall_CallFromBuilder((PyObject*)__pyx_t_5, __pyx_callargs+__pyx_t_8, (2-__pyx_t_8) | (__pyx_t_8*__Pyx_PY_VECTORCALL_ARGUMENTS_OFFSET), __pyx_t_3);
     __Pyx_XDECREF(__pyx_t_7); __pyx_t_7 = 0;
     __Pyx_DECREF(__pyx_t_9); __pyx_t_9 = 0;
     __Pyx_DECREF(__pyx_t_6); __pyx_t_6 = 0;
     __Pyx_DECREF(__pyx_t_3); __pyx_t_3 = 0;
     __Pyx_DECREF(__pyx_t_5); __pyx_t_5 = 0;
-    if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 485, __pyx_L1_error)
+    if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 470, __pyx_L1_error)
     __Pyx_GOTREF(__pyx_t_4);
   }
-  if (!(likely(((__pyx_t_4) == Py_None) || likely(__Pyx_TypeTest(__pyx_t_4, __pyx_mstate_global->__pyx_ptype_5numpy_ndarray))))) __PYX_ERR(0, 485, __pyx_L1_error)
+  if (!(likely(((__pyx_t_4) == Py_None) || likely(__Pyx_TypeTest(__pyx_t_4, __pyx_mstate_global->__pyx_ptype_5numpy_ndarray))))) __PYX_ERR(0, 470, __pyx_L1_error)
   {
     __Pyx_BufFmt_StackElem __pyx_stack[1];
     if (unlikely(__Pyx_GetBufferAndValidate(&__pyx_pybuffernd_out_i.rcbuffer->pybuffer, (PyObject*)((PyArrayObject *)__pyx_t_4), &__Pyx_TypeInfo_nn___pyx_t_5numpy_intp_t, PyBUF_FORMAT| PyBUF_STRIDES| PyBUF_WRITABLE, 1, 0, __pyx_stack) == -1)) {
       __pyx_v_out_i = ((PyArrayObject *)Py_None); __Pyx_INCREF(Py_None); __pyx_pybuffernd_out_i.rcbuffer->pybuffer.buf = NULL;
-      __PYX_ERR(0, 485, __pyx_L1_error)
+      __PYX_ERR(0, 470, __pyx_L1_error)
     } else {__pyx_pybuffernd_out_i.diminfo[0].strides = __pyx_pybuffernd_out_i.rcbuffer->pybuffer.strides[0]; __pyx_pybuffernd_out_i.diminfo[0].shape = __pyx_pybuffernd_out_i.rcbuffer->pybuffer.shape[0];
     }
   }
   __pyx_v_out_i = ((PyArrayObject *)__pyx_t_4);
   __pyx_t_4 = 0;
 
-  /* "_cover_tree.pyx":487
+  /* "_cover_tree.pyx":472
  *         cdef np.ndarray[np.intp_t, ndim=1] out_i = np.empty(m, dtype=np.intp)
  *         cdef Py_ssize_t j
  *         for j in range(m):             # <<<<<<<<<<<<<<
@@ -24762,7 +24684,7 @@ static PyObject *__pyx_pf_11_cover_tree_9CoverTree_6find_k_nearest_neighbors(str
   for (__pyx_t_14 = 0; __pyx_t_14 < __pyx_t_13; __pyx_t_14+=1) {
     __pyx_v_j = __pyx_t_14;
 
-    /* "_cover_tree.pyx":488
+    /* "_cover_tree.pyx":473
  *         cdef Py_ssize_t j
  *         for j in range(m):
  *             out_d[j] = hd[j]; out_i[j] = hi[j]             # <<<<<<<<<<<<<<
@@ -24775,7 +24697,7 @@ static PyObject *__pyx_pf_11_cover_tree_9CoverTree_6find_k_nearest_neighbors(str
     *__Pyx_BufPtrStrided1d(__pyx_t_5numpy_intp_t *, __pyx_pybuffernd_out_i.rcbuffer->pybuffer.buf, __pyx_t_10, __pyx_pybuffernd_out_i.diminfo[0].strides) = (__pyx_v_hi[__pyx_v_j]);
   }
 
-  /* "_cover_tree.pyx":489
+  /* "_cover_tree.pyx":474
  *         for j in range(m):
  *             out_d[j] = hd[j]; out_i[j] = hi[j]
  *         free(hd); free(hi)             # <<<<<<<<<<<<<<
@@ -24785,7 +24707,7 @@ static PyObject *__pyx_pf_11_cover_tree_9CoverTree_6find_k_nearest_neighbors(str
   free(__pyx_v_hd);
   free(__pyx_v_hi);
 
-  /* "_cover_tree.pyx":491
+  /* "_cover_tree.pyx":476
  *         free(hd); free(hi)
  * 
  *         cdef np.ndarray[np.intp_t, ndim=1] si = np.argsort(out_d)             # <<<<<<<<<<<<<<
@@ -24793,9 +24715,9 @@ static PyObject *__pyx_pf_11_cover_tree_9CoverTree_6find_k_nearest_neighbors(str
  * 
 */
   __pyx_t_5 = NULL;
-  __Pyx_GetModuleGlobalName(__pyx_t_3, __pyx_mstate_global->__pyx_n_u_np); if (unlikely(!__pyx_t_3)) __PYX_ERR(0, 491, __pyx_L1_error)
+  __Pyx_GetModuleGlobalName(__pyx_t_3, __pyx_mstate_global->__pyx_n_u_np); if (unlikely(!__pyx_t_3)) __PYX_ERR(0, 476, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_3);
-  __pyx_t_6 = __Pyx_PyObject_GetAttrStr(__pyx_t_3, __pyx_mstate_global->__pyx_n_u_argsort); if (unlikely(!__pyx_t_6)) __PYX_ERR(0, 491, __pyx_L1_error)
+  __pyx_t_6 = __Pyx_PyObject_GetAttrStr(__pyx_t_3, __pyx_mstate_global->__pyx_n_u_argsort); if (unlikely(!__pyx_t_6)) __PYX_ERR(0, 476, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_6);
   __Pyx_DECREF(__pyx_t_3); __pyx_t_3 = 0;
   __pyx_t_8 = 1;
@@ -24815,22 +24737,22 @@ static PyObject *__pyx_pf_11_cover_tree_9CoverTree_6find_k_nearest_neighbors(str
     __pyx_t_4 = __Pyx_PyObject_FastCall((PyObject*)__pyx_t_6, __pyx_callargs+__pyx_t_8, (2-__pyx_t_8) | (__pyx_t_8*__Pyx_PY_VECTORCALL_ARGUMENTS_OFFSET));
     __Pyx_XDECREF(__pyx_t_5); __pyx_t_5 = 0;
     __Pyx_DECREF(__pyx_t_6); __pyx_t_6 = 0;
-    if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 491, __pyx_L1_error)
+    if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 476, __pyx_L1_error)
     __Pyx_GOTREF(__pyx_t_4);
   }
-  if (!(likely(((__pyx_t_4) == Py_None) || likely(__Pyx_TypeTest(__pyx_t_4, __pyx_mstate_global->__pyx_ptype_5numpy_ndarray))))) __PYX_ERR(0, 491, __pyx_L1_error)
+  if (!(likely(((__pyx_t_4) == Py_None) || likely(__Pyx_TypeTest(__pyx_t_4, __pyx_mstate_global->__pyx_ptype_5numpy_ndarray))))) __PYX_ERR(0, 476, __pyx_L1_error)
   {
     __Pyx_BufFmt_StackElem __pyx_stack[1];
     if (unlikely(__Pyx_GetBufferAndValidate(&__pyx_pybuffernd_si.rcbuffer->pybuffer, (PyObject*)((PyArrayObject *)__pyx_t_4), &__Pyx_TypeInfo_nn___pyx_t_5numpy_intp_t, PyBUF_FORMAT| PyBUF_STRIDES, 1, 0, __pyx_stack) == -1)) {
       __pyx_v_si = ((PyArrayObject *)Py_None); __Pyx_INCREF(Py_None); __pyx_pybuffernd_si.rcbuffer->pybuffer.buf = NULL;
-      __PYX_ERR(0, 491, __pyx_L1_error)
+      __PYX_ERR(0, 476, __pyx_L1_error)
     } else {__pyx_pybuffernd_si.diminfo[0].strides = __pyx_pybuffernd_si.rcbuffer->pybuffer.strides[0]; __pyx_pybuffernd_si.diminfo[0].shape = __pyx_pybuffernd_si.rcbuffer->pybuffer.shape[0];
     }
   }
   __pyx_v_si = ((PyArrayObject *)__pyx_t_4);
   __pyx_t_4 = 0;
 
-  /* "_cover_tree.pyx":492
+  /* "_cover_tree.pyx":477
  * 
  *         cdef np.ndarray[np.intp_t, ndim=1] si = np.argsort(out_d)
  *         return out_i[si], out_d[si]             # <<<<<<<<<<<<<<
@@ -24838,23 +24760,23 @@ static PyObject *__pyx_pf_11_cover_tree_9CoverTree_6find_k_nearest_neighbors(str
  *     cdef void _knn(self, CoverTreeNode node, const double* q,
 */
   __Pyx_XDECREF(__pyx_r);
-  __pyx_t_4 = __Pyx_PyObject_GetItem(((PyObject *)__pyx_v_out_i), ((PyObject *)__pyx_v_si)); if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 492, __pyx_L1_error)
+  __pyx_t_4 = __Pyx_PyObject_GetItem(((PyObject *)__pyx_v_out_i), ((PyObject *)__pyx_v_si)); if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 477, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_4);
-  __pyx_t_6 = __Pyx_PyObject_GetItem(((PyObject *)__pyx_v_out_d), ((PyObject *)__pyx_v_si)); if (unlikely(!__pyx_t_6)) __PYX_ERR(0, 492, __pyx_L1_error)
+  __pyx_t_6 = __Pyx_PyObject_GetItem(((PyObject *)__pyx_v_out_d), ((PyObject *)__pyx_v_si)); if (unlikely(!__pyx_t_6)) __PYX_ERR(0, 477, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_6);
-  __pyx_t_5 = PyTuple_New(2); if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 492, __pyx_L1_error)
+  __pyx_t_5 = PyTuple_New(2); if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 477, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_5);
   __Pyx_GIVEREF(__pyx_t_4);
-  if (__Pyx_PyTuple_SET_ITEM(__pyx_t_5, 0, __pyx_t_4) != (0)) __PYX_ERR(0, 492, __pyx_L1_error);
+  if (__Pyx_PyTuple_SET_ITEM(__pyx_t_5, 0, __pyx_t_4) != (0)) __PYX_ERR(0, 477, __pyx_L1_error);
   __Pyx_GIVEREF(__pyx_t_6);
-  if (__Pyx_PyTuple_SET_ITEM(__pyx_t_5, 1, __pyx_t_6) != (0)) __PYX_ERR(0, 492, __pyx_L1_error);
+  if (__Pyx_PyTuple_SET_ITEM(__pyx_t_5, 1, __pyx_t_6) != (0)) __PYX_ERR(0, 477, __pyx_L1_error);
   __pyx_t_4 = 0;
   __pyx_t_6 = 0;
   __pyx_r = __pyx_t_5;
   __pyx_t_5 = 0;
   goto __pyx_L0;
 
-  /* "_cover_tree.pyx":466
+  /* "_cover_tree.pyx":451
  *     #  k-NN (single query)
  *     # ==================================================================
  *     def find_k_nearest_neighbors(self,             # <<<<<<<<<<<<<<
@@ -24896,7 +24818,7 @@ static PyObject *__pyx_pf_11_cover_tree_9CoverTree_6find_k_nearest_neighbors(str
   return __pyx_r;
 }
 
-/* "_cover_tree.pyx":494
+/* "_cover_tree.pyx":479
  *         return out_i[si], out_d[si]
  * 
  *     cdef void _knn(self, CoverTreeNode node, const double* q,             # <<<<<<<<<<<<<<
@@ -24926,7 +24848,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__knn(struct __pyx_obj_11_cover_tree
   int __pyx_clineno = 0;
   __Pyx_RefNannySetupContext("_knn", 0);
 
-  /* "_cover_tree.pyx":497
+  /* "_cover_tree.pyx":482
  *                    double d_node, NeighborHeap* H):
  *         """Depth-first k-NN with heap pruning."""
  *         _hpush(H, d_node, node.point_index)             # <<<<<<<<<<<<<<
@@ -24935,17 +24857,17 @@ static void __pyx_f_11_cover_tree_9CoverTree__knn(struct __pyx_obj_11_cover_tree
 */
   __pyx_f_11_cover_tree__hpush(__pyx_v_H, __pyx_v_d_node, __pyx_v_node->point_index);
 
-  /* "_cover_tree.pyx":499
+  /* "_cover_tree.pyx":484
  *         _hpush(H, d_node, node.point_index)
  * 
  *         cdef Py_ssize_t n = node._n_children()             # <<<<<<<<<<<<<<
  *         if n == 0:
  *             return
 */
-  __pyx_t_1 = __pyx_f_11_cover_tree_13CoverTreeNode__n_children(__pyx_v_node); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 499, __pyx_L1_error)
+  __pyx_t_1 = __pyx_f_11_cover_tree_13CoverTreeNode__n_children(__pyx_v_node); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 484, __pyx_L1_error)
   __pyx_v_n = __pyx_t_1;
 
-  /* "_cover_tree.pyx":500
+  /* "_cover_tree.pyx":485
  * 
  *         cdef Py_ssize_t n = node._n_children()
  *         if n == 0:             # <<<<<<<<<<<<<<
@@ -24955,7 +24877,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__knn(struct __pyx_obj_11_cover_tree
   __pyx_t_2 = (__pyx_v_n == 0);
   if (__pyx_t_2) {
 
-    /* "_cover_tree.pyx":501
+    /* "_cover_tree.pyx":486
  *         cdef Py_ssize_t n = node._n_children()
  *         if n == 0:
  *             return             # <<<<<<<<<<<<<<
@@ -24964,7 +24886,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__knn(struct __pyx_obj_11_cover_tree
 */
     goto __pyx_L0;
 
-    /* "_cover_tree.pyx":500
+    /* "_cover_tree.pyx":485
  * 
  *         cdef Py_ssize_t n = node._n_children()
  *         if n == 0:             # <<<<<<<<<<<<<<
@@ -24973,7 +24895,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__knn(struct __pyx_obj_11_cover_tree
 */
   }
 
-  /* "_cover_tree.pyx":505
+  /* "_cover_tree.pyx":490
  *         cdef double  buf_d[STACK_BUF]
  *         cdef Py_ssize_t buf_o[STACK_BUF]
  *         cdef double* cd = buf_d             # <<<<<<<<<<<<<<
@@ -24982,7 +24904,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__knn(struct __pyx_obj_11_cover_tree
 */
   __pyx_v_cd = __pyx_v_buf_d;
 
-  /* "_cover_tree.pyx":506
+  /* "_cover_tree.pyx":491
  *         cdef Py_ssize_t buf_o[STACK_BUF]
  *         cdef double* cd = buf_d
  *         cdef Py_ssize_t* co = buf_o             # <<<<<<<<<<<<<<
@@ -24991,7 +24913,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__knn(struct __pyx_obj_11_cover_tree
 */
   __pyx_v_co = __pyx_v_buf_o;
 
-  /* "_cover_tree.pyx":507
+  /* "_cover_tree.pyx":492
  *         cdef double* cd = buf_d
  *         cdef Py_ssize_t* co = buf_o
  *         cdef bint ha = False             # <<<<<<<<<<<<<<
@@ -25000,7 +24922,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__knn(struct __pyx_obj_11_cover_tree
 */
   __pyx_v_ha = 0;
 
-  /* "_cover_tree.pyx":508
+  /* "_cover_tree.pyx":493
  *         cdef Py_ssize_t* co = buf_o
  *         cdef bint ha = False
  *         if n > STACK_BUF:             # <<<<<<<<<<<<<<
@@ -25010,7 +24932,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__knn(struct __pyx_obj_11_cover_tree
   __pyx_t_2 = (__pyx_v_n > 64);
   if (__pyx_t_2) {
 
-    /* "_cover_tree.pyx":509
+    /* "_cover_tree.pyx":494
  *         cdef bint ha = False
  *         if n > STACK_BUF:
  *             cd = <double*>malloc(n * sizeof(double))             # <<<<<<<<<<<<<<
@@ -25019,7 +24941,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__knn(struct __pyx_obj_11_cover_tree
 */
     __pyx_v_cd = ((double *)malloc((__pyx_v_n * (sizeof(double)))));
 
-    /* "_cover_tree.pyx":510
+    /* "_cover_tree.pyx":495
  *         if n > STACK_BUF:
  *             cd = <double*>malloc(n * sizeof(double))
  *             co = <Py_ssize_t*>malloc(n * sizeof(Py_ssize_t))             # <<<<<<<<<<<<<<
@@ -25028,7 +24950,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__knn(struct __pyx_obj_11_cover_tree
 */
     __pyx_v_co = ((Py_ssize_t *)malloc((__pyx_v_n * (sizeof(Py_ssize_t)))));
 
-    /* "_cover_tree.pyx":511
+    /* "_cover_tree.pyx":496
  *             cd = <double*>malloc(n * sizeof(double))
  *             co = <Py_ssize_t*>malloc(n * sizeof(Py_ssize_t))
  *             ha = True             # <<<<<<<<<<<<<<
@@ -25037,7 +24959,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__knn(struct __pyx_obj_11_cover_tree
 */
     __pyx_v_ha = 1;
 
-    /* "_cover_tree.pyx":508
+    /* "_cover_tree.pyx":493
  *         cdef Py_ssize_t* co = buf_o
  *         cdef bint ha = False
  *         if n > STACK_BUF:             # <<<<<<<<<<<<<<
@@ -25046,7 +24968,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__knn(struct __pyx_obj_11_cover_tree
 */
   }
 
-  /* "_cover_tree.pyx":515
+  /* "_cover_tree.pyx":500
  *         cdef Py_ssize_t i, idx
  *         cdef CoverTreeNode ch
  *         for i in range(n):             # <<<<<<<<<<<<<<
@@ -25058,29 +24980,29 @@ static void __pyx_f_11_cover_tree_9CoverTree__knn(struct __pyx_obj_11_cover_tree
   for (__pyx_t_4 = 0; __pyx_t_4 < __pyx_t_3; __pyx_t_4+=1) {
     __pyx_v_i = __pyx_t_4;
 
-    /* "_cover_tree.pyx":516
+    /* "_cover_tree.pyx":501
  *         cdef CoverTreeNode ch
  *         for i in range(n):
  *             ch = node._child(i)             # <<<<<<<<<<<<<<
  *             cd[i] = self._qdist(ch.point_index, q)
  *             co[i] = i
 */
-    __pyx_t_5 = ((PyObject *)__pyx_f_11_cover_tree_13CoverTreeNode__child(__pyx_v_node, __pyx_v_i)); if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 516, __pyx_L1_error)
+    __pyx_t_5 = ((PyObject *)__pyx_f_11_cover_tree_13CoverTreeNode__child(__pyx_v_node, __pyx_v_i)); if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 501, __pyx_L1_error)
     __Pyx_GOTREF(__pyx_t_5);
     __Pyx_XDECREF_SET(__pyx_v_ch, ((struct __pyx_obj_11_cover_tree_CoverTreeNode *)__pyx_t_5));
     __pyx_t_5 = 0;
 
-    /* "_cover_tree.pyx":517
+    /* "_cover_tree.pyx":502
  *         for i in range(n):
  *             ch = node._child(i)
  *             cd[i] = self._qdist(ch.point_index, q)             # <<<<<<<<<<<<<<
  *             co[i] = i
  *         _isort(co, cd, n)
 */
-    __pyx_t_6 = __pyx_f_11_cover_tree_9CoverTree__qdist(__pyx_v_self, __pyx_v_ch->point_index, __pyx_v_q); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 517, __pyx_L1_error)
+    __pyx_t_6 = __pyx_f_11_cover_tree_9CoverTree__qdist(__pyx_v_self, __pyx_v_ch->point_index, __pyx_v_q); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 502, __pyx_L1_error)
     (__pyx_v_cd[__pyx_v_i]) = __pyx_t_6;
 
-    /* "_cover_tree.pyx":518
+    /* "_cover_tree.pyx":503
  *             ch = node._child(i)
  *             cd[i] = self._qdist(ch.point_index, q)
  *             co[i] = i             # <<<<<<<<<<<<<<
@@ -25090,7 +25012,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__knn(struct __pyx_obj_11_cover_tree
     (__pyx_v_co[__pyx_v_i]) = __pyx_v_i;
   }
 
-  /* "_cover_tree.pyx":519
+  /* "_cover_tree.pyx":504
  *             cd[i] = self._qdist(ch.point_index, q)
  *             co[i] = i
  *         _isort(co, cd, n)             # <<<<<<<<<<<<<<
@@ -25099,7 +25021,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__knn(struct __pyx_obj_11_cover_tree
 */
   __pyx_f_11_cover_tree__isort(__pyx_v_co, __pyx_v_cd, __pyx_v_n);
 
-  /* "_cover_tree.pyx":521
+  /* "_cover_tree.pyx":506
  *         _isort(co, cd, n)
  * 
  *         for i in range(n):             # <<<<<<<<<<<<<<
@@ -25111,7 +25033,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__knn(struct __pyx_obj_11_cover_tree
   for (__pyx_t_4 = 0; __pyx_t_4 < __pyx_t_3; __pyx_t_4+=1) {
     __pyx_v_i = __pyx_t_4;
 
-    /* "_cover_tree.pyx":522
+    /* "_cover_tree.pyx":507
  * 
  *         for i in range(n):
  *             idx = co[i]             # <<<<<<<<<<<<<<
@@ -25120,19 +25042,19 @@ static void __pyx_f_11_cover_tree_9CoverTree__knn(struct __pyx_obj_11_cover_tree
 */
     __pyx_v_idx = (__pyx_v_co[__pyx_v_i]);
 
-    /* "_cover_tree.pyx":523
+    /* "_cover_tree.pyx":508
  *         for i in range(n):
  *             idx = co[i]
  *             ch = node._child(idx)             # <<<<<<<<<<<<<<
  *             if _hmax(H) > cd[idx] - ch.max_dist:
  *                 self._knn(ch, q, cd[idx], H)
 */
-    __pyx_t_5 = ((PyObject *)__pyx_f_11_cover_tree_13CoverTreeNode__child(__pyx_v_node, __pyx_v_idx)); if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 523, __pyx_L1_error)
+    __pyx_t_5 = ((PyObject *)__pyx_f_11_cover_tree_13CoverTreeNode__child(__pyx_v_node, __pyx_v_idx)); if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 508, __pyx_L1_error)
     __Pyx_GOTREF(__pyx_t_5);
     __Pyx_XDECREF_SET(__pyx_v_ch, ((struct __pyx_obj_11_cover_tree_CoverTreeNode *)__pyx_t_5));
     __pyx_t_5 = 0;
 
-    /* "_cover_tree.pyx":524
+    /* "_cover_tree.pyx":509
  *             idx = co[i]
  *             ch = node._child(idx)
  *             if _hmax(H) > cd[idx] - ch.max_dist:             # <<<<<<<<<<<<<<
@@ -25142,16 +25064,16 @@ static void __pyx_f_11_cover_tree_9CoverTree__knn(struct __pyx_obj_11_cover_tree
     __pyx_t_2 = (__pyx_f_11_cover_tree__hmax(__pyx_v_H) > ((__pyx_v_cd[__pyx_v_idx]) - __pyx_v_ch->max_dist));
     if (__pyx_t_2) {
 
-      /* "_cover_tree.pyx":525
+      /* "_cover_tree.pyx":510
  *             ch = node._child(idx)
  *             if _hmax(H) > cd[idx] - ch.max_dist:
  *                 self._knn(ch, q, cd[idx], H)             # <<<<<<<<<<<<<<
  * 
  *         if ha:
 */
-      ((struct __pyx_vtabstruct_11_cover_tree_CoverTree *)__pyx_v_self->__pyx_vtab)->_knn(__pyx_v_self, __pyx_v_ch, __pyx_v_q, (__pyx_v_cd[__pyx_v_idx]), __pyx_v_H); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 525, __pyx_L1_error)
+      ((struct __pyx_vtabstruct_11_cover_tree_CoverTree *)__pyx_v_self->__pyx_vtab)->_knn(__pyx_v_self, __pyx_v_ch, __pyx_v_q, (__pyx_v_cd[__pyx_v_idx]), __pyx_v_H); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 510, __pyx_L1_error)
 
-      /* "_cover_tree.pyx":524
+      /* "_cover_tree.pyx":509
  *             idx = co[i]
  *             ch = node._child(idx)
  *             if _hmax(H) > cd[idx] - ch.max_dist:             # <<<<<<<<<<<<<<
@@ -25161,7 +25083,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__knn(struct __pyx_obj_11_cover_tree
     }
   }
 
-  /* "_cover_tree.pyx":527
+  /* "_cover_tree.pyx":512
  *                 self._knn(ch, q, cd[idx], H)
  * 
  *         if ha:             # <<<<<<<<<<<<<<
@@ -25170,7 +25092,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__knn(struct __pyx_obj_11_cover_tree
 */
   if (__pyx_v_ha) {
 
-    /* "_cover_tree.pyx":528
+    /* "_cover_tree.pyx":513
  * 
  *         if ha:
  *             free(cd); free(co)             # <<<<<<<<<<<<<<
@@ -25180,7 +25102,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__knn(struct __pyx_obj_11_cover_tree
     free(__pyx_v_cd);
     free(__pyx_v_co);
 
-    /* "_cover_tree.pyx":527
+    /* "_cover_tree.pyx":512
  *                 self._knn(ch, q, cd[idx], H)
  * 
  *         if ha:             # <<<<<<<<<<<<<<
@@ -25189,7 +25111,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__knn(struct __pyx_obj_11_cover_tree
 */
   }
 
-  /* "_cover_tree.pyx":494
+  /* "_cover_tree.pyx":479
  *         return out_i[si], out_d[si]
  * 
  *     cdef void _knn(self, CoverTreeNode node, const double* q,             # <<<<<<<<<<<<<<
@@ -25207,7 +25129,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__knn(struct __pyx_obj_11_cover_tree
   __Pyx_RefNannyFinishContext();
 }
 
-/* "_cover_tree.pyx":533
+/* "_cover_tree.pyx":518
  *     #  Range search
  *     # ==================================================================
  *     def find_within_range(self,             # <<<<<<<<<<<<<<
@@ -25256,39 +25178,39 @@ PyObject *__pyx_args, PyObject *__pyx_kwds
   {
     PyObject ** const __pyx_pyargnames[] = {&__pyx_mstate_global->__pyx_n_u_query,&__pyx_mstate_global->__pyx_n_u_radius,0};
     const Py_ssize_t __pyx_kwds_len = (__pyx_kwds) ? __Pyx_NumKwargs_FASTCALL(__pyx_kwds) : 0;
-    if (unlikely(__pyx_kwds_len < 0)) __PYX_ERR(0, 533, __pyx_L3_error)
+    if (unlikely(__pyx_kwds_len < 0)) __PYX_ERR(0, 518, __pyx_L3_error)
     if (__pyx_kwds_len > 0) {
       switch (__pyx_nargs) {
         case  2:
         values[1] = __Pyx_ArgRef_FASTCALL(__pyx_args, 1);
-        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[1])) __PYX_ERR(0, 533, __pyx_L3_error)
+        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[1])) __PYX_ERR(0, 518, __pyx_L3_error)
         CYTHON_FALLTHROUGH;
         case  1:
         values[0] = __Pyx_ArgRef_FASTCALL(__pyx_args, 0);
-        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[0])) __PYX_ERR(0, 533, __pyx_L3_error)
+        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[0])) __PYX_ERR(0, 518, __pyx_L3_error)
         CYTHON_FALLTHROUGH;
         case  0: break;
         default: goto __pyx_L5_argtuple_error;
       }
       const Py_ssize_t kwd_pos_args = __pyx_nargs;
-      if (__Pyx_ParseKeywords(__pyx_kwds, __pyx_kwvalues, __pyx_pyargnames, 0, values, kwd_pos_args, __pyx_kwds_len, "find_within_range", 0) < (0)) __PYX_ERR(0, 533, __pyx_L3_error)
+      if (__Pyx_ParseKeywords(__pyx_kwds, __pyx_kwvalues, __pyx_pyargnames, 0, values, kwd_pos_args, __pyx_kwds_len, "find_within_range", 0) < (0)) __PYX_ERR(0, 518, __pyx_L3_error)
       for (Py_ssize_t i = __pyx_nargs; i < 2; i++) {
-        if (unlikely(!values[i])) { __Pyx_RaiseArgtupleInvalid("find_within_range", 1, 2, 2, i); __PYX_ERR(0, 533, __pyx_L3_error) }
+        if (unlikely(!values[i])) { __Pyx_RaiseArgtupleInvalid("find_within_range", 1, 2, 2, i); __PYX_ERR(0, 518, __pyx_L3_error) }
       }
     } else if (unlikely(__pyx_nargs != 2)) {
       goto __pyx_L5_argtuple_error;
     } else {
       values[0] = __Pyx_ArgRef_FASTCALL(__pyx_args, 0);
-      if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[0])) __PYX_ERR(0, 533, __pyx_L3_error)
+      if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[0])) __PYX_ERR(0, 518, __pyx_L3_error)
       values[1] = __Pyx_ArgRef_FASTCALL(__pyx_args, 1);
-      if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[1])) __PYX_ERR(0, 533, __pyx_L3_error)
+      if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[1])) __PYX_ERR(0, 518, __pyx_L3_error)
     }
     __pyx_v_query = ((PyArrayObject *)values[0]);
-    __pyx_v_radius = __Pyx_PyFloat_AsDouble(values[1]); if (unlikely((__pyx_v_radius == (double)-1) && PyErr_Occurred())) __PYX_ERR(0, 535, __pyx_L3_error)
+    __pyx_v_radius = __Pyx_PyFloat_AsDouble(values[1]); if (unlikely((__pyx_v_radius == (double)-1) && PyErr_Occurred())) __PYX_ERR(0, 520, __pyx_L3_error)
   }
   goto __pyx_L6_skip;
   __pyx_L5_argtuple_error:;
-  __Pyx_RaiseArgtupleInvalid("find_within_range", 1, 2, 2, __pyx_nargs); __PYX_ERR(0, 533, __pyx_L3_error)
+  __Pyx_RaiseArgtupleInvalid("find_within_range", 1, 2, 2, __pyx_nargs); __PYX_ERR(0, 518, __pyx_L3_error)
   __pyx_L6_skip:;
   goto __pyx_L4_argument_unpacking_done;
   __pyx_L3_error:;
@@ -25299,7 +25221,7 @@ PyObject *__pyx_args, PyObject *__pyx_kwds
   __Pyx_RefNannyFinishContext();
   return NULL;
   __pyx_L4_argument_unpacking_done:;
-  if (unlikely(!__Pyx_ArgTypeTest(((PyObject *)__pyx_v_query), __pyx_mstate_global->__pyx_ptype_5numpy_ndarray, 0, "query", 0))) __PYX_ERR(0, 534, __pyx_L1_error)
+  if (unlikely(!__Pyx_ArgTypeTest(((PyObject *)__pyx_v_query), __pyx_mstate_global->__pyx_ptype_5numpy_ndarray, 0, "query", 0))) __PYX_ERR(0, 519, __pyx_L1_error)
   __pyx_r = __pyx_pf_11_cover_tree_9CoverTree_8find_within_range(((struct __pyx_obj_11_cover_tree_CoverTree *)__pyx_v_self), __pyx_v_query, __pyx_v_radius);
 
   /* function exit code */
@@ -25348,11 +25270,11 @@ static PyObject *__pyx_pf_11_cover_tree_9CoverTree_8find_within_range(struct __p
   __pyx_pybuffernd_query.rcbuffer = &__pyx_pybuffer_query;
   {
     __Pyx_BufFmt_StackElem __pyx_stack[1];
-    if (unlikely(__Pyx_GetBufferAndValidate(&__pyx_pybuffernd_query.rcbuffer->pybuffer, (PyObject*)__pyx_v_query, &__Pyx_TypeInfo_double, PyBUF_FORMAT| PyBUF_STRIDES, 1, 0, __pyx_stack) == -1)) __PYX_ERR(0, 533, __pyx_L1_error)
+    if (unlikely(__Pyx_GetBufferAndValidate(&__pyx_pybuffernd_query.rcbuffer->pybuffer, (PyObject*)__pyx_v_query, &__Pyx_TypeInfo_double, PyBUF_FORMAT| PyBUF_STRIDES, 1, 0, __pyx_stack) == -1)) __PYX_ERR(0, 518, __pyx_L1_error)
   }
   __pyx_pybuffernd_query.diminfo[0].strides = __pyx_pybuffernd_query.rcbuffer->pybuffer.strides[0]; __pyx_pybuffernd_query.diminfo[0].shape = __pyx_pybuffernd_query.rcbuffer->pybuffer.shape[0];
 
-  /* "_cover_tree.pyx":537
+  /* "_cover_tree.pyx":522
  *                           double radius):
  *         """Return ``(indices, distances)`` of all points within *radius*."""
  *         if self.root is None:             # <<<<<<<<<<<<<<
@@ -25362,7 +25284,7 @@ static PyObject *__pyx_pf_11_cover_tree_9CoverTree_8find_within_range(struct __p
   __pyx_t_1 = (((PyObject *)__pyx_v_self->root) == Py_None);
   if (__pyx_t_1) {
 
-    /* "_cover_tree.pyx":538
+    /* "_cover_tree.pyx":523
  *         """Return ``(indices, distances)`` of all points within *radius*."""
  *         if self.root is None:
  *             return np.empty(0, dtype=np.intp), np.empty(0, dtype=np.float64)             # <<<<<<<<<<<<<<
@@ -25371,14 +25293,14 @@ static PyObject *__pyx_pf_11_cover_tree_9CoverTree_8find_within_range(struct __p
 */
     __Pyx_XDECREF(__pyx_r);
     __pyx_t_3 = NULL;
-    __Pyx_GetModuleGlobalName(__pyx_t_4, __pyx_mstate_global->__pyx_n_u_np); if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 538, __pyx_L1_error)
+    __Pyx_GetModuleGlobalName(__pyx_t_4, __pyx_mstate_global->__pyx_n_u_np); if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 523, __pyx_L1_error)
     __Pyx_GOTREF(__pyx_t_4);
-    __pyx_t_5 = __Pyx_PyObject_GetAttrStr(__pyx_t_4, __pyx_mstate_global->__pyx_n_u_empty); if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 538, __pyx_L1_error)
+    __pyx_t_5 = __Pyx_PyObject_GetAttrStr(__pyx_t_4, __pyx_mstate_global->__pyx_n_u_empty); if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 523, __pyx_L1_error)
     __Pyx_GOTREF(__pyx_t_5);
     __Pyx_DECREF(__pyx_t_4); __pyx_t_4 = 0;
-    __Pyx_GetModuleGlobalName(__pyx_t_4, __pyx_mstate_global->__pyx_n_u_np); if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 538, __pyx_L1_error)
+    __Pyx_GetModuleGlobalName(__pyx_t_4, __pyx_mstate_global->__pyx_n_u_np); if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 523, __pyx_L1_error)
     __Pyx_GOTREF(__pyx_t_4);
-    __pyx_t_6 = __Pyx_PyObject_GetAttrStr(__pyx_t_4, __pyx_mstate_global->__pyx_n_u_intp); if (unlikely(!__pyx_t_6)) __PYX_ERR(0, 538, __pyx_L1_error)
+    __pyx_t_6 = __Pyx_PyObject_GetAttrStr(__pyx_t_4, __pyx_mstate_global->__pyx_n_u_intp); if (unlikely(!__pyx_t_6)) __PYX_ERR(0, 523, __pyx_L1_error)
     __Pyx_GOTREF(__pyx_t_6);
     __Pyx_DECREF(__pyx_t_4); __pyx_t_4 = 0;
     __pyx_t_7 = 1;
@@ -25395,26 +25317,26 @@ static PyObject *__pyx_pf_11_cover_tree_9CoverTree_8find_within_range(struct __p
     #endif
     {
       PyObject *__pyx_callargs[2 + ((CYTHON_VECTORCALL) ? 1 : 0)] = {__pyx_t_3, __pyx_mstate_global->__pyx_int_0};
-      __pyx_t_4 = __Pyx_MakeVectorcallBuilderKwds(1); if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 538, __pyx_L1_error)
+      __pyx_t_4 = __Pyx_MakeVectorcallBuilderKwds(1); if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 523, __pyx_L1_error)
       __Pyx_GOTREF(__pyx_t_4);
-      if (__Pyx_VectorcallBuilder_AddArg(__pyx_mstate_global->__pyx_n_u_dtype, __pyx_t_6, __pyx_t_4, __pyx_callargs+2, 0) < (0)) __PYX_ERR(0, 538, __pyx_L1_error)
+      if (__Pyx_VectorcallBuilder_AddArg(__pyx_mstate_global->__pyx_n_u_dtype, __pyx_t_6, __pyx_t_4, __pyx_callargs+2, 0) < (0)) __PYX_ERR(0, 523, __pyx_L1_error)
       __pyx_t_2 = __Pyx_Object_Vectorcall_CallFromBuilder((PyObject*)__pyx_t_5, __pyx_callargs+__pyx_t_7, (2-__pyx_t_7) | (__pyx_t_7*__Pyx_PY_VECTORCALL_ARGUMENTS_OFFSET), __pyx_t_4);
       __Pyx_XDECREF(__pyx_t_3); __pyx_t_3 = 0;
       __Pyx_DECREF(__pyx_t_6); __pyx_t_6 = 0;
       __Pyx_DECREF(__pyx_t_4); __pyx_t_4 = 0;
       __Pyx_DECREF(__pyx_t_5); __pyx_t_5 = 0;
-      if (unlikely(!__pyx_t_2)) __PYX_ERR(0, 538, __pyx_L1_error)
+      if (unlikely(!__pyx_t_2)) __PYX_ERR(0, 523, __pyx_L1_error)
       __Pyx_GOTREF(__pyx_t_2);
     }
     __pyx_t_4 = NULL;
-    __Pyx_GetModuleGlobalName(__pyx_t_6, __pyx_mstate_global->__pyx_n_u_np); if (unlikely(!__pyx_t_6)) __PYX_ERR(0, 538, __pyx_L1_error)
+    __Pyx_GetModuleGlobalName(__pyx_t_6, __pyx_mstate_global->__pyx_n_u_np); if (unlikely(!__pyx_t_6)) __PYX_ERR(0, 523, __pyx_L1_error)
     __Pyx_GOTREF(__pyx_t_6);
-    __pyx_t_3 = __Pyx_PyObject_GetAttrStr(__pyx_t_6, __pyx_mstate_global->__pyx_n_u_empty); if (unlikely(!__pyx_t_3)) __PYX_ERR(0, 538, __pyx_L1_error)
+    __pyx_t_3 = __Pyx_PyObject_GetAttrStr(__pyx_t_6, __pyx_mstate_global->__pyx_n_u_empty); if (unlikely(!__pyx_t_3)) __PYX_ERR(0, 523, __pyx_L1_error)
     __Pyx_GOTREF(__pyx_t_3);
     __Pyx_DECREF(__pyx_t_6); __pyx_t_6 = 0;
-    __Pyx_GetModuleGlobalName(__pyx_t_6, __pyx_mstate_global->__pyx_n_u_np); if (unlikely(!__pyx_t_6)) __PYX_ERR(0, 538, __pyx_L1_error)
+    __Pyx_GetModuleGlobalName(__pyx_t_6, __pyx_mstate_global->__pyx_n_u_np); if (unlikely(!__pyx_t_6)) __PYX_ERR(0, 523, __pyx_L1_error)
     __Pyx_GOTREF(__pyx_t_6);
-    __pyx_t_8 = __Pyx_PyObject_GetAttrStr(__pyx_t_6, __pyx_mstate_global->__pyx_n_u_float64); if (unlikely(!__pyx_t_8)) __PYX_ERR(0, 538, __pyx_L1_error)
+    __pyx_t_8 = __Pyx_PyObject_GetAttrStr(__pyx_t_6, __pyx_mstate_global->__pyx_n_u_float64); if (unlikely(!__pyx_t_8)) __PYX_ERR(0, 523, __pyx_L1_error)
     __Pyx_GOTREF(__pyx_t_8);
     __Pyx_DECREF(__pyx_t_6); __pyx_t_6 = 0;
     __pyx_t_7 = 1;
@@ -25431,30 +25353,30 @@ static PyObject *__pyx_pf_11_cover_tree_9CoverTree_8find_within_range(struct __p
     #endif
     {
       PyObject *__pyx_callargs[2 + ((CYTHON_VECTORCALL) ? 1 : 0)] = {__pyx_t_4, __pyx_mstate_global->__pyx_int_0};
-      __pyx_t_6 = __Pyx_MakeVectorcallBuilderKwds(1); if (unlikely(!__pyx_t_6)) __PYX_ERR(0, 538, __pyx_L1_error)
+      __pyx_t_6 = __Pyx_MakeVectorcallBuilderKwds(1); if (unlikely(!__pyx_t_6)) __PYX_ERR(0, 523, __pyx_L1_error)
       __Pyx_GOTREF(__pyx_t_6);
-      if (__Pyx_VectorcallBuilder_AddArg(__pyx_mstate_global->__pyx_n_u_dtype, __pyx_t_8, __pyx_t_6, __pyx_callargs+2, 0) < (0)) __PYX_ERR(0, 538, __pyx_L1_error)
+      if (__Pyx_VectorcallBuilder_AddArg(__pyx_mstate_global->__pyx_n_u_dtype, __pyx_t_8, __pyx_t_6, __pyx_callargs+2, 0) < (0)) __PYX_ERR(0, 523, __pyx_L1_error)
       __pyx_t_5 = __Pyx_Object_Vectorcall_CallFromBuilder((PyObject*)__pyx_t_3, __pyx_callargs+__pyx_t_7, (2-__pyx_t_7) | (__pyx_t_7*__Pyx_PY_VECTORCALL_ARGUMENTS_OFFSET), __pyx_t_6);
       __Pyx_XDECREF(__pyx_t_4); __pyx_t_4 = 0;
       __Pyx_DECREF(__pyx_t_8); __pyx_t_8 = 0;
       __Pyx_DECREF(__pyx_t_6); __pyx_t_6 = 0;
       __Pyx_DECREF(__pyx_t_3); __pyx_t_3 = 0;
-      if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 538, __pyx_L1_error)
+      if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 523, __pyx_L1_error)
       __Pyx_GOTREF(__pyx_t_5);
     }
-    __pyx_t_3 = PyTuple_New(2); if (unlikely(!__pyx_t_3)) __PYX_ERR(0, 538, __pyx_L1_error)
+    __pyx_t_3 = PyTuple_New(2); if (unlikely(!__pyx_t_3)) __PYX_ERR(0, 523, __pyx_L1_error)
     __Pyx_GOTREF(__pyx_t_3);
     __Pyx_GIVEREF(__pyx_t_2);
-    if (__Pyx_PyTuple_SET_ITEM(__pyx_t_3, 0, __pyx_t_2) != (0)) __PYX_ERR(0, 538, __pyx_L1_error);
+    if (__Pyx_PyTuple_SET_ITEM(__pyx_t_3, 0, __pyx_t_2) != (0)) __PYX_ERR(0, 523, __pyx_L1_error);
     __Pyx_GIVEREF(__pyx_t_5);
-    if (__Pyx_PyTuple_SET_ITEM(__pyx_t_3, 1, __pyx_t_5) != (0)) __PYX_ERR(0, 538, __pyx_L1_error);
+    if (__Pyx_PyTuple_SET_ITEM(__pyx_t_3, 1, __pyx_t_5) != (0)) __PYX_ERR(0, 523, __pyx_L1_error);
     __pyx_t_2 = 0;
     __pyx_t_5 = 0;
     __pyx_r = __pyx_t_3;
     __pyx_t_3 = 0;
     goto __pyx_L0;
 
-    /* "_cover_tree.pyx":537
+    /* "_cover_tree.pyx":522
  *                           double radius):
  *         """Return ``(indices, distances)`` of all points within *radius*."""
  *         if self.root is None:             # <<<<<<<<<<<<<<
@@ -25463,7 +25385,7 @@ static PyObject *__pyx_pf_11_cover_tree_9CoverTree_8find_within_range(struct __p
 */
   }
 
-  /* "_cover_tree.pyx":539
+  /* "_cover_tree.pyx":524
  *         if self.root is None:
  *             return np.empty(0, dtype=np.intp), np.empty(0, dtype=np.float64)
  *         cdef const double* qp = &query[0]             # <<<<<<<<<<<<<<
@@ -25473,33 +25395,33 @@ static PyObject *__pyx_pf_11_cover_tree_9CoverTree_8find_within_range(struct __p
   __pyx_t_9 = 0;
   __pyx_v_qp = (&(*__Pyx_BufPtrStrided1d(double *, __pyx_pybuffernd_query.rcbuffer->pybuffer.buf, __pyx_t_9, __pyx_pybuffernd_query.diminfo[0].strides)));
 
-  /* "_cover_tree.pyx":540
+  /* "_cover_tree.pyx":525
  *             return np.empty(0, dtype=np.intp), np.empty(0, dtype=np.float64)
  *         cdef const double* qp = &query[0]
  *         cdef list ri = [], rd = []             # <<<<<<<<<<<<<<
  *         cdef double d0 = self._qdist(self.root.point_index, qp)
  *         self._range(self.root, qp, d0, radius, ri, rd)
 */
-  __pyx_t_3 = PyList_New(0); if (unlikely(!__pyx_t_3)) __PYX_ERR(0, 540, __pyx_L1_error)
+  __pyx_t_3 = PyList_New(0); if (unlikely(!__pyx_t_3)) __PYX_ERR(0, 525, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_3);
   __pyx_v_ri = ((PyObject*)__pyx_t_3);
   __pyx_t_3 = 0;
-  __pyx_t_3 = PyList_New(0); if (unlikely(!__pyx_t_3)) __PYX_ERR(0, 540, __pyx_L1_error)
+  __pyx_t_3 = PyList_New(0); if (unlikely(!__pyx_t_3)) __PYX_ERR(0, 525, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_3);
   __pyx_v_rd = ((PyObject*)__pyx_t_3);
   __pyx_t_3 = 0;
 
-  /* "_cover_tree.pyx":541
+  /* "_cover_tree.pyx":526
  *         cdef const double* qp = &query[0]
  *         cdef list ri = [], rd = []
  *         cdef double d0 = self._qdist(self.root.point_index, qp)             # <<<<<<<<<<<<<<
  *         self._range(self.root, qp, d0, radius, ri, rd)
  *         return np.asarray(ri, dtype=np.intp), np.asarray(rd, dtype=np.float64)
 */
-  __pyx_t_10 = __pyx_f_11_cover_tree_9CoverTree__qdist(__pyx_v_self, __pyx_v_self->root->point_index, __pyx_v_qp); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 541, __pyx_L1_error)
+  __pyx_t_10 = __pyx_f_11_cover_tree_9CoverTree__qdist(__pyx_v_self, __pyx_v_self->root->point_index, __pyx_v_qp); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 526, __pyx_L1_error)
   __pyx_v_d0 = __pyx_t_10;
 
-  /* "_cover_tree.pyx":542
+  /* "_cover_tree.pyx":527
  *         cdef list ri = [], rd = []
  *         cdef double d0 = self._qdist(self.root.point_index, qp)
  *         self._range(self.root, qp, d0, radius, ri, rd)             # <<<<<<<<<<<<<<
@@ -25508,10 +25430,10 @@ static PyObject *__pyx_pf_11_cover_tree_9CoverTree_8find_within_range(struct __p
 */
   __pyx_t_3 = ((PyObject *)__pyx_v_self->root);
   __Pyx_INCREF(__pyx_t_3);
-  ((struct __pyx_vtabstruct_11_cover_tree_CoverTree *)__pyx_v_self->__pyx_vtab)->_range(__pyx_v_self, ((struct __pyx_obj_11_cover_tree_CoverTreeNode *)__pyx_t_3), __pyx_v_qp, __pyx_v_d0, __pyx_v_radius, __pyx_v_ri, __pyx_v_rd); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 542, __pyx_L1_error)
+  ((struct __pyx_vtabstruct_11_cover_tree_CoverTree *)__pyx_v_self->__pyx_vtab)->_range(__pyx_v_self, ((struct __pyx_obj_11_cover_tree_CoverTreeNode *)__pyx_t_3), __pyx_v_qp, __pyx_v_d0, __pyx_v_radius, __pyx_v_ri, __pyx_v_rd); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 527, __pyx_L1_error)
   __Pyx_DECREF(__pyx_t_3); __pyx_t_3 = 0;
 
-  /* "_cover_tree.pyx":543
+  /* "_cover_tree.pyx":528
  *         cdef double d0 = self._qdist(self.root.point_index, qp)
  *         self._range(self.root, qp, d0, radius, ri, rd)
  *         return np.asarray(ri, dtype=np.intp), np.asarray(rd, dtype=np.float64)             # <<<<<<<<<<<<<<
@@ -25520,14 +25442,14 @@ static PyObject *__pyx_pf_11_cover_tree_9CoverTree_8find_within_range(struct __p
 */
   __Pyx_XDECREF(__pyx_r);
   __pyx_t_5 = NULL;
-  __Pyx_GetModuleGlobalName(__pyx_t_2, __pyx_mstate_global->__pyx_n_u_np); if (unlikely(!__pyx_t_2)) __PYX_ERR(0, 543, __pyx_L1_error)
+  __Pyx_GetModuleGlobalName(__pyx_t_2, __pyx_mstate_global->__pyx_n_u_np); if (unlikely(!__pyx_t_2)) __PYX_ERR(0, 528, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_2);
-  __pyx_t_6 = __Pyx_PyObject_GetAttrStr(__pyx_t_2, __pyx_mstate_global->__pyx_n_u_asarray); if (unlikely(!__pyx_t_6)) __PYX_ERR(0, 543, __pyx_L1_error)
+  __pyx_t_6 = __Pyx_PyObject_GetAttrStr(__pyx_t_2, __pyx_mstate_global->__pyx_n_u_asarray); if (unlikely(!__pyx_t_6)) __PYX_ERR(0, 528, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_6);
   __Pyx_DECREF(__pyx_t_2); __pyx_t_2 = 0;
-  __Pyx_GetModuleGlobalName(__pyx_t_2, __pyx_mstate_global->__pyx_n_u_np); if (unlikely(!__pyx_t_2)) __PYX_ERR(0, 543, __pyx_L1_error)
+  __Pyx_GetModuleGlobalName(__pyx_t_2, __pyx_mstate_global->__pyx_n_u_np); if (unlikely(!__pyx_t_2)) __PYX_ERR(0, 528, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_2);
-  __pyx_t_8 = __Pyx_PyObject_GetAttrStr(__pyx_t_2, __pyx_mstate_global->__pyx_n_u_intp); if (unlikely(!__pyx_t_8)) __PYX_ERR(0, 543, __pyx_L1_error)
+  __pyx_t_8 = __Pyx_PyObject_GetAttrStr(__pyx_t_2, __pyx_mstate_global->__pyx_n_u_intp); if (unlikely(!__pyx_t_8)) __PYX_ERR(0, 528, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_8);
   __Pyx_DECREF(__pyx_t_2); __pyx_t_2 = 0;
   __pyx_t_7 = 1;
@@ -25544,26 +25466,26 @@ static PyObject *__pyx_pf_11_cover_tree_9CoverTree_8find_within_range(struct __p
   #endif
   {
     PyObject *__pyx_callargs[2 + ((CYTHON_VECTORCALL) ? 1 : 0)] = {__pyx_t_5, __pyx_v_ri};
-    __pyx_t_2 = __Pyx_MakeVectorcallBuilderKwds(1); if (unlikely(!__pyx_t_2)) __PYX_ERR(0, 543, __pyx_L1_error)
+    __pyx_t_2 = __Pyx_MakeVectorcallBuilderKwds(1); if (unlikely(!__pyx_t_2)) __PYX_ERR(0, 528, __pyx_L1_error)
     __Pyx_GOTREF(__pyx_t_2);
-    if (__Pyx_VectorcallBuilder_AddArg(__pyx_mstate_global->__pyx_n_u_dtype, __pyx_t_8, __pyx_t_2, __pyx_callargs+2, 0) < (0)) __PYX_ERR(0, 543, __pyx_L1_error)
+    if (__Pyx_VectorcallBuilder_AddArg(__pyx_mstate_global->__pyx_n_u_dtype, __pyx_t_8, __pyx_t_2, __pyx_callargs+2, 0) < (0)) __PYX_ERR(0, 528, __pyx_L1_error)
     __pyx_t_3 = __Pyx_Object_Vectorcall_CallFromBuilder((PyObject*)__pyx_t_6, __pyx_callargs+__pyx_t_7, (2-__pyx_t_7) | (__pyx_t_7*__Pyx_PY_VECTORCALL_ARGUMENTS_OFFSET), __pyx_t_2);
     __Pyx_XDECREF(__pyx_t_5); __pyx_t_5 = 0;
     __Pyx_DECREF(__pyx_t_8); __pyx_t_8 = 0;
     __Pyx_DECREF(__pyx_t_2); __pyx_t_2 = 0;
     __Pyx_DECREF(__pyx_t_6); __pyx_t_6 = 0;
-    if (unlikely(!__pyx_t_3)) __PYX_ERR(0, 543, __pyx_L1_error)
+    if (unlikely(!__pyx_t_3)) __PYX_ERR(0, 528, __pyx_L1_error)
     __Pyx_GOTREF(__pyx_t_3);
   }
   __pyx_t_2 = NULL;
-  __Pyx_GetModuleGlobalName(__pyx_t_8, __pyx_mstate_global->__pyx_n_u_np); if (unlikely(!__pyx_t_8)) __PYX_ERR(0, 543, __pyx_L1_error)
+  __Pyx_GetModuleGlobalName(__pyx_t_8, __pyx_mstate_global->__pyx_n_u_np); if (unlikely(!__pyx_t_8)) __PYX_ERR(0, 528, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_8);
-  __pyx_t_5 = __Pyx_PyObject_GetAttrStr(__pyx_t_8, __pyx_mstate_global->__pyx_n_u_asarray); if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 543, __pyx_L1_error)
+  __pyx_t_5 = __Pyx_PyObject_GetAttrStr(__pyx_t_8, __pyx_mstate_global->__pyx_n_u_asarray); if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 528, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_5);
   __Pyx_DECREF(__pyx_t_8); __pyx_t_8 = 0;
-  __Pyx_GetModuleGlobalName(__pyx_t_8, __pyx_mstate_global->__pyx_n_u_np); if (unlikely(!__pyx_t_8)) __PYX_ERR(0, 543, __pyx_L1_error)
+  __Pyx_GetModuleGlobalName(__pyx_t_8, __pyx_mstate_global->__pyx_n_u_np); if (unlikely(!__pyx_t_8)) __PYX_ERR(0, 528, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_8);
-  __pyx_t_4 = __Pyx_PyObject_GetAttrStr(__pyx_t_8, __pyx_mstate_global->__pyx_n_u_float64); if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 543, __pyx_L1_error)
+  __pyx_t_4 = __Pyx_PyObject_GetAttrStr(__pyx_t_8, __pyx_mstate_global->__pyx_n_u_float64); if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 528, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_4);
   __Pyx_DECREF(__pyx_t_8); __pyx_t_8 = 0;
   __pyx_t_7 = 1;
@@ -25580,30 +25502,30 @@ static PyObject *__pyx_pf_11_cover_tree_9CoverTree_8find_within_range(struct __p
   #endif
   {
     PyObject *__pyx_callargs[2 + ((CYTHON_VECTORCALL) ? 1 : 0)] = {__pyx_t_2, __pyx_v_rd};
-    __pyx_t_8 = __Pyx_MakeVectorcallBuilderKwds(1); if (unlikely(!__pyx_t_8)) __PYX_ERR(0, 543, __pyx_L1_error)
+    __pyx_t_8 = __Pyx_MakeVectorcallBuilderKwds(1); if (unlikely(!__pyx_t_8)) __PYX_ERR(0, 528, __pyx_L1_error)
     __Pyx_GOTREF(__pyx_t_8);
-    if (__Pyx_VectorcallBuilder_AddArg(__pyx_mstate_global->__pyx_n_u_dtype, __pyx_t_4, __pyx_t_8, __pyx_callargs+2, 0) < (0)) __PYX_ERR(0, 543, __pyx_L1_error)
+    if (__Pyx_VectorcallBuilder_AddArg(__pyx_mstate_global->__pyx_n_u_dtype, __pyx_t_4, __pyx_t_8, __pyx_callargs+2, 0) < (0)) __PYX_ERR(0, 528, __pyx_L1_error)
     __pyx_t_6 = __Pyx_Object_Vectorcall_CallFromBuilder((PyObject*)__pyx_t_5, __pyx_callargs+__pyx_t_7, (2-__pyx_t_7) | (__pyx_t_7*__Pyx_PY_VECTORCALL_ARGUMENTS_OFFSET), __pyx_t_8);
     __Pyx_XDECREF(__pyx_t_2); __pyx_t_2 = 0;
     __Pyx_DECREF(__pyx_t_4); __pyx_t_4 = 0;
     __Pyx_DECREF(__pyx_t_8); __pyx_t_8 = 0;
     __Pyx_DECREF(__pyx_t_5); __pyx_t_5 = 0;
-    if (unlikely(!__pyx_t_6)) __PYX_ERR(0, 543, __pyx_L1_error)
+    if (unlikely(!__pyx_t_6)) __PYX_ERR(0, 528, __pyx_L1_error)
     __Pyx_GOTREF(__pyx_t_6);
   }
-  __pyx_t_5 = PyTuple_New(2); if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 543, __pyx_L1_error)
+  __pyx_t_5 = PyTuple_New(2); if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 528, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_5);
   __Pyx_GIVEREF(__pyx_t_3);
-  if (__Pyx_PyTuple_SET_ITEM(__pyx_t_5, 0, __pyx_t_3) != (0)) __PYX_ERR(0, 543, __pyx_L1_error);
+  if (__Pyx_PyTuple_SET_ITEM(__pyx_t_5, 0, __pyx_t_3) != (0)) __PYX_ERR(0, 528, __pyx_L1_error);
   __Pyx_GIVEREF(__pyx_t_6);
-  if (__Pyx_PyTuple_SET_ITEM(__pyx_t_5, 1, __pyx_t_6) != (0)) __PYX_ERR(0, 543, __pyx_L1_error);
+  if (__Pyx_PyTuple_SET_ITEM(__pyx_t_5, 1, __pyx_t_6) != (0)) __PYX_ERR(0, 528, __pyx_L1_error);
   __pyx_t_3 = 0;
   __pyx_t_6 = 0;
   __pyx_r = __pyx_t_5;
   __pyx_t_5 = 0;
   goto __pyx_L0;
 
-  /* "_cover_tree.pyx":533
+  /* "_cover_tree.pyx":518
  *     #  Range search
  *     # ==================================================================
  *     def find_within_range(self,             # <<<<<<<<<<<<<<
@@ -25638,7 +25560,7 @@ static PyObject *__pyx_pf_11_cover_tree_9CoverTree_8find_within_range(struct __p
   return __pyx_r;
 }
 
-/* "_cover_tree.pyx":545
+/* "_cover_tree.pyx":530
  *         return np.asarray(ri, dtype=np.intp), np.asarray(rd, dtype=np.float64)
  * 
  *     cdef void _range(self, CoverTreeNode node, const double* q,             # <<<<<<<<<<<<<<
@@ -25664,7 +25586,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__range(struct __pyx_obj_11_cover_tr
   int __pyx_clineno = 0;
   __Pyx_RefNannySetupContext("_range", 0);
 
-  /* "_cover_tree.pyx":547
+  /* "_cover_tree.pyx":532
  *     cdef void _range(self, CoverTreeNode node, const double* q,
  *                      double d_node, double r, list ri, list rd):
  *         if d_node <= r:             # <<<<<<<<<<<<<<
@@ -25674,7 +25596,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__range(struct __pyx_obj_11_cover_tr
   __pyx_t_1 = (__pyx_v_d_node <= __pyx_v_r);
   if (__pyx_t_1) {
 
-    /* "_cover_tree.pyx":548
+    /* "_cover_tree.pyx":533
  *                      double d_node, double r, list ri, list rd):
  *         if d_node <= r:
  *             ri.append(node.point_index)             # <<<<<<<<<<<<<<
@@ -25683,14 +25605,14 @@ static void __pyx_f_11_cover_tree_9CoverTree__range(struct __pyx_obj_11_cover_tr
 */
     if (unlikely(__pyx_v_ri == Py_None)) {
       PyErr_Format(PyExc_AttributeError, "'NoneType' object has no attribute '%.30s'", "append");
-      __PYX_ERR(0, 548, __pyx_L1_error)
+      __PYX_ERR(0, 533, __pyx_L1_error)
     }
-    __pyx_t_2 = PyLong_FromSsize_t(__pyx_v_node->point_index); if (unlikely(!__pyx_t_2)) __PYX_ERR(0, 548, __pyx_L1_error)
+    __pyx_t_2 = PyLong_FromSsize_t(__pyx_v_node->point_index); if (unlikely(!__pyx_t_2)) __PYX_ERR(0, 533, __pyx_L1_error)
     __Pyx_GOTREF(__pyx_t_2);
-    __pyx_t_3 = __Pyx_PyList_Append(__pyx_v_ri, __pyx_t_2); if (unlikely(__pyx_t_3 == ((int)-1))) __PYX_ERR(0, 548, __pyx_L1_error)
+    __pyx_t_3 = __Pyx_PyList_Append(__pyx_v_ri, __pyx_t_2); if (unlikely(__pyx_t_3 == ((int)-1))) __PYX_ERR(0, 533, __pyx_L1_error)
     __Pyx_DECREF(__pyx_t_2); __pyx_t_2 = 0;
 
-    /* "_cover_tree.pyx":549
+    /* "_cover_tree.pyx":534
  *         if d_node <= r:
  *             ri.append(node.point_index)
  *             rd.append(d_node)             # <<<<<<<<<<<<<<
@@ -25699,14 +25621,14 @@ static void __pyx_f_11_cover_tree_9CoverTree__range(struct __pyx_obj_11_cover_tr
 */
     if (unlikely(__pyx_v_rd == Py_None)) {
       PyErr_Format(PyExc_AttributeError, "'NoneType' object has no attribute '%.30s'", "append");
-      __PYX_ERR(0, 549, __pyx_L1_error)
+      __PYX_ERR(0, 534, __pyx_L1_error)
     }
-    __pyx_t_2 = PyFloat_FromDouble(__pyx_v_d_node); if (unlikely(!__pyx_t_2)) __PYX_ERR(0, 549, __pyx_L1_error)
+    __pyx_t_2 = PyFloat_FromDouble(__pyx_v_d_node); if (unlikely(!__pyx_t_2)) __PYX_ERR(0, 534, __pyx_L1_error)
     __Pyx_GOTREF(__pyx_t_2);
-    __pyx_t_3 = __Pyx_PyList_Append(__pyx_v_rd, __pyx_t_2); if (unlikely(__pyx_t_3 == ((int)-1))) __PYX_ERR(0, 549, __pyx_L1_error)
+    __pyx_t_3 = __Pyx_PyList_Append(__pyx_v_rd, __pyx_t_2); if (unlikely(__pyx_t_3 == ((int)-1))) __PYX_ERR(0, 534, __pyx_L1_error)
     __Pyx_DECREF(__pyx_t_2); __pyx_t_2 = 0;
 
-    /* "_cover_tree.pyx":547
+    /* "_cover_tree.pyx":532
  *     cdef void _range(self, CoverTreeNode node, const double* q,
  *                      double d_node, double r, list ri, list rd):
  *         if d_node <= r:             # <<<<<<<<<<<<<<
@@ -25715,17 +25637,17 @@ static void __pyx_f_11_cover_tree_9CoverTree__range(struct __pyx_obj_11_cover_tr
 */
   }
 
-  /* "_cover_tree.pyx":551
+  /* "_cover_tree.pyx":536
  *             rd.append(d_node)
  * 
  *         cdef Py_ssize_t i, n = node._n_children()             # <<<<<<<<<<<<<<
  *         cdef CoverTreeNode ch
  *         cdef double dc
 */
-  __pyx_t_4 = __pyx_f_11_cover_tree_13CoverTreeNode__n_children(__pyx_v_node); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 551, __pyx_L1_error)
+  __pyx_t_4 = __pyx_f_11_cover_tree_13CoverTreeNode__n_children(__pyx_v_node); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 536, __pyx_L1_error)
   __pyx_v_n = __pyx_t_4;
 
-  /* "_cover_tree.pyx":554
+  /* "_cover_tree.pyx":539
  *         cdef CoverTreeNode ch
  *         cdef double dc
  *         for i in range(n):             # <<<<<<<<<<<<<<
@@ -25737,29 +25659,29 @@ static void __pyx_f_11_cover_tree_9CoverTree__range(struct __pyx_obj_11_cover_tr
   for (__pyx_t_6 = 0; __pyx_t_6 < __pyx_t_5; __pyx_t_6+=1) {
     __pyx_v_i = __pyx_t_6;
 
-    /* "_cover_tree.pyx":555
+    /* "_cover_tree.pyx":540
  *         cdef double dc
  *         for i in range(n):
  *             ch = node._child(i)             # <<<<<<<<<<<<<<
  *             dc = self._qdist(ch.point_index, q)
  *             if dc - ch.max_dist <= r:
 */
-    __pyx_t_2 = ((PyObject *)__pyx_f_11_cover_tree_13CoverTreeNode__child(__pyx_v_node, __pyx_v_i)); if (unlikely(!__pyx_t_2)) __PYX_ERR(0, 555, __pyx_L1_error)
+    __pyx_t_2 = ((PyObject *)__pyx_f_11_cover_tree_13CoverTreeNode__child(__pyx_v_node, __pyx_v_i)); if (unlikely(!__pyx_t_2)) __PYX_ERR(0, 540, __pyx_L1_error)
     __Pyx_GOTREF(__pyx_t_2);
     __Pyx_XDECREF_SET(__pyx_v_ch, ((struct __pyx_obj_11_cover_tree_CoverTreeNode *)__pyx_t_2));
     __pyx_t_2 = 0;
 
-    /* "_cover_tree.pyx":556
+    /* "_cover_tree.pyx":541
  *         for i in range(n):
  *             ch = node._child(i)
  *             dc = self._qdist(ch.point_index, q)             # <<<<<<<<<<<<<<
  *             if dc - ch.max_dist <= r:
  *                 self._range(ch, q, dc, r, ri, rd)
 */
-    __pyx_t_7 = __pyx_f_11_cover_tree_9CoverTree__qdist(__pyx_v_self, __pyx_v_ch->point_index, __pyx_v_q); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 556, __pyx_L1_error)
+    __pyx_t_7 = __pyx_f_11_cover_tree_9CoverTree__qdist(__pyx_v_self, __pyx_v_ch->point_index, __pyx_v_q); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 541, __pyx_L1_error)
     __pyx_v_dc = __pyx_t_7;
 
-    /* "_cover_tree.pyx":557
+    /* "_cover_tree.pyx":542
  *             ch = node._child(i)
  *             dc = self._qdist(ch.point_index, q)
  *             if dc - ch.max_dist <= r:             # <<<<<<<<<<<<<<
@@ -25769,16 +25691,16 @@ static void __pyx_f_11_cover_tree_9CoverTree__range(struct __pyx_obj_11_cover_tr
     __pyx_t_1 = ((__pyx_v_dc - __pyx_v_ch->max_dist) <= __pyx_v_r);
     if (__pyx_t_1) {
 
-      /* "_cover_tree.pyx":558
+      /* "_cover_tree.pyx":543
  *             dc = self._qdist(ch.point_index, q)
  *             if dc - ch.max_dist <= r:
  *                 self._range(ch, q, dc, r, ri, rd)             # <<<<<<<<<<<<<<
  * 
  *     # ==================================================================
 */
-      ((struct __pyx_vtabstruct_11_cover_tree_CoverTree *)__pyx_v_self->__pyx_vtab)->_range(__pyx_v_self, __pyx_v_ch, __pyx_v_q, __pyx_v_dc, __pyx_v_r, __pyx_v_ri, __pyx_v_rd); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 558, __pyx_L1_error)
+      ((struct __pyx_vtabstruct_11_cover_tree_CoverTree *)__pyx_v_self->__pyx_vtab)->_range(__pyx_v_self, __pyx_v_ch, __pyx_v_q, __pyx_v_dc, __pyx_v_r, __pyx_v_ri, __pyx_v_rd); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 543, __pyx_L1_error)
 
-      /* "_cover_tree.pyx":557
+      /* "_cover_tree.pyx":542
  *             ch = node._child(i)
  *             dc = self._qdist(ch.point_index, q)
  *             if dc - ch.max_dist <= r:             # <<<<<<<<<<<<<<
@@ -25788,7 +25710,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__range(struct __pyx_obj_11_cover_tr
     }
   }
 
-  /* "_cover_tree.pyx":545
+  /* "_cover_tree.pyx":530
  *         return np.asarray(ri, dtype=np.intp), np.asarray(rd, dtype=np.float64)
  * 
  *     cdef void _range(self, CoverTreeNode node, const double* q,             # <<<<<<<<<<<<<<
@@ -25806,7 +25728,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__range(struct __pyx_obj_11_cover_tr
   __Pyx_RefNannyFinishContext();
 }
 
-/* "_cover_tree.pyx":563
+/* "_cover_tree.pyx":548
  *     #  Removal
  *     # ==================================================================
  *     cpdef bint remove(self, Py_ssize_t point_idx):             # <<<<<<<<<<<<<<
@@ -25851,13 +25773,13 @@ static int __pyx_f_11_cover_tree_9CoverTree_remove(struct __pyx_obj_11_cover_tre
     if (unlikely(!__Pyx_object_dict_version_matches(((PyObject *)__pyx_v_self), __pyx_tp_dict_version, __pyx_obj_dict_version))) {
       PY_UINT64_T __pyx_typedict_guard = __Pyx_get_tp_dict_version(((PyObject *)__pyx_v_self));
       #endif
-      __pyx_t_1 = __Pyx_PyObject_GetAttrStr(((PyObject *)__pyx_v_self), __pyx_mstate_global->__pyx_n_u_remove); if (unlikely(!__pyx_t_1)) __PYX_ERR(0, 563, __pyx_L1_error)
+      __pyx_t_1 = __Pyx_PyObject_GetAttrStr(((PyObject *)__pyx_v_self), __pyx_mstate_global->__pyx_n_u_remove); if (unlikely(!__pyx_t_1)) __PYX_ERR(0, 548, __pyx_L1_error)
       __Pyx_GOTREF(__pyx_t_1);
       if (!__Pyx_IsSameCFunction(__pyx_t_1, (void(*)(void)) __pyx_pw_11_cover_tree_9CoverTree_11remove)) {
         __pyx_t_3 = NULL;
         __Pyx_INCREF(__pyx_t_1);
         __pyx_t_4 = __pyx_t_1; 
-        __pyx_t_5 = PyLong_FromSsize_t(__pyx_v_point_idx); if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 563, __pyx_L1_error)
+        __pyx_t_5 = PyLong_FromSsize_t(__pyx_v_point_idx); if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 548, __pyx_L1_error)
         __Pyx_GOTREF(__pyx_t_5);
         __pyx_t_6 = 1;
         #if CYTHON_UNPACK_METHODS
@@ -25877,10 +25799,10 @@ static int __pyx_f_11_cover_tree_9CoverTree_remove(struct __pyx_obj_11_cover_tre
           __Pyx_XDECREF(__pyx_t_3); __pyx_t_3 = 0;
           __Pyx_DECREF(__pyx_t_5); __pyx_t_5 = 0;
           __Pyx_DECREF(__pyx_t_4); __pyx_t_4 = 0;
-          if (unlikely(!__pyx_t_2)) __PYX_ERR(0, 563, __pyx_L1_error)
+          if (unlikely(!__pyx_t_2)) __PYX_ERR(0, 548, __pyx_L1_error)
           __Pyx_GOTREF(__pyx_t_2);
         }
-        __pyx_t_7 = __Pyx_PyObject_IsTrue(__pyx_t_2); if (unlikely((__pyx_t_7 == (int)-1) && PyErr_Occurred())) __PYX_ERR(0, 563, __pyx_L1_error)
+        __pyx_t_7 = __Pyx_PyObject_IsTrue(__pyx_t_2); if (unlikely((__pyx_t_7 == (int)-1) && PyErr_Occurred())) __PYX_ERR(0, 548, __pyx_L1_error)
         __Pyx_DECREF(__pyx_t_2); __pyx_t_2 = 0;
         __pyx_r = __pyx_t_7;
         __Pyx_DECREF(__pyx_t_1); __pyx_t_1 = 0;
@@ -25899,7 +25821,7 @@ static int __pyx_f_11_cover_tree_9CoverTree_remove(struct __pyx_obj_11_cover_tre
     #endif
   }
 
-  /* "_cover_tree.pyx":565
+  /* "_cover_tree.pyx":550
  *     cpdef bint remove(self, Py_ssize_t point_idx):
  *         """Remove the point at *point_idx*.  Returns True on success."""
  *         if self.root is None:             # <<<<<<<<<<<<<<
@@ -25909,7 +25831,7 @@ static int __pyx_f_11_cover_tree_9CoverTree_remove(struct __pyx_obj_11_cover_tre
   __pyx_t_7 = (((PyObject *)__pyx_v_self->root) == Py_None);
   if (__pyx_t_7) {
 
-    /* "_cover_tree.pyx":566
+    /* "_cover_tree.pyx":551
  *         """Remove the point at *point_idx*.  Returns True on success."""
  *         if self.root is None:
  *             return False             # <<<<<<<<<<<<<<
@@ -25919,7 +25841,7 @@ static int __pyx_f_11_cover_tree_9CoverTree_remove(struct __pyx_obj_11_cover_tre
     __pyx_r = 0;
     goto __pyx_L0;
 
-    /* "_cover_tree.pyx":565
+    /* "_cover_tree.pyx":550
  *     cpdef bint remove(self, Py_ssize_t point_idx):
  *         """Remove the point at *point_idx*.  Returns True on success."""
  *         if self.root is None:             # <<<<<<<<<<<<<<
@@ -25928,7 +25850,7 @@ static int __pyx_f_11_cover_tree_9CoverTree_remove(struct __pyx_obj_11_cover_tre
 */
   }
 
-  /* "_cover_tree.pyx":567
+  /* "_cover_tree.pyx":552
  *         if self.root is None:
  *             return False
  *         if self.root.point_index == point_idx:             # <<<<<<<<<<<<<<
@@ -25938,18 +25860,18 @@ static int __pyx_f_11_cover_tree_9CoverTree_remove(struct __pyx_obj_11_cover_tre
   __pyx_t_7 = (__pyx_v_self->root->point_index == __pyx_v_point_idx);
   if (__pyx_t_7) {
 
-    /* "_cover_tree.pyx":568
+    /* "_cover_tree.pyx":553
  *             return False
  *         if self.root.point_index == point_idx:
  *             return self._remove_root()             # <<<<<<<<<<<<<<
  *         return self._remove_rec(self.root, point_idx)
  * 
 */
-    __pyx_t_7 = ((struct __pyx_vtabstruct_11_cover_tree_CoverTree *)__pyx_v_self->__pyx_vtab)->_remove_root(__pyx_v_self); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 568, __pyx_L1_error)
+    __pyx_t_7 = ((struct __pyx_vtabstruct_11_cover_tree_CoverTree *)__pyx_v_self->__pyx_vtab)->_remove_root(__pyx_v_self); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 553, __pyx_L1_error)
     __pyx_r = __pyx_t_7;
     goto __pyx_L0;
 
-    /* "_cover_tree.pyx":567
+    /* "_cover_tree.pyx":552
  *         if self.root is None:
  *             return False
  *         if self.root.point_index == point_idx:             # <<<<<<<<<<<<<<
@@ -25958,7 +25880,7 @@ static int __pyx_f_11_cover_tree_9CoverTree_remove(struct __pyx_obj_11_cover_tre
 */
   }
 
-  /* "_cover_tree.pyx":569
+  /* "_cover_tree.pyx":554
  *         if self.root.point_index == point_idx:
  *             return self._remove_root()
  *         return self._remove_rec(self.root, point_idx)             # <<<<<<<<<<<<<<
@@ -25967,12 +25889,12 @@ static int __pyx_f_11_cover_tree_9CoverTree_remove(struct __pyx_obj_11_cover_tre
 */
   __pyx_t_1 = ((PyObject *)__pyx_v_self->root);
   __Pyx_INCREF(__pyx_t_1);
-  __pyx_t_7 = ((struct __pyx_vtabstruct_11_cover_tree_CoverTree *)__pyx_v_self->__pyx_vtab)->_remove_rec(__pyx_v_self, ((struct __pyx_obj_11_cover_tree_CoverTreeNode *)__pyx_t_1), __pyx_v_point_idx); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 569, __pyx_L1_error)
+  __pyx_t_7 = ((struct __pyx_vtabstruct_11_cover_tree_CoverTree *)__pyx_v_self->__pyx_vtab)->_remove_rec(__pyx_v_self, ((struct __pyx_obj_11_cover_tree_CoverTreeNode *)__pyx_t_1), __pyx_v_point_idx); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 554, __pyx_L1_error)
   __Pyx_DECREF(__pyx_t_1); __pyx_t_1 = 0;
   __pyx_r = __pyx_t_7;
   goto __pyx_L0;
 
-  /* "_cover_tree.pyx":563
+  /* "_cover_tree.pyx":548
  *     #  Removal
  *     # ==================================================================
  *     cpdef bint remove(self, Py_ssize_t point_idx):             # <<<<<<<<<<<<<<
@@ -26034,32 +25956,32 @@ PyObject *__pyx_args, PyObject *__pyx_kwds
   {
     PyObject ** const __pyx_pyargnames[] = {&__pyx_mstate_global->__pyx_n_u_point_idx,0};
     const Py_ssize_t __pyx_kwds_len = (__pyx_kwds) ? __Pyx_NumKwargs_FASTCALL(__pyx_kwds) : 0;
-    if (unlikely(__pyx_kwds_len < 0)) __PYX_ERR(0, 563, __pyx_L3_error)
+    if (unlikely(__pyx_kwds_len < 0)) __PYX_ERR(0, 548, __pyx_L3_error)
     if (__pyx_kwds_len > 0) {
       switch (__pyx_nargs) {
         case  1:
         values[0] = __Pyx_ArgRef_FASTCALL(__pyx_args, 0);
-        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[0])) __PYX_ERR(0, 563, __pyx_L3_error)
+        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[0])) __PYX_ERR(0, 548, __pyx_L3_error)
         CYTHON_FALLTHROUGH;
         case  0: break;
         default: goto __pyx_L5_argtuple_error;
       }
       const Py_ssize_t kwd_pos_args = __pyx_nargs;
-      if (__Pyx_ParseKeywords(__pyx_kwds, __pyx_kwvalues, __pyx_pyargnames, 0, values, kwd_pos_args, __pyx_kwds_len, "remove", 0) < (0)) __PYX_ERR(0, 563, __pyx_L3_error)
+      if (__Pyx_ParseKeywords(__pyx_kwds, __pyx_kwvalues, __pyx_pyargnames, 0, values, kwd_pos_args, __pyx_kwds_len, "remove", 0) < (0)) __PYX_ERR(0, 548, __pyx_L3_error)
       for (Py_ssize_t i = __pyx_nargs; i < 1; i++) {
-        if (unlikely(!values[i])) { __Pyx_RaiseArgtupleInvalid("remove", 1, 1, 1, i); __PYX_ERR(0, 563, __pyx_L3_error) }
+        if (unlikely(!values[i])) { __Pyx_RaiseArgtupleInvalid("remove", 1, 1, 1, i); __PYX_ERR(0, 548, __pyx_L3_error) }
       }
     } else if (unlikely(__pyx_nargs != 1)) {
       goto __pyx_L5_argtuple_error;
     } else {
       values[0] = __Pyx_ArgRef_FASTCALL(__pyx_args, 0);
-      if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[0])) __PYX_ERR(0, 563, __pyx_L3_error)
+      if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[0])) __PYX_ERR(0, 548, __pyx_L3_error)
     }
-    __pyx_v_point_idx = __Pyx_PyIndex_AsSsize_t(values[0]); if (unlikely((__pyx_v_point_idx == (Py_ssize_t)-1) && PyErr_Occurred())) __PYX_ERR(0, 563, __pyx_L3_error)
+    __pyx_v_point_idx = __Pyx_PyIndex_AsSsize_t(values[0]); if (unlikely((__pyx_v_point_idx == (Py_ssize_t)-1) && PyErr_Occurred())) __PYX_ERR(0, 548, __pyx_L3_error)
   }
   goto __pyx_L6_skip;
   __pyx_L5_argtuple_error:;
-  __Pyx_RaiseArgtupleInvalid("remove", 1, 1, 1, __pyx_nargs); __PYX_ERR(0, 563, __pyx_L3_error)
+  __Pyx_RaiseArgtupleInvalid("remove", 1, 1, 1, __pyx_nargs); __PYX_ERR(0, 548, __pyx_L3_error)
   __pyx_L6_skip:;
   goto __pyx_L4_argument_unpacking_done;
   __pyx_L3_error:;
@@ -26090,8 +26012,8 @@ static PyObject *__pyx_pf_11_cover_tree_9CoverTree_10remove(struct __pyx_obj_11_
   int __pyx_clineno = 0;
   __Pyx_RefNannySetupContext("remove", 0);
   __Pyx_XDECREF(__pyx_r);
-  __pyx_t_1 = __pyx_f_11_cover_tree_9CoverTree_remove(__pyx_v_self, __pyx_v_point_idx, 1); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 563, __pyx_L1_error)
-  __pyx_t_2 = __Pyx_PyBool_FromLong(__pyx_t_1); if (unlikely(!__pyx_t_2)) __PYX_ERR(0, 563, __pyx_L1_error)
+  __pyx_t_1 = __pyx_f_11_cover_tree_9CoverTree_remove(__pyx_v_self, __pyx_v_point_idx, 1); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 548, __pyx_L1_error)
+  __pyx_t_2 = __Pyx_PyBool_FromLong(__pyx_t_1); if (unlikely(!__pyx_t_2)) __PYX_ERR(0, 548, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_2);
   __pyx_r = __pyx_t_2;
   __pyx_t_2 = 0;
@@ -26108,7 +26030,7 @@ static PyObject *__pyx_pf_11_cover_tree_9CoverTree_10remove(struct __pyx_obj_11_
   return __pyx_r;
 }
 
-/* "_cover_tree.pyx":571
+/* "_cover_tree.pyx":556
  *         return self._remove_rec(self.root, point_idx)
  * 
  *     cdef bint _remove_root(self):             # <<<<<<<<<<<<<<
@@ -26135,17 +26057,17 @@ static int __pyx_f_11_cover_tree_9CoverTree__remove_root(struct __pyx_obj_11_cov
   int __pyx_clineno = 0;
   __Pyx_RefNannySetupContext("_remove_root", 0);
 
-  /* "_cover_tree.pyx":572
+  /* "_cover_tree.pyx":557
  * 
  *     cdef bint _remove_root(self):
  *         cdef Py_ssize_t n = self.root._n_children()             # <<<<<<<<<<<<<<
  *         if n == 0:
  *             self.root = None
 */
-  __pyx_t_1 = __pyx_f_11_cover_tree_13CoverTreeNode__n_children(__pyx_v_self->root); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 572, __pyx_L1_error)
+  __pyx_t_1 = __pyx_f_11_cover_tree_13CoverTreeNode__n_children(__pyx_v_self->root); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 557, __pyx_L1_error)
   __pyx_v_n = __pyx_t_1;
 
-  /* "_cover_tree.pyx":573
+  /* "_cover_tree.pyx":558
  *     cdef bint _remove_root(self):
  *         cdef Py_ssize_t n = self.root._n_children()
  *         if n == 0:             # <<<<<<<<<<<<<<
@@ -26155,7 +26077,7 @@ static int __pyx_f_11_cover_tree_9CoverTree__remove_root(struct __pyx_obj_11_cov
   __pyx_t_2 = (__pyx_v_n == 0);
   if (__pyx_t_2) {
 
-    /* "_cover_tree.pyx":574
+    /* "_cover_tree.pyx":559
  *         cdef Py_ssize_t n = self.root._n_children()
  *         if n == 0:
  *             self.root = None             # <<<<<<<<<<<<<<
@@ -26168,7 +26090,7 @@ static int __pyx_f_11_cover_tree_9CoverTree__remove_root(struct __pyx_obj_11_cov
     __Pyx_DECREF((PyObject *)__pyx_v_self->root);
     __pyx_v_self->root = ((struct __pyx_obj_11_cover_tree_CoverTreeNode *)Py_None);
 
-    /* "_cover_tree.pyx":575
+    /* "_cover_tree.pyx":560
  *         if n == 0:
  *             self.root = None
  *             return True             # <<<<<<<<<<<<<<
@@ -26178,7 +26100,7 @@ static int __pyx_f_11_cover_tree_9CoverTree__remove_root(struct __pyx_obj_11_cov
     __pyx_r = 1;
     goto __pyx_L0;
 
-    /* "_cover_tree.pyx":573
+    /* "_cover_tree.pyx":558
  *     cdef bint _remove_root(self):
  *         cdef Py_ssize_t n = self.root._n_children()
  *         if n == 0:             # <<<<<<<<<<<<<<
@@ -26187,31 +26109,31 @@ static int __pyx_f_11_cover_tree_9CoverTree__remove_root(struct __pyx_obj_11_cov
 */
   }
 
-  /* "_cover_tree.pyx":577
+  /* "_cover_tree.pyx":562
  *             return True
  *         # Promote first child to root; re-insert others
  *         cdef CoverTreeNode new_root = self.root._child(0)             # <<<<<<<<<<<<<<
  *         cdef list orphans = []
  *         cdef Py_ssize_t i
 */
-  __pyx_t_3 = ((PyObject *)__pyx_f_11_cover_tree_13CoverTreeNode__child(__pyx_v_self->root, 0)); if (unlikely(!__pyx_t_3)) __PYX_ERR(0, 577, __pyx_L1_error)
+  __pyx_t_3 = ((PyObject *)__pyx_f_11_cover_tree_13CoverTreeNode__child(__pyx_v_self->root, 0)); if (unlikely(!__pyx_t_3)) __PYX_ERR(0, 562, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_3);
   __pyx_v_new_root = ((struct __pyx_obj_11_cover_tree_CoverTreeNode *)__pyx_t_3);
   __pyx_t_3 = 0;
 
-  /* "_cover_tree.pyx":578
+  /* "_cover_tree.pyx":563
  *         # Promote first child to root; re-insert others
  *         cdef CoverTreeNode new_root = self.root._child(0)
  *         cdef list orphans = []             # <<<<<<<<<<<<<<
  *         cdef Py_ssize_t i
  *         for i in range(1, n):
 */
-  __pyx_t_3 = PyList_New(0); if (unlikely(!__pyx_t_3)) __PYX_ERR(0, 578, __pyx_L1_error)
+  __pyx_t_3 = PyList_New(0); if (unlikely(!__pyx_t_3)) __PYX_ERR(0, 563, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_3);
   __pyx_v_orphans = ((PyObject*)__pyx_t_3);
   __pyx_t_3 = 0;
 
-  /* "_cover_tree.pyx":580
+  /* "_cover_tree.pyx":565
  *         cdef list orphans = []
  *         cdef Py_ssize_t i
  *         for i in range(1, n):             # <<<<<<<<<<<<<<
@@ -26223,20 +26145,20 @@ static int __pyx_f_11_cover_tree_9CoverTree__remove_root(struct __pyx_obj_11_cov
   for (__pyx_t_5 = 1; __pyx_t_5 < __pyx_t_4; __pyx_t_5+=1) {
     __pyx_v_i = __pyx_t_5;
 
-    /* "_cover_tree.pyx":581
+    /* "_cover_tree.pyx":566
  *         cdef Py_ssize_t i
  *         for i in range(1, n):
  *             self._collect(self.root._child(i), orphans)             # <<<<<<<<<<<<<<
  *         new_root.level = self.root.level
  *         self.root = new_root
 */
-    __pyx_t_3 = ((PyObject *)__pyx_f_11_cover_tree_13CoverTreeNode__child(__pyx_v_self->root, __pyx_v_i)); if (unlikely(!__pyx_t_3)) __PYX_ERR(0, 581, __pyx_L1_error)
+    __pyx_t_3 = ((PyObject *)__pyx_f_11_cover_tree_13CoverTreeNode__child(__pyx_v_self->root, __pyx_v_i)); if (unlikely(!__pyx_t_3)) __PYX_ERR(0, 566, __pyx_L1_error)
     __Pyx_GOTREF(__pyx_t_3);
-    ((struct __pyx_vtabstruct_11_cover_tree_CoverTree *)__pyx_v_self->__pyx_vtab)->_collect(__pyx_v_self, ((struct __pyx_obj_11_cover_tree_CoverTreeNode *)__pyx_t_3), __pyx_v_orphans); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 581, __pyx_L1_error)
+    ((struct __pyx_vtabstruct_11_cover_tree_CoverTree *)__pyx_v_self->__pyx_vtab)->_collect(__pyx_v_self, ((struct __pyx_obj_11_cover_tree_CoverTreeNode *)__pyx_t_3), __pyx_v_orphans); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 566, __pyx_L1_error)
     __Pyx_DECREF(__pyx_t_3); __pyx_t_3 = 0;
   }
 
-  /* "_cover_tree.pyx":582
+  /* "_cover_tree.pyx":567
  *         for i in range(1, n):
  *             self._collect(self.root._child(i), orphans)
  *         new_root.level = self.root.level             # <<<<<<<<<<<<<<
@@ -26246,7 +26168,7 @@ static int __pyx_f_11_cover_tree_9CoverTree__remove_root(struct __pyx_obj_11_cov
   __pyx_t_6 = __pyx_v_self->root->level;
   __pyx_v_new_root->level = __pyx_t_6;
 
-  /* "_cover_tree.pyx":583
+  /* "_cover_tree.pyx":568
  *             self._collect(self.root._child(i), orphans)
  *         new_root.level = self.root.level
  *         self.root = new_root             # <<<<<<<<<<<<<<
@@ -26259,7 +26181,7 @@ static int __pyx_f_11_cover_tree_9CoverTree__remove_root(struct __pyx_obj_11_cov
   __Pyx_DECREF((PyObject *)__pyx_v_self->root);
   __pyx_v_self->root = __pyx_v_new_root;
 
-  /* "_cover_tree.pyx":584
+  /* "_cover_tree.pyx":569
  *         new_root.level = self.root.level
  *         self.root = new_root
  *         self._restat(self.root)             # <<<<<<<<<<<<<<
@@ -26268,33 +26190,33 @@ static int __pyx_f_11_cover_tree_9CoverTree__remove_root(struct __pyx_obj_11_cov
 */
   __pyx_t_3 = ((PyObject *)__pyx_v_self->root);
   __Pyx_INCREF(__pyx_t_3);
-  ((struct __pyx_vtabstruct_11_cover_tree_CoverTree *)__pyx_v_self->__pyx_vtab)->_restat(__pyx_v_self, ((struct __pyx_obj_11_cover_tree_CoverTreeNode *)__pyx_t_3)); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 584, __pyx_L1_error)
+  ((struct __pyx_vtabstruct_11_cover_tree_CoverTree *)__pyx_v_self->__pyx_vtab)->_restat(__pyx_v_self, ((struct __pyx_obj_11_cover_tree_CoverTreeNode *)__pyx_t_3)); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 569, __pyx_L1_error)
   __Pyx_DECREF(__pyx_t_3); __pyx_t_3 = 0;
 
-  /* "_cover_tree.pyx":585
+  /* "_cover_tree.pyx":570
  *         self.root = new_root
  *         self._restat(self.root)
  *         for i in range(len(orphans)):             # <<<<<<<<<<<<<<
  *             self.insert(<Py_ssize_t>orphans[i])
  *         return True
 */
-  __pyx_t_1 = __Pyx_PyList_GET_SIZE(__pyx_v_orphans); if (unlikely(__pyx_t_1 == ((Py_ssize_t)-1))) __PYX_ERR(0, 585, __pyx_L1_error)
+  __pyx_t_1 = __Pyx_PyList_GET_SIZE(__pyx_v_orphans); if (unlikely(__pyx_t_1 == ((Py_ssize_t)-1))) __PYX_ERR(0, 570, __pyx_L1_error)
   __pyx_t_4 = __pyx_t_1;
   for (__pyx_t_5 = 0; __pyx_t_5 < __pyx_t_4; __pyx_t_5+=1) {
     __pyx_v_i = __pyx_t_5;
 
-    /* "_cover_tree.pyx":586
+    /* "_cover_tree.pyx":571
  *         self._restat(self.root)
  *         for i in range(len(orphans)):
  *             self.insert(<Py_ssize_t>orphans[i])             # <<<<<<<<<<<<<<
  *         return True
  * 
 */
-    __pyx_t_7 = __Pyx_PyIndex_AsSsize_t(__Pyx_PyList_GET_ITEM(__pyx_v_orphans, __pyx_v_i)); if (unlikely((__pyx_t_7 == (Py_ssize_t)-1) && PyErr_Occurred())) __PYX_ERR(0, 586, __pyx_L1_error)
-    ((struct __pyx_vtabstruct_11_cover_tree_CoverTree *)__pyx_v_self->__pyx_vtab)->insert(__pyx_v_self, ((Py_ssize_t)__pyx_t_7), 0); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 586, __pyx_L1_error)
+    __pyx_t_7 = __Pyx_PyIndex_AsSsize_t(__Pyx_PyList_GET_ITEM(__pyx_v_orphans, __pyx_v_i)); if (unlikely((__pyx_t_7 == (Py_ssize_t)-1) && PyErr_Occurred())) __PYX_ERR(0, 571, __pyx_L1_error)
+    ((struct __pyx_vtabstruct_11_cover_tree_CoverTree *)__pyx_v_self->__pyx_vtab)->insert(__pyx_v_self, ((Py_ssize_t)__pyx_t_7), 0); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 571, __pyx_L1_error)
   }
 
-  /* "_cover_tree.pyx":587
+  /* "_cover_tree.pyx":572
  *         for i in range(len(orphans)):
  *             self.insert(<Py_ssize_t>orphans[i])
  *         return True             # <<<<<<<<<<<<<<
@@ -26304,7 +26226,7 @@ static int __pyx_f_11_cover_tree_9CoverTree__remove_root(struct __pyx_obj_11_cov
   __pyx_r = 1;
   goto __pyx_L0;
 
-  /* "_cover_tree.pyx":571
+  /* "_cover_tree.pyx":556
  *         return self._remove_rec(self.root, point_idx)
  * 
  *     cdef bint _remove_root(self):             # <<<<<<<<<<<<<<
@@ -26324,7 +26246,7 @@ static int __pyx_f_11_cover_tree_9CoverTree__remove_root(struct __pyx_obj_11_cov
   return __pyx_r;
 }
 
-/* "_cover_tree.pyx":589
+/* "_cover_tree.pyx":574
  *         return True
  * 
  *     cdef bint _remove_rec(self, CoverTreeNode parent, Py_ssize_t pt):             # <<<<<<<<<<<<<<
@@ -26356,17 +26278,17 @@ static int __pyx_f_11_cover_tree_9CoverTree__remove_rec(struct __pyx_obj_11_cove
   int __pyx_clineno = 0;
   __Pyx_RefNannySetupContext("_remove_rec", 0);
 
-  /* "_cover_tree.pyx":590
+  /* "_cover_tree.pyx":575
  * 
  *     cdef bint _remove_rec(self, CoverTreeNode parent, Py_ssize_t pt):
  *         cdef Py_ssize_t i, j, n = parent._n_children()             # <<<<<<<<<<<<<<
  *         cdef CoverTreeNode child
  *         cdef list orphans
 */
-  __pyx_t_1 = __pyx_f_11_cover_tree_13CoverTreeNode__n_children(__pyx_v_parent); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 590, __pyx_L1_error)
+  __pyx_t_1 = __pyx_f_11_cover_tree_13CoverTreeNode__n_children(__pyx_v_parent); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 575, __pyx_L1_error)
   __pyx_v_n = __pyx_t_1;
 
-  /* "_cover_tree.pyx":593
+  /* "_cover_tree.pyx":578
  *         cdef CoverTreeNode child
  *         cdef list orphans
  *         for i in range(n):             # <<<<<<<<<<<<<<
@@ -26378,19 +26300,19 @@ static int __pyx_f_11_cover_tree_9CoverTree__remove_rec(struct __pyx_obj_11_cove
   for (__pyx_t_3 = 0; __pyx_t_3 < __pyx_t_2; __pyx_t_3+=1) {
     __pyx_v_i = __pyx_t_3;
 
-    /* "_cover_tree.pyx":594
+    /* "_cover_tree.pyx":579
  *         cdef list orphans
  *         for i in range(n):
  *             child = parent._child(i)             # <<<<<<<<<<<<<<
  *             if child.point_index == pt:
  *                 parent.children.pop(i)
 */
-    __pyx_t_4 = ((PyObject *)__pyx_f_11_cover_tree_13CoverTreeNode__child(__pyx_v_parent, __pyx_v_i)); if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 594, __pyx_L1_error)
+    __pyx_t_4 = ((PyObject *)__pyx_f_11_cover_tree_13CoverTreeNode__child(__pyx_v_parent, __pyx_v_i)); if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 579, __pyx_L1_error)
     __Pyx_GOTREF(__pyx_t_4);
     __Pyx_XDECREF_SET(__pyx_v_child, ((struct __pyx_obj_11_cover_tree_CoverTreeNode *)__pyx_t_4));
     __pyx_t_4 = 0;
 
-    /* "_cover_tree.pyx":595
+    /* "_cover_tree.pyx":580
  *         for i in range(n):
  *             child = parent._child(i)
  *             if child.point_index == pt:             # <<<<<<<<<<<<<<
@@ -26400,7 +26322,7 @@ static int __pyx_f_11_cover_tree_9CoverTree__remove_rec(struct __pyx_obj_11_cove
     __pyx_t_5 = (__pyx_v_child->point_index == __pyx_v_pt);
     if (__pyx_t_5) {
 
-      /* "_cover_tree.pyx":596
+      /* "_cover_tree.pyx":581
  *             child = parent._child(i)
  *             if child.point_index == pt:
  *                 parent.children.pop(i)             # <<<<<<<<<<<<<<
@@ -26409,50 +26331,50 @@ static int __pyx_f_11_cover_tree_9CoverTree__remove_rec(struct __pyx_obj_11_cove
 */
       if (unlikely(__pyx_v_parent->children == Py_None)) {
         PyErr_Format(PyExc_AttributeError, "'NoneType' object has no attribute '%.30s'", "pop");
-        __PYX_ERR(0, 596, __pyx_L1_error)
+        __PYX_ERR(0, 581, __pyx_L1_error)
       }
-      __pyx_t_4 = __Pyx_PyList_PopIndex(__pyx_v_parent->children, Py_None, __pyx_v_i, 1, Py_ssize_t, PyLong_FromSsize_t); if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 596, __pyx_L1_error)
+      __pyx_t_4 = __Pyx_PyList_PopIndex(__pyx_v_parent->children, Py_None, __pyx_v_i, 1, Py_ssize_t, PyLong_FromSsize_t); if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 581, __pyx_L1_error)
       __Pyx_GOTREF(__pyx_t_4);
       __Pyx_DECREF(__pyx_t_4); __pyx_t_4 = 0;
 
-      /* "_cover_tree.pyx":597
+      /* "_cover_tree.pyx":582
  *             if child.point_index == pt:
  *                 parent.children.pop(i)
  *                 orphans = []             # <<<<<<<<<<<<<<
  *                 for j in range(child._n_children()):
  *                     self._collect(child._child(j), orphans)
 */
-      __pyx_t_4 = PyList_New(0); if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 597, __pyx_L1_error)
+      __pyx_t_4 = PyList_New(0); if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 582, __pyx_L1_error)
       __Pyx_GOTREF(__pyx_t_4);
       __pyx_v_orphans = ((PyObject*)__pyx_t_4);
       __pyx_t_4 = 0;
 
-      /* "_cover_tree.pyx":598
+      /* "_cover_tree.pyx":583
  *                 parent.children.pop(i)
  *                 orphans = []
  *                 for j in range(child._n_children()):             # <<<<<<<<<<<<<<
  *                     self._collect(child._child(j), orphans)
  *                 parent.num_descendants -= child.num_descendants
 */
-      __pyx_t_6 = __pyx_f_11_cover_tree_13CoverTreeNode__n_children(__pyx_v_child); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 598, __pyx_L1_error)
+      __pyx_t_6 = __pyx_f_11_cover_tree_13CoverTreeNode__n_children(__pyx_v_child); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 583, __pyx_L1_error)
       __pyx_t_7 = __pyx_t_6;
       for (__pyx_t_8 = 0; __pyx_t_8 < __pyx_t_7; __pyx_t_8+=1) {
         __pyx_v_j = __pyx_t_8;
 
-        /* "_cover_tree.pyx":599
+        /* "_cover_tree.pyx":584
  *                 orphans = []
  *                 for j in range(child._n_children()):
  *                     self._collect(child._child(j), orphans)             # <<<<<<<<<<<<<<
  *                 parent.num_descendants -= child.num_descendants
  *                 self._recalc_max(parent)
 */
-        __pyx_t_4 = ((PyObject *)__pyx_f_11_cover_tree_13CoverTreeNode__child(__pyx_v_child, __pyx_v_j)); if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 599, __pyx_L1_error)
+        __pyx_t_4 = ((PyObject *)__pyx_f_11_cover_tree_13CoverTreeNode__child(__pyx_v_child, __pyx_v_j)); if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 584, __pyx_L1_error)
         __Pyx_GOTREF(__pyx_t_4);
-        ((struct __pyx_vtabstruct_11_cover_tree_CoverTree *)__pyx_v_self->__pyx_vtab)->_collect(__pyx_v_self, ((struct __pyx_obj_11_cover_tree_CoverTreeNode *)__pyx_t_4), __pyx_v_orphans); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 599, __pyx_L1_error)
+        ((struct __pyx_vtabstruct_11_cover_tree_CoverTree *)__pyx_v_self->__pyx_vtab)->_collect(__pyx_v_self, ((struct __pyx_obj_11_cover_tree_CoverTreeNode *)__pyx_t_4), __pyx_v_orphans); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 584, __pyx_L1_error)
         __Pyx_DECREF(__pyx_t_4); __pyx_t_4 = 0;
       }
 
-      /* "_cover_tree.pyx":600
+      /* "_cover_tree.pyx":585
  *                 for j in range(child._n_children()):
  *                     self._collect(child._child(j), orphans)
  *                 parent.num_descendants -= child.num_descendants             # <<<<<<<<<<<<<<
@@ -26461,39 +26383,39 @@ static int __pyx_f_11_cover_tree_9CoverTree__remove_rec(struct __pyx_obj_11_cove
 */
       __pyx_v_parent->num_descendants = (__pyx_v_parent->num_descendants - __pyx_v_child->num_descendants);
 
-      /* "_cover_tree.pyx":601
+      /* "_cover_tree.pyx":586
  *                     self._collect(child._child(j), orphans)
  *                 parent.num_descendants -= child.num_descendants
  *                 self._recalc_max(parent)             # <<<<<<<<<<<<<<
  *                 for j in range(len(orphans)):
  *                     self.insert(<Py_ssize_t>orphans[j])
 */
-      ((struct __pyx_vtabstruct_11_cover_tree_CoverTree *)__pyx_v_self->__pyx_vtab)->_recalc_max(__pyx_v_self, __pyx_v_parent); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 601, __pyx_L1_error)
+      ((struct __pyx_vtabstruct_11_cover_tree_CoverTree *)__pyx_v_self->__pyx_vtab)->_recalc_max(__pyx_v_self, __pyx_v_parent); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 586, __pyx_L1_error)
 
-      /* "_cover_tree.pyx":602
+      /* "_cover_tree.pyx":587
  *                 parent.num_descendants -= child.num_descendants
  *                 self._recalc_max(parent)
  *                 for j in range(len(orphans)):             # <<<<<<<<<<<<<<
  *                     self.insert(<Py_ssize_t>orphans[j])
  *                 return True
 */
-      __pyx_t_6 = __Pyx_PyList_GET_SIZE(__pyx_v_orphans); if (unlikely(__pyx_t_6 == ((Py_ssize_t)-1))) __PYX_ERR(0, 602, __pyx_L1_error)
+      __pyx_t_6 = __Pyx_PyList_GET_SIZE(__pyx_v_orphans); if (unlikely(__pyx_t_6 == ((Py_ssize_t)-1))) __PYX_ERR(0, 587, __pyx_L1_error)
       __pyx_t_7 = __pyx_t_6;
       for (__pyx_t_8 = 0; __pyx_t_8 < __pyx_t_7; __pyx_t_8+=1) {
         __pyx_v_j = __pyx_t_8;
 
-        /* "_cover_tree.pyx":603
+        /* "_cover_tree.pyx":588
  *                 self._recalc_max(parent)
  *                 for j in range(len(orphans)):
  *                     self.insert(<Py_ssize_t>orphans[j])             # <<<<<<<<<<<<<<
  *                 return True
  *             # Could descendant contain pt?
 */
-        __pyx_t_9 = __Pyx_PyIndex_AsSsize_t(__Pyx_PyList_GET_ITEM(__pyx_v_orphans, __pyx_v_j)); if (unlikely((__pyx_t_9 == (Py_ssize_t)-1) && PyErr_Occurred())) __PYX_ERR(0, 603, __pyx_L1_error)
-        ((struct __pyx_vtabstruct_11_cover_tree_CoverTree *)__pyx_v_self->__pyx_vtab)->insert(__pyx_v_self, ((Py_ssize_t)__pyx_t_9), 0); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 603, __pyx_L1_error)
+        __pyx_t_9 = __Pyx_PyIndex_AsSsize_t(__Pyx_PyList_GET_ITEM(__pyx_v_orphans, __pyx_v_j)); if (unlikely((__pyx_t_9 == (Py_ssize_t)-1) && PyErr_Occurred())) __PYX_ERR(0, 588, __pyx_L1_error)
+        ((struct __pyx_vtabstruct_11_cover_tree_CoverTree *)__pyx_v_self->__pyx_vtab)->insert(__pyx_v_self, ((Py_ssize_t)__pyx_t_9), 0); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 588, __pyx_L1_error)
       }
 
-      /* "_cover_tree.pyx":604
+      /* "_cover_tree.pyx":589
  *                 for j in range(len(orphans)):
  *                     self.insert(<Py_ssize_t>orphans[j])
  *                 return True             # <<<<<<<<<<<<<<
@@ -26503,7 +26425,7 @@ static int __pyx_f_11_cover_tree_9CoverTree__remove_rec(struct __pyx_obj_11_cove
       __pyx_r = 1;
       goto __pyx_L0;
 
-      /* "_cover_tree.pyx":595
+      /* "_cover_tree.pyx":580
  *         for i in range(n):
  *             child = parent._child(i)
  *             if child.point_index == pt:             # <<<<<<<<<<<<<<
@@ -26512,29 +26434,29 @@ static int __pyx_f_11_cover_tree_9CoverTree__remove_rec(struct __pyx_obj_11_cove
 */
     }
 
-    /* "_cover_tree.pyx":606
+    /* "_cover_tree.pyx":591
  *                 return True
  *             # Could descendant contain pt?
  *             if self._dist(pt, child.point_index) <= child.max_dist + self._covdist(child):             # <<<<<<<<<<<<<<
  *                 if self._remove_rec(child, pt):
  *                     parent.num_descendants -= 1
 */
-    __pyx_t_10 = __pyx_f_11_cover_tree_9CoverTree__dist(__pyx_v_self, __pyx_v_pt, __pyx_v_child->point_index); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 606, __pyx_L1_error)
-    __pyx_t_11 = __pyx_f_11_cover_tree_9CoverTree__covdist(__pyx_v_self, __pyx_v_child); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 606, __pyx_L1_error)
+    __pyx_t_10 = __pyx_f_11_cover_tree_9CoverTree__dist(__pyx_v_self, __pyx_v_pt, __pyx_v_child->point_index); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 591, __pyx_L1_error)
+    __pyx_t_11 = __pyx_f_11_cover_tree_9CoverTree__covdist(__pyx_v_self, __pyx_v_child); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 591, __pyx_L1_error)
     __pyx_t_5 = (__pyx_t_10 <= (__pyx_v_child->max_dist + __pyx_t_11));
     if (__pyx_t_5) {
 
-      /* "_cover_tree.pyx":607
+      /* "_cover_tree.pyx":592
  *             # Could descendant contain pt?
  *             if self._dist(pt, child.point_index) <= child.max_dist + self._covdist(child):
  *                 if self._remove_rec(child, pt):             # <<<<<<<<<<<<<<
  *                     parent.num_descendants -= 1
  *                     self._recalc_max(parent)
 */
-      __pyx_t_5 = ((struct __pyx_vtabstruct_11_cover_tree_CoverTree *)__pyx_v_self->__pyx_vtab)->_remove_rec(__pyx_v_self, __pyx_v_child, __pyx_v_pt); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 607, __pyx_L1_error)
+      __pyx_t_5 = ((struct __pyx_vtabstruct_11_cover_tree_CoverTree *)__pyx_v_self->__pyx_vtab)->_remove_rec(__pyx_v_self, __pyx_v_child, __pyx_v_pt); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 592, __pyx_L1_error)
       if (__pyx_t_5) {
 
-        /* "_cover_tree.pyx":608
+        /* "_cover_tree.pyx":593
  *             if self._dist(pt, child.point_index) <= child.max_dist + self._covdist(child):
  *                 if self._remove_rec(child, pt):
  *                     parent.num_descendants -= 1             # <<<<<<<<<<<<<<
@@ -26543,16 +26465,16 @@ static int __pyx_f_11_cover_tree_9CoverTree__remove_rec(struct __pyx_obj_11_cove
 */
         __pyx_v_parent->num_descendants = (__pyx_v_parent->num_descendants - 1);
 
-        /* "_cover_tree.pyx":609
+        /* "_cover_tree.pyx":594
  *                 if self._remove_rec(child, pt):
  *                     parent.num_descendants -= 1
  *                     self._recalc_max(parent)             # <<<<<<<<<<<<<<
  *                     return True
  *         return False
 */
-        ((struct __pyx_vtabstruct_11_cover_tree_CoverTree *)__pyx_v_self->__pyx_vtab)->_recalc_max(__pyx_v_self, __pyx_v_parent); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 609, __pyx_L1_error)
+        ((struct __pyx_vtabstruct_11_cover_tree_CoverTree *)__pyx_v_self->__pyx_vtab)->_recalc_max(__pyx_v_self, __pyx_v_parent); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 594, __pyx_L1_error)
 
-        /* "_cover_tree.pyx":610
+        /* "_cover_tree.pyx":595
  *                     parent.num_descendants -= 1
  *                     self._recalc_max(parent)
  *                     return True             # <<<<<<<<<<<<<<
@@ -26562,7 +26484,7 @@ static int __pyx_f_11_cover_tree_9CoverTree__remove_rec(struct __pyx_obj_11_cove
         __pyx_r = 1;
         goto __pyx_L0;
 
-        /* "_cover_tree.pyx":607
+        /* "_cover_tree.pyx":592
  *             # Could descendant contain pt?
  *             if self._dist(pt, child.point_index) <= child.max_dist + self._covdist(child):
  *                 if self._remove_rec(child, pt):             # <<<<<<<<<<<<<<
@@ -26571,7 +26493,7 @@ static int __pyx_f_11_cover_tree_9CoverTree__remove_rec(struct __pyx_obj_11_cove
 */
       }
 
-      /* "_cover_tree.pyx":606
+      /* "_cover_tree.pyx":591
  *                 return True
  *             # Could descendant contain pt?
  *             if self._dist(pt, child.point_index) <= child.max_dist + self._covdist(child):             # <<<<<<<<<<<<<<
@@ -26581,7 +26503,7 @@ static int __pyx_f_11_cover_tree_9CoverTree__remove_rec(struct __pyx_obj_11_cove
     }
   }
 
-  /* "_cover_tree.pyx":611
+  /* "_cover_tree.pyx":596
  *                     self._recalc_max(parent)
  *                     return True
  *         return False             # <<<<<<<<<<<<<<
@@ -26591,7 +26513,7 @@ static int __pyx_f_11_cover_tree_9CoverTree__remove_rec(struct __pyx_obj_11_cove
   __pyx_r = 0;
   goto __pyx_L0;
 
-  /* "_cover_tree.pyx":589
+  /* "_cover_tree.pyx":574
  *         return True
  * 
  *     cdef bint _remove_rec(self, CoverTreeNode parent, Py_ssize_t pt):             # <<<<<<<<<<<<<<
@@ -26611,7 +26533,7 @@ static int __pyx_f_11_cover_tree_9CoverTree__remove_rec(struct __pyx_obj_11_cove
   return __pyx_r;
 }
 
-/* "_cover_tree.pyx":613
+/* "_cover_tree.pyx":598
  *         return False
  * 
  *     cdef void _collect(self, CoverTreeNode node, list out):             # <<<<<<<<<<<<<<
@@ -26632,7 +26554,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__collect(struct __pyx_obj_11_cover_
   int __pyx_clineno = 0;
   __Pyx_RefNannySetupContext("_collect", 0);
 
-  /* "_cover_tree.pyx":615
+  /* "_cover_tree.pyx":600
  *     cdef void _collect(self, CoverTreeNode node, list out):
  *         """Collect all point indices in a subtree."""
  *         out.append(node.point_index)             # <<<<<<<<<<<<<<
@@ -26641,39 +26563,39 @@ static void __pyx_f_11_cover_tree_9CoverTree__collect(struct __pyx_obj_11_cover_
 */
   if (unlikely(__pyx_v_out == Py_None)) {
     PyErr_Format(PyExc_AttributeError, "'NoneType' object has no attribute '%.30s'", "append");
-    __PYX_ERR(0, 615, __pyx_L1_error)
+    __PYX_ERR(0, 600, __pyx_L1_error)
   }
-  __pyx_t_1 = PyLong_FromSsize_t(__pyx_v_node->point_index); if (unlikely(!__pyx_t_1)) __PYX_ERR(0, 615, __pyx_L1_error)
+  __pyx_t_1 = PyLong_FromSsize_t(__pyx_v_node->point_index); if (unlikely(!__pyx_t_1)) __PYX_ERR(0, 600, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_1);
-  __pyx_t_2 = __Pyx_PyList_Append(__pyx_v_out, __pyx_t_1); if (unlikely(__pyx_t_2 == ((int)-1))) __PYX_ERR(0, 615, __pyx_L1_error)
+  __pyx_t_2 = __Pyx_PyList_Append(__pyx_v_out, __pyx_t_1); if (unlikely(__pyx_t_2 == ((int)-1))) __PYX_ERR(0, 600, __pyx_L1_error)
   __Pyx_DECREF(__pyx_t_1); __pyx_t_1 = 0;
 
-  /* "_cover_tree.pyx":617
+  /* "_cover_tree.pyx":602
  *         out.append(node.point_index)
  *         cdef Py_ssize_t i
  *         for i in range(node._n_children()):             # <<<<<<<<<<<<<<
  *             self._collect(node._child(i), out)
  * 
 */
-  __pyx_t_3 = __pyx_f_11_cover_tree_13CoverTreeNode__n_children(__pyx_v_node); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 617, __pyx_L1_error)
+  __pyx_t_3 = __pyx_f_11_cover_tree_13CoverTreeNode__n_children(__pyx_v_node); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 602, __pyx_L1_error)
   __pyx_t_4 = __pyx_t_3;
   for (__pyx_t_5 = 0; __pyx_t_5 < __pyx_t_4; __pyx_t_5+=1) {
     __pyx_v_i = __pyx_t_5;
 
-    /* "_cover_tree.pyx":618
+    /* "_cover_tree.pyx":603
  *         cdef Py_ssize_t i
  *         for i in range(node._n_children()):
  *             self._collect(node._child(i), out)             # <<<<<<<<<<<<<<
  * 
  *     # ==================================================================
 */
-    __pyx_t_1 = ((PyObject *)__pyx_f_11_cover_tree_13CoverTreeNode__child(__pyx_v_node, __pyx_v_i)); if (unlikely(!__pyx_t_1)) __PYX_ERR(0, 618, __pyx_L1_error)
+    __pyx_t_1 = ((PyObject *)__pyx_f_11_cover_tree_13CoverTreeNode__child(__pyx_v_node, __pyx_v_i)); if (unlikely(!__pyx_t_1)) __PYX_ERR(0, 603, __pyx_L1_error)
     __Pyx_GOTREF(__pyx_t_1);
-    ((struct __pyx_vtabstruct_11_cover_tree_CoverTree *)__pyx_v_self->__pyx_vtab)->_collect(__pyx_v_self, ((struct __pyx_obj_11_cover_tree_CoverTreeNode *)__pyx_t_1), __pyx_v_out); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 618, __pyx_L1_error)
+    ((struct __pyx_vtabstruct_11_cover_tree_CoverTree *)__pyx_v_self->__pyx_vtab)->_collect(__pyx_v_self, ((struct __pyx_obj_11_cover_tree_CoverTreeNode *)__pyx_t_1), __pyx_v_out); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 603, __pyx_L1_error)
     __Pyx_DECREF(__pyx_t_1); __pyx_t_1 = 0;
   }
 
-  /* "_cover_tree.pyx":613
+  /* "_cover_tree.pyx":598
  *         return False
  * 
  *     cdef void _collect(self, CoverTreeNode node, list out):             # <<<<<<<<<<<<<<
@@ -26690,7 +26612,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__collect(struct __pyx_obj_11_cover_
   __Pyx_RefNannyFinishContext();
 }
 
-/* "_cover_tree.pyx":623
+/* "_cover_tree.pyx":608
  *     #  All-NN  (batch: one NN per dataset point, excluding self)
  *     # ==================================================================
  *     def find_all_nearest_neighbors(self, str algorithm="single_tree"):             # <<<<<<<<<<<<<<
@@ -26738,24 +26660,24 @@ PyObject *__pyx_args, PyObject *__pyx_kwds
   {
     PyObject ** const __pyx_pyargnames[] = {&__pyx_mstate_global->__pyx_n_u_algorithm,0};
     const Py_ssize_t __pyx_kwds_len = (__pyx_kwds) ? __Pyx_NumKwargs_FASTCALL(__pyx_kwds) : 0;
-    if (unlikely(__pyx_kwds_len < 0)) __PYX_ERR(0, 623, __pyx_L3_error)
+    if (unlikely(__pyx_kwds_len < 0)) __PYX_ERR(0, 608, __pyx_L3_error)
     if (__pyx_kwds_len > 0) {
       switch (__pyx_nargs) {
         case  1:
         values[0] = __Pyx_ArgRef_FASTCALL(__pyx_args, 0);
-        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[0])) __PYX_ERR(0, 623, __pyx_L3_error)
+        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[0])) __PYX_ERR(0, 608, __pyx_L3_error)
         CYTHON_FALLTHROUGH;
         case  0: break;
         default: goto __pyx_L5_argtuple_error;
       }
       const Py_ssize_t kwd_pos_args = __pyx_nargs;
-      if (__Pyx_ParseKeywords(__pyx_kwds, __pyx_kwvalues, __pyx_pyargnames, 0, values, kwd_pos_args, __pyx_kwds_len, "find_all_nearest_neighbors", 0) < (0)) __PYX_ERR(0, 623, __pyx_L3_error)
+      if (__Pyx_ParseKeywords(__pyx_kwds, __pyx_kwvalues, __pyx_pyargnames, 0, values, kwd_pos_args, __pyx_kwds_len, "find_all_nearest_neighbors", 0) < (0)) __PYX_ERR(0, 608, __pyx_L3_error)
       if (!values[0]) values[0] = __Pyx_NewRef(((PyObject*)__pyx_mstate_global->__pyx_n_u_single_tree));
     } else {
       switch (__pyx_nargs) {
         case  1:
         values[0] = __Pyx_ArgRef_FASTCALL(__pyx_args, 0);
-        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[0])) __PYX_ERR(0, 623, __pyx_L3_error)
+        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[0])) __PYX_ERR(0, 608, __pyx_L3_error)
         CYTHON_FALLTHROUGH;
         case  0: break;
         default: goto __pyx_L5_argtuple_error;
@@ -26766,7 +26688,7 @@ PyObject *__pyx_args, PyObject *__pyx_kwds
   }
   goto __pyx_L6_skip;
   __pyx_L5_argtuple_error:;
-  __Pyx_RaiseArgtupleInvalid("find_all_nearest_neighbors", 0, 0, 1, __pyx_nargs); __PYX_ERR(0, 623, __pyx_L3_error)
+  __Pyx_RaiseArgtupleInvalid("find_all_nearest_neighbors", 0, 0, 1, __pyx_nargs); __PYX_ERR(0, 608, __pyx_L3_error)
   __pyx_L6_skip:;
   goto __pyx_L4_argument_unpacking_done;
   __pyx_L3_error:;
@@ -26777,7 +26699,7 @@ PyObject *__pyx_args, PyObject *__pyx_kwds
   __Pyx_RefNannyFinishContext();
   return NULL;
   __pyx_L4_argument_unpacking_done:;
-  if (unlikely(!__Pyx_ArgTypeTest(((PyObject *)__pyx_v_algorithm), (&PyUnicode_Type), 1, "algorithm", 1))) __PYX_ERR(0, 623, __pyx_L1_error)
+  if (unlikely(!__Pyx_ArgTypeTest(((PyObject *)__pyx_v_algorithm), (&PyUnicode_Type), 1, "algorithm", 1))) __PYX_ERR(0, 608, __pyx_L1_error)
   __pyx_r = __pyx_pf_11_cover_tree_9CoverTree_12find_all_nearest_neighbors(((struct __pyx_obj_11_cover_tree_CoverTree *)__pyx_v_self), __pyx_v_algorithm);
 
   /* function exit code */
@@ -26843,7 +26765,7 @@ static PyObject *__pyx_pf_11_cover_tree_9CoverTree_12find_all_nearest_neighbors(
   __pyx_pybuffernd_od.data = NULL;
   __pyx_pybuffernd_od.rcbuffer = &__pyx_pybuffer_od;
 
-  /* "_cover_tree.pyx":625
+  /* "_cover_tree.pyx":610
  *     def find_all_nearest_neighbors(self, str algorithm="single_tree"):
  *         """Return ``(indices, distances)`` arrays of shape ``(n,)``."""
  *         cdef Py_ssize_t n = self.n_samples             # <<<<<<<<<<<<<<
@@ -26853,7 +26775,7 @@ static PyObject *__pyx_pf_11_cover_tree_9CoverTree_12find_all_nearest_neighbors(
   __pyx_t_1 = __pyx_v_self->n_samples;
   __pyx_v_n = __pyx_t_1;
 
-  /* "_cover_tree.pyx":626
+  /* "_cover_tree.pyx":611
  *         """Return ``(indices, distances)`` arrays of shape ``(n,)``."""
  *         cdef Py_ssize_t n = self.n_samples
  *         cdef np.ndarray[np.intp_t, ndim=1] oi = np.empty(n, dtype=np.intp)             # <<<<<<<<<<<<<<
@@ -26861,16 +26783,16 @@ static PyObject *__pyx_pf_11_cover_tree_9CoverTree_12find_all_nearest_neighbors(
  *                                                          dtype=np.float64)
 */
   __pyx_t_3 = NULL;
-  __Pyx_GetModuleGlobalName(__pyx_t_4, __pyx_mstate_global->__pyx_n_u_np); if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 626, __pyx_L1_error)
+  __Pyx_GetModuleGlobalName(__pyx_t_4, __pyx_mstate_global->__pyx_n_u_np); if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 611, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_4);
-  __pyx_t_5 = __Pyx_PyObject_GetAttrStr(__pyx_t_4, __pyx_mstate_global->__pyx_n_u_empty); if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 626, __pyx_L1_error)
+  __pyx_t_5 = __Pyx_PyObject_GetAttrStr(__pyx_t_4, __pyx_mstate_global->__pyx_n_u_empty); if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 611, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_5);
   __Pyx_DECREF(__pyx_t_4); __pyx_t_4 = 0;
-  __pyx_t_4 = PyLong_FromSsize_t(__pyx_v_n); if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 626, __pyx_L1_error)
+  __pyx_t_4 = PyLong_FromSsize_t(__pyx_v_n); if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 611, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_4);
-  __Pyx_GetModuleGlobalName(__pyx_t_6, __pyx_mstate_global->__pyx_n_u_np); if (unlikely(!__pyx_t_6)) __PYX_ERR(0, 626, __pyx_L1_error)
+  __Pyx_GetModuleGlobalName(__pyx_t_6, __pyx_mstate_global->__pyx_n_u_np); if (unlikely(!__pyx_t_6)) __PYX_ERR(0, 611, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_6);
-  __pyx_t_7 = __Pyx_PyObject_GetAttrStr(__pyx_t_6, __pyx_mstate_global->__pyx_n_u_intp); if (unlikely(!__pyx_t_7)) __PYX_ERR(0, 626, __pyx_L1_error)
+  __pyx_t_7 = __Pyx_PyObject_GetAttrStr(__pyx_t_6, __pyx_mstate_global->__pyx_n_u_intp); if (unlikely(!__pyx_t_7)) __PYX_ERR(0, 611, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_7);
   __Pyx_DECREF(__pyx_t_6); __pyx_t_6 = 0;
   __pyx_t_8 = 1;
@@ -26887,31 +26809,31 @@ static PyObject *__pyx_pf_11_cover_tree_9CoverTree_12find_all_nearest_neighbors(
   #endif
   {
     PyObject *__pyx_callargs[2 + ((CYTHON_VECTORCALL) ? 1 : 0)] = {__pyx_t_3, __pyx_t_4};
-    __pyx_t_6 = __Pyx_MakeVectorcallBuilderKwds(1); if (unlikely(!__pyx_t_6)) __PYX_ERR(0, 626, __pyx_L1_error)
+    __pyx_t_6 = __Pyx_MakeVectorcallBuilderKwds(1); if (unlikely(!__pyx_t_6)) __PYX_ERR(0, 611, __pyx_L1_error)
     __Pyx_GOTREF(__pyx_t_6);
-    if (__Pyx_VectorcallBuilder_AddArg(__pyx_mstate_global->__pyx_n_u_dtype, __pyx_t_7, __pyx_t_6, __pyx_callargs+2, 0) < (0)) __PYX_ERR(0, 626, __pyx_L1_error)
+    if (__Pyx_VectorcallBuilder_AddArg(__pyx_mstate_global->__pyx_n_u_dtype, __pyx_t_7, __pyx_t_6, __pyx_callargs+2, 0) < (0)) __PYX_ERR(0, 611, __pyx_L1_error)
     __pyx_t_2 = __Pyx_Object_Vectorcall_CallFromBuilder((PyObject*)__pyx_t_5, __pyx_callargs+__pyx_t_8, (2-__pyx_t_8) | (__pyx_t_8*__Pyx_PY_VECTORCALL_ARGUMENTS_OFFSET), __pyx_t_6);
     __Pyx_XDECREF(__pyx_t_3); __pyx_t_3 = 0;
     __Pyx_DECREF(__pyx_t_4); __pyx_t_4 = 0;
     __Pyx_DECREF(__pyx_t_7); __pyx_t_7 = 0;
     __Pyx_DECREF(__pyx_t_6); __pyx_t_6 = 0;
     __Pyx_DECREF(__pyx_t_5); __pyx_t_5 = 0;
-    if (unlikely(!__pyx_t_2)) __PYX_ERR(0, 626, __pyx_L1_error)
+    if (unlikely(!__pyx_t_2)) __PYX_ERR(0, 611, __pyx_L1_error)
     __Pyx_GOTREF(__pyx_t_2);
   }
-  if (!(likely(((__pyx_t_2) == Py_None) || likely(__Pyx_TypeTest(__pyx_t_2, __pyx_mstate_global->__pyx_ptype_5numpy_ndarray))))) __PYX_ERR(0, 626, __pyx_L1_error)
+  if (!(likely(((__pyx_t_2) == Py_None) || likely(__Pyx_TypeTest(__pyx_t_2, __pyx_mstate_global->__pyx_ptype_5numpy_ndarray))))) __PYX_ERR(0, 611, __pyx_L1_error)
   {
     __Pyx_BufFmt_StackElem __pyx_stack[1];
     if (unlikely(__Pyx_GetBufferAndValidate(&__pyx_pybuffernd_oi.rcbuffer->pybuffer, (PyObject*)((PyArrayObject *)__pyx_t_2), &__Pyx_TypeInfo_nn___pyx_t_5numpy_intp_t, PyBUF_FORMAT| PyBUF_STRIDES| PyBUF_WRITABLE, 1, 0, __pyx_stack) == -1)) {
       __pyx_v_oi = ((PyArrayObject *)Py_None); __Pyx_INCREF(Py_None); __pyx_pybuffernd_oi.rcbuffer->pybuffer.buf = NULL;
-      __PYX_ERR(0, 626, __pyx_L1_error)
+      __PYX_ERR(0, 611, __pyx_L1_error)
     } else {__pyx_pybuffernd_oi.diminfo[0].strides = __pyx_pybuffernd_oi.rcbuffer->pybuffer.strides[0]; __pyx_pybuffernd_oi.diminfo[0].shape = __pyx_pybuffernd_oi.rcbuffer->pybuffer.shape[0];
     }
   }
   __pyx_v_oi = ((PyArrayObject *)__pyx_t_2);
   __pyx_t_2 = 0;
 
-  /* "_cover_tree.pyx":627
+  /* "_cover_tree.pyx":612
  *         cdef Py_ssize_t n = self.n_samples
  *         cdef np.ndarray[np.intp_t, ndim=1] oi = np.empty(n, dtype=np.intp)
  *         cdef np.ndarray[double, ndim=1]    od = np.full(n, INFINITY,             # <<<<<<<<<<<<<<
@@ -26919,26 +26841,26 @@ static PyObject *__pyx_pf_11_cover_tree_9CoverTree_12find_all_nearest_neighbors(
  *         cdef Py_ssize_t i
 */
   __pyx_t_5 = NULL;
-  __Pyx_GetModuleGlobalName(__pyx_t_6, __pyx_mstate_global->__pyx_n_u_np); if (unlikely(!__pyx_t_6)) __PYX_ERR(0, 627, __pyx_L1_error)
+  __Pyx_GetModuleGlobalName(__pyx_t_6, __pyx_mstate_global->__pyx_n_u_np); if (unlikely(!__pyx_t_6)) __PYX_ERR(0, 612, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_6);
-  __pyx_t_7 = __Pyx_PyObject_GetAttrStr(__pyx_t_6, __pyx_mstate_global->__pyx_n_u_full); if (unlikely(!__pyx_t_7)) __PYX_ERR(0, 627, __pyx_L1_error)
+  __pyx_t_7 = __Pyx_PyObject_GetAttrStr(__pyx_t_6, __pyx_mstate_global->__pyx_n_u_full); if (unlikely(!__pyx_t_7)) __PYX_ERR(0, 612, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_7);
   __Pyx_DECREF(__pyx_t_6); __pyx_t_6 = 0;
-  __pyx_t_6 = PyLong_FromSsize_t(__pyx_v_n); if (unlikely(!__pyx_t_6)) __PYX_ERR(0, 627, __pyx_L1_error)
+  __pyx_t_6 = PyLong_FromSsize_t(__pyx_v_n); if (unlikely(!__pyx_t_6)) __PYX_ERR(0, 612, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_6);
-  __pyx_t_4 = PyFloat_FromDouble(INFINITY); if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 627, __pyx_L1_error)
+  __pyx_t_4 = PyFloat_FromDouble(INFINITY); if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 612, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_4);
 
-  /* "_cover_tree.pyx":628
+  /* "_cover_tree.pyx":613
  *         cdef np.ndarray[np.intp_t, ndim=1] oi = np.empty(n, dtype=np.intp)
  *         cdef np.ndarray[double, ndim=1]    od = np.full(n, INFINITY,
  *                                                          dtype=np.float64)             # <<<<<<<<<<<<<<
  *         cdef Py_ssize_t i
  *         cdef Py_ssize_t bi
 */
-  __Pyx_GetModuleGlobalName(__pyx_t_3, __pyx_mstate_global->__pyx_n_u_np); if (unlikely(!__pyx_t_3)) __PYX_ERR(0, 628, __pyx_L1_error)
+  __Pyx_GetModuleGlobalName(__pyx_t_3, __pyx_mstate_global->__pyx_n_u_np); if (unlikely(!__pyx_t_3)) __PYX_ERR(0, 613, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_3);
-  __pyx_t_9 = __Pyx_PyObject_GetAttrStr(__pyx_t_3, __pyx_mstate_global->__pyx_n_u_float64); if (unlikely(!__pyx_t_9)) __PYX_ERR(0, 628, __pyx_L1_error)
+  __pyx_t_9 = __Pyx_PyObject_GetAttrStr(__pyx_t_3, __pyx_mstate_global->__pyx_n_u_float64); if (unlikely(!__pyx_t_9)) __PYX_ERR(0, 613, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_9);
   __Pyx_DECREF(__pyx_t_3); __pyx_t_3 = 0;
   __pyx_t_8 = 1;
@@ -26955,9 +26877,9 @@ static PyObject *__pyx_pf_11_cover_tree_9CoverTree_12find_all_nearest_neighbors(
   #endif
   {
     PyObject *__pyx_callargs[3 + ((CYTHON_VECTORCALL) ? 1 : 0)] = {__pyx_t_5, __pyx_t_6, __pyx_t_4};
-    __pyx_t_3 = __Pyx_MakeVectorcallBuilderKwds(1); if (unlikely(!__pyx_t_3)) __PYX_ERR(0, 627, __pyx_L1_error)
+    __pyx_t_3 = __Pyx_MakeVectorcallBuilderKwds(1); if (unlikely(!__pyx_t_3)) __PYX_ERR(0, 612, __pyx_L1_error)
     __Pyx_GOTREF(__pyx_t_3);
-    if (__Pyx_VectorcallBuilder_AddArg(__pyx_mstate_global->__pyx_n_u_dtype, __pyx_t_9, __pyx_t_3, __pyx_callargs+3, 0) < (0)) __PYX_ERR(0, 627, __pyx_L1_error)
+    if (__Pyx_VectorcallBuilder_AddArg(__pyx_mstate_global->__pyx_n_u_dtype, __pyx_t_9, __pyx_t_3, __pyx_callargs+3, 0) < (0)) __PYX_ERR(0, 612, __pyx_L1_error)
     __pyx_t_2 = __Pyx_Object_Vectorcall_CallFromBuilder((PyObject*)__pyx_t_7, __pyx_callargs+__pyx_t_8, (3-__pyx_t_8) | (__pyx_t_8*__Pyx_PY_VECTORCALL_ARGUMENTS_OFFSET), __pyx_t_3);
     __Pyx_XDECREF(__pyx_t_5); __pyx_t_5 = 0;
     __Pyx_DECREF(__pyx_t_6); __pyx_t_6 = 0;
@@ -26965,40 +26887,40 @@ static PyObject *__pyx_pf_11_cover_tree_9CoverTree_12find_all_nearest_neighbors(
     __Pyx_DECREF(__pyx_t_9); __pyx_t_9 = 0;
     __Pyx_DECREF(__pyx_t_3); __pyx_t_3 = 0;
     __Pyx_DECREF(__pyx_t_7); __pyx_t_7 = 0;
-    if (unlikely(!__pyx_t_2)) __PYX_ERR(0, 627, __pyx_L1_error)
+    if (unlikely(!__pyx_t_2)) __PYX_ERR(0, 612, __pyx_L1_error)
     __Pyx_GOTREF(__pyx_t_2);
   }
 
-  /* "_cover_tree.pyx":627
+  /* "_cover_tree.pyx":612
  *         cdef Py_ssize_t n = self.n_samples
  *         cdef np.ndarray[np.intp_t, ndim=1] oi = np.empty(n, dtype=np.intp)
  *         cdef np.ndarray[double, ndim=1]    od = np.full(n, INFINITY,             # <<<<<<<<<<<<<<
  *                                                          dtype=np.float64)
  *         cdef Py_ssize_t i
 */
-  if (!(likely(((__pyx_t_2) == Py_None) || likely(__Pyx_TypeTest(__pyx_t_2, __pyx_mstate_global->__pyx_ptype_5numpy_ndarray))))) __PYX_ERR(0, 627, __pyx_L1_error)
+  if (!(likely(((__pyx_t_2) == Py_None) || likely(__Pyx_TypeTest(__pyx_t_2, __pyx_mstate_global->__pyx_ptype_5numpy_ndarray))))) __PYX_ERR(0, 612, __pyx_L1_error)
   {
     __Pyx_BufFmt_StackElem __pyx_stack[1];
     if (unlikely(__Pyx_GetBufferAndValidate(&__pyx_pybuffernd_od.rcbuffer->pybuffer, (PyObject*)((PyArrayObject *)__pyx_t_2), &__Pyx_TypeInfo_double, PyBUF_FORMAT| PyBUF_STRIDES| PyBUF_WRITABLE, 1, 0, __pyx_stack) == -1)) {
       __pyx_v_od = ((PyArrayObject *)Py_None); __Pyx_INCREF(Py_None); __pyx_pybuffernd_od.rcbuffer->pybuffer.buf = NULL;
-      __PYX_ERR(0, 627, __pyx_L1_error)
+      __PYX_ERR(0, 612, __pyx_L1_error)
     } else {__pyx_pybuffernd_od.diminfo[0].strides = __pyx_pybuffernd_od.rcbuffer->pybuffer.strides[0]; __pyx_pybuffernd_od.diminfo[0].shape = __pyx_pybuffernd_od.rcbuffer->pybuffer.shape[0];
     }
   }
   __pyx_v_od = ((PyArrayObject *)__pyx_t_2);
   __pyx_t_2 = 0;
 
-  /* "_cover_tree.pyx":634
+  /* "_cover_tree.pyx":619
  *         cdef const double* qp
  * 
  *         if algorithm == "single_tree":             # <<<<<<<<<<<<<<
  *             for i in range(n):
  *                 qp = &self._data[i, 0]
 */
-  __pyx_t_10 = (__Pyx_PyUnicode_Equals(__pyx_v_algorithm, __pyx_mstate_global->__pyx_n_u_single_tree, Py_EQ)); if (unlikely((__pyx_t_10 < 0))) __PYX_ERR(0, 634, __pyx_L1_error)
+  __pyx_t_10 = (__Pyx_PyUnicode_Equals(__pyx_v_algorithm, __pyx_mstate_global->__pyx_n_u_single_tree, Py_EQ)); if (unlikely((__pyx_t_10 < 0))) __PYX_ERR(0, 619, __pyx_L1_error)
   if (__pyx_t_10) {
 
-    /* "_cover_tree.pyx":635
+    /* "_cover_tree.pyx":620
  * 
  *         if algorithm == "single_tree":
  *             for i in range(n):             # <<<<<<<<<<<<<<
@@ -27010,7 +26932,7 @@ static PyObject *__pyx_pf_11_cover_tree_9CoverTree_12find_all_nearest_neighbors(
     for (__pyx_t_12 = 0; __pyx_t_12 < __pyx_t_11; __pyx_t_12+=1) {
       __pyx_v_i = __pyx_t_12;
 
-      /* "_cover_tree.pyx":636
+      /* "_cover_tree.pyx":621
  *         if algorithm == "single_tree":
  *             for i in range(n):
  *                 qp = &self._data[i, 0]             # <<<<<<<<<<<<<<
@@ -27021,7 +26943,7 @@ static PyObject *__pyx_pf_11_cover_tree_9CoverTree_12find_all_nearest_neighbors(
       __pyx_t_14 = 0;
       __pyx_v_qp = (&(*((double *) ( /* dim=1 */ ((char *) (((double *) ( /* dim=0 */ (__pyx_v_self->_data.data + __pyx_t_13 * __pyx_v_self->_data.strides[0]) )) + __pyx_t_14)) ))));
 
-      /* "_cover_tree.pyx":637
+      /* "_cover_tree.pyx":622
  *             for i in range(n):
  *                 qp = &self._data[i, 0]
  *                 bi = -1; bd = INFINITY             # <<<<<<<<<<<<<<
@@ -27031,17 +26953,17 @@ static PyObject *__pyx_pf_11_cover_tree_9CoverTree_12find_all_nearest_neighbors(
       __pyx_v_bi = -1L;
       __pyx_v_bd = INFINITY;
 
-      /* "_cover_tree.pyx":638
+      /* "_cover_tree.pyx":623
  *                 qp = &self._data[i, 0]
  *                 bi = -1; bd = INFINITY
  *                 d0 = self._qdist(self.root.point_index, qp)             # <<<<<<<<<<<<<<
  *                 self._nn_ex(self.root, qp, i, d0, &bi, &bd)
  *                 oi[i] = bi; od[i] = bd
 */
-      __pyx_t_15 = __pyx_f_11_cover_tree_9CoverTree__qdist(__pyx_v_self, __pyx_v_self->root->point_index, __pyx_v_qp); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 638, __pyx_L1_error)
+      __pyx_t_15 = __pyx_f_11_cover_tree_9CoverTree__qdist(__pyx_v_self, __pyx_v_self->root->point_index, __pyx_v_qp); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 623, __pyx_L1_error)
       __pyx_v_d0 = __pyx_t_15;
 
-      /* "_cover_tree.pyx":639
+      /* "_cover_tree.pyx":624
  *                 bi = -1; bd = INFINITY
  *                 d0 = self._qdist(self.root.point_index, qp)
  *                 self._nn_ex(self.root, qp, i, d0, &bi, &bd)             # <<<<<<<<<<<<<<
@@ -27050,10 +26972,10 @@ static PyObject *__pyx_pf_11_cover_tree_9CoverTree_12find_all_nearest_neighbors(
 */
       __pyx_t_2 = ((PyObject *)__pyx_v_self->root);
       __Pyx_INCREF(__pyx_t_2);
-      ((struct __pyx_vtabstruct_11_cover_tree_CoverTree *)__pyx_v_self->__pyx_vtab)->_nn_ex(__pyx_v_self, ((struct __pyx_obj_11_cover_tree_CoverTreeNode *)__pyx_t_2), __pyx_v_qp, __pyx_v_i, __pyx_v_d0, (&__pyx_v_bi), (&__pyx_v_bd)); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 639, __pyx_L1_error)
+      ((struct __pyx_vtabstruct_11_cover_tree_CoverTree *)__pyx_v_self->__pyx_vtab)->_nn_ex(__pyx_v_self, ((struct __pyx_obj_11_cover_tree_CoverTreeNode *)__pyx_t_2), __pyx_v_qp, __pyx_v_i, __pyx_v_d0, (&__pyx_v_bi), (&__pyx_v_bd)); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 624, __pyx_L1_error)
       __Pyx_DECREF(__pyx_t_2); __pyx_t_2 = 0;
 
-      /* "_cover_tree.pyx":640
+      /* "_cover_tree.pyx":625
  *                 d0 = self._qdist(self.root.point_index, qp)
  *                 self._nn_ex(self.root, qp, i, d0, &bi, &bd)
  *                 oi[i] = bi; od[i] = bd             # <<<<<<<<<<<<<<
@@ -27066,7 +26988,7 @@ static PyObject *__pyx_pf_11_cover_tree_9CoverTree_12find_all_nearest_neighbors(
       *__Pyx_BufPtrStrided1d(double *, __pyx_pybuffernd_od.rcbuffer->pybuffer.buf, __pyx_t_14, __pyx_pybuffernd_od.diminfo[0].strides) = __pyx_v_bd;
     }
 
-    /* "_cover_tree.pyx":634
+    /* "_cover_tree.pyx":619
  *         cdef const double* qp
  * 
  *         if algorithm == "single_tree":             # <<<<<<<<<<<<<<
@@ -27076,17 +26998,17 @@ static PyObject *__pyx_pf_11_cover_tree_9CoverTree_12find_all_nearest_neighbors(
     goto __pyx_L3;
   }
 
-  /* "_cover_tree.pyx":641
+  /* "_cover_tree.pyx":626
  *                 self._nn_ex(self.root, qp, i, d0, &bi, &bd)
  *                 oi[i] = bi; od[i] = bd
  *         elif algorithm == "dual_tree":             # <<<<<<<<<<<<<<
  *             knn_i, knn_d = self.find_all_k_nearest_neighbors(1, algorithm="dual_tree")
  *             return knn_i[:, 0], knn_d[:, 0]
 */
-  __pyx_t_10 = (__Pyx_PyUnicode_Equals(__pyx_v_algorithm, __pyx_mstate_global->__pyx_n_u_dual_tree, Py_EQ)); if (unlikely((__pyx_t_10 < 0))) __PYX_ERR(0, 641, __pyx_L1_error)
+  __pyx_t_10 = (__Pyx_PyUnicode_Equals(__pyx_v_algorithm, __pyx_mstate_global->__pyx_n_u_dual_tree, Py_EQ)); if (unlikely((__pyx_t_10 < 0))) __PYX_ERR(0, 626, __pyx_L1_error)
   if (likely(__pyx_t_10)) {
 
-    /* "_cover_tree.pyx":642
+    /* "_cover_tree.pyx":627
  *                 oi[i] = bi; od[i] = bd
  *         elif algorithm == "dual_tree":
  *             knn_i, knn_d = self.find_all_k_nearest_neighbors(1, algorithm="dual_tree")             # <<<<<<<<<<<<<<
@@ -27098,13 +27020,13 @@ static PyObject *__pyx_pf_11_cover_tree_9CoverTree_12find_all_nearest_neighbors(
     __pyx_t_8 = 0;
     {
       PyObject *__pyx_callargs[2 + ((CYTHON_VECTORCALL) ? 1 : 0)] = {__pyx_t_7, __pyx_mstate_global->__pyx_int_1};
-      __pyx_t_3 = __Pyx_MakeVectorcallBuilderKwds(1); if (unlikely(!__pyx_t_3)) __PYX_ERR(0, 642, __pyx_L1_error)
+      __pyx_t_3 = __Pyx_MakeVectorcallBuilderKwds(1); if (unlikely(!__pyx_t_3)) __PYX_ERR(0, 627, __pyx_L1_error)
       __Pyx_GOTREF(__pyx_t_3);
-      if (__Pyx_VectorcallBuilder_AddArg(__pyx_mstate_global->__pyx_n_u_algorithm, __pyx_mstate_global->__pyx_n_u_dual_tree, __pyx_t_3, __pyx_callargs+2, 0) < (0)) __PYX_ERR(0, 642, __pyx_L1_error)
+      if (__Pyx_VectorcallBuilder_AddArg(__pyx_mstate_global->__pyx_n_u_algorithm, __pyx_mstate_global->__pyx_n_u_dual_tree, __pyx_t_3, __pyx_callargs+2, 0) < (0)) __PYX_ERR(0, 627, __pyx_L1_error)
       __pyx_t_2 = __Pyx_Object_VectorcallMethod_CallFromBuilder((PyObject*)__pyx_mstate_global->__pyx_n_u_find_all_k_nearest_neighbors, __pyx_callargs+__pyx_t_8, (2-__pyx_t_8) | (1*__Pyx_PY_VECTORCALL_ARGUMENTS_OFFSET), __pyx_t_3);
       __Pyx_XDECREF(__pyx_t_7); __pyx_t_7 = 0;
       __Pyx_DECREF(__pyx_t_3); __pyx_t_3 = 0;
-      if (unlikely(!__pyx_t_2)) __PYX_ERR(0, 642, __pyx_L1_error)
+      if (unlikely(!__pyx_t_2)) __PYX_ERR(0, 627, __pyx_L1_error)
       __Pyx_GOTREF(__pyx_t_2);
     }
     if ((likely(PyTuple_CheckExact(__pyx_t_2))) || (PyList_CheckExact(__pyx_t_2))) {
@@ -27113,7 +27035,7 @@ static PyObject *__pyx_pf_11_cover_tree_9CoverTree_12find_all_nearest_neighbors(
       if (unlikely(size != 2)) {
         if (size > 2) __Pyx_RaiseTooManyValuesError(2);
         else if (size >= 0) __Pyx_RaiseNeedMoreValuesError(size);
-        __PYX_ERR(0, 642, __pyx_L1_error)
+        __PYX_ERR(0, 627, __pyx_L1_error)
       }
       #if CYTHON_ASSUME_SAFE_MACROS && !CYTHON_AVOID_BORROWED_REFS
       if (likely(PyTuple_CheckExact(sequence))) {
@@ -27123,22 +27045,22 @@ static PyObject *__pyx_pf_11_cover_tree_9CoverTree_12find_all_nearest_neighbors(
         __Pyx_INCREF(__pyx_t_7);
       } else {
         __pyx_t_3 = __Pyx_PyList_GetItemRefFast(sequence, 0, __Pyx_ReferenceSharing_SharedReference);
-        if (unlikely(!__pyx_t_3)) __PYX_ERR(0, 642, __pyx_L1_error)
+        if (unlikely(!__pyx_t_3)) __PYX_ERR(0, 627, __pyx_L1_error)
         __Pyx_XGOTREF(__pyx_t_3);
         __pyx_t_7 = __Pyx_PyList_GetItemRefFast(sequence, 1, __Pyx_ReferenceSharing_SharedReference);
-        if (unlikely(!__pyx_t_7)) __PYX_ERR(0, 642, __pyx_L1_error)
+        if (unlikely(!__pyx_t_7)) __PYX_ERR(0, 627, __pyx_L1_error)
         __Pyx_XGOTREF(__pyx_t_7);
       }
       #else
-      __pyx_t_3 = __Pyx_PySequence_ITEM(sequence, 0); if (unlikely(!__pyx_t_3)) __PYX_ERR(0, 642, __pyx_L1_error)
+      __pyx_t_3 = __Pyx_PySequence_ITEM(sequence, 0); if (unlikely(!__pyx_t_3)) __PYX_ERR(0, 627, __pyx_L1_error)
       __Pyx_GOTREF(__pyx_t_3);
-      __pyx_t_7 = __Pyx_PySequence_ITEM(sequence, 1); if (unlikely(!__pyx_t_7)) __PYX_ERR(0, 642, __pyx_L1_error)
+      __pyx_t_7 = __Pyx_PySequence_ITEM(sequence, 1); if (unlikely(!__pyx_t_7)) __PYX_ERR(0, 627, __pyx_L1_error)
       __Pyx_GOTREF(__pyx_t_7);
       #endif
       __Pyx_DECREF(__pyx_t_2); __pyx_t_2 = 0;
     } else {
       Py_ssize_t index = -1;
-      __pyx_t_9 = PyObject_GetIter(__pyx_t_2); if (unlikely(!__pyx_t_9)) __PYX_ERR(0, 642, __pyx_L1_error)
+      __pyx_t_9 = PyObject_GetIter(__pyx_t_2); if (unlikely(!__pyx_t_9)) __PYX_ERR(0, 627, __pyx_L1_error)
       __Pyx_GOTREF(__pyx_t_9);
       __Pyx_DECREF(__pyx_t_2); __pyx_t_2 = 0;
       __pyx_t_16 = (CYTHON_COMPILING_IN_LIMITED_API) ? PyIter_Next : __Pyx_PyObject_GetIterNextFunc(__pyx_t_9);
@@ -27146,7 +27068,7 @@ static PyObject *__pyx_pf_11_cover_tree_9CoverTree_12find_all_nearest_neighbors(
       __Pyx_GOTREF(__pyx_t_3);
       index = 1; __pyx_t_7 = __pyx_t_16(__pyx_t_9); if (unlikely(!__pyx_t_7)) goto __pyx_L6_unpacking_failed;
       __Pyx_GOTREF(__pyx_t_7);
-      if (__Pyx_IternextUnpackEndCheck(__pyx_t_16(__pyx_t_9), 2) < (0)) __PYX_ERR(0, 642, __pyx_L1_error)
+      if (__Pyx_IternextUnpackEndCheck(__pyx_t_16(__pyx_t_9), 2) < (0)) __PYX_ERR(0, 627, __pyx_L1_error)
       __pyx_t_16 = NULL;
       __Pyx_DECREF(__pyx_t_9); __pyx_t_9 = 0;
       goto __pyx_L7_unpacking_done;
@@ -27154,7 +27076,7 @@ static PyObject *__pyx_pf_11_cover_tree_9CoverTree_12find_all_nearest_neighbors(
       __Pyx_DECREF(__pyx_t_9); __pyx_t_9 = 0;
       __pyx_t_16 = NULL;
       if (__Pyx_IterFinish() == 0) __Pyx_RaiseNeedMoreValuesError(index);
-      __PYX_ERR(0, 642, __pyx_L1_error)
+      __PYX_ERR(0, 627, __pyx_L1_error)
       __pyx_L7_unpacking_done:;
     }
     __pyx_v_knn_i = __pyx_t_3;
@@ -27162,7 +27084,7 @@ static PyObject *__pyx_pf_11_cover_tree_9CoverTree_12find_all_nearest_neighbors(
     __pyx_v_knn_d = __pyx_t_7;
     __pyx_t_7 = 0;
 
-    /* "_cover_tree.pyx":643
+    /* "_cover_tree.pyx":628
  *         elif algorithm == "dual_tree":
  *             knn_i, knn_d = self.find_all_k_nearest_neighbors(1, algorithm="dual_tree")
  *             return knn_i[:, 0], knn_d[:, 0]             # <<<<<<<<<<<<<<
@@ -27170,23 +27092,23 @@ static PyObject *__pyx_pf_11_cover_tree_9CoverTree_12find_all_nearest_neighbors(
  *             raise ValueError(f"Unknown algorithm: {algorithm}")
 */
     __Pyx_XDECREF(__pyx_r);
-    __pyx_t_2 = __Pyx_PyObject_GetItem(__pyx_v_knn_i, __pyx_mstate_global->__pyx_tuple[2]); if (unlikely(!__pyx_t_2)) __PYX_ERR(0, 643, __pyx_L1_error)
+    __pyx_t_2 = __Pyx_PyObject_GetItem(__pyx_v_knn_i, __pyx_mstate_global->__pyx_tuple[2]); if (unlikely(!__pyx_t_2)) __PYX_ERR(0, 628, __pyx_L1_error)
     __Pyx_GOTREF(__pyx_t_2);
-    __pyx_t_7 = __Pyx_PyObject_GetItem(__pyx_v_knn_d, __pyx_mstate_global->__pyx_tuple[2]); if (unlikely(!__pyx_t_7)) __PYX_ERR(0, 643, __pyx_L1_error)
+    __pyx_t_7 = __Pyx_PyObject_GetItem(__pyx_v_knn_d, __pyx_mstate_global->__pyx_tuple[2]); if (unlikely(!__pyx_t_7)) __PYX_ERR(0, 628, __pyx_L1_error)
     __Pyx_GOTREF(__pyx_t_7);
-    __pyx_t_3 = PyTuple_New(2); if (unlikely(!__pyx_t_3)) __PYX_ERR(0, 643, __pyx_L1_error)
+    __pyx_t_3 = PyTuple_New(2); if (unlikely(!__pyx_t_3)) __PYX_ERR(0, 628, __pyx_L1_error)
     __Pyx_GOTREF(__pyx_t_3);
     __Pyx_GIVEREF(__pyx_t_2);
-    if (__Pyx_PyTuple_SET_ITEM(__pyx_t_3, 0, __pyx_t_2) != (0)) __PYX_ERR(0, 643, __pyx_L1_error);
+    if (__Pyx_PyTuple_SET_ITEM(__pyx_t_3, 0, __pyx_t_2) != (0)) __PYX_ERR(0, 628, __pyx_L1_error);
     __Pyx_GIVEREF(__pyx_t_7);
-    if (__Pyx_PyTuple_SET_ITEM(__pyx_t_3, 1, __pyx_t_7) != (0)) __PYX_ERR(0, 643, __pyx_L1_error);
+    if (__Pyx_PyTuple_SET_ITEM(__pyx_t_3, 1, __pyx_t_7) != (0)) __PYX_ERR(0, 628, __pyx_L1_error);
     __pyx_t_2 = 0;
     __pyx_t_7 = 0;
     __pyx_r = __pyx_t_3;
     __pyx_t_3 = 0;
     goto __pyx_L0;
 
-    /* "_cover_tree.pyx":641
+    /* "_cover_tree.pyx":626
  *                 self._nn_ex(self.root, qp, i, d0, &bi, &bd)
  *                 oi[i] = bi; od[i] = bd
  *         elif algorithm == "dual_tree":             # <<<<<<<<<<<<<<
@@ -27195,7 +27117,7 @@ static PyObject *__pyx_pf_11_cover_tree_9CoverTree_12find_all_nearest_neighbors(
 */
   }
 
-  /* "_cover_tree.pyx":645
+  /* "_cover_tree.pyx":630
  *             return knn_i[:, 0], knn_d[:, 0]
  *         else:
  *             raise ValueError(f"Unknown algorithm: {algorithm}")             # <<<<<<<<<<<<<<
@@ -27204,9 +27126,9 @@ static PyObject *__pyx_pf_11_cover_tree_9CoverTree_12find_all_nearest_neighbors(
 */
   /*else*/ {
     __pyx_t_7 = NULL;
-    __pyx_t_2 = __Pyx_PyUnicode_Unicode(__pyx_v_algorithm); if (unlikely(!__pyx_t_2)) __PYX_ERR(0, 645, __pyx_L1_error)
+    __pyx_t_2 = __Pyx_PyUnicode_Unicode(__pyx_v_algorithm); if (unlikely(!__pyx_t_2)) __PYX_ERR(0, 630, __pyx_L1_error)
     __Pyx_GOTREF(__pyx_t_2);
-    __pyx_t_9 = __Pyx_PyUnicode_Concat(__pyx_mstate_global->__pyx_kp_u_Unknown_algorithm, __pyx_t_2); if (unlikely(!__pyx_t_9)) __PYX_ERR(0, 645, __pyx_L1_error)
+    __pyx_t_9 = __Pyx_PyUnicode_Concat(__pyx_mstate_global->__pyx_kp_u_Unknown_algorithm, __pyx_t_2); if (unlikely(!__pyx_t_9)) __PYX_ERR(0, 630, __pyx_L1_error)
     __Pyx_GOTREF(__pyx_t_9);
     __Pyx_DECREF(__pyx_t_2); __pyx_t_2 = 0;
     __pyx_t_8 = 1;
@@ -27215,16 +27137,16 @@ static PyObject *__pyx_pf_11_cover_tree_9CoverTree_12find_all_nearest_neighbors(
       __pyx_t_3 = __Pyx_PyObject_FastCall((PyObject*)(((PyTypeObject*)PyExc_ValueError)), __pyx_callargs+__pyx_t_8, (2-__pyx_t_8) | (__pyx_t_8*__Pyx_PY_VECTORCALL_ARGUMENTS_OFFSET));
       __Pyx_XDECREF(__pyx_t_7); __pyx_t_7 = 0;
       __Pyx_DECREF(__pyx_t_9); __pyx_t_9 = 0;
-      if (unlikely(!__pyx_t_3)) __PYX_ERR(0, 645, __pyx_L1_error)
+      if (unlikely(!__pyx_t_3)) __PYX_ERR(0, 630, __pyx_L1_error)
       __Pyx_GOTREF(__pyx_t_3);
     }
     __Pyx_Raise(__pyx_t_3, 0, 0, 0);
     __Pyx_DECREF(__pyx_t_3); __pyx_t_3 = 0;
-    __PYX_ERR(0, 645, __pyx_L1_error)
+    __PYX_ERR(0, 630, __pyx_L1_error)
   }
   __pyx_L3:;
 
-  /* "_cover_tree.pyx":647
+  /* "_cover_tree.pyx":632
  *             raise ValueError(f"Unknown algorithm: {algorithm}")
  * 
  *         return oi, od             # <<<<<<<<<<<<<<
@@ -27232,19 +27154,19 @@ static PyObject *__pyx_pf_11_cover_tree_9CoverTree_12find_all_nearest_neighbors(
  *     cdef void _nn_ex(self, CoverTreeNode node, const double* q,
 */
   __Pyx_XDECREF(__pyx_r);
-  __pyx_t_3 = PyTuple_New(2); if (unlikely(!__pyx_t_3)) __PYX_ERR(0, 647, __pyx_L1_error)
+  __pyx_t_3 = PyTuple_New(2); if (unlikely(!__pyx_t_3)) __PYX_ERR(0, 632, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_3);
   __Pyx_INCREF((PyObject *)__pyx_v_oi);
   __Pyx_GIVEREF((PyObject *)__pyx_v_oi);
-  if (__Pyx_PyTuple_SET_ITEM(__pyx_t_3, 0, ((PyObject *)__pyx_v_oi)) != (0)) __PYX_ERR(0, 647, __pyx_L1_error);
+  if (__Pyx_PyTuple_SET_ITEM(__pyx_t_3, 0, ((PyObject *)__pyx_v_oi)) != (0)) __PYX_ERR(0, 632, __pyx_L1_error);
   __Pyx_INCREF((PyObject *)__pyx_v_od);
   __Pyx_GIVEREF((PyObject *)__pyx_v_od);
-  if (__Pyx_PyTuple_SET_ITEM(__pyx_t_3, 1, ((PyObject *)__pyx_v_od)) != (0)) __PYX_ERR(0, 647, __pyx_L1_error);
+  if (__Pyx_PyTuple_SET_ITEM(__pyx_t_3, 1, ((PyObject *)__pyx_v_od)) != (0)) __PYX_ERR(0, 632, __pyx_L1_error);
   __pyx_r = __pyx_t_3;
   __pyx_t_3 = 0;
   goto __pyx_L0;
 
-  /* "_cover_tree.pyx":623
+  /* "_cover_tree.pyx":608
  *     #  All-NN  (batch: one NN per dataset point, excluding self)
  *     # ==================================================================
  *     def find_all_nearest_neighbors(self, str algorithm="single_tree"):             # <<<<<<<<<<<<<<
@@ -27284,7 +27206,7 @@ static PyObject *__pyx_pf_11_cover_tree_9CoverTree_12find_all_nearest_neighbors(
   return __pyx_r;
 }
 
-/* "_cover_tree.pyx":649
+/* "_cover_tree.pyx":634
  *         return oi, od
  * 
  *     cdef void _nn_ex(self, CoverTreeNode node, const double* q,             # <<<<<<<<<<<<<<
@@ -27315,7 +27237,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__nn_ex(struct __pyx_obj_11_cover_tr
   int __pyx_clineno = 0;
   __Pyx_RefNannySetupContext("_nn_ex", 0);
 
-  /* "_cover_tree.pyx":653
+  /* "_cover_tree.pyx":638
  *                      Py_ssize_t* bi, double* bd):
  *         """NN search excluding point *ex*."""
  *         if node.point_index != ex and d_node < bd[0]:             # <<<<<<<<<<<<<<
@@ -27333,7 +27255,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__nn_ex(struct __pyx_obj_11_cover_tr
   __pyx_L4_bool_binop_done:;
   if (__pyx_t_1) {
 
-    /* "_cover_tree.pyx":654
+    /* "_cover_tree.pyx":639
  *         """NN search excluding point *ex*."""
  *         if node.point_index != ex and d_node < bd[0]:
  *             bd[0] = d_node; bi[0] = node.point_index             # <<<<<<<<<<<<<<
@@ -27344,7 +27266,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__nn_ex(struct __pyx_obj_11_cover_tr
     __pyx_t_3 = __pyx_v_node->point_index;
     (__pyx_v_bi[0]) = __pyx_t_3;
 
-    /* "_cover_tree.pyx":653
+    /* "_cover_tree.pyx":638
  *                      Py_ssize_t* bi, double* bd):
  *         """NN search excluding point *ex*."""
  *         if node.point_index != ex and d_node < bd[0]:             # <<<<<<<<<<<<<<
@@ -27353,17 +27275,17 @@ static void __pyx_f_11_cover_tree_9CoverTree__nn_ex(struct __pyx_obj_11_cover_tr
 */
   }
 
-  /* "_cover_tree.pyx":656
+  /* "_cover_tree.pyx":641
  *             bd[0] = d_node; bi[0] = node.point_index
  * 
  *         cdef Py_ssize_t n = node._n_children()             # <<<<<<<<<<<<<<
  *         if n == 0:
  *             return
 */
-  __pyx_t_3 = __pyx_f_11_cover_tree_13CoverTreeNode__n_children(__pyx_v_node); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 656, __pyx_L1_error)
+  __pyx_t_3 = __pyx_f_11_cover_tree_13CoverTreeNode__n_children(__pyx_v_node); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 641, __pyx_L1_error)
   __pyx_v_n = __pyx_t_3;
 
-  /* "_cover_tree.pyx":657
+  /* "_cover_tree.pyx":642
  * 
  *         cdef Py_ssize_t n = node._n_children()
  *         if n == 0:             # <<<<<<<<<<<<<<
@@ -27373,7 +27295,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__nn_ex(struct __pyx_obj_11_cover_tr
   __pyx_t_1 = (__pyx_v_n == 0);
   if (__pyx_t_1) {
 
-    /* "_cover_tree.pyx":658
+    /* "_cover_tree.pyx":643
  *         cdef Py_ssize_t n = node._n_children()
  *         if n == 0:
  *             return             # <<<<<<<<<<<<<<
@@ -27382,7 +27304,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__nn_ex(struct __pyx_obj_11_cover_tr
 */
     goto __pyx_L0;
 
-    /* "_cover_tree.pyx":657
+    /* "_cover_tree.pyx":642
  * 
  *         cdef Py_ssize_t n = node._n_children()
  *         if n == 0:             # <<<<<<<<<<<<<<
@@ -27391,7 +27313,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__nn_ex(struct __pyx_obj_11_cover_tr
 */
   }
 
-  /* "_cover_tree.pyx":662
+  /* "_cover_tree.pyx":647
  *         cdef double  buf_d[STACK_BUF]
  *         cdef Py_ssize_t buf_o[STACK_BUF]
  *         cdef double* cd = buf_d             # <<<<<<<<<<<<<<
@@ -27400,7 +27322,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__nn_ex(struct __pyx_obj_11_cover_tr
 */
   __pyx_v_cd = __pyx_v_buf_d;
 
-  /* "_cover_tree.pyx":663
+  /* "_cover_tree.pyx":648
  *         cdef Py_ssize_t buf_o[STACK_BUF]
  *         cdef double* cd = buf_d
  *         cdef Py_ssize_t* co = buf_o             # <<<<<<<<<<<<<<
@@ -27409,7 +27331,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__nn_ex(struct __pyx_obj_11_cover_tr
 */
   __pyx_v_co = __pyx_v_buf_o;
 
-  /* "_cover_tree.pyx":664
+  /* "_cover_tree.pyx":649
  *         cdef double* cd = buf_d
  *         cdef Py_ssize_t* co = buf_o
  *         cdef bint ha = False             # <<<<<<<<<<<<<<
@@ -27418,7 +27340,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__nn_ex(struct __pyx_obj_11_cover_tr
 */
   __pyx_v_ha = 0;
 
-  /* "_cover_tree.pyx":665
+  /* "_cover_tree.pyx":650
  *         cdef Py_ssize_t* co = buf_o
  *         cdef bint ha = False
  *         if n > STACK_BUF:             # <<<<<<<<<<<<<<
@@ -27428,7 +27350,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__nn_ex(struct __pyx_obj_11_cover_tr
   __pyx_t_1 = (__pyx_v_n > 64);
   if (__pyx_t_1) {
 
-    /* "_cover_tree.pyx":666
+    /* "_cover_tree.pyx":651
  *         cdef bint ha = False
  *         if n > STACK_BUF:
  *             cd = <double*>malloc(n * sizeof(double))             # <<<<<<<<<<<<<<
@@ -27437,7 +27359,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__nn_ex(struct __pyx_obj_11_cover_tr
 */
     __pyx_v_cd = ((double *)malloc((__pyx_v_n * (sizeof(double)))));
 
-    /* "_cover_tree.pyx":667
+    /* "_cover_tree.pyx":652
  *         if n > STACK_BUF:
  *             cd = <double*>malloc(n * sizeof(double))
  *             co = <Py_ssize_t*>malloc(n * sizeof(Py_ssize_t))             # <<<<<<<<<<<<<<
@@ -27446,7 +27368,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__nn_ex(struct __pyx_obj_11_cover_tr
 */
     __pyx_v_co = ((Py_ssize_t *)malloc((__pyx_v_n * (sizeof(Py_ssize_t)))));
 
-    /* "_cover_tree.pyx":668
+    /* "_cover_tree.pyx":653
  *             cd = <double*>malloc(n * sizeof(double))
  *             co = <Py_ssize_t*>malloc(n * sizeof(Py_ssize_t))
  *             ha = True             # <<<<<<<<<<<<<<
@@ -27455,7 +27377,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__nn_ex(struct __pyx_obj_11_cover_tr
 */
     __pyx_v_ha = 1;
 
-    /* "_cover_tree.pyx":665
+    /* "_cover_tree.pyx":650
  *         cdef Py_ssize_t* co = buf_o
  *         cdef bint ha = False
  *         if n > STACK_BUF:             # <<<<<<<<<<<<<<
@@ -27464,7 +27386,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__nn_ex(struct __pyx_obj_11_cover_tr
 */
   }
 
-  /* "_cover_tree.pyx":672
+  /* "_cover_tree.pyx":657
  *         cdef Py_ssize_t i, idx
  *         cdef CoverTreeNode ch
  *         for i in range(n):             # <<<<<<<<<<<<<<
@@ -27476,29 +27398,29 @@ static void __pyx_f_11_cover_tree_9CoverTree__nn_ex(struct __pyx_obj_11_cover_tr
   for (__pyx_t_5 = 0; __pyx_t_5 < __pyx_t_4; __pyx_t_5+=1) {
     __pyx_v_i = __pyx_t_5;
 
-    /* "_cover_tree.pyx":673
+    /* "_cover_tree.pyx":658
  *         cdef CoverTreeNode ch
  *         for i in range(n):
  *             ch = node._child(i)             # <<<<<<<<<<<<<<
  *             cd[i] = self._qdist(ch.point_index, q)
  *             co[i] = i
 */
-    __pyx_t_6 = ((PyObject *)__pyx_f_11_cover_tree_13CoverTreeNode__child(__pyx_v_node, __pyx_v_i)); if (unlikely(!__pyx_t_6)) __PYX_ERR(0, 673, __pyx_L1_error)
+    __pyx_t_6 = ((PyObject *)__pyx_f_11_cover_tree_13CoverTreeNode__child(__pyx_v_node, __pyx_v_i)); if (unlikely(!__pyx_t_6)) __PYX_ERR(0, 658, __pyx_L1_error)
     __Pyx_GOTREF(__pyx_t_6);
     __Pyx_XDECREF_SET(__pyx_v_ch, ((struct __pyx_obj_11_cover_tree_CoverTreeNode *)__pyx_t_6));
     __pyx_t_6 = 0;
 
-    /* "_cover_tree.pyx":674
+    /* "_cover_tree.pyx":659
  *         for i in range(n):
  *             ch = node._child(i)
  *             cd[i] = self._qdist(ch.point_index, q)             # <<<<<<<<<<<<<<
  *             co[i] = i
  *         _isort(co, cd, n)
 */
-    __pyx_t_7 = __pyx_f_11_cover_tree_9CoverTree__qdist(__pyx_v_self, __pyx_v_ch->point_index, __pyx_v_q); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 674, __pyx_L1_error)
+    __pyx_t_7 = __pyx_f_11_cover_tree_9CoverTree__qdist(__pyx_v_self, __pyx_v_ch->point_index, __pyx_v_q); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 659, __pyx_L1_error)
     (__pyx_v_cd[__pyx_v_i]) = __pyx_t_7;
 
-    /* "_cover_tree.pyx":675
+    /* "_cover_tree.pyx":660
  *             ch = node._child(i)
  *             cd[i] = self._qdist(ch.point_index, q)
  *             co[i] = i             # <<<<<<<<<<<<<<
@@ -27508,7 +27430,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__nn_ex(struct __pyx_obj_11_cover_tr
     (__pyx_v_co[__pyx_v_i]) = __pyx_v_i;
   }
 
-  /* "_cover_tree.pyx":676
+  /* "_cover_tree.pyx":661
  *             cd[i] = self._qdist(ch.point_index, q)
  *             co[i] = i
  *         _isort(co, cd, n)             # <<<<<<<<<<<<<<
@@ -27517,7 +27439,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__nn_ex(struct __pyx_obj_11_cover_tr
 */
   __pyx_f_11_cover_tree__isort(__pyx_v_co, __pyx_v_cd, __pyx_v_n);
 
-  /* "_cover_tree.pyx":678
+  /* "_cover_tree.pyx":663
  *         _isort(co, cd, n)
  * 
  *         for i in range(n):             # <<<<<<<<<<<<<<
@@ -27529,7 +27451,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__nn_ex(struct __pyx_obj_11_cover_tr
   for (__pyx_t_5 = 0; __pyx_t_5 < __pyx_t_4; __pyx_t_5+=1) {
     __pyx_v_i = __pyx_t_5;
 
-    /* "_cover_tree.pyx":679
+    /* "_cover_tree.pyx":664
  * 
  *         for i in range(n):
  *             idx = co[i]             # <<<<<<<<<<<<<<
@@ -27538,19 +27460,19 @@ static void __pyx_f_11_cover_tree_9CoverTree__nn_ex(struct __pyx_obj_11_cover_tr
 */
     __pyx_v_idx = (__pyx_v_co[__pyx_v_i]);
 
-    /* "_cover_tree.pyx":680
+    /* "_cover_tree.pyx":665
  *         for i in range(n):
  *             idx = co[i]
  *             ch = node._child(idx)             # <<<<<<<<<<<<<<
  *             if bd[0] > cd[idx] - ch.max_dist:
  *                 self._nn_ex(ch, q, ex, cd[idx], bi, bd)
 */
-    __pyx_t_6 = ((PyObject *)__pyx_f_11_cover_tree_13CoverTreeNode__child(__pyx_v_node, __pyx_v_idx)); if (unlikely(!__pyx_t_6)) __PYX_ERR(0, 680, __pyx_L1_error)
+    __pyx_t_6 = ((PyObject *)__pyx_f_11_cover_tree_13CoverTreeNode__child(__pyx_v_node, __pyx_v_idx)); if (unlikely(!__pyx_t_6)) __PYX_ERR(0, 665, __pyx_L1_error)
     __Pyx_GOTREF(__pyx_t_6);
     __Pyx_XDECREF_SET(__pyx_v_ch, ((struct __pyx_obj_11_cover_tree_CoverTreeNode *)__pyx_t_6));
     __pyx_t_6 = 0;
 
-    /* "_cover_tree.pyx":681
+    /* "_cover_tree.pyx":666
  *             idx = co[i]
  *             ch = node._child(idx)
  *             if bd[0] > cd[idx] - ch.max_dist:             # <<<<<<<<<<<<<<
@@ -27560,16 +27482,16 @@ static void __pyx_f_11_cover_tree_9CoverTree__nn_ex(struct __pyx_obj_11_cover_tr
     __pyx_t_1 = ((__pyx_v_bd[0]) > ((__pyx_v_cd[__pyx_v_idx]) - __pyx_v_ch->max_dist));
     if (__pyx_t_1) {
 
-      /* "_cover_tree.pyx":682
+      /* "_cover_tree.pyx":667
  *             ch = node._child(idx)
  *             if bd[0] > cd[idx] - ch.max_dist:
  *                 self._nn_ex(ch, q, ex, cd[idx], bi, bd)             # <<<<<<<<<<<<<<
  * 
  *         if ha:
 */
-      ((struct __pyx_vtabstruct_11_cover_tree_CoverTree *)__pyx_v_self->__pyx_vtab)->_nn_ex(__pyx_v_self, __pyx_v_ch, __pyx_v_q, __pyx_v_ex, (__pyx_v_cd[__pyx_v_idx]), __pyx_v_bi, __pyx_v_bd); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 682, __pyx_L1_error)
+      ((struct __pyx_vtabstruct_11_cover_tree_CoverTree *)__pyx_v_self->__pyx_vtab)->_nn_ex(__pyx_v_self, __pyx_v_ch, __pyx_v_q, __pyx_v_ex, (__pyx_v_cd[__pyx_v_idx]), __pyx_v_bi, __pyx_v_bd); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 667, __pyx_L1_error)
 
-      /* "_cover_tree.pyx":681
+      /* "_cover_tree.pyx":666
  *             idx = co[i]
  *             ch = node._child(idx)
  *             if bd[0] > cd[idx] - ch.max_dist:             # <<<<<<<<<<<<<<
@@ -27579,7 +27501,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__nn_ex(struct __pyx_obj_11_cover_tr
     }
   }
 
-  /* "_cover_tree.pyx":684
+  /* "_cover_tree.pyx":669
  *                 self._nn_ex(ch, q, ex, cd[idx], bi, bd)
  * 
  *         if ha:             # <<<<<<<<<<<<<<
@@ -27588,7 +27510,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__nn_ex(struct __pyx_obj_11_cover_tr
 */
   if (__pyx_v_ha) {
 
-    /* "_cover_tree.pyx":685
+    /* "_cover_tree.pyx":670
  * 
  *         if ha:
  *             free(cd); free(co)             # <<<<<<<<<<<<<<
@@ -27598,7 +27520,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__nn_ex(struct __pyx_obj_11_cover_tr
     free(__pyx_v_cd);
     free(__pyx_v_co);
 
-    /* "_cover_tree.pyx":684
+    /* "_cover_tree.pyx":669
  *                 self._nn_ex(ch, q, ex, cd[idx], bi, bd)
  * 
  *         if ha:             # <<<<<<<<<<<<<<
@@ -27607,7 +27529,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__nn_ex(struct __pyx_obj_11_cover_tr
 */
   }
 
-  /* "_cover_tree.pyx":649
+  /* "_cover_tree.pyx":634
  *         return oi, od
  * 
  *     cdef void _nn_ex(self, CoverTreeNode node, const double* q,             # <<<<<<<<<<<<<<
@@ -27625,7 +27547,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__nn_ex(struct __pyx_obj_11_cover_tr
   __Pyx_RefNannyFinishContext();
 }
 
-/* "_cover_tree.pyx":690
+/* "_cover_tree.pyx":675
  *     #  All-kNN  (batch)
  *     # ==================================================================
  *     def find_all_k_nearest_neighbors(self, Py_ssize_t k=1, str algorithm="single_tree"):             # <<<<<<<<<<<<<<
@@ -27674,32 +27596,32 @@ PyObject *__pyx_args, PyObject *__pyx_kwds
   {
     PyObject ** const __pyx_pyargnames[] = {&__pyx_mstate_global->__pyx_n_u_k,&__pyx_mstate_global->__pyx_n_u_algorithm,0};
     const Py_ssize_t __pyx_kwds_len = (__pyx_kwds) ? __Pyx_NumKwargs_FASTCALL(__pyx_kwds) : 0;
-    if (unlikely(__pyx_kwds_len < 0)) __PYX_ERR(0, 690, __pyx_L3_error)
+    if (unlikely(__pyx_kwds_len < 0)) __PYX_ERR(0, 675, __pyx_L3_error)
     if (__pyx_kwds_len > 0) {
       switch (__pyx_nargs) {
         case  2:
         values[1] = __Pyx_ArgRef_FASTCALL(__pyx_args, 1);
-        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[1])) __PYX_ERR(0, 690, __pyx_L3_error)
+        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[1])) __PYX_ERR(0, 675, __pyx_L3_error)
         CYTHON_FALLTHROUGH;
         case  1:
         values[0] = __Pyx_ArgRef_FASTCALL(__pyx_args, 0);
-        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[0])) __PYX_ERR(0, 690, __pyx_L3_error)
+        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[0])) __PYX_ERR(0, 675, __pyx_L3_error)
         CYTHON_FALLTHROUGH;
         case  0: break;
         default: goto __pyx_L5_argtuple_error;
       }
       const Py_ssize_t kwd_pos_args = __pyx_nargs;
-      if (__Pyx_ParseKeywords(__pyx_kwds, __pyx_kwvalues, __pyx_pyargnames, 0, values, kwd_pos_args, __pyx_kwds_len, "find_all_k_nearest_neighbors", 0) < (0)) __PYX_ERR(0, 690, __pyx_L3_error)
+      if (__Pyx_ParseKeywords(__pyx_kwds, __pyx_kwvalues, __pyx_pyargnames, 0, values, kwd_pos_args, __pyx_kwds_len, "find_all_k_nearest_neighbors", 0) < (0)) __PYX_ERR(0, 675, __pyx_L3_error)
       if (!values[1]) values[1] = __Pyx_NewRef(((PyObject*)__pyx_mstate_global->__pyx_n_u_single_tree));
     } else {
       switch (__pyx_nargs) {
         case  2:
         values[1] = __Pyx_ArgRef_FASTCALL(__pyx_args, 1);
-        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[1])) __PYX_ERR(0, 690, __pyx_L3_error)
+        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[1])) __PYX_ERR(0, 675, __pyx_L3_error)
         CYTHON_FALLTHROUGH;
         case  1:
         values[0] = __Pyx_ArgRef_FASTCALL(__pyx_args, 0);
-        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[0])) __PYX_ERR(0, 690, __pyx_L3_error)
+        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[0])) __PYX_ERR(0, 675, __pyx_L3_error)
         CYTHON_FALLTHROUGH;
         case  0: break;
         default: goto __pyx_L5_argtuple_error;
@@ -27707,7 +27629,7 @@ PyObject *__pyx_args, PyObject *__pyx_kwds
       if (!values[1]) values[1] = __Pyx_NewRef(((PyObject*)__pyx_mstate_global->__pyx_n_u_single_tree));
     }
     if (values[0]) {
-      __pyx_v_k = __Pyx_PyIndex_AsSsize_t(values[0]); if (unlikely((__pyx_v_k == (Py_ssize_t)-1) && PyErr_Occurred())) __PYX_ERR(0, 690, __pyx_L3_error)
+      __pyx_v_k = __Pyx_PyIndex_AsSsize_t(values[0]); if (unlikely((__pyx_v_k == (Py_ssize_t)-1) && PyErr_Occurred())) __PYX_ERR(0, 675, __pyx_L3_error)
     } else {
       __pyx_v_k = ((Py_ssize_t)1);
     }
@@ -27715,7 +27637,7 @@ PyObject *__pyx_args, PyObject *__pyx_kwds
   }
   goto __pyx_L6_skip;
   __pyx_L5_argtuple_error:;
-  __Pyx_RaiseArgtupleInvalid("find_all_k_nearest_neighbors", 0, 0, 2, __pyx_nargs); __PYX_ERR(0, 690, __pyx_L3_error)
+  __Pyx_RaiseArgtupleInvalid("find_all_k_nearest_neighbors", 0, 0, 2, __pyx_nargs); __PYX_ERR(0, 675, __pyx_L3_error)
   __pyx_L6_skip:;
   goto __pyx_L4_argument_unpacking_done;
   __pyx_L3_error:;
@@ -27726,7 +27648,7 @@ PyObject *__pyx_args, PyObject *__pyx_kwds
   __Pyx_RefNannyFinishContext();
   return NULL;
   __pyx_L4_argument_unpacking_done:;
-  if (unlikely(!__Pyx_ArgTypeTest(((PyObject *)__pyx_v_algorithm), (&PyUnicode_Type), 1, "algorithm", 1))) __PYX_ERR(0, 690, __pyx_L1_error)
+  if (unlikely(!__Pyx_ArgTypeTest(((PyObject *)__pyx_v_algorithm), (&PyUnicode_Type), 1, "algorithm", 1))) __PYX_ERR(0, 675, __pyx_L1_error)
   __pyx_r = __pyx_pf_11_cover_tree_9CoverTree_14find_all_k_nearest_neighbors(((struct __pyx_obj_11_cover_tree_CoverTree *)__pyx_v_self), __pyx_v_k, __pyx_v_algorithm);
 
   /* function exit code */
@@ -27759,13 +27681,9 @@ static PyObject *__pyx_pf_11_cover_tree_9CoverTree_14find_all_k_nearest_neighbor
   double const *__pyx_v_qp;
   double __pyx_v_d0;
   struct __pyx_t_11_cover_tree_NeighborHeap *__pyx_v_all_heaps;
-  double *__pyx_v_sd;
-  Py_ssize_t *__pyx_v_si;
-  double __pyx_v_td;
-  Py_ssize_t __pyx_v_ti;
+  ChildData *__pyx_v_final_sort_buf;
   std::vector<ChildData>  __pyx_v_ws;
   Py_ssize_t __pyx_v_ws_offset;
-  PyObject *__pyx_v_jj = NULL;
   __Pyx_LocalBuf_ND __pyx_pybuffernd_od;
   __Pyx_Buffer __pyx_pybuffer_od;
   __Pyx_LocalBuf_ND __pyx_pybuffernd_oi;
@@ -27790,9 +27708,7 @@ static PyObject *__pyx_pf_11_cover_tree_9CoverTree_14find_all_k_nearest_neighbor
   Py_ssize_t __pyx_t_16;
   Py_ssize_t __pyx_t_17;
   Py_ssize_t __pyx_t_18;
-  int __pyx_t_19;
-  Py_ssize_t __pyx_t_20;
-  Py_ssize_t __pyx_t_21;
+  Py_ssize_t __pyx_t_19;
   int __pyx_lineno = 0;
   const char *__pyx_filename = NULL;
   int __pyx_clineno = 0;
@@ -27806,7 +27722,7 @@ static PyObject *__pyx_pf_11_cover_tree_9CoverTree_14find_all_k_nearest_neighbor
   __pyx_pybuffernd_od.data = NULL;
   __pyx_pybuffernd_od.rcbuffer = &__pyx_pybuffer_od;
 
-  /* "_cover_tree.pyx":692
+  /* "_cover_tree.pyx":677
  *     def find_all_k_nearest_neighbors(self, Py_ssize_t k=1, str algorithm="single_tree"):
  *         """Return ``(indices, distances)`` arrays of shape ``(n, k)``."""
  *         cdef Py_ssize_t n = self.n_samples             # <<<<<<<<<<<<<<
@@ -27816,7 +27732,7 @@ static PyObject *__pyx_pf_11_cover_tree_9CoverTree_14find_all_k_nearest_neighbor
   __pyx_t_1 = __pyx_v_self->n_samples;
   __pyx_v_n = __pyx_t_1;
 
-  /* "_cover_tree.pyx":693
+  /* "_cover_tree.pyx":678
  *         """Return ``(indices, distances)`` arrays of shape ``(n, k)``."""
  *         cdef Py_ssize_t n = self.n_samples
  *         cdef np.ndarray[np.intp_t, ndim=2] oi = np.full((n, k), -1,             # <<<<<<<<<<<<<<
@@ -27824,34 +27740,34 @@ static PyObject *__pyx_pf_11_cover_tree_9CoverTree_14find_all_k_nearest_neighbor
  *         cdef np.ndarray[double, ndim=2]    od = np.full((n, k), INFINITY,
 */
   __pyx_t_3 = NULL;
-  __Pyx_GetModuleGlobalName(__pyx_t_4, __pyx_mstate_global->__pyx_n_u_np); if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 693, __pyx_L1_error)
+  __Pyx_GetModuleGlobalName(__pyx_t_4, __pyx_mstate_global->__pyx_n_u_np); if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 678, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_4);
-  __pyx_t_5 = __Pyx_PyObject_GetAttrStr(__pyx_t_4, __pyx_mstate_global->__pyx_n_u_full); if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 693, __pyx_L1_error)
+  __pyx_t_5 = __Pyx_PyObject_GetAttrStr(__pyx_t_4, __pyx_mstate_global->__pyx_n_u_full); if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 678, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_5);
   __Pyx_DECREF(__pyx_t_4); __pyx_t_4 = 0;
-  __pyx_t_4 = PyLong_FromSsize_t(__pyx_v_n); if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 693, __pyx_L1_error)
+  __pyx_t_4 = PyLong_FromSsize_t(__pyx_v_n); if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 678, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_4);
-  __pyx_t_6 = PyLong_FromSsize_t(__pyx_v_k); if (unlikely(!__pyx_t_6)) __PYX_ERR(0, 693, __pyx_L1_error)
+  __pyx_t_6 = PyLong_FromSsize_t(__pyx_v_k); if (unlikely(!__pyx_t_6)) __PYX_ERR(0, 678, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_6);
-  __pyx_t_7 = PyTuple_New(2); if (unlikely(!__pyx_t_7)) __PYX_ERR(0, 693, __pyx_L1_error)
+  __pyx_t_7 = PyTuple_New(2); if (unlikely(!__pyx_t_7)) __PYX_ERR(0, 678, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_7);
   __Pyx_GIVEREF(__pyx_t_4);
-  if (__Pyx_PyTuple_SET_ITEM(__pyx_t_7, 0, __pyx_t_4) != (0)) __PYX_ERR(0, 693, __pyx_L1_error);
+  if (__Pyx_PyTuple_SET_ITEM(__pyx_t_7, 0, __pyx_t_4) != (0)) __PYX_ERR(0, 678, __pyx_L1_error);
   __Pyx_GIVEREF(__pyx_t_6);
-  if (__Pyx_PyTuple_SET_ITEM(__pyx_t_7, 1, __pyx_t_6) != (0)) __PYX_ERR(0, 693, __pyx_L1_error);
+  if (__Pyx_PyTuple_SET_ITEM(__pyx_t_7, 1, __pyx_t_6) != (0)) __PYX_ERR(0, 678, __pyx_L1_error);
   __pyx_t_4 = 0;
   __pyx_t_6 = 0;
 
-  /* "_cover_tree.pyx":694
+  /* "_cover_tree.pyx":679
  *         cdef Py_ssize_t n = self.n_samples
  *         cdef np.ndarray[np.intp_t, ndim=2] oi = np.full((n, k), -1,
  *                                                           dtype=np.intp)             # <<<<<<<<<<<<<<
  *         cdef np.ndarray[double, ndim=2]    od = np.full((n, k), INFINITY,
  *                                                          dtype=np.float64)
 */
-  __Pyx_GetModuleGlobalName(__pyx_t_6, __pyx_mstate_global->__pyx_n_u_np); if (unlikely(!__pyx_t_6)) __PYX_ERR(0, 694, __pyx_L1_error)
+  __Pyx_GetModuleGlobalName(__pyx_t_6, __pyx_mstate_global->__pyx_n_u_np); if (unlikely(!__pyx_t_6)) __PYX_ERR(0, 679, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_6);
-  __pyx_t_4 = __Pyx_PyObject_GetAttrStr(__pyx_t_6, __pyx_mstate_global->__pyx_n_u_intp); if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 694, __pyx_L1_error)
+  __pyx_t_4 = __Pyx_PyObject_GetAttrStr(__pyx_t_6, __pyx_mstate_global->__pyx_n_u_intp); if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 679, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_4);
   __Pyx_DECREF(__pyx_t_6); __pyx_t_6 = 0;
   __pyx_t_8 = 1;
@@ -27868,39 +27784,39 @@ static PyObject *__pyx_pf_11_cover_tree_9CoverTree_14find_all_k_nearest_neighbor
   #endif
   {
     PyObject *__pyx_callargs[3 + ((CYTHON_VECTORCALL) ? 1 : 0)] = {__pyx_t_3, __pyx_t_7, __pyx_mstate_global->__pyx_int_neg_1};
-    __pyx_t_6 = __Pyx_MakeVectorcallBuilderKwds(1); if (unlikely(!__pyx_t_6)) __PYX_ERR(0, 693, __pyx_L1_error)
+    __pyx_t_6 = __Pyx_MakeVectorcallBuilderKwds(1); if (unlikely(!__pyx_t_6)) __PYX_ERR(0, 678, __pyx_L1_error)
     __Pyx_GOTREF(__pyx_t_6);
-    if (__Pyx_VectorcallBuilder_AddArg(__pyx_mstate_global->__pyx_n_u_dtype, __pyx_t_4, __pyx_t_6, __pyx_callargs+3, 0) < (0)) __PYX_ERR(0, 693, __pyx_L1_error)
+    if (__Pyx_VectorcallBuilder_AddArg(__pyx_mstate_global->__pyx_n_u_dtype, __pyx_t_4, __pyx_t_6, __pyx_callargs+3, 0) < (0)) __PYX_ERR(0, 678, __pyx_L1_error)
     __pyx_t_2 = __Pyx_Object_Vectorcall_CallFromBuilder((PyObject*)__pyx_t_5, __pyx_callargs+__pyx_t_8, (3-__pyx_t_8) | (__pyx_t_8*__Pyx_PY_VECTORCALL_ARGUMENTS_OFFSET), __pyx_t_6);
     __Pyx_XDECREF(__pyx_t_3); __pyx_t_3 = 0;
     __Pyx_DECREF(__pyx_t_7); __pyx_t_7 = 0;
     __Pyx_DECREF(__pyx_t_4); __pyx_t_4 = 0;
     __Pyx_DECREF(__pyx_t_6); __pyx_t_6 = 0;
     __Pyx_DECREF(__pyx_t_5); __pyx_t_5 = 0;
-    if (unlikely(!__pyx_t_2)) __PYX_ERR(0, 693, __pyx_L1_error)
+    if (unlikely(!__pyx_t_2)) __PYX_ERR(0, 678, __pyx_L1_error)
     __Pyx_GOTREF(__pyx_t_2);
   }
 
-  /* "_cover_tree.pyx":693
+  /* "_cover_tree.pyx":678
  *         """Return ``(indices, distances)`` arrays of shape ``(n, k)``."""
  *         cdef Py_ssize_t n = self.n_samples
  *         cdef np.ndarray[np.intp_t, ndim=2] oi = np.full((n, k), -1,             # <<<<<<<<<<<<<<
  *                                                           dtype=np.intp)
  *         cdef np.ndarray[double, ndim=2]    od = np.full((n, k), INFINITY,
 */
-  if (!(likely(((__pyx_t_2) == Py_None) || likely(__Pyx_TypeTest(__pyx_t_2, __pyx_mstate_global->__pyx_ptype_5numpy_ndarray))))) __PYX_ERR(0, 693, __pyx_L1_error)
+  if (!(likely(((__pyx_t_2) == Py_None) || likely(__Pyx_TypeTest(__pyx_t_2, __pyx_mstate_global->__pyx_ptype_5numpy_ndarray))))) __PYX_ERR(0, 678, __pyx_L1_error)
   {
     __Pyx_BufFmt_StackElem __pyx_stack[1];
     if (unlikely(__Pyx_GetBufferAndValidate(&__pyx_pybuffernd_oi.rcbuffer->pybuffer, (PyObject*)((PyArrayObject *)__pyx_t_2), &__Pyx_TypeInfo_nn___pyx_t_5numpy_intp_t, PyBUF_FORMAT| PyBUF_STRIDES| PyBUF_WRITABLE, 2, 0, __pyx_stack) == -1)) {
       __pyx_v_oi = ((PyArrayObject *)Py_None); __Pyx_INCREF(Py_None); __pyx_pybuffernd_oi.rcbuffer->pybuffer.buf = NULL;
-      __PYX_ERR(0, 693, __pyx_L1_error)
+      __PYX_ERR(0, 678, __pyx_L1_error)
     } else {__pyx_pybuffernd_oi.diminfo[0].strides = __pyx_pybuffernd_oi.rcbuffer->pybuffer.strides[0]; __pyx_pybuffernd_oi.diminfo[0].shape = __pyx_pybuffernd_oi.rcbuffer->pybuffer.shape[0]; __pyx_pybuffernd_oi.diminfo[1].strides = __pyx_pybuffernd_oi.rcbuffer->pybuffer.strides[1]; __pyx_pybuffernd_oi.diminfo[1].shape = __pyx_pybuffernd_oi.rcbuffer->pybuffer.shape[1];
     }
   }
   __pyx_v_oi = ((PyArrayObject *)__pyx_t_2);
   __pyx_t_2 = 0;
 
-  /* "_cover_tree.pyx":695
+  /* "_cover_tree.pyx":680
  *         cdef np.ndarray[np.intp_t, ndim=2] oi = np.full((n, k), -1,
  *                                                           dtype=np.intp)
  *         cdef np.ndarray[double, ndim=2]    od = np.full((n, k), INFINITY,             # <<<<<<<<<<<<<<
@@ -27908,36 +27824,36 @@ static PyObject *__pyx_pf_11_cover_tree_9CoverTree_14find_all_k_nearest_neighbor
  *         cdef double* hd = NULL
 */
   __pyx_t_5 = NULL;
-  __Pyx_GetModuleGlobalName(__pyx_t_6, __pyx_mstate_global->__pyx_n_u_np); if (unlikely(!__pyx_t_6)) __PYX_ERR(0, 695, __pyx_L1_error)
+  __Pyx_GetModuleGlobalName(__pyx_t_6, __pyx_mstate_global->__pyx_n_u_np); if (unlikely(!__pyx_t_6)) __PYX_ERR(0, 680, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_6);
-  __pyx_t_4 = __Pyx_PyObject_GetAttrStr(__pyx_t_6, __pyx_mstate_global->__pyx_n_u_full); if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 695, __pyx_L1_error)
+  __pyx_t_4 = __Pyx_PyObject_GetAttrStr(__pyx_t_6, __pyx_mstate_global->__pyx_n_u_full); if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 680, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_4);
   __Pyx_DECREF(__pyx_t_6); __pyx_t_6 = 0;
-  __pyx_t_6 = PyLong_FromSsize_t(__pyx_v_n); if (unlikely(!__pyx_t_6)) __PYX_ERR(0, 695, __pyx_L1_error)
+  __pyx_t_6 = PyLong_FromSsize_t(__pyx_v_n); if (unlikely(!__pyx_t_6)) __PYX_ERR(0, 680, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_6);
-  __pyx_t_7 = PyLong_FromSsize_t(__pyx_v_k); if (unlikely(!__pyx_t_7)) __PYX_ERR(0, 695, __pyx_L1_error)
+  __pyx_t_7 = PyLong_FromSsize_t(__pyx_v_k); if (unlikely(!__pyx_t_7)) __PYX_ERR(0, 680, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_7);
-  __pyx_t_3 = PyTuple_New(2); if (unlikely(!__pyx_t_3)) __PYX_ERR(0, 695, __pyx_L1_error)
+  __pyx_t_3 = PyTuple_New(2); if (unlikely(!__pyx_t_3)) __PYX_ERR(0, 680, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_3);
   __Pyx_GIVEREF(__pyx_t_6);
-  if (__Pyx_PyTuple_SET_ITEM(__pyx_t_3, 0, __pyx_t_6) != (0)) __PYX_ERR(0, 695, __pyx_L1_error);
+  if (__Pyx_PyTuple_SET_ITEM(__pyx_t_3, 0, __pyx_t_6) != (0)) __PYX_ERR(0, 680, __pyx_L1_error);
   __Pyx_GIVEREF(__pyx_t_7);
-  if (__Pyx_PyTuple_SET_ITEM(__pyx_t_3, 1, __pyx_t_7) != (0)) __PYX_ERR(0, 695, __pyx_L1_error);
+  if (__Pyx_PyTuple_SET_ITEM(__pyx_t_3, 1, __pyx_t_7) != (0)) __PYX_ERR(0, 680, __pyx_L1_error);
   __pyx_t_6 = 0;
   __pyx_t_7 = 0;
-  __pyx_t_7 = PyFloat_FromDouble(INFINITY); if (unlikely(!__pyx_t_7)) __PYX_ERR(0, 695, __pyx_L1_error)
+  __pyx_t_7 = PyFloat_FromDouble(INFINITY); if (unlikely(!__pyx_t_7)) __PYX_ERR(0, 680, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_7);
 
-  /* "_cover_tree.pyx":696
+  /* "_cover_tree.pyx":681
  *                                                           dtype=np.intp)
  *         cdef np.ndarray[double, ndim=2]    od = np.full((n, k), INFINITY,
  *                                                          dtype=np.float64)             # <<<<<<<<<<<<<<
  *         cdef double* hd = NULL
  *         cdef Py_ssize_t* hi = NULL
 */
-  __Pyx_GetModuleGlobalName(__pyx_t_6, __pyx_mstate_global->__pyx_n_u_np); if (unlikely(!__pyx_t_6)) __PYX_ERR(0, 696, __pyx_L1_error)
+  __Pyx_GetModuleGlobalName(__pyx_t_6, __pyx_mstate_global->__pyx_n_u_np); if (unlikely(!__pyx_t_6)) __PYX_ERR(0, 681, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_6);
-  __pyx_t_9 = __Pyx_PyObject_GetAttrStr(__pyx_t_6, __pyx_mstate_global->__pyx_n_u_float64); if (unlikely(!__pyx_t_9)) __PYX_ERR(0, 696, __pyx_L1_error)
+  __pyx_t_9 = __Pyx_PyObject_GetAttrStr(__pyx_t_6, __pyx_mstate_global->__pyx_n_u_float64); if (unlikely(!__pyx_t_9)) __PYX_ERR(0, 681, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_9);
   __Pyx_DECREF(__pyx_t_6); __pyx_t_6 = 0;
   __pyx_t_8 = 1;
@@ -27954,9 +27870,9 @@ static PyObject *__pyx_pf_11_cover_tree_9CoverTree_14find_all_k_nearest_neighbor
   #endif
   {
     PyObject *__pyx_callargs[3 + ((CYTHON_VECTORCALL) ? 1 : 0)] = {__pyx_t_5, __pyx_t_3, __pyx_t_7};
-    __pyx_t_6 = __Pyx_MakeVectorcallBuilderKwds(1); if (unlikely(!__pyx_t_6)) __PYX_ERR(0, 695, __pyx_L1_error)
+    __pyx_t_6 = __Pyx_MakeVectorcallBuilderKwds(1); if (unlikely(!__pyx_t_6)) __PYX_ERR(0, 680, __pyx_L1_error)
     __Pyx_GOTREF(__pyx_t_6);
-    if (__Pyx_VectorcallBuilder_AddArg(__pyx_mstate_global->__pyx_n_u_dtype, __pyx_t_9, __pyx_t_6, __pyx_callargs+3, 0) < (0)) __PYX_ERR(0, 695, __pyx_L1_error)
+    if (__Pyx_VectorcallBuilder_AddArg(__pyx_mstate_global->__pyx_n_u_dtype, __pyx_t_9, __pyx_t_6, __pyx_callargs+3, 0) < (0)) __PYX_ERR(0, 680, __pyx_L1_error)
     __pyx_t_2 = __Pyx_Object_Vectorcall_CallFromBuilder((PyObject*)__pyx_t_4, __pyx_callargs+__pyx_t_8, (3-__pyx_t_8) | (__pyx_t_8*__Pyx_PY_VECTORCALL_ARGUMENTS_OFFSET), __pyx_t_6);
     __Pyx_XDECREF(__pyx_t_5); __pyx_t_5 = 0;
     __Pyx_DECREF(__pyx_t_3); __pyx_t_3 = 0;
@@ -27964,30 +27880,30 @@ static PyObject *__pyx_pf_11_cover_tree_9CoverTree_14find_all_k_nearest_neighbor
     __Pyx_DECREF(__pyx_t_9); __pyx_t_9 = 0;
     __Pyx_DECREF(__pyx_t_6); __pyx_t_6 = 0;
     __Pyx_DECREF(__pyx_t_4); __pyx_t_4 = 0;
-    if (unlikely(!__pyx_t_2)) __PYX_ERR(0, 695, __pyx_L1_error)
+    if (unlikely(!__pyx_t_2)) __PYX_ERR(0, 680, __pyx_L1_error)
     __Pyx_GOTREF(__pyx_t_2);
   }
 
-  /* "_cover_tree.pyx":695
+  /* "_cover_tree.pyx":680
  *         cdef np.ndarray[np.intp_t, ndim=2] oi = np.full((n, k), -1,
  *                                                           dtype=np.intp)
  *         cdef np.ndarray[double, ndim=2]    od = np.full((n, k), INFINITY,             # <<<<<<<<<<<<<<
  *                                                          dtype=np.float64)
  *         cdef double* hd = NULL
 */
-  if (!(likely(((__pyx_t_2) == Py_None) || likely(__Pyx_TypeTest(__pyx_t_2, __pyx_mstate_global->__pyx_ptype_5numpy_ndarray))))) __PYX_ERR(0, 695, __pyx_L1_error)
+  if (!(likely(((__pyx_t_2) == Py_None) || likely(__Pyx_TypeTest(__pyx_t_2, __pyx_mstate_global->__pyx_ptype_5numpy_ndarray))))) __PYX_ERR(0, 680, __pyx_L1_error)
   {
     __Pyx_BufFmt_StackElem __pyx_stack[1];
     if (unlikely(__Pyx_GetBufferAndValidate(&__pyx_pybuffernd_od.rcbuffer->pybuffer, (PyObject*)((PyArrayObject *)__pyx_t_2), &__Pyx_TypeInfo_double, PyBUF_FORMAT| PyBUF_STRIDES| PyBUF_WRITABLE, 2, 0, __pyx_stack) == -1)) {
       __pyx_v_od = ((PyArrayObject *)Py_None); __Pyx_INCREF(Py_None); __pyx_pybuffernd_od.rcbuffer->pybuffer.buf = NULL;
-      __PYX_ERR(0, 695, __pyx_L1_error)
+      __PYX_ERR(0, 680, __pyx_L1_error)
     } else {__pyx_pybuffernd_od.diminfo[0].strides = __pyx_pybuffernd_od.rcbuffer->pybuffer.strides[0]; __pyx_pybuffernd_od.diminfo[0].shape = __pyx_pybuffernd_od.rcbuffer->pybuffer.shape[0]; __pyx_pybuffernd_od.diminfo[1].strides = __pyx_pybuffernd_od.rcbuffer->pybuffer.strides[1]; __pyx_pybuffernd_od.diminfo[1].shape = __pyx_pybuffernd_od.rcbuffer->pybuffer.shape[1];
     }
   }
   __pyx_v_od = ((PyArrayObject *)__pyx_t_2);
   __pyx_t_2 = 0;
 
-  /* "_cover_tree.pyx":697
+  /* "_cover_tree.pyx":682
  *         cdef np.ndarray[double, ndim=2]    od = np.full((n, k), INFINITY,
  *                                                          dtype=np.float64)
  *         cdef double* hd = NULL             # <<<<<<<<<<<<<<
@@ -27996,7 +27912,7 @@ static PyObject *__pyx_pf_11_cover_tree_9CoverTree_14find_all_k_nearest_neighbor
 */
   __pyx_v_hd = NULL;
 
-  /* "_cover_tree.pyx":698
+  /* "_cover_tree.pyx":683
  *                                                          dtype=np.float64)
  *         cdef double* hd = NULL
  *         cdef Py_ssize_t* hi = NULL             # <<<<<<<<<<<<<<
@@ -28005,7 +27921,7 @@ static PyObject *__pyx_pf_11_cover_tree_9CoverTree_14find_all_k_nearest_neighbor
 */
   __pyx_v_hi = NULL;
 
-  /* "_cover_tree.pyx":705
+  /* "_cover_tree.pyx":690
  * 
  *         # dual tree support arrays
  *         cdef NeighborHeap* all_heaps = NULL             # <<<<<<<<<<<<<<
@@ -28014,26 +27930,17 @@ static PyObject *__pyx_pf_11_cover_tree_9CoverTree_14find_all_k_nearest_neighbor
 */
   __pyx_v_all_heaps = NULL;
 
-  /* "_cover_tree.pyx":708
+  /* "_cover_tree.pyx":693
  * 
  *         # small scratch for final sort
- *         cdef double* sd = <double*>malloc(k * sizeof(double))             # <<<<<<<<<<<<<<
- *         cdef Py_ssize_t* si = <Py_ssize_t*>malloc(k * sizeof(Py_ssize_t))
- *         cdef double td
+ *         cdef ChildData* final_sort_buf = <ChildData*>malloc(k * sizeof(ChildData))             # <<<<<<<<<<<<<<
+ *         cdef vector[ChildData] ws
+ *         cdef Py_ssize_t ws_offset = 0
 */
-  __pyx_v_sd = ((double *)malloc((__pyx_v_k * (sizeof(double)))));
+  __pyx_v_final_sort_buf = ((ChildData *)malloc((__pyx_v_k * (sizeof(ChildData)))));
 
-  /* "_cover_tree.pyx":709
- *         # small scratch for final sort
- *         cdef double* sd = <double*>malloc(k * sizeof(double))
- *         cdef Py_ssize_t* si = <Py_ssize_t*>malloc(k * sizeof(Py_ssize_t))             # <<<<<<<<<<<<<<
- *         cdef double td
- *         cdef Py_ssize_t ti
-*/
-  __pyx_v_si = ((Py_ssize_t *)malloc((__pyx_v_k * (sizeof(Py_ssize_t)))));
-
-  /* "_cover_tree.pyx":713
- *         cdef Py_ssize_t ti
+  /* "_cover_tree.pyx":695
+ *         cdef ChildData* final_sort_buf = <ChildData*>malloc(k * sizeof(ChildData))
  *         cdef vector[ChildData] ws
  *         cdef Py_ssize_t ws_offset = 0             # <<<<<<<<<<<<<<
  * 
@@ -28041,17 +27948,17 @@ static PyObject *__pyx_pf_11_cover_tree_9CoverTree_14find_all_k_nearest_neighbor
 */
   __pyx_v_ws_offset = 0;
 
-  /* "_cover_tree.pyx":715
+  /* "_cover_tree.pyx":697
  *         cdef Py_ssize_t ws_offset = 0
  * 
  *         if algorithm == "single_tree":             # <<<<<<<<<<<<<<
  *             hd = <double*>malloc(k * sizeof(double))
  *             hi = <Py_ssize_t*>malloc(k * sizeof(Py_ssize_t))
 */
-  __pyx_t_10 = (__Pyx_PyUnicode_Equals(__pyx_v_algorithm, __pyx_mstate_global->__pyx_n_u_single_tree, Py_EQ)); if (unlikely((__pyx_t_10 < 0))) __PYX_ERR(0, 715, __pyx_L1_error)
+  __pyx_t_10 = (__Pyx_PyUnicode_Equals(__pyx_v_algorithm, __pyx_mstate_global->__pyx_n_u_single_tree, Py_EQ)); if (unlikely((__pyx_t_10 < 0))) __PYX_ERR(0, 697, __pyx_L1_error)
   if (__pyx_t_10) {
 
-    /* "_cover_tree.pyx":716
+    /* "_cover_tree.pyx":698
  * 
  *         if algorithm == "single_tree":
  *             hd = <double*>malloc(k * sizeof(double))             # <<<<<<<<<<<<<<
@@ -28060,7 +27967,7 @@ static PyObject *__pyx_pf_11_cover_tree_9CoverTree_14find_all_k_nearest_neighbor
 */
     __pyx_v_hd = ((double *)malloc((__pyx_v_k * (sizeof(double)))));
 
-    /* "_cover_tree.pyx":717
+    /* "_cover_tree.pyx":699
  *         if algorithm == "single_tree":
  *             hd = <double*>malloc(k * sizeof(double))
  *             hi = <Py_ssize_t*>malloc(k * sizeof(Py_ssize_t))             # <<<<<<<<<<<<<<
@@ -28069,7 +27976,7 @@ static PyObject *__pyx_pf_11_cover_tree_9CoverTree_14find_all_k_nearest_neighbor
 */
     __pyx_v_hi = ((Py_ssize_t *)malloc((__pyx_v_k * (sizeof(Py_ssize_t)))));
 
-    /* "_cover_tree.pyx":718
+    /* "_cover_tree.pyx":700
  *             hd = <double*>malloc(k * sizeof(double))
  *             hi = <Py_ssize_t*>malloc(k * sizeof(Py_ssize_t))
  *             for i in range(n):             # <<<<<<<<<<<<<<
@@ -28081,7 +27988,7 @@ static PyObject *__pyx_pf_11_cover_tree_9CoverTree_14find_all_k_nearest_neighbor
     for (__pyx_t_12 = 0; __pyx_t_12 < __pyx_t_11; __pyx_t_12+=1) {
       __pyx_v_i = __pyx_t_12;
 
-      /* "_cover_tree.pyx":719
+      /* "_cover_tree.pyx":701
  *             hi = <Py_ssize_t*>malloc(k * sizeof(Py_ssize_t))
  *             for i in range(n):
  *                 qp = &self._data[i, 0]             # <<<<<<<<<<<<<<
@@ -28092,7 +27999,7 @@ static PyObject *__pyx_pf_11_cover_tree_9CoverTree_14find_all_k_nearest_neighbor
       __pyx_t_14 = 0;
       __pyx_v_qp = (&(*((double *) ( /* dim=1 */ ((char *) (((double *) ( /* dim=0 */ (__pyx_v_self->_data.data + __pyx_t_13 * __pyx_v_self->_data.strides[0]) )) + __pyx_t_14)) ))));
 
-      /* "_cover_tree.pyx":720
+      /* "_cover_tree.pyx":702
  *             for i in range(n):
  *                 qp = &self._data[i, 0]
  *                 H.dists = hd; H.idxs = hi; H.size = 0; H.cap = k             # <<<<<<<<<<<<<<
@@ -28104,17 +28011,17 @@ static PyObject *__pyx_pf_11_cover_tree_9CoverTree_14find_all_k_nearest_neighbor
       __pyx_v_H.size = 0;
       __pyx_v_H.cap = __pyx_v_k;
 
-      /* "_cover_tree.pyx":721
+      /* "_cover_tree.pyx":703
  *                 qp = &self._data[i, 0]
  *                 H.dists = hd; H.idxs = hi; H.size = 0; H.cap = k
  *                 d0 = self._qdist(self.root.point_index, qp)             # <<<<<<<<<<<<<<
  *                 self._knn_ex(self.root, qp, i, d0, &H)
  * 
 */
-      __pyx_t_15 = __pyx_f_11_cover_tree_9CoverTree__qdist(__pyx_v_self, __pyx_v_self->root->point_index, __pyx_v_qp); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 721, __pyx_L1_error)
+      __pyx_t_15 = __pyx_f_11_cover_tree_9CoverTree__qdist(__pyx_v_self, __pyx_v_self->root->point_index, __pyx_v_qp); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 703, __pyx_L1_error)
       __pyx_v_d0 = __pyx_t_15;
 
-      /* "_cover_tree.pyx":722
+      /* "_cover_tree.pyx":704
  *                 H.dists = hd; H.idxs = hi; H.size = 0; H.cap = k
  *                 d0 = self._qdist(self.root.point_index, qp)
  *                 self._knn_ex(self.root, qp, i, d0, &H)             # <<<<<<<<<<<<<<
@@ -28123,10 +28030,10 @@ static PyObject *__pyx_pf_11_cover_tree_9CoverTree_14find_all_k_nearest_neighbor
 */
       __pyx_t_2 = ((PyObject *)__pyx_v_self->root);
       __Pyx_INCREF(__pyx_t_2);
-      ((struct __pyx_vtabstruct_11_cover_tree_CoverTree *)__pyx_v_self->__pyx_vtab)->_knn_ex(__pyx_v_self, ((struct __pyx_obj_11_cover_tree_CoverTreeNode *)__pyx_t_2), __pyx_v_qp, __pyx_v_i, __pyx_v_d0, (&__pyx_v_H)); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 722, __pyx_L1_error)
+      ((struct __pyx_vtabstruct_11_cover_tree_CoverTree *)__pyx_v_self->__pyx_vtab)->_knn_ex(__pyx_v_self, ((struct __pyx_obj_11_cover_tree_CoverTreeNode *)__pyx_t_2), __pyx_v_qp, __pyx_v_i, __pyx_v_d0, (&__pyx_v_H)); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 704, __pyx_L1_error)
       __Pyx_DECREF(__pyx_t_2); __pyx_t_2 = 0;
 
-      /* "_cover_tree.pyx":724
+      /* "_cover_tree.pyx":706
  *                 self._knn_ex(self.root, qp, i, d0, &H)
  * 
  *                 m = H.size             # <<<<<<<<<<<<<<
@@ -28136,163 +28043,80 @@ static PyObject *__pyx_pf_11_cover_tree_9CoverTree_14find_all_k_nearest_neighbor
       __pyx_t_16 = __pyx_v_H.size;
       __pyx_v_m = __pyx_t_16;
 
-      /* "_cover_tree.pyx":725
+      /* "_cover_tree.pyx":707
  * 
  *                 m = H.size
  *                 if m == 0:             # <<<<<<<<<<<<<<
  *                     continue
- *                 memcpy(sd, hd, m * sizeof(double))
+ *                 for j in range(m):
 */
       __pyx_t_10 = (__pyx_v_m == 0);
       if (__pyx_t_10) {
 
-        /* "_cover_tree.pyx":726
+        /* "_cover_tree.pyx":708
  *                 m = H.size
  *                 if m == 0:
  *                     continue             # <<<<<<<<<<<<<<
- *                 memcpy(sd, hd, m * sizeof(double))
- *                 memcpy(si, hi, m * sizeof(Py_ssize_t))
+ *                 for j in range(m):
+ *                     final_sort_buf[j].d = hd[j]
 */
         goto __pyx_L4_continue;
 
-        /* "_cover_tree.pyx":725
+        /* "_cover_tree.pyx":707
  * 
  *                 m = H.size
  *                 if m == 0:             # <<<<<<<<<<<<<<
  *                     continue
- *                 memcpy(sd, hd, m * sizeof(double))
+ *                 for j in range(m):
 */
       }
 
-      /* "_cover_tree.pyx":727
+      /* "_cover_tree.pyx":709
  *                 if m == 0:
  *                     continue
- *                 memcpy(sd, hd, m * sizeof(double))             # <<<<<<<<<<<<<<
- *                 memcpy(si, hi, m * sizeof(Py_ssize_t))
- *                 # insertion sort
-*/
-      (void)(memcpy(__pyx_v_sd, __pyx_v_hd, (__pyx_v_m * (sizeof(double)))));
-
-      /* "_cover_tree.pyx":728
- *                     continue
- *                 memcpy(sd, hd, m * sizeof(double))
- *                 memcpy(si, hi, m * sizeof(Py_ssize_t))             # <<<<<<<<<<<<<<
- *                 # insertion sort
- *                 for j in range(1, m):
-*/
-      (void)(memcpy(__pyx_v_si, __pyx_v_hi, (__pyx_v_m * (sizeof(Py_ssize_t)))));
-
-      /* "_cover_tree.pyx":730
- *                 memcpy(si, hi, m * sizeof(Py_ssize_t))
- *                 # insertion sort
- *                 for j in range(1, m):             # <<<<<<<<<<<<<<
- *                     td = sd[j]; ti = si[j]
- *                     jj = j
+ *                 for j in range(m):             # <<<<<<<<<<<<<<
+ *                     final_sort_buf[j].d = hd[j]
+ *                     final_sort_buf[j].idx = hi[j]
 */
       __pyx_t_16 = __pyx_v_m;
       __pyx_t_17 = __pyx_t_16;
-      for (__pyx_t_18 = 1; __pyx_t_18 < __pyx_t_17; __pyx_t_18+=1) {
+      for (__pyx_t_18 = 0; __pyx_t_18 < __pyx_t_17; __pyx_t_18+=1) {
         __pyx_v_j = __pyx_t_18;
 
-        /* "_cover_tree.pyx":731
- *                 # insertion sort
- *                 for j in range(1, m):
- *                     td = sd[j]; ti = si[j]             # <<<<<<<<<<<<<<
- *                     jj = j
- *                     while jj > 0 and sd[jj - 1] > td:
+        /* "_cover_tree.pyx":710
+ *                     continue
+ *                 for j in range(m):
+ *                     final_sort_buf[j].d = hd[j]             # <<<<<<<<<<<<<<
+ *                     final_sort_buf[j].idx = hi[j]
+ * 
 */
-        __pyx_v_td = (__pyx_v_sd[__pyx_v_j]);
-        __pyx_v_ti = (__pyx_v_si[__pyx_v_j]);
+        (__pyx_v_final_sort_buf[__pyx_v_j]).d = (__pyx_v_hd[__pyx_v_j]);
 
-        /* "_cover_tree.pyx":732
- *                 for j in range(1, m):
- *                     td = sd[j]; ti = si[j]
- *                     jj = j             # <<<<<<<<<<<<<<
- *                     while jj > 0 and sd[jj - 1] > td:
- *                         sd[jj] = sd[jj - 1]; si[jj] = si[jj - 1]
+        /* "_cover_tree.pyx":711
+ *                 for j in range(m):
+ *                     final_sort_buf[j].d = hd[j]
+ *                     final_sort_buf[j].idx = hi[j]             # <<<<<<<<<<<<<<
+ * 
+ *                 std_sort(final_sort_buf, final_sort_buf + m)
 */
-        __pyx_t_2 = PyLong_FromSsize_t(__pyx_v_j); if (unlikely(!__pyx_t_2)) __PYX_ERR(0, 732, __pyx_L1_error)
-        __Pyx_GOTREF(__pyx_t_2);
-        __Pyx_XDECREF_SET(__pyx_v_jj, __pyx_t_2);
-        __pyx_t_2 = 0;
-
-        /* "_cover_tree.pyx":733
- *                     td = sd[j]; ti = si[j]
- *                     jj = j
- *                     while jj > 0 and sd[jj - 1] > td:             # <<<<<<<<<<<<<<
- *                         sd[jj] = sd[jj - 1]; si[jj] = si[jj - 1]
- *                         jj -= 1
-*/
-        while (1) {
-          __pyx_t_2 = PyObject_RichCompare(__pyx_v_jj, __pyx_mstate_global->__pyx_int_0, Py_GT); __Pyx_XGOTREF(__pyx_t_2); if (unlikely(!__pyx_t_2)) __PYX_ERR(0, 733, __pyx_L1_error)
-          __pyx_t_19 = __Pyx_PyObject_IsTrue(__pyx_t_2); if (unlikely((__pyx_t_19 < 0))) __PYX_ERR(0, 733, __pyx_L1_error)
-          __Pyx_DECREF(__pyx_t_2); __pyx_t_2 = 0;
-          if (__pyx_t_19) {
-          } else {
-            __pyx_t_10 = __pyx_t_19;
-            goto __pyx_L11_bool_binop_done;
-          }
-          __pyx_t_2 = __Pyx_PyLong_SubtractObjC(__pyx_v_jj, __pyx_mstate_global->__pyx_int_1, 1, 0, 0); if (unlikely(!__pyx_t_2)) __PYX_ERR(0, 733, __pyx_L1_error)
-          __Pyx_GOTREF(__pyx_t_2);
-          __pyx_t_20 = __Pyx_PyIndex_AsSsize_t(__pyx_t_2); if (unlikely((__pyx_t_20 == (Py_ssize_t)-1) && PyErr_Occurred())) __PYX_ERR(0, 733, __pyx_L1_error)
-          __Pyx_DECREF(__pyx_t_2); __pyx_t_2 = 0;
-          __pyx_t_19 = ((__pyx_v_sd[__pyx_t_20]) > __pyx_v_td);
-          __pyx_t_10 = __pyx_t_19;
-          __pyx_L11_bool_binop_done:;
-          if (!__pyx_t_10) break;
-
-          /* "_cover_tree.pyx":734
- *                     jj = j
- *                     while jj > 0 and sd[jj - 1] > td:
- *                         sd[jj] = sd[jj - 1]; si[jj] = si[jj - 1]             # <<<<<<<<<<<<<<
- *                         jj -= 1
- *                     sd[jj] = td; si[jj] = ti
-*/
-          __pyx_t_2 = __Pyx_PyLong_SubtractObjC(__pyx_v_jj, __pyx_mstate_global->__pyx_int_1, 1, 0, 0); if (unlikely(!__pyx_t_2)) __PYX_ERR(0, 734, __pyx_L1_error)
-          __Pyx_GOTREF(__pyx_t_2);
-          __pyx_t_20 = __Pyx_PyIndex_AsSsize_t(__pyx_t_2); if (unlikely((__pyx_t_20 == (Py_ssize_t)-1) && PyErr_Occurred())) __PYX_ERR(0, 734, __pyx_L1_error)
-          __Pyx_DECREF(__pyx_t_2); __pyx_t_2 = 0;
-          __pyx_t_21 = __Pyx_PyIndex_AsSsize_t(__pyx_v_jj); if (unlikely((__pyx_t_21 == (Py_ssize_t)-1) && PyErr_Occurred())) __PYX_ERR(0, 734, __pyx_L1_error)
-          (__pyx_v_sd[__pyx_t_21]) = (__pyx_v_sd[__pyx_t_20]);
-          __pyx_t_2 = __Pyx_PyLong_SubtractObjC(__pyx_v_jj, __pyx_mstate_global->__pyx_int_1, 1, 0, 0); if (unlikely(!__pyx_t_2)) __PYX_ERR(0, 734, __pyx_L1_error)
-          __Pyx_GOTREF(__pyx_t_2);
-          __pyx_t_20 = __Pyx_PyIndex_AsSsize_t(__pyx_t_2); if (unlikely((__pyx_t_20 == (Py_ssize_t)-1) && PyErr_Occurred())) __PYX_ERR(0, 734, __pyx_L1_error)
-          __Pyx_DECREF(__pyx_t_2); __pyx_t_2 = 0;
-          __pyx_t_21 = __Pyx_PyIndex_AsSsize_t(__pyx_v_jj); if (unlikely((__pyx_t_21 == (Py_ssize_t)-1) && PyErr_Occurred())) __PYX_ERR(0, 734, __pyx_L1_error)
-          (__pyx_v_si[__pyx_t_21]) = (__pyx_v_si[__pyx_t_20]);
-
-          /* "_cover_tree.pyx":735
- *                     while jj > 0 and sd[jj - 1] > td:
- *                         sd[jj] = sd[jj - 1]; si[jj] = si[jj - 1]
- *                         jj -= 1             # <<<<<<<<<<<<<<
- *                     sd[jj] = td; si[jj] = ti
- *                 for j in range(min(k, m)):
-*/
-          __pyx_t_2 = __Pyx_PyLong_SubtractObjC(__pyx_v_jj, __pyx_mstate_global->__pyx_int_1, 1, 1, 0); if (unlikely(!__pyx_t_2)) __PYX_ERR(0, 735, __pyx_L1_error)
-          __Pyx_GOTREF(__pyx_t_2);
-          __Pyx_DECREF_SET(__pyx_v_jj, __pyx_t_2);
-          __pyx_t_2 = 0;
-        }
-
-        /* "_cover_tree.pyx":736
- *                         sd[jj] = sd[jj - 1]; si[jj] = si[jj - 1]
- *                         jj -= 1
- *                     sd[jj] = td; si[jj] = ti             # <<<<<<<<<<<<<<
- *                 for j in range(min(k, m)):
- *                     od[i, j] = sd[j]; oi[i, j] = si[j]
-*/
-        __pyx_t_20 = __Pyx_PyIndex_AsSsize_t(__pyx_v_jj); if (unlikely((__pyx_t_20 == (Py_ssize_t)-1) && PyErr_Occurred())) __PYX_ERR(0, 736, __pyx_L1_error)
-        (__pyx_v_sd[__pyx_t_20]) = __pyx_v_td;
-        __pyx_t_20 = __Pyx_PyIndex_AsSsize_t(__pyx_v_jj); if (unlikely((__pyx_t_20 == (Py_ssize_t)-1) && PyErr_Occurred())) __PYX_ERR(0, 736, __pyx_L1_error)
-        (__pyx_v_si[__pyx_t_20]) = __pyx_v_ti;
+        (__pyx_v_final_sort_buf[__pyx_v_j]).idx = (__pyx_v_hi[__pyx_v_j]);
       }
 
-      /* "_cover_tree.pyx":737
- *                         jj -= 1
- *                     sd[jj] = td; si[jj] = ti
+      /* "_cover_tree.pyx":713
+ *                     final_sort_buf[j].idx = hi[j]
+ * 
+ *                 std_sort(final_sort_buf, final_sort_buf + m)             # <<<<<<<<<<<<<<
+ * 
+ *                 for j in range(min(k, m)):
+*/
+      std::sort<ChildData *>(__pyx_v_final_sort_buf, (__pyx_v_final_sort_buf + __pyx_v_m));
+
+      /* "_cover_tree.pyx":715
+ *                 std_sort(final_sort_buf, final_sort_buf + m)
+ * 
  *                 for j in range(min(k, m)):             # <<<<<<<<<<<<<<
- *                     od[i, j] = sd[j]; oi[i, j] = si[j]
- *             free(hd); free(hi)
+ *                     od[i, j] = final_sort_buf[j].d
+ *                     oi[i, j] = final_sort_buf[j].idx
 */
       __pyx_t_16 = __pyx_v_m;
       __pyx_t_17 = __pyx_v_k;
@@ -28307,26 +28131,36 @@ static PyObject *__pyx_pf_11_cover_tree_9CoverTree_14find_all_k_nearest_neighbor
       for (__pyx_t_17 = 0; __pyx_t_17 < __pyx_t_18; __pyx_t_17+=1) {
         __pyx_v_j = __pyx_t_17;
 
-        /* "_cover_tree.pyx":738
- *                     sd[jj] = td; si[jj] = ti
+        /* "_cover_tree.pyx":716
+ * 
  *                 for j in range(min(k, m)):
- *                     od[i, j] = sd[j]; oi[i, j] = si[j]             # <<<<<<<<<<<<<<
+ *                     od[i, j] = final_sort_buf[j].d             # <<<<<<<<<<<<<<
+ *                     oi[i, j] = final_sort_buf[j].idx
+ *             free(hd); free(hi)
+*/
+        __pyx_t_15 = (__pyx_v_final_sort_buf[__pyx_v_j]).d;
+        __pyx_t_14 = __pyx_v_i;
+        __pyx_t_13 = __pyx_v_j;
+        *__Pyx_BufPtrStrided2d(double *, __pyx_pybuffernd_od.rcbuffer->pybuffer.buf, __pyx_t_14, __pyx_pybuffernd_od.diminfo[0].strides, __pyx_t_13, __pyx_pybuffernd_od.diminfo[1].strides) = __pyx_t_15;
+
+        /* "_cover_tree.pyx":717
+ *                 for j in range(min(k, m)):
+ *                     od[i, j] = final_sort_buf[j].d
+ *                     oi[i, j] = final_sort_buf[j].idx             # <<<<<<<<<<<<<<
  *             free(hd); free(hi)
  * 
 */
-        __pyx_t_14 = __pyx_v_i;
-        __pyx_t_13 = __pyx_v_j;
-        *__Pyx_BufPtrStrided2d(double *, __pyx_pybuffernd_od.rcbuffer->pybuffer.buf, __pyx_t_14, __pyx_pybuffernd_od.diminfo[0].strides, __pyx_t_13, __pyx_pybuffernd_od.diminfo[1].strides) = (__pyx_v_sd[__pyx_v_j]);
+        __pyx_t_19 = (__pyx_v_final_sort_buf[__pyx_v_j]).idx;
         __pyx_t_13 = __pyx_v_i;
         __pyx_t_14 = __pyx_v_j;
-        *__Pyx_BufPtrStrided2d(__pyx_t_5numpy_intp_t *, __pyx_pybuffernd_oi.rcbuffer->pybuffer.buf, __pyx_t_13, __pyx_pybuffernd_oi.diminfo[0].strides, __pyx_t_14, __pyx_pybuffernd_oi.diminfo[1].strides) = (__pyx_v_si[__pyx_v_j]);
+        *__Pyx_BufPtrStrided2d(__pyx_t_5numpy_intp_t *, __pyx_pybuffernd_oi.rcbuffer->pybuffer.buf, __pyx_t_13, __pyx_pybuffernd_oi.diminfo[0].strides, __pyx_t_14, __pyx_pybuffernd_oi.diminfo[1].strides) = __pyx_t_19;
       }
       __pyx_L4_continue:;
     }
 
-    /* "_cover_tree.pyx":739
- *                 for j in range(min(k, m)):
- *                     od[i, j] = sd[j]; oi[i, j] = si[j]
+    /* "_cover_tree.pyx":718
+ *                     od[i, j] = final_sort_buf[j].d
+ *                     oi[i, j] = final_sort_buf[j].idx
  *             free(hd); free(hi)             # <<<<<<<<<<<<<<
  * 
  *         elif algorithm == "dual_tree":
@@ -28334,7 +28168,7 @@ static PyObject *__pyx_pf_11_cover_tree_9CoverTree_14find_all_k_nearest_neighbor
     free(__pyx_v_hd);
     free(__pyx_v_hi);
 
-    /* "_cover_tree.pyx":715
+    /* "_cover_tree.pyx":697
  *         cdef Py_ssize_t ws_offset = 0
  * 
  *         if algorithm == "single_tree":             # <<<<<<<<<<<<<<
@@ -28344,17 +28178,17 @@ static PyObject *__pyx_pf_11_cover_tree_9CoverTree_14find_all_k_nearest_neighbor
     goto __pyx_L3;
   }
 
-  /* "_cover_tree.pyx":741
+  /* "_cover_tree.pyx":720
  *             free(hd); free(hi)
  * 
  *         elif algorithm == "dual_tree":             # <<<<<<<<<<<<<<
  *             all_heaps = <NeighborHeap*>malloc(n * sizeof(NeighborHeap))
  *             hd = <double*>malloc(n * k * sizeof(double))
 */
-  __pyx_t_10 = (__Pyx_PyUnicode_Equals(__pyx_v_algorithm, __pyx_mstate_global->__pyx_n_u_dual_tree, Py_EQ)); if (unlikely((__pyx_t_10 < 0))) __PYX_ERR(0, 741, __pyx_L1_error)
+  __pyx_t_10 = (__Pyx_PyUnicode_Equals(__pyx_v_algorithm, __pyx_mstate_global->__pyx_n_u_dual_tree, Py_EQ)); if (unlikely((__pyx_t_10 < 0))) __PYX_ERR(0, 720, __pyx_L1_error)
   if (likely(__pyx_t_10)) {
 
-    /* "_cover_tree.pyx":742
+    /* "_cover_tree.pyx":721
  * 
  *         elif algorithm == "dual_tree":
  *             all_heaps = <NeighborHeap*>malloc(n * sizeof(NeighborHeap))             # <<<<<<<<<<<<<<
@@ -28363,7 +28197,7 @@ static PyObject *__pyx_pf_11_cover_tree_9CoverTree_14find_all_k_nearest_neighbor
 */
     __pyx_v_all_heaps = ((struct __pyx_t_11_cover_tree_NeighborHeap *)malloc((__pyx_v_n * (sizeof(struct __pyx_t_11_cover_tree_NeighborHeap)))));
 
-    /* "_cover_tree.pyx":743
+    /* "_cover_tree.pyx":722
  *         elif algorithm == "dual_tree":
  *             all_heaps = <NeighborHeap*>malloc(n * sizeof(NeighborHeap))
  *             hd = <double*>malloc(n * k * sizeof(double))             # <<<<<<<<<<<<<<
@@ -28372,7 +28206,7 @@ static PyObject *__pyx_pf_11_cover_tree_9CoverTree_14find_all_k_nearest_neighbor
 */
     __pyx_v_hd = ((double *)malloc(((__pyx_v_n * __pyx_v_k) * (sizeof(double)))));
 
-    /* "_cover_tree.pyx":744
+    /* "_cover_tree.pyx":723
  *             all_heaps = <NeighborHeap*>malloc(n * sizeof(NeighborHeap))
  *             hd = <double*>malloc(n * k * sizeof(double))
  *             hi = <Py_ssize_t*>malloc(n * k * sizeof(Py_ssize_t))             # <<<<<<<<<<<<<<
@@ -28381,7 +28215,7 @@ static PyObject *__pyx_pf_11_cover_tree_9CoverTree_14find_all_k_nearest_neighbor
 */
     __pyx_v_hi = ((Py_ssize_t *)malloc(((__pyx_v_n * __pyx_v_k) * (sizeof(Py_ssize_t)))));
 
-    /* "_cover_tree.pyx":745
+    /* "_cover_tree.pyx":724
  *             hd = <double*>malloc(n * k * sizeof(double))
  *             hi = <Py_ssize_t*>malloc(n * k * sizeof(Py_ssize_t))
  *             for i in range(n):             # <<<<<<<<<<<<<<
@@ -28393,7 +28227,7 @@ static PyObject *__pyx_pf_11_cover_tree_9CoverTree_14find_all_k_nearest_neighbor
     for (__pyx_t_12 = 0; __pyx_t_12 < __pyx_t_11; __pyx_t_12+=1) {
       __pyx_v_i = __pyx_t_12;
 
-      /* "_cover_tree.pyx":746
+      /* "_cover_tree.pyx":725
  *             hi = <Py_ssize_t*>malloc(n * k * sizeof(Py_ssize_t))
  *             for i in range(n):
  *                 all_heaps[i].dists = &hd[i * k]             # <<<<<<<<<<<<<<
@@ -28402,7 +28236,7 @@ static PyObject *__pyx_pf_11_cover_tree_9CoverTree_14find_all_k_nearest_neighbor
 */
       (__pyx_v_all_heaps[__pyx_v_i]).dists = (&(__pyx_v_hd[(__pyx_v_i * __pyx_v_k)]));
 
-      /* "_cover_tree.pyx":747
+      /* "_cover_tree.pyx":726
  *             for i in range(n):
  *                 all_heaps[i].dists = &hd[i * k]
  *                 all_heaps[i].idxs = &hi[i * k]             # <<<<<<<<<<<<<<
@@ -28411,7 +28245,7 @@ static PyObject *__pyx_pf_11_cover_tree_9CoverTree_14find_all_k_nearest_neighbor
 */
       (__pyx_v_all_heaps[__pyx_v_i]).idxs = (&(__pyx_v_hi[(__pyx_v_i * __pyx_v_k)]));
 
-      /* "_cover_tree.pyx":748
+      /* "_cover_tree.pyx":727
  *                 all_heaps[i].dists = &hd[i * k]
  *                 all_heaps[i].idxs = &hi[i * k]
  *                 all_heaps[i].size = 0             # <<<<<<<<<<<<<<
@@ -28420,7 +28254,7 @@ static PyObject *__pyx_pf_11_cover_tree_9CoverTree_14find_all_k_nearest_neighbor
 */
       (__pyx_v_all_heaps[__pyx_v_i]).size = 0;
 
-      /* "_cover_tree.pyx":749
+      /* "_cover_tree.pyx":728
  *                 all_heaps[i].idxs = &hi[i * k]
  *                 all_heaps[i].size = 0
  *                 all_heaps[i].cap = k             # <<<<<<<<<<<<<<
@@ -28430,17 +28264,17 @@ static PyObject *__pyx_pf_11_cover_tree_9CoverTree_14find_all_k_nearest_neighbor
       (__pyx_v_all_heaps[__pyx_v_i]).cap = __pyx_v_k;
     }
 
-    /* "_cover_tree.pyx":751
+    /* "_cover_tree.pyx":730
  *                 all_heaps[i].cap = k
  * 
  *             d0 = self._dist(self.root.point_index, self.root.point_index)             # <<<<<<<<<<<<<<
  *             ws.resize(self.n_samples * 2 + 1024)
  *             self._dt_knn_ex(self.root, self.root, False, False, d0, all_heaps, &ws[0], &ws_offset)
 */
-    __pyx_t_15 = __pyx_f_11_cover_tree_9CoverTree__dist(__pyx_v_self, __pyx_v_self->root->point_index, __pyx_v_self->root->point_index); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 751, __pyx_L1_error)
+    __pyx_t_15 = __pyx_f_11_cover_tree_9CoverTree__dist(__pyx_v_self, __pyx_v_self->root->point_index, __pyx_v_self->root->point_index); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 730, __pyx_L1_error)
     __pyx_v_d0 = __pyx_t_15;
 
-    /* "_cover_tree.pyx":752
+    /* "_cover_tree.pyx":731
  * 
  *             d0 = self._dist(self.root.point_index, self.root.point_index)
  *             ws.resize(self.n_samples * 2 + 1024)             # <<<<<<<<<<<<<<
@@ -28451,10 +28285,10 @@ static PyObject *__pyx_pf_11_cover_tree_9CoverTree_14find_all_k_nearest_neighbor
       __pyx_v_ws.resize(((__pyx_v_self->n_samples * 2) + 0x400));
     } catch(...) {
       __Pyx_CppExn2PyErr();
-      __PYX_ERR(0, 752, __pyx_L1_error)
+      __PYX_ERR(0, 731, __pyx_L1_error)
     }
 
-    /* "_cover_tree.pyx":753
+    /* "_cover_tree.pyx":732
  *             d0 = self._dist(self.root.point_index, self.root.point_index)
  *             ws.resize(self.n_samples * 2 + 1024)
  *             self._dt_knn_ex(self.root, self.root, False, False, d0, all_heaps, &ws[0], &ws_offset)             # <<<<<<<<<<<<<<
@@ -28465,11 +28299,11 @@ static PyObject *__pyx_pf_11_cover_tree_9CoverTree_14find_all_k_nearest_neighbor
     __Pyx_INCREF(__pyx_t_2);
     __pyx_t_4 = ((PyObject *)__pyx_v_self->root);
     __Pyx_INCREF(__pyx_t_4);
-    ((struct __pyx_vtabstruct_11_cover_tree_CoverTree *)__pyx_v_self->__pyx_vtab)->_dt_knn_ex(__pyx_v_self, ((struct __pyx_obj_11_cover_tree_CoverTreeNode *)__pyx_t_2), ((struct __pyx_obj_11_cover_tree_CoverTreeNode *)__pyx_t_4), 0, 0, __pyx_v_d0, __pyx_v_all_heaps, (&(__pyx_v_ws[0])), (&__pyx_v_ws_offset)); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 753, __pyx_L1_error)
+    ((struct __pyx_vtabstruct_11_cover_tree_CoverTree *)__pyx_v_self->__pyx_vtab)->_dt_knn_ex(__pyx_v_self, ((struct __pyx_obj_11_cover_tree_CoverTreeNode *)__pyx_t_2), ((struct __pyx_obj_11_cover_tree_CoverTreeNode *)__pyx_t_4), 0, 0, __pyx_v_d0, __pyx_v_all_heaps, (&(__pyx_v_ws[0])), (&__pyx_v_ws_offset)); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 732, __pyx_L1_error)
     __Pyx_DECREF(__pyx_t_2); __pyx_t_2 = 0;
     __Pyx_DECREF(__pyx_t_4); __pyx_t_4 = 0;
 
-    /* "_cover_tree.pyx":755
+    /* "_cover_tree.pyx":734
  *             self._dt_knn_ex(self.root, self.root, False, False, d0, all_heaps, &ws[0], &ws_offset)
  * 
  *             for i in range(n):             # <<<<<<<<<<<<<<
@@ -28481,7 +28315,7 @@ static PyObject *__pyx_pf_11_cover_tree_9CoverTree_14find_all_k_nearest_neighbor
     for (__pyx_t_12 = 0; __pyx_t_12 < __pyx_t_11; __pyx_t_12+=1) {
       __pyx_v_i = __pyx_t_12;
 
-      /* "_cover_tree.pyx":756
+      /* "_cover_tree.pyx":735
  * 
  *             for i in range(n):
  *                 m = all_heaps[i].size             # <<<<<<<<<<<<<<
@@ -28491,163 +28325,80 @@ static PyObject *__pyx_pf_11_cover_tree_9CoverTree_14find_all_k_nearest_neighbor
       __pyx_t_16 = (__pyx_v_all_heaps[__pyx_v_i]).size;
       __pyx_v_m = __pyx_t_16;
 
-      /* "_cover_tree.pyx":757
+      /* "_cover_tree.pyx":736
  *             for i in range(n):
  *                 m = all_heaps[i].size
  *                 if m == 0:             # <<<<<<<<<<<<<<
  *                     continue
- *                 memcpy(sd, all_heaps[i].dists, m * sizeof(double))
+ *                 for j in range(m):
 */
       __pyx_t_10 = (__pyx_v_m == 0);
       if (__pyx_t_10) {
 
-        /* "_cover_tree.pyx":758
+        /* "_cover_tree.pyx":737
  *                 m = all_heaps[i].size
  *                 if m == 0:
  *                     continue             # <<<<<<<<<<<<<<
- *                 memcpy(sd, all_heaps[i].dists, m * sizeof(double))
- *                 memcpy(si, all_heaps[i].idxs, m * sizeof(Py_ssize_t))
+ *                 for j in range(m):
+ *                     final_sort_buf[j].d = all_heaps[i].dists[j]
 */
-        goto __pyx_L17_continue;
+        goto __pyx_L13_continue;
 
-        /* "_cover_tree.pyx":757
+        /* "_cover_tree.pyx":736
  *             for i in range(n):
  *                 m = all_heaps[i].size
  *                 if m == 0:             # <<<<<<<<<<<<<<
  *                     continue
- *                 memcpy(sd, all_heaps[i].dists, m * sizeof(double))
+ *                 for j in range(m):
 */
       }
 
-      /* "_cover_tree.pyx":759
+      /* "_cover_tree.pyx":738
  *                 if m == 0:
  *                     continue
- *                 memcpy(sd, all_heaps[i].dists, m * sizeof(double))             # <<<<<<<<<<<<<<
- *                 memcpy(si, all_heaps[i].idxs, m * sizeof(Py_ssize_t))
- *                 # insertion sort
-*/
-      (void)(memcpy(__pyx_v_sd, (__pyx_v_all_heaps[__pyx_v_i]).dists, (__pyx_v_m * (sizeof(double)))));
-
-      /* "_cover_tree.pyx":760
- *                     continue
- *                 memcpy(sd, all_heaps[i].dists, m * sizeof(double))
- *                 memcpy(si, all_heaps[i].idxs, m * sizeof(Py_ssize_t))             # <<<<<<<<<<<<<<
- *                 # insertion sort
- *                 for j in range(1, m):
-*/
-      (void)(memcpy(__pyx_v_si, (__pyx_v_all_heaps[__pyx_v_i]).idxs, (__pyx_v_m * (sizeof(Py_ssize_t)))));
-
-      /* "_cover_tree.pyx":762
- *                 memcpy(si, all_heaps[i].idxs, m * sizeof(Py_ssize_t))
- *                 # insertion sort
- *                 for j in range(1, m):             # <<<<<<<<<<<<<<
- *                     td = sd[j]; ti = si[j]
- *                     jj = j
+ *                 for j in range(m):             # <<<<<<<<<<<<<<
+ *                     final_sort_buf[j].d = all_heaps[i].dists[j]
+ *                     final_sort_buf[j].idx = all_heaps[i].idxs[j]
 */
       __pyx_t_16 = __pyx_v_m;
       __pyx_t_18 = __pyx_t_16;
-      for (__pyx_t_17 = 1; __pyx_t_17 < __pyx_t_18; __pyx_t_17+=1) {
+      for (__pyx_t_17 = 0; __pyx_t_17 < __pyx_t_18; __pyx_t_17+=1) {
         __pyx_v_j = __pyx_t_17;
 
-        /* "_cover_tree.pyx":763
- *                 # insertion sort
- *                 for j in range(1, m):
- *                     td = sd[j]; ti = si[j]             # <<<<<<<<<<<<<<
- *                     jj = j
- *                     while jj > 0 and sd[jj - 1] > td:
+        /* "_cover_tree.pyx":739
+ *                     continue
+ *                 for j in range(m):
+ *                     final_sort_buf[j].d = all_heaps[i].dists[j]             # <<<<<<<<<<<<<<
+ *                     final_sort_buf[j].idx = all_heaps[i].idxs[j]
+ * 
 */
-        __pyx_v_td = (__pyx_v_sd[__pyx_v_j]);
-        __pyx_v_ti = (__pyx_v_si[__pyx_v_j]);
+        (__pyx_v_final_sort_buf[__pyx_v_j]).d = ((__pyx_v_all_heaps[__pyx_v_i]).dists[__pyx_v_j]);
 
-        /* "_cover_tree.pyx":764
- *                 for j in range(1, m):
- *                     td = sd[j]; ti = si[j]
- *                     jj = j             # <<<<<<<<<<<<<<
- *                     while jj > 0 and sd[jj - 1] > td:
- *                         sd[jj] = sd[jj - 1]; si[jj] = si[jj - 1]
+        /* "_cover_tree.pyx":740
+ *                 for j in range(m):
+ *                     final_sort_buf[j].d = all_heaps[i].dists[j]
+ *                     final_sort_buf[j].idx = all_heaps[i].idxs[j]             # <<<<<<<<<<<<<<
+ * 
+ *                 std_sort(final_sort_buf, final_sort_buf + m)
 */
-        __pyx_t_4 = PyLong_FromSsize_t(__pyx_v_j); if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 764, __pyx_L1_error)
-        __Pyx_GOTREF(__pyx_t_4);
-        __Pyx_XDECREF_SET(__pyx_v_jj, __pyx_t_4);
-        __pyx_t_4 = 0;
-
-        /* "_cover_tree.pyx":765
- *                     td = sd[j]; ti = si[j]
- *                     jj = j
- *                     while jj > 0 and sd[jj - 1] > td:             # <<<<<<<<<<<<<<
- *                         sd[jj] = sd[jj - 1]; si[jj] = si[jj - 1]
- *                         jj -= 1
-*/
-        while (1) {
-          __pyx_t_4 = PyObject_RichCompare(__pyx_v_jj, __pyx_mstate_global->__pyx_int_0, Py_GT); __Pyx_XGOTREF(__pyx_t_4); if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 765, __pyx_L1_error)
-          __pyx_t_19 = __Pyx_PyObject_IsTrue(__pyx_t_4); if (unlikely((__pyx_t_19 < 0))) __PYX_ERR(0, 765, __pyx_L1_error)
-          __Pyx_DECREF(__pyx_t_4); __pyx_t_4 = 0;
-          if (__pyx_t_19) {
-          } else {
-            __pyx_t_10 = __pyx_t_19;
-            goto __pyx_L24_bool_binop_done;
-          }
-          __pyx_t_4 = __Pyx_PyLong_SubtractObjC(__pyx_v_jj, __pyx_mstate_global->__pyx_int_1, 1, 0, 0); if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 765, __pyx_L1_error)
-          __Pyx_GOTREF(__pyx_t_4);
-          __pyx_t_20 = __Pyx_PyIndex_AsSsize_t(__pyx_t_4); if (unlikely((__pyx_t_20 == (Py_ssize_t)-1) && PyErr_Occurred())) __PYX_ERR(0, 765, __pyx_L1_error)
-          __Pyx_DECREF(__pyx_t_4); __pyx_t_4 = 0;
-          __pyx_t_19 = ((__pyx_v_sd[__pyx_t_20]) > __pyx_v_td);
-          __pyx_t_10 = __pyx_t_19;
-          __pyx_L24_bool_binop_done:;
-          if (!__pyx_t_10) break;
-
-          /* "_cover_tree.pyx":766
- *                     jj = j
- *                     while jj > 0 and sd[jj - 1] > td:
- *                         sd[jj] = sd[jj - 1]; si[jj] = si[jj - 1]             # <<<<<<<<<<<<<<
- *                         jj -= 1
- *                     sd[jj] = td; si[jj] = ti
-*/
-          __pyx_t_4 = __Pyx_PyLong_SubtractObjC(__pyx_v_jj, __pyx_mstate_global->__pyx_int_1, 1, 0, 0); if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 766, __pyx_L1_error)
-          __Pyx_GOTREF(__pyx_t_4);
-          __pyx_t_20 = __Pyx_PyIndex_AsSsize_t(__pyx_t_4); if (unlikely((__pyx_t_20 == (Py_ssize_t)-1) && PyErr_Occurred())) __PYX_ERR(0, 766, __pyx_L1_error)
-          __Pyx_DECREF(__pyx_t_4); __pyx_t_4 = 0;
-          __pyx_t_21 = __Pyx_PyIndex_AsSsize_t(__pyx_v_jj); if (unlikely((__pyx_t_21 == (Py_ssize_t)-1) && PyErr_Occurred())) __PYX_ERR(0, 766, __pyx_L1_error)
-          (__pyx_v_sd[__pyx_t_21]) = (__pyx_v_sd[__pyx_t_20]);
-          __pyx_t_4 = __Pyx_PyLong_SubtractObjC(__pyx_v_jj, __pyx_mstate_global->__pyx_int_1, 1, 0, 0); if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 766, __pyx_L1_error)
-          __Pyx_GOTREF(__pyx_t_4);
-          __pyx_t_20 = __Pyx_PyIndex_AsSsize_t(__pyx_t_4); if (unlikely((__pyx_t_20 == (Py_ssize_t)-1) && PyErr_Occurred())) __PYX_ERR(0, 766, __pyx_L1_error)
-          __Pyx_DECREF(__pyx_t_4); __pyx_t_4 = 0;
-          __pyx_t_21 = __Pyx_PyIndex_AsSsize_t(__pyx_v_jj); if (unlikely((__pyx_t_21 == (Py_ssize_t)-1) && PyErr_Occurred())) __PYX_ERR(0, 766, __pyx_L1_error)
-          (__pyx_v_si[__pyx_t_21]) = (__pyx_v_si[__pyx_t_20]);
-
-          /* "_cover_tree.pyx":767
- *                     while jj > 0 and sd[jj - 1] > td:
- *                         sd[jj] = sd[jj - 1]; si[jj] = si[jj - 1]
- *                         jj -= 1             # <<<<<<<<<<<<<<
- *                     sd[jj] = td; si[jj] = ti
- *                 for j in range(min(k, m)):
-*/
-          __pyx_t_4 = __Pyx_PyLong_SubtractObjC(__pyx_v_jj, __pyx_mstate_global->__pyx_int_1, 1, 1, 0); if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 767, __pyx_L1_error)
-          __Pyx_GOTREF(__pyx_t_4);
-          __Pyx_DECREF_SET(__pyx_v_jj, __pyx_t_4);
-          __pyx_t_4 = 0;
-        }
-
-        /* "_cover_tree.pyx":768
- *                         sd[jj] = sd[jj - 1]; si[jj] = si[jj - 1]
- *                         jj -= 1
- *                     sd[jj] = td; si[jj] = ti             # <<<<<<<<<<<<<<
- *                 for j in range(min(k, m)):
- *                     od[i, j] = sd[j]; oi[i, j] = si[j]
-*/
-        __pyx_t_20 = __Pyx_PyIndex_AsSsize_t(__pyx_v_jj); if (unlikely((__pyx_t_20 == (Py_ssize_t)-1) && PyErr_Occurred())) __PYX_ERR(0, 768, __pyx_L1_error)
-        (__pyx_v_sd[__pyx_t_20]) = __pyx_v_td;
-        __pyx_t_20 = __Pyx_PyIndex_AsSsize_t(__pyx_v_jj); if (unlikely((__pyx_t_20 == (Py_ssize_t)-1) && PyErr_Occurred())) __PYX_ERR(0, 768, __pyx_L1_error)
-        (__pyx_v_si[__pyx_t_20]) = __pyx_v_ti;
+        (__pyx_v_final_sort_buf[__pyx_v_j]).idx = ((__pyx_v_all_heaps[__pyx_v_i]).idxs[__pyx_v_j]);
       }
 
-      /* "_cover_tree.pyx":769
- *                         jj -= 1
- *                     sd[jj] = td; si[jj] = ti
- *                 for j in range(min(k, m)):             # <<<<<<<<<<<<<<
- *                     od[i, j] = sd[j]; oi[i, j] = si[j]
+      /* "_cover_tree.pyx":742
+ *                     final_sort_buf[j].idx = all_heaps[i].idxs[j]
  * 
+ *                 std_sort(final_sort_buf, final_sort_buf + m)             # <<<<<<<<<<<<<<
+ * 
+ *                 for j in range(min(k, m)):
+*/
+      std::sort<ChildData *>(__pyx_v_final_sort_buf, (__pyx_v_final_sort_buf + __pyx_v_m));
+
+      /* "_cover_tree.pyx":744
+ *                 std_sort(final_sort_buf, final_sort_buf + m)
+ * 
+ *                 for j in range(min(k, m)):             # <<<<<<<<<<<<<<
+ *                     od[i, j] = final_sort_buf[j].d
+ *                     oi[i, j] = final_sort_buf[j].idx
 */
       __pyx_t_16 = __pyx_v_m;
       __pyx_t_18 = __pyx_v_k;
@@ -28662,35 +28413,45 @@ static PyObject *__pyx_pf_11_cover_tree_9CoverTree_14find_all_k_nearest_neighbor
       for (__pyx_t_18 = 0; __pyx_t_18 < __pyx_t_17; __pyx_t_18+=1) {
         __pyx_v_j = __pyx_t_18;
 
-        /* "_cover_tree.pyx":770
- *                     sd[jj] = td; si[jj] = ti
+        /* "_cover_tree.pyx":745
+ * 
  *                 for j in range(min(k, m)):
- *                     od[i, j] = sd[j]; oi[i, j] = si[j]             # <<<<<<<<<<<<<<
+ *                     od[i, j] = final_sort_buf[j].d             # <<<<<<<<<<<<<<
+ *                     oi[i, j] = final_sort_buf[j].idx
+ * 
+*/
+        __pyx_t_15 = (__pyx_v_final_sort_buf[__pyx_v_j]).d;
+        __pyx_t_14 = __pyx_v_i;
+        __pyx_t_13 = __pyx_v_j;
+        *__Pyx_BufPtrStrided2d(double *, __pyx_pybuffernd_od.rcbuffer->pybuffer.buf, __pyx_t_14, __pyx_pybuffernd_od.diminfo[0].strides, __pyx_t_13, __pyx_pybuffernd_od.diminfo[1].strides) = __pyx_t_15;
+
+        /* "_cover_tree.pyx":746
+ *                 for j in range(min(k, m)):
+ *                     od[i, j] = final_sort_buf[j].d
+ *                     oi[i, j] = final_sort_buf[j].idx             # <<<<<<<<<<<<<<
  * 
  *             free(hd); free(hi); free(all_heaps)
 */
-        __pyx_t_14 = __pyx_v_i;
-        __pyx_t_13 = __pyx_v_j;
-        *__Pyx_BufPtrStrided2d(double *, __pyx_pybuffernd_od.rcbuffer->pybuffer.buf, __pyx_t_14, __pyx_pybuffernd_od.diminfo[0].strides, __pyx_t_13, __pyx_pybuffernd_od.diminfo[1].strides) = (__pyx_v_sd[__pyx_v_j]);
+        __pyx_t_19 = (__pyx_v_final_sort_buf[__pyx_v_j]).idx;
         __pyx_t_13 = __pyx_v_i;
         __pyx_t_14 = __pyx_v_j;
-        *__Pyx_BufPtrStrided2d(__pyx_t_5numpy_intp_t *, __pyx_pybuffernd_oi.rcbuffer->pybuffer.buf, __pyx_t_13, __pyx_pybuffernd_oi.diminfo[0].strides, __pyx_t_14, __pyx_pybuffernd_oi.diminfo[1].strides) = (__pyx_v_si[__pyx_v_j]);
+        *__Pyx_BufPtrStrided2d(__pyx_t_5numpy_intp_t *, __pyx_pybuffernd_oi.rcbuffer->pybuffer.buf, __pyx_t_13, __pyx_pybuffernd_oi.diminfo[0].strides, __pyx_t_14, __pyx_pybuffernd_oi.diminfo[1].strides) = __pyx_t_19;
       }
-      __pyx_L17_continue:;
+      __pyx_L13_continue:;
     }
 
-    /* "_cover_tree.pyx":772
- *                     od[i, j] = sd[j]; oi[i, j] = si[j]
+    /* "_cover_tree.pyx":748
+ *                     oi[i, j] = final_sort_buf[j].idx
  * 
  *             free(hd); free(hi); free(all_heaps)             # <<<<<<<<<<<<<<
  *         else:
- *             free(sd); free(si)
+ *             free(final_sort_buf)
 */
     free(__pyx_v_hd);
     free(__pyx_v_hi);
     free(__pyx_v_all_heaps);
 
-    /* "_cover_tree.pyx":741
+    /* "_cover_tree.pyx":720
  *             free(hd); free(hi)
  * 
  *         elif algorithm == "dual_tree":             # <<<<<<<<<<<<<<
@@ -28700,28 +28461,27 @@ static PyObject *__pyx_pf_11_cover_tree_9CoverTree_14find_all_k_nearest_neighbor
     goto __pyx_L3;
   }
 
-  /* "_cover_tree.pyx":774
+  /* "_cover_tree.pyx":750
  *             free(hd); free(hi); free(all_heaps)
  *         else:
- *             free(sd); free(si)             # <<<<<<<<<<<<<<
+ *             free(final_sort_buf)             # <<<<<<<<<<<<<<
  *             raise ValueError(f"Unknown algorithm: {algorithm}")
  * 
 */
   /*else*/ {
-    free(__pyx_v_sd);
-    free(__pyx_v_si);
+    free(__pyx_v_final_sort_buf);
 
-    /* "_cover_tree.pyx":775
+    /* "_cover_tree.pyx":751
  *         else:
- *             free(sd); free(si)
+ *             free(final_sort_buf)
  *             raise ValueError(f"Unknown algorithm: {algorithm}")             # <<<<<<<<<<<<<<
  * 
- *         free(sd); free(si)
+ *         free(final_sort_buf)
 */
     __pyx_t_2 = NULL;
-    __pyx_t_6 = __Pyx_PyUnicode_Unicode(__pyx_v_algorithm); if (unlikely(!__pyx_t_6)) __PYX_ERR(0, 775, __pyx_L1_error)
+    __pyx_t_6 = __Pyx_PyUnicode_Unicode(__pyx_v_algorithm); if (unlikely(!__pyx_t_6)) __PYX_ERR(0, 751, __pyx_L1_error)
     __Pyx_GOTREF(__pyx_t_6);
-    __pyx_t_9 = __Pyx_PyUnicode_Concat(__pyx_mstate_global->__pyx_kp_u_Unknown_algorithm, __pyx_t_6); if (unlikely(!__pyx_t_9)) __PYX_ERR(0, 775, __pyx_L1_error)
+    __pyx_t_9 = __Pyx_PyUnicode_Concat(__pyx_mstate_global->__pyx_kp_u_Unknown_algorithm, __pyx_t_6); if (unlikely(!__pyx_t_9)) __PYX_ERR(0, 751, __pyx_L1_error)
     __Pyx_GOTREF(__pyx_t_9);
     __Pyx_DECREF(__pyx_t_6); __pyx_t_6 = 0;
     __pyx_t_8 = 1;
@@ -28730,46 +28490,45 @@ static PyObject *__pyx_pf_11_cover_tree_9CoverTree_14find_all_k_nearest_neighbor
       __pyx_t_4 = __Pyx_PyObject_FastCall((PyObject*)(((PyTypeObject*)PyExc_ValueError)), __pyx_callargs+__pyx_t_8, (2-__pyx_t_8) | (__pyx_t_8*__Pyx_PY_VECTORCALL_ARGUMENTS_OFFSET));
       __Pyx_XDECREF(__pyx_t_2); __pyx_t_2 = 0;
       __Pyx_DECREF(__pyx_t_9); __pyx_t_9 = 0;
-      if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 775, __pyx_L1_error)
+      if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 751, __pyx_L1_error)
       __Pyx_GOTREF(__pyx_t_4);
     }
     __Pyx_Raise(__pyx_t_4, 0, 0, 0);
     __Pyx_DECREF(__pyx_t_4); __pyx_t_4 = 0;
-    __PYX_ERR(0, 775, __pyx_L1_error)
+    __PYX_ERR(0, 751, __pyx_L1_error)
   }
   __pyx_L3:;
 
-  /* "_cover_tree.pyx":777
+  /* "_cover_tree.pyx":753
  *             raise ValueError(f"Unknown algorithm: {algorithm}")
  * 
- *         free(sd); free(si)             # <<<<<<<<<<<<<<
+ *         free(final_sort_buf)             # <<<<<<<<<<<<<<
  *         return oi, od
  * 
 */
-  free(__pyx_v_sd);
-  free(__pyx_v_si);
+  free(__pyx_v_final_sort_buf);
 
-  /* "_cover_tree.pyx":778
+  /* "_cover_tree.pyx":754
  * 
- *         free(sd); free(si)
+ *         free(final_sort_buf)
  *         return oi, od             # <<<<<<<<<<<<<<
  * 
  *     cdef void _knn_ex(self, CoverTreeNode node, const double* q,
 */
   __Pyx_XDECREF(__pyx_r);
-  __pyx_t_4 = PyTuple_New(2); if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 778, __pyx_L1_error)
+  __pyx_t_4 = PyTuple_New(2); if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 754, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_4);
   __Pyx_INCREF((PyObject *)__pyx_v_oi);
   __Pyx_GIVEREF((PyObject *)__pyx_v_oi);
-  if (__Pyx_PyTuple_SET_ITEM(__pyx_t_4, 0, ((PyObject *)__pyx_v_oi)) != (0)) __PYX_ERR(0, 778, __pyx_L1_error);
+  if (__Pyx_PyTuple_SET_ITEM(__pyx_t_4, 0, ((PyObject *)__pyx_v_oi)) != (0)) __PYX_ERR(0, 754, __pyx_L1_error);
   __Pyx_INCREF((PyObject *)__pyx_v_od);
   __Pyx_GIVEREF((PyObject *)__pyx_v_od);
-  if (__Pyx_PyTuple_SET_ITEM(__pyx_t_4, 1, ((PyObject *)__pyx_v_od)) != (0)) __PYX_ERR(0, 778, __pyx_L1_error);
+  if (__Pyx_PyTuple_SET_ITEM(__pyx_t_4, 1, ((PyObject *)__pyx_v_od)) != (0)) __PYX_ERR(0, 754, __pyx_L1_error);
   __pyx_r = __pyx_t_4;
   __pyx_t_4 = 0;
   goto __pyx_L0;
 
-  /* "_cover_tree.pyx":690
+  /* "_cover_tree.pyx":675
  *     #  All-kNN  (batch)
  *     # ==================================================================
  *     def find_all_k_nearest_neighbors(self, Py_ssize_t k=1, str algorithm="single_tree"):             # <<<<<<<<<<<<<<
@@ -28802,13 +28561,12 @@ static PyObject *__pyx_pf_11_cover_tree_9CoverTree_14find_all_k_nearest_neighbor
   __pyx_L2:;
   __Pyx_XDECREF((PyObject *)__pyx_v_oi);
   __Pyx_XDECREF((PyObject *)__pyx_v_od);
-  __Pyx_XDECREF(__pyx_v_jj);
   __Pyx_XGIVEREF(__pyx_r);
   __Pyx_RefNannyFinishContext();
   return __pyx_r;
 }
 
-/* "_cover_tree.pyx":780
+/* "_cover_tree.pyx":756
  *         return oi, od
  * 
  *     cdef void _knn_ex(self, CoverTreeNode node, const double* q,             # <<<<<<<<<<<<<<
@@ -28838,7 +28596,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__knn_ex(struct __pyx_obj_11_cover_t
   int __pyx_clineno = 0;
   __Pyx_RefNannySetupContext("_knn_ex", 0);
 
-  /* "_cover_tree.pyx":783
+  /* "_cover_tree.pyx":759
  *                       Py_ssize_t ex, double d_node, NeighborHeap* H):
  *         """k-NN excluding point *ex*."""
  *         if node.point_index != ex:             # <<<<<<<<<<<<<<
@@ -28848,7 +28606,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__knn_ex(struct __pyx_obj_11_cover_t
   __pyx_t_1 = (__pyx_v_node->point_index != __pyx_v_ex);
   if (__pyx_t_1) {
 
-    /* "_cover_tree.pyx":784
+    /* "_cover_tree.pyx":760
  *         """k-NN excluding point *ex*."""
  *         if node.point_index != ex:
  *             _hpush(H, d_node, node.point_index)             # <<<<<<<<<<<<<<
@@ -28857,7 +28615,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__knn_ex(struct __pyx_obj_11_cover_t
 */
     __pyx_f_11_cover_tree__hpush(__pyx_v_H, __pyx_v_d_node, __pyx_v_node->point_index);
 
-    /* "_cover_tree.pyx":783
+    /* "_cover_tree.pyx":759
  *                       Py_ssize_t ex, double d_node, NeighborHeap* H):
  *         """k-NN excluding point *ex*."""
  *         if node.point_index != ex:             # <<<<<<<<<<<<<<
@@ -28866,17 +28624,17 @@ static void __pyx_f_11_cover_tree_9CoverTree__knn_ex(struct __pyx_obj_11_cover_t
 */
   }
 
-  /* "_cover_tree.pyx":786
+  /* "_cover_tree.pyx":762
  *             _hpush(H, d_node, node.point_index)
  * 
  *         cdef Py_ssize_t n = node._n_children()             # <<<<<<<<<<<<<<
  *         if n == 0:
  *             return
 */
-  __pyx_t_2 = __pyx_f_11_cover_tree_13CoverTreeNode__n_children(__pyx_v_node); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 786, __pyx_L1_error)
+  __pyx_t_2 = __pyx_f_11_cover_tree_13CoverTreeNode__n_children(__pyx_v_node); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 762, __pyx_L1_error)
   __pyx_v_n = __pyx_t_2;
 
-  /* "_cover_tree.pyx":787
+  /* "_cover_tree.pyx":763
  * 
  *         cdef Py_ssize_t n = node._n_children()
  *         if n == 0:             # <<<<<<<<<<<<<<
@@ -28886,7 +28644,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__knn_ex(struct __pyx_obj_11_cover_t
   __pyx_t_1 = (__pyx_v_n == 0);
   if (__pyx_t_1) {
 
-    /* "_cover_tree.pyx":788
+    /* "_cover_tree.pyx":764
  *         cdef Py_ssize_t n = node._n_children()
  *         if n == 0:
  *             return             # <<<<<<<<<<<<<<
@@ -28895,7 +28653,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__knn_ex(struct __pyx_obj_11_cover_t
 */
     goto __pyx_L0;
 
-    /* "_cover_tree.pyx":787
+    /* "_cover_tree.pyx":763
  * 
  *         cdef Py_ssize_t n = node._n_children()
  *         if n == 0:             # <<<<<<<<<<<<<<
@@ -28904,7 +28662,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__knn_ex(struct __pyx_obj_11_cover_t
 */
   }
 
-  /* "_cover_tree.pyx":792
+  /* "_cover_tree.pyx":768
  *         cdef double  buf_d[STACK_BUF]
  *         cdef Py_ssize_t buf_o[STACK_BUF]
  *         cdef double* cd = buf_d             # <<<<<<<<<<<<<<
@@ -28913,7 +28671,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__knn_ex(struct __pyx_obj_11_cover_t
 */
   __pyx_v_cd = __pyx_v_buf_d;
 
-  /* "_cover_tree.pyx":793
+  /* "_cover_tree.pyx":769
  *         cdef Py_ssize_t buf_o[STACK_BUF]
  *         cdef double* cd = buf_d
  *         cdef Py_ssize_t* co = buf_o             # <<<<<<<<<<<<<<
@@ -28922,7 +28680,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__knn_ex(struct __pyx_obj_11_cover_t
 */
   __pyx_v_co = __pyx_v_buf_o;
 
-  /* "_cover_tree.pyx":794
+  /* "_cover_tree.pyx":770
  *         cdef double* cd = buf_d
  *         cdef Py_ssize_t* co = buf_o
  *         cdef bint ha = False             # <<<<<<<<<<<<<<
@@ -28931,7 +28689,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__knn_ex(struct __pyx_obj_11_cover_t
 */
   __pyx_v_ha = 0;
 
-  /* "_cover_tree.pyx":795
+  /* "_cover_tree.pyx":771
  *         cdef Py_ssize_t* co = buf_o
  *         cdef bint ha = False
  *         if n > STACK_BUF:             # <<<<<<<<<<<<<<
@@ -28941,7 +28699,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__knn_ex(struct __pyx_obj_11_cover_t
   __pyx_t_1 = (__pyx_v_n > 64);
   if (__pyx_t_1) {
 
-    /* "_cover_tree.pyx":796
+    /* "_cover_tree.pyx":772
  *         cdef bint ha = False
  *         if n > STACK_BUF:
  *             cd = <double*>malloc(n * sizeof(double))             # <<<<<<<<<<<<<<
@@ -28950,7 +28708,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__knn_ex(struct __pyx_obj_11_cover_t
 */
     __pyx_v_cd = ((double *)malloc((__pyx_v_n * (sizeof(double)))));
 
-    /* "_cover_tree.pyx":797
+    /* "_cover_tree.pyx":773
  *         if n > STACK_BUF:
  *             cd = <double*>malloc(n * sizeof(double))
  *             co = <Py_ssize_t*>malloc(n * sizeof(Py_ssize_t))             # <<<<<<<<<<<<<<
@@ -28959,7 +28717,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__knn_ex(struct __pyx_obj_11_cover_t
 */
     __pyx_v_co = ((Py_ssize_t *)malloc((__pyx_v_n * (sizeof(Py_ssize_t)))));
 
-    /* "_cover_tree.pyx":798
+    /* "_cover_tree.pyx":774
  *             cd = <double*>malloc(n * sizeof(double))
  *             co = <Py_ssize_t*>malloc(n * sizeof(Py_ssize_t))
  *             ha = True             # <<<<<<<<<<<<<<
@@ -28968,7 +28726,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__knn_ex(struct __pyx_obj_11_cover_t
 */
     __pyx_v_ha = 1;
 
-    /* "_cover_tree.pyx":795
+    /* "_cover_tree.pyx":771
  *         cdef Py_ssize_t* co = buf_o
  *         cdef bint ha = False
  *         if n > STACK_BUF:             # <<<<<<<<<<<<<<
@@ -28977,7 +28735,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__knn_ex(struct __pyx_obj_11_cover_t
 */
   }
 
-  /* "_cover_tree.pyx":802
+  /* "_cover_tree.pyx":778
  *         cdef Py_ssize_t i, idx
  *         cdef CoverTreeNode ch
  *         for i in range(n):             # <<<<<<<<<<<<<<
@@ -28989,29 +28747,29 @@ static void __pyx_f_11_cover_tree_9CoverTree__knn_ex(struct __pyx_obj_11_cover_t
   for (__pyx_t_4 = 0; __pyx_t_4 < __pyx_t_3; __pyx_t_4+=1) {
     __pyx_v_i = __pyx_t_4;
 
-    /* "_cover_tree.pyx":803
+    /* "_cover_tree.pyx":779
  *         cdef CoverTreeNode ch
  *         for i in range(n):
  *             ch = node._child(i)             # <<<<<<<<<<<<<<
  *             cd[i] = self._qdist(ch.point_index, q)
  *             co[i] = i
 */
-    __pyx_t_5 = ((PyObject *)__pyx_f_11_cover_tree_13CoverTreeNode__child(__pyx_v_node, __pyx_v_i)); if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 803, __pyx_L1_error)
+    __pyx_t_5 = ((PyObject *)__pyx_f_11_cover_tree_13CoverTreeNode__child(__pyx_v_node, __pyx_v_i)); if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 779, __pyx_L1_error)
     __Pyx_GOTREF(__pyx_t_5);
     __Pyx_XDECREF_SET(__pyx_v_ch, ((struct __pyx_obj_11_cover_tree_CoverTreeNode *)__pyx_t_5));
     __pyx_t_5 = 0;
 
-    /* "_cover_tree.pyx":804
+    /* "_cover_tree.pyx":780
  *         for i in range(n):
  *             ch = node._child(i)
  *             cd[i] = self._qdist(ch.point_index, q)             # <<<<<<<<<<<<<<
  *             co[i] = i
  *         _isort(co, cd, n)
 */
-    __pyx_t_6 = __pyx_f_11_cover_tree_9CoverTree__qdist(__pyx_v_self, __pyx_v_ch->point_index, __pyx_v_q); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 804, __pyx_L1_error)
+    __pyx_t_6 = __pyx_f_11_cover_tree_9CoverTree__qdist(__pyx_v_self, __pyx_v_ch->point_index, __pyx_v_q); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 780, __pyx_L1_error)
     (__pyx_v_cd[__pyx_v_i]) = __pyx_t_6;
 
-    /* "_cover_tree.pyx":805
+    /* "_cover_tree.pyx":781
  *             ch = node._child(i)
  *             cd[i] = self._qdist(ch.point_index, q)
  *             co[i] = i             # <<<<<<<<<<<<<<
@@ -29021,7 +28779,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__knn_ex(struct __pyx_obj_11_cover_t
     (__pyx_v_co[__pyx_v_i]) = __pyx_v_i;
   }
 
-  /* "_cover_tree.pyx":806
+  /* "_cover_tree.pyx":782
  *             cd[i] = self._qdist(ch.point_index, q)
  *             co[i] = i
  *         _isort(co, cd, n)             # <<<<<<<<<<<<<<
@@ -29030,7 +28788,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__knn_ex(struct __pyx_obj_11_cover_t
 */
   __pyx_f_11_cover_tree__isort(__pyx_v_co, __pyx_v_cd, __pyx_v_n);
 
-  /* "_cover_tree.pyx":808
+  /* "_cover_tree.pyx":784
  *         _isort(co, cd, n)
  * 
  *         for i in range(n):             # <<<<<<<<<<<<<<
@@ -29042,7 +28800,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__knn_ex(struct __pyx_obj_11_cover_t
   for (__pyx_t_4 = 0; __pyx_t_4 < __pyx_t_3; __pyx_t_4+=1) {
     __pyx_v_i = __pyx_t_4;
 
-    /* "_cover_tree.pyx":809
+    /* "_cover_tree.pyx":785
  * 
  *         for i in range(n):
  *             idx = co[i]             # <<<<<<<<<<<<<<
@@ -29051,19 +28809,19 @@ static void __pyx_f_11_cover_tree_9CoverTree__knn_ex(struct __pyx_obj_11_cover_t
 */
     __pyx_v_idx = (__pyx_v_co[__pyx_v_i]);
 
-    /* "_cover_tree.pyx":810
+    /* "_cover_tree.pyx":786
  *         for i in range(n):
  *             idx = co[i]
  *             ch = node._child(idx)             # <<<<<<<<<<<<<<
  *             if _hmax(H) > cd[idx] - ch.max_dist:
  *                 self._knn_ex(ch, q, ex, cd[idx], H)
 */
-    __pyx_t_5 = ((PyObject *)__pyx_f_11_cover_tree_13CoverTreeNode__child(__pyx_v_node, __pyx_v_idx)); if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 810, __pyx_L1_error)
+    __pyx_t_5 = ((PyObject *)__pyx_f_11_cover_tree_13CoverTreeNode__child(__pyx_v_node, __pyx_v_idx)); if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 786, __pyx_L1_error)
     __Pyx_GOTREF(__pyx_t_5);
     __Pyx_XDECREF_SET(__pyx_v_ch, ((struct __pyx_obj_11_cover_tree_CoverTreeNode *)__pyx_t_5));
     __pyx_t_5 = 0;
 
-    /* "_cover_tree.pyx":811
+    /* "_cover_tree.pyx":787
  *             idx = co[i]
  *             ch = node._child(idx)
  *             if _hmax(H) > cd[idx] - ch.max_dist:             # <<<<<<<<<<<<<<
@@ -29073,16 +28831,16 @@ static void __pyx_f_11_cover_tree_9CoverTree__knn_ex(struct __pyx_obj_11_cover_t
     __pyx_t_1 = (__pyx_f_11_cover_tree__hmax(__pyx_v_H) > ((__pyx_v_cd[__pyx_v_idx]) - __pyx_v_ch->max_dist));
     if (__pyx_t_1) {
 
-      /* "_cover_tree.pyx":812
+      /* "_cover_tree.pyx":788
  *             ch = node._child(idx)
  *             if _hmax(H) > cd[idx] - ch.max_dist:
  *                 self._knn_ex(ch, q, ex, cd[idx], H)             # <<<<<<<<<<<<<<
  * 
  *         if ha:
 */
-      ((struct __pyx_vtabstruct_11_cover_tree_CoverTree *)__pyx_v_self->__pyx_vtab)->_knn_ex(__pyx_v_self, __pyx_v_ch, __pyx_v_q, __pyx_v_ex, (__pyx_v_cd[__pyx_v_idx]), __pyx_v_H); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 812, __pyx_L1_error)
+      ((struct __pyx_vtabstruct_11_cover_tree_CoverTree *)__pyx_v_self->__pyx_vtab)->_knn_ex(__pyx_v_self, __pyx_v_ch, __pyx_v_q, __pyx_v_ex, (__pyx_v_cd[__pyx_v_idx]), __pyx_v_H); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 788, __pyx_L1_error)
 
-      /* "_cover_tree.pyx":811
+      /* "_cover_tree.pyx":787
  *             idx = co[i]
  *             ch = node._child(idx)
  *             if _hmax(H) > cd[idx] - ch.max_dist:             # <<<<<<<<<<<<<<
@@ -29092,7 +28850,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__knn_ex(struct __pyx_obj_11_cover_t
     }
   }
 
-  /* "_cover_tree.pyx":814
+  /* "_cover_tree.pyx":790
  *                 self._knn_ex(ch, q, ex, cd[idx], H)
  * 
  *         if ha:             # <<<<<<<<<<<<<<
@@ -29101,7 +28859,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__knn_ex(struct __pyx_obj_11_cover_t
 */
   if (__pyx_v_ha) {
 
-    /* "_cover_tree.pyx":815
+    /* "_cover_tree.pyx":791
  * 
  *         if ha:
  *             free(cd); free(co)             # <<<<<<<<<<<<<<
@@ -29111,7 +28869,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__knn_ex(struct __pyx_obj_11_cover_t
     free(__pyx_v_cd);
     free(__pyx_v_co);
 
-    /* "_cover_tree.pyx":814
+    /* "_cover_tree.pyx":790
  *                 self._knn_ex(ch, q, ex, cd[idx], H)
  * 
  *         if ha:             # <<<<<<<<<<<<<<
@@ -29120,7 +28878,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__knn_ex(struct __pyx_obj_11_cover_t
 */
   }
 
-  /* "_cover_tree.pyx":780
+  /* "_cover_tree.pyx":756
  *         return oi, od
  * 
  *     cdef void _knn_ex(self, CoverTreeNode node, const double* q,             # <<<<<<<<<<<<<<
@@ -29138,7 +28896,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__knn_ex(struct __pyx_obj_11_cover_t
   __Pyx_RefNannyFinishContext();
 }
 
-/* "_cover_tree.pyx":817
+/* "_cover_tree.pyx":793
  *             free(cd); free(co)
  * 
  *     cdef double _get_max_d_k(self, CoverTreeNode node, NeighborHeap* heaps) noexcept:             # <<<<<<<<<<<<<<
@@ -29163,7 +28921,7 @@ static double __pyx_f_11_cover_tree_9CoverTree__get_max_d_k(struct __pyx_obj_11_
   int __pyx_clineno = 0;
   __Pyx_RefNannySetupContext("_get_max_d_k", 0);
 
-  /* "_cover_tree.pyx":818
+  /* "_cover_tree.pyx":794
  * 
  *     cdef double _get_max_d_k(self, CoverTreeNode node, NeighborHeap* heaps) noexcept:
  *         cdef double max_d = _hmax(&heaps[node.point_index])             # <<<<<<<<<<<<<<
@@ -29172,17 +28930,17 @@ static double __pyx_f_11_cover_tree_9CoverTree__get_max_d_k(struct __pyx_obj_11_
 */
   __pyx_v_max_d = __pyx_f_11_cover_tree__hmax((&(__pyx_v_heaps[__pyx_v_node->point_index])));
 
-  /* "_cover_tree.pyx":819
+  /* "_cover_tree.pyx":795
  *     cdef double _get_max_d_k(self, CoverTreeNode node, NeighborHeap* heaps) noexcept:
  *         cdef double max_d = _hmax(&heaps[node.point_index])
  *         cdef Py_ssize_t i, n = node._n_children()             # <<<<<<<<<<<<<<
  *         cdef double cd
  *         for i in range(n):
 */
-  __pyx_t_1 = __pyx_f_11_cover_tree_13CoverTreeNode__n_children(__pyx_v_node); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 819, __pyx_L1_error)
+  __pyx_t_1 = __pyx_f_11_cover_tree_13CoverTreeNode__n_children(__pyx_v_node); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 795, __pyx_L1_error)
   __pyx_v_n = __pyx_t_1;
 
-  /* "_cover_tree.pyx":821
+  /* "_cover_tree.pyx":797
  *         cdef Py_ssize_t i, n = node._n_children()
  *         cdef double cd
  *         for i in range(n):             # <<<<<<<<<<<<<<
@@ -29194,19 +28952,19 @@ static double __pyx_f_11_cover_tree_9CoverTree__get_max_d_k(struct __pyx_obj_11_
   for (__pyx_t_3 = 0; __pyx_t_3 < __pyx_t_2; __pyx_t_3+=1) {
     __pyx_v_i = __pyx_t_3;
 
-    /* "_cover_tree.pyx":822
+    /* "_cover_tree.pyx":798
  *         cdef double cd
  *         for i in range(n):
  *             cd = self._get_max_d_k(node._child(i), heaps)             # <<<<<<<<<<<<<<
  *             if cd > max_d:
  *                 max_d = cd
 */
-    __pyx_t_4 = ((PyObject *)__pyx_f_11_cover_tree_13CoverTreeNode__child(__pyx_v_node, __pyx_v_i)); if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 822, __pyx_L1_error)
+    __pyx_t_4 = ((PyObject *)__pyx_f_11_cover_tree_13CoverTreeNode__child(__pyx_v_node, __pyx_v_i)); if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 798, __pyx_L1_error)
     __Pyx_GOTREF(__pyx_t_4);
     __pyx_v_cd = ((struct __pyx_vtabstruct_11_cover_tree_CoverTree *)__pyx_v_self->__pyx_vtab)->_get_max_d_k(__pyx_v_self, ((struct __pyx_obj_11_cover_tree_CoverTreeNode *)__pyx_t_4), __pyx_v_heaps);
     __Pyx_DECREF(__pyx_t_4); __pyx_t_4 = 0;
 
-    /* "_cover_tree.pyx":823
+    /* "_cover_tree.pyx":799
  *         for i in range(n):
  *             cd = self._get_max_d_k(node._child(i), heaps)
  *             if cd > max_d:             # <<<<<<<<<<<<<<
@@ -29216,7 +28974,7 @@ static double __pyx_f_11_cover_tree_9CoverTree__get_max_d_k(struct __pyx_obj_11_
     __pyx_t_5 = (__pyx_v_cd > __pyx_v_max_d);
     if (__pyx_t_5) {
 
-      /* "_cover_tree.pyx":824
+      /* "_cover_tree.pyx":800
  *             cd = self._get_max_d_k(node._child(i), heaps)
  *             if cd > max_d:
  *                 max_d = cd             # <<<<<<<<<<<<<<
@@ -29225,7 +28983,7 @@ static double __pyx_f_11_cover_tree_9CoverTree__get_max_d_k(struct __pyx_obj_11_
 */
       __pyx_v_max_d = __pyx_v_cd;
 
-      /* "_cover_tree.pyx":823
+      /* "_cover_tree.pyx":799
  *         for i in range(n):
  *             cd = self._get_max_d_k(node._child(i), heaps)
  *             if cd > max_d:             # <<<<<<<<<<<<<<
@@ -29235,7 +28993,7 @@ static double __pyx_f_11_cover_tree_9CoverTree__get_max_d_k(struct __pyx_obj_11_
     }
   }
 
-  /* "_cover_tree.pyx":825
+  /* "_cover_tree.pyx":801
  *             if cd > max_d:
  *                 max_d = cd
  *         return max_d             # <<<<<<<<<<<<<<
@@ -29245,7 +29003,7 @@ static double __pyx_f_11_cover_tree_9CoverTree__get_max_d_k(struct __pyx_obj_11_
   __pyx_r = __pyx_v_max_d;
   goto __pyx_L0;
 
-  /* "_cover_tree.pyx":817
+  /* "_cover_tree.pyx":793
  *             free(cd); free(co)
  * 
  *     cdef double _get_max_d_k(self, CoverTreeNode node, NeighborHeap* heaps) noexcept:             # <<<<<<<<<<<<<<
@@ -29263,7 +29021,7 @@ static double __pyx_f_11_cover_tree_9CoverTree__get_max_d_k(struct __pyx_obj_11_
   return __pyx_r;
 }
 
-/* "_cover_tree.pyx":827
+/* "_cover_tree.pyx":803
  *         return max_d
  * 
  *     cdef void _dt_knn_ex(self, CoverTreeNode nq, CoverTreeNode nr,             # <<<<<<<<<<<<<<
@@ -29299,7 +29057,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__dt_knn_ex(struct __pyx_obj_11_cove
   int __pyx_clineno = 0;
   __Pyx_RefNannySetupContext("_dt_knn_ex", 0);
 
-  /* "_cover_tree.pyx":830
+  /* "_cover_tree.pyx":806
  *                          bint q_only, bint r_only, double dpiv,
  *                          NeighborHeap* heaps, ChildData* ws, Py_ssize_t* ws_offset):
  *         cdef double q_max = 0.0 if q_only else nq.max_dist             # <<<<<<<<<<<<<<
@@ -29313,7 +29071,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__dt_knn_ex(struct __pyx_obj_11_cove
   }
   __pyx_v_q_max = __pyx_t_1;
 
-  /* "_cover_tree.pyx":831
+  /* "_cover_tree.pyx":807
  *                          NeighborHeap* heaps, ChildData* ws, Py_ssize_t* ws_offset):
  *         cdef double q_max = 0.0 if q_only else nq.max_dist
  *         cdef double r_max = 0.0 if r_only else nr.max_dist             # <<<<<<<<<<<<<<
@@ -29327,7 +29085,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__dt_knn_ex(struct __pyx_obj_11_cove
   }
   __pyx_v_r_max = __pyx_t_1;
 
-  /* "_cover_tree.pyx":833
+  /* "_cover_tree.pyx":809
  *         cdef double r_max = 0.0 if r_only else nr.max_dist
  * 
  *         cdef double dmin = dpiv - q_max - r_max             # <<<<<<<<<<<<<<
@@ -29336,7 +29094,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__dt_knn_ex(struct __pyx_obj_11_cove
 */
   __pyx_v_dmin = ((__pyx_v_dpiv - __pyx_v_q_max) - __pyx_v_r_max);
 
-  /* "_cover_tree.pyx":834
+  /* "_cover_tree.pyx":810
  * 
  *         cdef double dmin = dpiv - q_max - r_max
  *         if dmin < 0.0:             # <<<<<<<<<<<<<<
@@ -29346,7 +29104,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__dt_knn_ex(struct __pyx_obj_11_cove
   __pyx_t_2 = (__pyx_v_dmin < 0.0);
   if (__pyx_t_2) {
 
-    /* "_cover_tree.pyx":835
+    /* "_cover_tree.pyx":811
  *         cdef double dmin = dpiv - q_max - r_max
  *         if dmin < 0.0:
  *             dmin = 0.0             # <<<<<<<<<<<<<<
@@ -29355,7 +29113,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__dt_knn_ex(struct __pyx_obj_11_cove
 */
     __pyx_v_dmin = 0.0;
 
-    /* "_cover_tree.pyx":834
+    /* "_cover_tree.pyx":810
  * 
  *         cdef double dmin = dpiv - q_max - r_max
  *         if dmin < 0.0:             # <<<<<<<<<<<<<<
@@ -29364,7 +29122,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__dt_knn_ex(struct __pyx_obj_11_cove
 */
   }
 
-  /* "_cover_tree.pyx":837
+  /* "_cover_tree.pyx":813
  *             dmin = 0.0
  * 
  *         cdef double b_nq = _hmax(&heaps[nq.point_index]) + q_max             # <<<<<<<<<<<<<<
@@ -29373,7 +29131,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__dt_knn_ex(struct __pyx_obj_11_cove
 */
   __pyx_v_b_nq = (__pyx_f_11_cover_tree__hmax((&(__pyx_v_heaps[__pyx_v_nq->point_index]))) + __pyx_v_q_max);
 
-  /* "_cover_tree.pyx":839
+  /* "_cover_tree.pyx":815
  *         cdef double b_nq = _hmax(&heaps[nq.point_index]) + q_max
  *         cdef double b_exact
  *         if not q_only and nq.num_descendants <= 64:             # <<<<<<<<<<<<<<
@@ -29391,7 +29149,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__dt_knn_ex(struct __pyx_obj_11_cove
   __pyx_L5_bool_binop_done:;
   if (__pyx_t_2) {
 
-    /* "_cover_tree.pyx":840
+    /* "_cover_tree.pyx":816
  *         cdef double b_exact
  *         if not q_only and nq.num_descendants <= 64:
  *             b_exact = self._get_max_d_k(nq, heaps)             # <<<<<<<<<<<<<<
@@ -29400,7 +29158,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__dt_knn_ex(struct __pyx_obj_11_cove
 */
     __pyx_v_b_exact = ((struct __pyx_vtabstruct_11_cover_tree_CoverTree *)__pyx_v_self->__pyx_vtab)->_get_max_d_k(__pyx_v_self, __pyx_v_nq, __pyx_v_heaps);
 
-    /* "_cover_tree.pyx":841
+    /* "_cover_tree.pyx":817
  *         if not q_only and nq.num_descendants <= 64:
  *             b_exact = self._get_max_d_k(nq, heaps)
  *             if b_exact < b_nq:             # <<<<<<<<<<<<<<
@@ -29410,7 +29168,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__dt_knn_ex(struct __pyx_obj_11_cove
     __pyx_t_2 = (__pyx_v_b_exact < __pyx_v_b_nq);
     if (__pyx_t_2) {
 
-      /* "_cover_tree.pyx":842
+      /* "_cover_tree.pyx":818
  *             b_exact = self._get_max_d_k(nq, heaps)
  *             if b_exact < b_nq:
  *                 b_nq = b_exact             # <<<<<<<<<<<<<<
@@ -29419,7 +29177,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__dt_knn_ex(struct __pyx_obj_11_cove
 */
       __pyx_v_b_nq = __pyx_v_b_exact;
 
-      /* "_cover_tree.pyx":841
+      /* "_cover_tree.pyx":817
  *         if not q_only and nq.num_descendants <= 64:
  *             b_exact = self._get_max_d_k(nq, heaps)
  *             if b_exact < b_nq:             # <<<<<<<<<<<<<<
@@ -29428,7 +29186,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__dt_knn_ex(struct __pyx_obj_11_cove
 */
     }
 
-    /* "_cover_tree.pyx":839
+    /* "_cover_tree.pyx":815
  *         cdef double b_nq = _hmax(&heaps[nq.point_index]) + q_max
  *         cdef double b_exact
  *         if not q_only and nq.num_descendants <= 64:             # <<<<<<<<<<<<<<
@@ -29437,7 +29195,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__dt_knn_ex(struct __pyx_obj_11_cove
 */
   }
 
-  /* "_cover_tree.pyx":843
+  /* "_cover_tree.pyx":819
  *             if b_exact < b_nq:
  *                 b_nq = b_exact
  *         if dmin > b_nq:             # <<<<<<<<<<<<<<
@@ -29447,7 +29205,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__dt_knn_ex(struct __pyx_obj_11_cove
   __pyx_t_2 = (__pyx_v_dmin > __pyx_v_b_nq);
   if (__pyx_t_2) {
 
-    /* "_cover_tree.pyx":844
+    /* "_cover_tree.pyx":820
  *                 b_nq = b_exact
  *         if dmin > b_nq:
  *             return             # <<<<<<<<<<<<<<
@@ -29456,7 +29214,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__dt_knn_ex(struct __pyx_obj_11_cove
 */
     goto __pyx_L0;
 
-    /* "_cover_tree.pyx":843
+    /* "_cover_tree.pyx":819
  *             if b_exact < b_nq:
  *                 b_nq = b_exact
  *         if dmin > b_nq:             # <<<<<<<<<<<<<<
@@ -29465,7 +29223,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__dt_knn_ex(struct __pyx_obj_11_cove
 */
   }
 
-  /* "_cover_tree.pyx":846
+  /* "_cover_tree.pyx":822
  *             return
  * 
  *         cdef bint q_has_children = (not q_only) and (nq._n_children() > 0)             # <<<<<<<<<<<<<<
@@ -29478,13 +29236,13 @@ static void __pyx_f_11_cover_tree_9CoverTree__dt_knn_ex(struct __pyx_obj_11_cove
     __pyx_t_2 = __pyx_t_3;
     goto __pyx_L9_bool_binop_done;
   }
-  __pyx_t_4 = __pyx_f_11_cover_tree_13CoverTreeNode__n_children(__pyx_v_nq); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 846, __pyx_L1_error)
+  __pyx_t_4 = __pyx_f_11_cover_tree_13CoverTreeNode__n_children(__pyx_v_nq); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 822, __pyx_L1_error)
   __pyx_t_3 = (__pyx_t_4 > 0);
   __pyx_t_2 = __pyx_t_3;
   __pyx_L9_bool_binop_done:;
   __pyx_v_q_has_children = __pyx_t_2;
 
-  /* "_cover_tree.pyx":847
+  /* "_cover_tree.pyx":823
  * 
  *         cdef bint q_has_children = (not q_only) and (nq._n_children() > 0)
  *         cdef bint r_has_children = (not r_only) and (nr._n_children() > 0)             # <<<<<<<<<<<<<<
@@ -29497,13 +29255,13 @@ static void __pyx_f_11_cover_tree_9CoverTree__dt_knn_ex(struct __pyx_obj_11_cove
     __pyx_t_2 = __pyx_t_3;
     goto __pyx_L11_bool_binop_done;
   }
-  __pyx_t_4 = __pyx_f_11_cover_tree_13CoverTreeNode__n_children(__pyx_v_nr); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 847, __pyx_L1_error)
+  __pyx_t_4 = __pyx_f_11_cover_tree_13CoverTreeNode__n_children(__pyx_v_nr); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 823, __pyx_L1_error)
   __pyx_t_3 = (__pyx_t_4 > 0);
   __pyx_t_2 = __pyx_t_3;
   __pyx_L11_bool_binop_done:;
   __pyx_v_r_has_children = __pyx_t_2;
 
-  /* "_cover_tree.pyx":849
+  /* "_cover_tree.pyx":825
  *         cdef bint r_has_children = (not r_only) and (nr._n_children() > 0)
  * 
  *         if not q_has_children and not r_has_children:             # <<<<<<<<<<<<<<
@@ -29521,7 +29279,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__dt_knn_ex(struct __pyx_obj_11_cove
   __pyx_L14_bool_binop_done:;
   if (__pyx_t_2) {
 
-    /* "_cover_tree.pyx":850
+    /* "_cover_tree.pyx":826
  * 
  *         if not q_has_children and not r_has_children:
  *             if nq.point_index != nr.point_index:             # <<<<<<<<<<<<<<
@@ -29531,7 +29289,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__dt_knn_ex(struct __pyx_obj_11_cove
     __pyx_t_2 = (__pyx_v_nq->point_index != __pyx_v_nr->point_index);
     if (__pyx_t_2) {
 
-      /* "_cover_tree.pyx":851
+      /* "_cover_tree.pyx":827
  *         if not q_has_children and not r_has_children:
  *             if nq.point_index != nr.point_index:
  *                 _hpush(&heaps[nq.point_index], dpiv, nr.point_index)             # <<<<<<<<<<<<<<
@@ -29540,7 +29298,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__dt_knn_ex(struct __pyx_obj_11_cove
 */
       __pyx_f_11_cover_tree__hpush((&(__pyx_v_heaps[__pyx_v_nq->point_index])), __pyx_v_dpiv, __pyx_v_nr->point_index);
 
-      /* "_cover_tree.pyx":850
+      /* "_cover_tree.pyx":826
  * 
  *         if not q_has_children and not r_has_children:
  *             if nq.point_index != nr.point_index:             # <<<<<<<<<<<<<<
@@ -29549,7 +29307,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__dt_knn_ex(struct __pyx_obj_11_cove
 */
     }
 
-    /* "_cover_tree.pyx":852
+    /* "_cover_tree.pyx":828
  *             if nq.point_index != nr.point_index:
  *                 _hpush(&heaps[nq.point_index], dpiv, nr.point_index)
  *             return             # <<<<<<<<<<<<<<
@@ -29558,7 +29316,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__dt_knn_ex(struct __pyx_obj_11_cove
 */
     goto __pyx_L0;
 
-    /* "_cover_tree.pyx":849
+    /* "_cover_tree.pyx":825
  *         cdef bint r_has_children = (not r_only) and (nr._n_children() > 0)
  * 
  *         if not q_has_children and not r_has_children:             # <<<<<<<<<<<<<<
@@ -29567,7 +29325,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__dt_knn_ex(struct __pyx_obj_11_cove
 */
   }
 
-  /* "_cover_tree.pyx":855
+  /* "_cover_tree.pyx":831
  * 
  *         cdef bint descend_r
  *         if not q_has_children:             # <<<<<<<<<<<<<<
@@ -29577,7 +29335,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__dt_knn_ex(struct __pyx_obj_11_cove
   __pyx_t_2 = (!__pyx_v_q_has_children);
   if (__pyx_t_2) {
 
-    /* "_cover_tree.pyx":856
+    /* "_cover_tree.pyx":832
  *         cdef bint descend_r
  *         if not q_has_children:
  *             descend_r = True             # <<<<<<<<<<<<<<
@@ -29586,7 +29344,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__dt_knn_ex(struct __pyx_obj_11_cove
 */
     __pyx_v_descend_r = 1;
 
-    /* "_cover_tree.pyx":855
+    /* "_cover_tree.pyx":831
  * 
  *         cdef bint descend_r
  *         if not q_has_children:             # <<<<<<<<<<<<<<
@@ -29596,7 +29354,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__dt_knn_ex(struct __pyx_obj_11_cove
     goto __pyx_L17;
   }
 
-  /* "_cover_tree.pyx":857
+  /* "_cover_tree.pyx":833
  *         if not q_has_children:
  *             descend_r = True
  *         elif not r_has_children:             # <<<<<<<<<<<<<<
@@ -29606,7 +29364,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__dt_knn_ex(struct __pyx_obj_11_cove
   __pyx_t_2 = (!__pyx_v_r_has_children);
   if (__pyx_t_2) {
 
-    /* "_cover_tree.pyx":858
+    /* "_cover_tree.pyx":834
  *             descend_r = True
  *         elif not r_has_children:
  *             descend_r = False             # <<<<<<<<<<<<<<
@@ -29615,7 +29373,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__dt_knn_ex(struct __pyx_obj_11_cove
 */
     __pyx_v_descend_r = 0;
 
-    /* "_cover_tree.pyx":857
+    /* "_cover_tree.pyx":833
  *         if not q_has_children:
  *             descend_r = True
  *         elif not r_has_children:             # <<<<<<<<<<<<<<
@@ -29625,7 +29383,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__dt_knn_ex(struct __pyx_obj_11_cove
     goto __pyx_L17;
   }
 
-  /* "_cover_tree.pyx":859
+  /* "_cover_tree.pyx":835
  *         elif not r_has_children:
  *             descend_r = False
  *         elif nq.level > nr.level:             # <<<<<<<<<<<<<<
@@ -29635,7 +29393,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__dt_knn_ex(struct __pyx_obj_11_cove
   __pyx_t_2 = (__pyx_v_nq->level > __pyx_v_nr->level);
   if (__pyx_t_2) {
 
-    /* "_cover_tree.pyx":860
+    /* "_cover_tree.pyx":836
  *             descend_r = False
  *         elif nq.level > nr.level:
  *             descend_r = False             # <<<<<<<<<<<<<<
@@ -29644,7 +29402,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__dt_knn_ex(struct __pyx_obj_11_cove
 */
     __pyx_v_descend_r = 0;
 
-    /* "_cover_tree.pyx":859
+    /* "_cover_tree.pyx":835
  *         elif not r_has_children:
  *             descend_r = False
  *         elif nq.level > nr.level:             # <<<<<<<<<<<<<<
@@ -29654,7 +29412,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__dt_knn_ex(struct __pyx_obj_11_cove
     goto __pyx_L17;
   }
 
-  /* "_cover_tree.pyx":861
+  /* "_cover_tree.pyx":837
  *         elif nq.level > nr.level:
  *             descend_r = False
  *         elif nr.level > nq.level:             # <<<<<<<<<<<<<<
@@ -29664,7 +29422,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__dt_knn_ex(struct __pyx_obj_11_cove
   __pyx_t_2 = (__pyx_v_nr->level > __pyx_v_nq->level);
   if (__pyx_t_2) {
 
-    /* "_cover_tree.pyx":862
+    /* "_cover_tree.pyx":838
  *             descend_r = False
  *         elif nr.level > nq.level:
  *             descend_r = True             # <<<<<<<<<<<<<<
@@ -29673,7 +29431,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__dt_knn_ex(struct __pyx_obj_11_cove
 */
     __pyx_v_descend_r = 1;
 
-    /* "_cover_tree.pyx":861
+    /* "_cover_tree.pyx":837
  *         elif nq.level > nr.level:
  *             descend_r = False
  *         elif nr.level > nq.level:             # <<<<<<<<<<<<<<
@@ -29683,7 +29441,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__dt_knn_ex(struct __pyx_obj_11_cove
     goto __pyx_L17;
   }
 
-  /* "_cover_tree.pyx":864
+  /* "_cover_tree.pyx":840
  *             descend_r = True
  *         else:
  *             descend_r = (r_max > q_max)             # <<<<<<<<<<<<<<
@@ -29695,7 +29453,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__dt_knn_ex(struct __pyx_obj_11_cove
   }
   __pyx_L17:;
 
-  /* "_cover_tree.pyx":868
+  /* "_cover_tree.pyx":844
  *         cdef Py_ssize_t i, n
  *         cdef CoverTreeNode ch
  *         cdef Py_ssize_t current_offset = ws_offset[0]             # <<<<<<<<<<<<<<
@@ -29704,7 +29462,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__dt_knn_ex(struct __pyx_obj_11_cove
 */
   __pyx_v_current_offset = (__pyx_v_ws_offset[0]);
 
-  /* "_cover_tree.pyx":871
+  /* "_cover_tree.pyx":847
  *         cdef ChildData* cd
  * 
  *         if descend_r:             # <<<<<<<<<<<<<<
@@ -29713,26 +29471,26 @@ static void __pyx_f_11_cover_tree_9CoverTree__dt_knn_ex(struct __pyx_obj_11_cove
 */
   if (__pyx_v_descend_r) {
 
-    /* "_cover_tree.pyx":872
+    /* "_cover_tree.pyx":848
  * 
  *         if descend_r:
  *             self._dt_knn_ex(nq, nr, q_only, True, dpiv, heaps, ws, ws_offset)             # <<<<<<<<<<<<<<
  *             n = nr._n_children()
  *             if n > 0:
 */
-    ((struct __pyx_vtabstruct_11_cover_tree_CoverTree *)__pyx_v_self->__pyx_vtab)->_dt_knn_ex(__pyx_v_self, __pyx_v_nq, __pyx_v_nr, __pyx_v_q_only, 1, __pyx_v_dpiv, __pyx_v_heaps, __pyx_v_ws, __pyx_v_ws_offset); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 872, __pyx_L1_error)
+    ((struct __pyx_vtabstruct_11_cover_tree_CoverTree *)__pyx_v_self->__pyx_vtab)->_dt_knn_ex(__pyx_v_self, __pyx_v_nq, __pyx_v_nr, __pyx_v_q_only, 1, __pyx_v_dpiv, __pyx_v_heaps, __pyx_v_ws, __pyx_v_ws_offset); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 848, __pyx_L1_error)
 
-    /* "_cover_tree.pyx":873
+    /* "_cover_tree.pyx":849
  *         if descend_r:
  *             self._dt_knn_ex(nq, nr, q_only, True, dpiv, heaps, ws, ws_offset)
  *             n = nr._n_children()             # <<<<<<<<<<<<<<
  *             if n > 0:
  *                 cd = ws + current_offset
 */
-    __pyx_t_4 = __pyx_f_11_cover_tree_13CoverTreeNode__n_children(__pyx_v_nr); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 873, __pyx_L1_error)
+    __pyx_t_4 = __pyx_f_11_cover_tree_13CoverTreeNode__n_children(__pyx_v_nr); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 849, __pyx_L1_error)
     __pyx_v_n = __pyx_t_4;
 
-    /* "_cover_tree.pyx":874
+    /* "_cover_tree.pyx":850
  *             self._dt_knn_ex(nq, nr, q_only, True, dpiv, heaps, ws, ws_offset)
  *             n = nr._n_children()
  *             if n > 0:             # <<<<<<<<<<<<<<
@@ -29742,7 +29500,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__dt_knn_ex(struct __pyx_obj_11_cove
     __pyx_t_2 = (__pyx_v_n > 0);
     if (__pyx_t_2) {
 
-      /* "_cover_tree.pyx":875
+      /* "_cover_tree.pyx":851
  *             n = nr._n_children()
  *             if n > 0:
  *                 cd = ws + current_offset             # <<<<<<<<<<<<<<
@@ -29751,7 +29509,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__dt_knn_ex(struct __pyx_obj_11_cove
 */
       __pyx_v_cd = (__pyx_v_ws + __pyx_v_current_offset);
 
-      /* "_cover_tree.pyx":876
+      /* "_cover_tree.pyx":852
  *             if n > 0:
  *                 cd = ws + current_offset
  *                 ws_offset[0] += n             # <<<<<<<<<<<<<<
@@ -29761,7 +29519,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__dt_knn_ex(struct __pyx_obj_11_cove
       __pyx_t_5 = 0;
       (__pyx_v_ws_offset[__pyx_t_5]) = ((__pyx_v_ws_offset[__pyx_t_5]) + __pyx_v_n);
 
-      /* "_cover_tree.pyx":877
+      /* "_cover_tree.pyx":853
  *                 cd = ws + current_offset
  *                 ws_offset[0] += n
  *                 for i in range(n):             # <<<<<<<<<<<<<<
@@ -29773,7 +29531,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__dt_knn_ex(struct __pyx_obj_11_cove
       for (__pyx_t_7 = 0; __pyx_t_7 < __pyx_t_6; __pyx_t_7+=1) {
         __pyx_v_i = __pyx_t_7;
 
-        /* "_cover_tree.pyx":878
+        /* "_cover_tree.pyx":854
  *                 ws_offset[0] += n
  *                 for i in range(n):
  *                     ch = <CoverTreeNode>nr.children[i]             # <<<<<<<<<<<<<<
@@ -29782,24 +29540,24 @@ static void __pyx_f_11_cover_tree_9CoverTree__dt_knn_ex(struct __pyx_obj_11_cove
 */
         if (unlikely(__pyx_v_nr->children == Py_None)) {
           PyErr_SetString(PyExc_TypeError, "'NoneType' object is not subscriptable");
-          __PYX_ERR(0, 878, __pyx_L1_error)
+          __PYX_ERR(0, 854, __pyx_L1_error)
         }
         __pyx_t_8 = __Pyx_PyList_GET_ITEM(__pyx_v_nr->children, __pyx_v_i);
         __Pyx_INCREF(__pyx_t_8);
         __Pyx_XDECREF_SET(__pyx_v_ch, ((struct __pyx_obj_11_cover_tree_CoverTreeNode *)__pyx_t_8));
         __pyx_t_8 = 0;
 
-        /* "_cover_tree.pyx":879
+        /* "_cover_tree.pyx":855
  *                 for i in range(n):
  *                     ch = <CoverTreeNode>nr.children[i]
  *                     cd[i].dpiv = self._dist(nq.point_index, ch.point_index)             # <<<<<<<<<<<<<<
  *                     cd[i].d = cd[i].dpiv - q_max - ch.max_dist
  *                     cd[i].idx = i
 */
-        __pyx_t_1 = __pyx_f_11_cover_tree_9CoverTree__dist(__pyx_v_self, __pyx_v_nq->point_index, __pyx_v_ch->point_index); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 879, __pyx_L1_error)
+        __pyx_t_1 = __pyx_f_11_cover_tree_9CoverTree__dist(__pyx_v_self, __pyx_v_nq->point_index, __pyx_v_ch->point_index); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 855, __pyx_L1_error)
         (__pyx_v_cd[__pyx_v_i]).dpiv = __pyx_t_1;
 
-        /* "_cover_tree.pyx":880
+        /* "_cover_tree.pyx":856
  *                     ch = <CoverTreeNode>nr.children[i]
  *                     cd[i].dpiv = self._dist(nq.point_index, ch.point_index)
  *                     cd[i].d = cd[i].dpiv - q_max - ch.max_dist             # <<<<<<<<<<<<<<
@@ -29808,7 +29566,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__dt_knn_ex(struct __pyx_obj_11_cove
 */
         (__pyx_v_cd[__pyx_v_i]).d = (((__pyx_v_cd[__pyx_v_i]).dpiv - __pyx_v_q_max) - __pyx_v_ch->max_dist);
 
-        /* "_cover_tree.pyx":881
+        /* "_cover_tree.pyx":857
  *                     cd[i].dpiv = self._dist(nq.point_index, ch.point_index)
  *                     cd[i].d = cd[i].dpiv - q_max - ch.max_dist
  *                     cd[i].idx = i             # <<<<<<<<<<<<<<
@@ -29818,7 +29576,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__dt_knn_ex(struct __pyx_obj_11_cove
         (__pyx_v_cd[__pyx_v_i]).idx = __pyx_v_i;
       }
 
-      /* "_cover_tree.pyx":882
+      /* "_cover_tree.pyx":858
  *                     cd[i].d = cd[i].dpiv - q_max - ch.max_dist
  *                     cd[i].idx = i
  *                 std_sort(cd, cd + n)             # <<<<<<<<<<<<<<
@@ -29827,7 +29585,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__dt_knn_ex(struct __pyx_obj_11_cove
 */
       std::sort<ChildData *>(__pyx_v_cd, (__pyx_v_cd + __pyx_v_n));
 
-      /* "_cover_tree.pyx":883
+      /* "_cover_tree.pyx":859
  *                     cd[i].idx = i
  *                 std_sort(cd, cd + n)
  *                 for i in range(n):             # <<<<<<<<<<<<<<
@@ -29839,7 +29597,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__dt_knn_ex(struct __pyx_obj_11_cove
       for (__pyx_t_7 = 0; __pyx_t_7 < __pyx_t_6; __pyx_t_7+=1) {
         __pyx_v_i = __pyx_t_7;
 
-        /* "_cover_tree.pyx":884
+        /* "_cover_tree.pyx":860
  *                 std_sort(cd, cd + n)
  *                 for i in range(n):
  *                     ch = <CoverTreeNode>nr.children[cd[i].idx]             # <<<<<<<<<<<<<<
@@ -29848,24 +29606,24 @@ static void __pyx_f_11_cover_tree_9CoverTree__dt_knn_ex(struct __pyx_obj_11_cove
 */
         if (unlikely(__pyx_v_nr->children == Py_None)) {
           PyErr_SetString(PyExc_TypeError, "'NoneType' object is not subscriptable");
-          __PYX_ERR(0, 884, __pyx_L1_error)
+          __PYX_ERR(0, 860, __pyx_L1_error)
         }
         __pyx_t_8 = __Pyx_PyList_GET_ITEM(__pyx_v_nr->children, (__pyx_v_cd[__pyx_v_i]).idx);
         __Pyx_INCREF(__pyx_t_8);
         __Pyx_XDECREF_SET(__pyx_v_ch, ((struct __pyx_obj_11_cover_tree_CoverTreeNode *)__pyx_t_8));
         __pyx_t_8 = 0;
 
-        /* "_cover_tree.pyx":885
+        /* "_cover_tree.pyx":861
  *                 for i in range(n):
  *                     ch = <CoverTreeNode>nr.children[cd[i].idx]
  *                     self._dt_knn_ex(nq, ch, q_only, False, cd[i].dpiv, heaps, ws, ws_offset)             # <<<<<<<<<<<<<<
  *                 ws_offset[0] = current_offset
  *         else:
 */
-        ((struct __pyx_vtabstruct_11_cover_tree_CoverTree *)__pyx_v_self->__pyx_vtab)->_dt_knn_ex(__pyx_v_self, __pyx_v_nq, __pyx_v_ch, __pyx_v_q_only, 0, (__pyx_v_cd[__pyx_v_i]).dpiv, __pyx_v_heaps, __pyx_v_ws, __pyx_v_ws_offset); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 885, __pyx_L1_error)
+        ((struct __pyx_vtabstruct_11_cover_tree_CoverTree *)__pyx_v_self->__pyx_vtab)->_dt_knn_ex(__pyx_v_self, __pyx_v_nq, __pyx_v_ch, __pyx_v_q_only, 0, (__pyx_v_cd[__pyx_v_i]).dpiv, __pyx_v_heaps, __pyx_v_ws, __pyx_v_ws_offset); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 861, __pyx_L1_error)
       }
 
-      /* "_cover_tree.pyx":886
+      /* "_cover_tree.pyx":862
  *                     ch = <CoverTreeNode>nr.children[cd[i].idx]
  *                     self._dt_knn_ex(nq, ch, q_only, False, cd[i].dpiv, heaps, ws, ws_offset)
  *                 ws_offset[0] = current_offset             # <<<<<<<<<<<<<<
@@ -29874,7 +29632,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__dt_knn_ex(struct __pyx_obj_11_cove
 */
       (__pyx_v_ws_offset[0]) = __pyx_v_current_offset;
 
-      /* "_cover_tree.pyx":874
+      /* "_cover_tree.pyx":850
  *             self._dt_knn_ex(nq, nr, q_only, True, dpiv, heaps, ws, ws_offset)
  *             n = nr._n_children()
  *             if n > 0:             # <<<<<<<<<<<<<<
@@ -29883,7 +29641,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__dt_knn_ex(struct __pyx_obj_11_cove
 */
     }
 
-    /* "_cover_tree.pyx":871
+    /* "_cover_tree.pyx":847
  *         cdef ChildData* cd
  * 
  *         if descend_r:             # <<<<<<<<<<<<<<
@@ -29893,7 +29651,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__dt_knn_ex(struct __pyx_obj_11_cove
     goto __pyx_L18;
   }
 
-  /* "_cover_tree.pyx":888
+  /* "_cover_tree.pyx":864
  *                 ws_offset[0] = current_offset
  *         else:
  *             self._dt_knn_ex(nq, nr, True, r_only, dpiv, heaps, ws, ws_offset)             # <<<<<<<<<<<<<<
@@ -29901,19 +29659,19 @@ static void __pyx_f_11_cover_tree_9CoverTree__dt_knn_ex(struct __pyx_obj_11_cove
  *             if n > 0:
 */
   /*else*/ {
-    ((struct __pyx_vtabstruct_11_cover_tree_CoverTree *)__pyx_v_self->__pyx_vtab)->_dt_knn_ex(__pyx_v_self, __pyx_v_nq, __pyx_v_nr, 1, __pyx_v_r_only, __pyx_v_dpiv, __pyx_v_heaps, __pyx_v_ws, __pyx_v_ws_offset); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 888, __pyx_L1_error)
+    ((struct __pyx_vtabstruct_11_cover_tree_CoverTree *)__pyx_v_self->__pyx_vtab)->_dt_knn_ex(__pyx_v_self, __pyx_v_nq, __pyx_v_nr, 1, __pyx_v_r_only, __pyx_v_dpiv, __pyx_v_heaps, __pyx_v_ws, __pyx_v_ws_offset); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 864, __pyx_L1_error)
 
-    /* "_cover_tree.pyx":889
+    /* "_cover_tree.pyx":865
  *         else:
  *             self._dt_knn_ex(nq, nr, True, r_only, dpiv, heaps, ws, ws_offset)
  *             n = nq._n_children()             # <<<<<<<<<<<<<<
  *             if n > 0:
  *                 cd = ws + current_offset
 */
-    __pyx_t_4 = __pyx_f_11_cover_tree_13CoverTreeNode__n_children(__pyx_v_nq); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 889, __pyx_L1_error)
+    __pyx_t_4 = __pyx_f_11_cover_tree_13CoverTreeNode__n_children(__pyx_v_nq); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 865, __pyx_L1_error)
     __pyx_v_n = __pyx_t_4;
 
-    /* "_cover_tree.pyx":890
+    /* "_cover_tree.pyx":866
  *             self._dt_knn_ex(nq, nr, True, r_only, dpiv, heaps, ws, ws_offset)
  *             n = nq._n_children()
  *             if n > 0:             # <<<<<<<<<<<<<<
@@ -29923,7 +29681,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__dt_knn_ex(struct __pyx_obj_11_cove
     __pyx_t_2 = (__pyx_v_n > 0);
     if (__pyx_t_2) {
 
-      /* "_cover_tree.pyx":891
+      /* "_cover_tree.pyx":867
  *             n = nq._n_children()
  *             if n > 0:
  *                 cd = ws + current_offset             # <<<<<<<<<<<<<<
@@ -29932,7 +29690,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__dt_knn_ex(struct __pyx_obj_11_cove
 */
       __pyx_v_cd = (__pyx_v_ws + __pyx_v_current_offset);
 
-      /* "_cover_tree.pyx":892
+      /* "_cover_tree.pyx":868
  *             if n > 0:
  *                 cd = ws + current_offset
  *                 ws_offset[0] += n             # <<<<<<<<<<<<<<
@@ -29942,7 +29700,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__dt_knn_ex(struct __pyx_obj_11_cove
       __pyx_t_5 = 0;
       (__pyx_v_ws_offset[__pyx_t_5]) = ((__pyx_v_ws_offset[__pyx_t_5]) + __pyx_v_n);
 
-      /* "_cover_tree.pyx":893
+      /* "_cover_tree.pyx":869
  *                 cd = ws + current_offset
  *                 ws_offset[0] += n
  *                 for i in range(n):             # <<<<<<<<<<<<<<
@@ -29954,7 +29712,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__dt_knn_ex(struct __pyx_obj_11_cove
       for (__pyx_t_7 = 0; __pyx_t_7 < __pyx_t_6; __pyx_t_7+=1) {
         __pyx_v_i = __pyx_t_7;
 
-        /* "_cover_tree.pyx":894
+        /* "_cover_tree.pyx":870
  *                 ws_offset[0] += n
  *                 for i in range(n):
  *                     ch = <CoverTreeNode>nq.children[i]             # <<<<<<<<<<<<<<
@@ -29963,24 +29721,24 @@ static void __pyx_f_11_cover_tree_9CoverTree__dt_knn_ex(struct __pyx_obj_11_cove
 */
         if (unlikely(__pyx_v_nq->children == Py_None)) {
           PyErr_SetString(PyExc_TypeError, "'NoneType' object is not subscriptable");
-          __PYX_ERR(0, 894, __pyx_L1_error)
+          __PYX_ERR(0, 870, __pyx_L1_error)
         }
         __pyx_t_8 = __Pyx_PyList_GET_ITEM(__pyx_v_nq->children, __pyx_v_i);
         __Pyx_INCREF(__pyx_t_8);
         __Pyx_XDECREF_SET(__pyx_v_ch, ((struct __pyx_obj_11_cover_tree_CoverTreeNode *)__pyx_t_8));
         __pyx_t_8 = 0;
 
-        /* "_cover_tree.pyx":895
+        /* "_cover_tree.pyx":871
  *                 for i in range(n):
  *                     ch = <CoverTreeNode>nq.children[i]
  *                     cd[i].dpiv = self._dist(ch.point_index, nr.point_index)             # <<<<<<<<<<<<<<
  *                     cd[i].d = cd[i].dpiv - ch.max_dist - r_max
  *                     cd[i].idx = i
 */
-        __pyx_t_1 = __pyx_f_11_cover_tree_9CoverTree__dist(__pyx_v_self, __pyx_v_ch->point_index, __pyx_v_nr->point_index); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 895, __pyx_L1_error)
+        __pyx_t_1 = __pyx_f_11_cover_tree_9CoverTree__dist(__pyx_v_self, __pyx_v_ch->point_index, __pyx_v_nr->point_index); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 871, __pyx_L1_error)
         (__pyx_v_cd[__pyx_v_i]).dpiv = __pyx_t_1;
 
-        /* "_cover_tree.pyx":896
+        /* "_cover_tree.pyx":872
  *                     ch = <CoverTreeNode>nq.children[i]
  *                     cd[i].dpiv = self._dist(ch.point_index, nr.point_index)
  *                     cd[i].d = cd[i].dpiv - ch.max_dist - r_max             # <<<<<<<<<<<<<<
@@ -29989,7 +29747,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__dt_knn_ex(struct __pyx_obj_11_cove
 */
         (__pyx_v_cd[__pyx_v_i]).d = (((__pyx_v_cd[__pyx_v_i]).dpiv - __pyx_v_ch->max_dist) - __pyx_v_r_max);
 
-        /* "_cover_tree.pyx":897
+        /* "_cover_tree.pyx":873
  *                     cd[i].dpiv = self._dist(ch.point_index, nr.point_index)
  *                     cd[i].d = cd[i].dpiv - ch.max_dist - r_max
  *                     cd[i].idx = i             # <<<<<<<<<<<<<<
@@ -29999,7 +29757,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__dt_knn_ex(struct __pyx_obj_11_cove
         (__pyx_v_cd[__pyx_v_i]).idx = __pyx_v_i;
       }
 
-      /* "_cover_tree.pyx":898
+      /* "_cover_tree.pyx":874
  *                     cd[i].d = cd[i].dpiv - ch.max_dist - r_max
  *                     cd[i].idx = i
  *                 std_sort(cd, cd + n)             # <<<<<<<<<<<<<<
@@ -30008,7 +29766,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__dt_knn_ex(struct __pyx_obj_11_cove
 */
       std::sort<ChildData *>(__pyx_v_cd, (__pyx_v_cd + __pyx_v_n));
 
-      /* "_cover_tree.pyx":899
+      /* "_cover_tree.pyx":875
  *                     cd[i].idx = i
  *                 std_sort(cd, cd + n)
  *                 for i in range(n):             # <<<<<<<<<<<<<<
@@ -30020,7 +29778,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__dt_knn_ex(struct __pyx_obj_11_cove
       for (__pyx_t_7 = 0; __pyx_t_7 < __pyx_t_6; __pyx_t_7+=1) {
         __pyx_v_i = __pyx_t_7;
 
-        /* "_cover_tree.pyx":900
+        /* "_cover_tree.pyx":876
  *                 std_sort(cd, cd + n)
  *                 for i in range(n):
  *                     ch = <CoverTreeNode>nq.children[cd[i].idx]             # <<<<<<<<<<<<<<
@@ -30029,24 +29787,24 @@ static void __pyx_f_11_cover_tree_9CoverTree__dt_knn_ex(struct __pyx_obj_11_cove
 */
         if (unlikely(__pyx_v_nq->children == Py_None)) {
           PyErr_SetString(PyExc_TypeError, "'NoneType' object is not subscriptable");
-          __PYX_ERR(0, 900, __pyx_L1_error)
+          __PYX_ERR(0, 876, __pyx_L1_error)
         }
         __pyx_t_8 = __Pyx_PyList_GET_ITEM(__pyx_v_nq->children, (__pyx_v_cd[__pyx_v_i]).idx);
         __Pyx_INCREF(__pyx_t_8);
         __Pyx_XDECREF_SET(__pyx_v_ch, ((struct __pyx_obj_11_cover_tree_CoverTreeNode *)__pyx_t_8));
         __pyx_t_8 = 0;
 
-        /* "_cover_tree.pyx":901
+        /* "_cover_tree.pyx":877
  *                 for i in range(n):
  *                     ch = <CoverTreeNode>nq.children[cd[i].idx]
  *                     self._dt_knn_ex(ch, nr, False, r_only, cd[i].dpiv, heaps, ws, ws_offset)             # <<<<<<<<<<<<<<
  *                 ws_offset[0] = current_offset
  * 
 */
-        ((struct __pyx_vtabstruct_11_cover_tree_CoverTree *)__pyx_v_self->__pyx_vtab)->_dt_knn_ex(__pyx_v_self, __pyx_v_ch, __pyx_v_nr, 0, __pyx_v_r_only, (__pyx_v_cd[__pyx_v_i]).dpiv, __pyx_v_heaps, __pyx_v_ws, __pyx_v_ws_offset); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 901, __pyx_L1_error)
+        ((struct __pyx_vtabstruct_11_cover_tree_CoverTree *)__pyx_v_self->__pyx_vtab)->_dt_knn_ex(__pyx_v_self, __pyx_v_ch, __pyx_v_nr, 0, __pyx_v_r_only, (__pyx_v_cd[__pyx_v_i]).dpiv, __pyx_v_heaps, __pyx_v_ws, __pyx_v_ws_offset); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 877, __pyx_L1_error)
       }
 
-      /* "_cover_tree.pyx":902
+      /* "_cover_tree.pyx":878
  *                     ch = <CoverTreeNode>nq.children[cd[i].idx]
  *                     self._dt_knn_ex(ch, nr, False, r_only, cd[i].dpiv, heaps, ws, ws_offset)
  *                 ws_offset[0] = current_offset             # <<<<<<<<<<<<<<
@@ -30055,7 +29813,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__dt_knn_ex(struct __pyx_obj_11_cove
 */
       (__pyx_v_ws_offset[0]) = __pyx_v_current_offset;
 
-      /* "_cover_tree.pyx":890
+      /* "_cover_tree.pyx":866
  *             self._dt_knn_ex(nq, nr, True, r_only, dpiv, heaps, ws, ws_offset)
  *             n = nq._n_children()
  *             if n > 0:             # <<<<<<<<<<<<<<
@@ -30066,7 +29824,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__dt_knn_ex(struct __pyx_obj_11_cove
   }
   __pyx_L18:;
 
-  /* "_cover_tree.pyx":827
+  /* "_cover_tree.pyx":803
  *         return max_d
  * 
  *     cdef void _dt_knn_ex(self, CoverTreeNode nq, CoverTreeNode nr,             # <<<<<<<<<<<<<<
@@ -30084,7 +29842,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__dt_knn_ex(struct __pyx_obj_11_cove
   __Pyx_RefNannyFinishContext();
 }
 
-/* "_cover_tree.pyx":904
+/* "_cover_tree.pyx":880
  *                 ws_offset[0] = current_offset
  * 
  *     def find_all_within_range(self, double radius, str algorithm="single_tree"):             # <<<<<<<<<<<<<<
@@ -30133,46 +29891,46 @@ PyObject *__pyx_args, PyObject *__pyx_kwds
   {
     PyObject ** const __pyx_pyargnames[] = {&__pyx_mstate_global->__pyx_n_u_radius,&__pyx_mstate_global->__pyx_n_u_algorithm,0};
     const Py_ssize_t __pyx_kwds_len = (__pyx_kwds) ? __Pyx_NumKwargs_FASTCALL(__pyx_kwds) : 0;
-    if (unlikely(__pyx_kwds_len < 0)) __PYX_ERR(0, 904, __pyx_L3_error)
+    if (unlikely(__pyx_kwds_len < 0)) __PYX_ERR(0, 880, __pyx_L3_error)
     if (__pyx_kwds_len > 0) {
       switch (__pyx_nargs) {
         case  2:
         values[1] = __Pyx_ArgRef_FASTCALL(__pyx_args, 1);
-        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[1])) __PYX_ERR(0, 904, __pyx_L3_error)
+        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[1])) __PYX_ERR(0, 880, __pyx_L3_error)
         CYTHON_FALLTHROUGH;
         case  1:
         values[0] = __Pyx_ArgRef_FASTCALL(__pyx_args, 0);
-        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[0])) __PYX_ERR(0, 904, __pyx_L3_error)
+        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[0])) __PYX_ERR(0, 880, __pyx_L3_error)
         CYTHON_FALLTHROUGH;
         case  0: break;
         default: goto __pyx_L5_argtuple_error;
       }
       const Py_ssize_t kwd_pos_args = __pyx_nargs;
-      if (__Pyx_ParseKeywords(__pyx_kwds, __pyx_kwvalues, __pyx_pyargnames, 0, values, kwd_pos_args, __pyx_kwds_len, "find_all_within_range", 0) < (0)) __PYX_ERR(0, 904, __pyx_L3_error)
+      if (__Pyx_ParseKeywords(__pyx_kwds, __pyx_kwvalues, __pyx_pyargnames, 0, values, kwd_pos_args, __pyx_kwds_len, "find_all_within_range", 0) < (0)) __PYX_ERR(0, 880, __pyx_L3_error)
       if (!values[1]) values[1] = __Pyx_NewRef(((PyObject*)__pyx_mstate_global->__pyx_n_u_single_tree));
       for (Py_ssize_t i = __pyx_nargs; i < 1; i++) {
-        if (unlikely(!values[i])) { __Pyx_RaiseArgtupleInvalid("find_all_within_range", 0, 1, 2, i); __PYX_ERR(0, 904, __pyx_L3_error) }
+        if (unlikely(!values[i])) { __Pyx_RaiseArgtupleInvalid("find_all_within_range", 0, 1, 2, i); __PYX_ERR(0, 880, __pyx_L3_error) }
       }
     } else {
       switch (__pyx_nargs) {
         case  2:
         values[1] = __Pyx_ArgRef_FASTCALL(__pyx_args, 1);
-        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[1])) __PYX_ERR(0, 904, __pyx_L3_error)
+        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[1])) __PYX_ERR(0, 880, __pyx_L3_error)
         CYTHON_FALLTHROUGH;
         case  1:
         values[0] = __Pyx_ArgRef_FASTCALL(__pyx_args, 0);
-        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[0])) __PYX_ERR(0, 904, __pyx_L3_error)
+        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[0])) __PYX_ERR(0, 880, __pyx_L3_error)
         break;
         default: goto __pyx_L5_argtuple_error;
       }
       if (!values[1]) values[1] = __Pyx_NewRef(((PyObject*)__pyx_mstate_global->__pyx_n_u_single_tree));
     }
-    __pyx_v_radius = __Pyx_PyFloat_AsDouble(values[0]); if (unlikely((__pyx_v_radius == (double)-1) && PyErr_Occurred())) __PYX_ERR(0, 904, __pyx_L3_error)
+    __pyx_v_radius = __Pyx_PyFloat_AsDouble(values[0]); if (unlikely((__pyx_v_radius == (double)-1) && PyErr_Occurred())) __PYX_ERR(0, 880, __pyx_L3_error)
     __pyx_v_algorithm = ((PyObject*)values[1]);
   }
   goto __pyx_L6_skip;
   __pyx_L5_argtuple_error:;
-  __Pyx_RaiseArgtupleInvalid("find_all_within_range", 0, 1, 2, __pyx_nargs); __PYX_ERR(0, 904, __pyx_L3_error)
+  __Pyx_RaiseArgtupleInvalid("find_all_within_range", 0, 1, 2, __pyx_nargs); __PYX_ERR(0, 880, __pyx_L3_error)
   __pyx_L6_skip:;
   goto __pyx_L4_argument_unpacking_done;
   __pyx_L3_error:;
@@ -30183,7 +29941,7 @@ PyObject *__pyx_args, PyObject *__pyx_kwds
   __Pyx_RefNannyFinishContext();
   return NULL;
   __pyx_L4_argument_unpacking_done:;
-  if (unlikely(!__Pyx_ArgTypeTest(((PyObject *)__pyx_v_algorithm), (&PyUnicode_Type), 1, "algorithm", 1))) __PYX_ERR(0, 904, __pyx_L1_error)
+  if (unlikely(!__Pyx_ArgTypeTest(((PyObject *)__pyx_v_algorithm), (&PyUnicode_Type), 1, "algorithm", 1))) __PYX_ERR(0, 880, __pyx_L1_error)
   __pyx_r = __pyx_pf_11_cover_tree_9CoverTree_16find_all_within_range(((struct __pyx_obj_11_cover_tree_CoverTree *)__pyx_v_self), __pyx_v_radius, __pyx_v_algorithm);
 
   /* function exit code */
@@ -30234,7 +29992,7 @@ static PyObject *__pyx_pf_11_cover_tree_9CoverTree_16find_all_within_range(struc
   int __pyx_clineno = 0;
   __Pyx_RefNannySetupContext("find_all_within_range", 0);
 
-  /* "_cover_tree.pyx":910
+  /* "_cover_tree.pyx":886
  *         Returns: list of (indices, distances) arrays.
  *         """
  *         cdef list all_ri = [[] for _ in range(self.n_samples)]             # <<<<<<<<<<<<<<
@@ -30242,22 +30000,22 @@ static PyObject *__pyx_pf_11_cover_tree_9CoverTree_16find_all_within_range(struc
  *         cdef Py_ssize_t i
 */
   { /* enter inner scope */
-    __pyx_t_1 = PyList_New(0); if (unlikely(!__pyx_t_1)) __PYX_ERR(0, 910, __pyx_L1_error)
+    __pyx_t_1 = PyList_New(0); if (unlikely(!__pyx_t_1)) __PYX_ERR(0, 886, __pyx_L1_error)
     __Pyx_GOTREF(__pyx_t_1);
     __pyx_t_2 = __pyx_v_self->n_samples;
     __pyx_t_3 = __pyx_t_2;
     for (__pyx_t_4 = 0; __pyx_t_4 < __pyx_t_3; __pyx_t_4+=1) {
       __pyx_7genexpr__pyx_v__ = __pyx_t_4;
-      __pyx_t_5 = PyList_New(0); if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 910, __pyx_L1_error)
+      __pyx_t_5 = PyList_New(0); if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 886, __pyx_L1_error)
       __Pyx_GOTREF(__pyx_t_5);
-      if (unlikely(__Pyx_ListComp_Append(__pyx_t_1, (PyObject*)__pyx_t_5))) __PYX_ERR(0, 910, __pyx_L1_error)
+      if (unlikely(__Pyx_ListComp_Append(__pyx_t_1, (PyObject*)__pyx_t_5))) __PYX_ERR(0, 886, __pyx_L1_error)
       __Pyx_DECREF(__pyx_t_5); __pyx_t_5 = 0;
     }
   } /* exit inner scope */
   __pyx_v_all_ri = ((PyObject*)__pyx_t_1);
   __pyx_t_1 = 0;
 
-  /* "_cover_tree.pyx":911
+  /* "_cover_tree.pyx":887
  *         """
  *         cdef list all_ri = [[] for _ in range(self.n_samples)]
  *         cdef list all_rd = [[] for _ in range(self.n_samples)]             # <<<<<<<<<<<<<<
@@ -30265,22 +30023,22 @@ static PyObject *__pyx_pf_11_cover_tree_9CoverTree_16find_all_within_range(struc
  *         cdef double d0
 */
   { /* enter inner scope */
-    __pyx_t_1 = PyList_New(0); if (unlikely(!__pyx_t_1)) __PYX_ERR(0, 911, __pyx_L1_error)
+    __pyx_t_1 = PyList_New(0); if (unlikely(!__pyx_t_1)) __PYX_ERR(0, 887, __pyx_L1_error)
     __Pyx_GOTREF(__pyx_t_1);
     __pyx_t_2 = __pyx_v_self->n_samples;
     __pyx_t_3 = __pyx_t_2;
     for (__pyx_t_4 = 0; __pyx_t_4 < __pyx_t_3; __pyx_t_4+=1) {
       __pyx_8genexpr1__pyx_v__ = __pyx_t_4;
-      __pyx_t_5 = PyList_New(0); if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 911, __pyx_L1_error)
+      __pyx_t_5 = PyList_New(0); if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 887, __pyx_L1_error)
       __Pyx_GOTREF(__pyx_t_5);
-      if (unlikely(__Pyx_ListComp_Append(__pyx_t_1, (PyObject*)__pyx_t_5))) __PYX_ERR(0, 911, __pyx_L1_error)
+      if (unlikely(__Pyx_ListComp_Append(__pyx_t_1, (PyObject*)__pyx_t_5))) __PYX_ERR(0, 887, __pyx_L1_error)
       __Pyx_DECREF(__pyx_t_5); __pyx_t_5 = 0;
     }
   } /* exit inner scope */
   __pyx_v_all_rd = ((PyObject*)__pyx_t_1);
   __pyx_t_1 = 0;
 
-  /* "_cover_tree.pyx":915
+  /* "_cover_tree.pyx":891
  *         cdef double d0
  *         cdef vector[ChildData] ws
  *         cdef Py_ssize_t ws_offset = 0             # <<<<<<<<<<<<<<
@@ -30289,17 +30047,17 @@ static PyObject *__pyx_pf_11_cover_tree_9CoverTree_16find_all_within_range(struc
 */
   __pyx_v_ws_offset = 0;
 
-  /* "_cover_tree.pyx":917
+  /* "_cover_tree.pyx":893
  *         cdef Py_ssize_t ws_offset = 0
  * 
  *         if algorithm == "single_tree":             # <<<<<<<<<<<<<<
  *             for i in range(self.n_samples):
  *                 self._range(self.root, &self._data[i, 0],
 */
-  __pyx_t_6 = (__Pyx_PyUnicode_Equals(__pyx_v_algorithm, __pyx_mstate_global->__pyx_n_u_single_tree, Py_EQ)); if (unlikely((__pyx_t_6 < 0))) __PYX_ERR(0, 917, __pyx_L1_error)
+  __pyx_t_6 = (__Pyx_PyUnicode_Equals(__pyx_v_algorithm, __pyx_mstate_global->__pyx_n_u_single_tree, Py_EQ)); if (unlikely((__pyx_t_6 < 0))) __PYX_ERR(0, 893, __pyx_L1_error)
   if (__pyx_t_6) {
 
-    /* "_cover_tree.pyx":918
+    /* "_cover_tree.pyx":894
  * 
  *         if algorithm == "single_tree":
  *             for i in range(self.n_samples):             # <<<<<<<<<<<<<<
@@ -30311,7 +30069,7 @@ static PyObject *__pyx_pf_11_cover_tree_9CoverTree_16find_all_within_range(struc
     for (__pyx_t_4 = 0; __pyx_t_4 < __pyx_t_3; __pyx_t_4+=1) {
       __pyx_v_i = __pyx_t_4;
 
-      /* "_cover_tree.pyx":919
+      /* "_cover_tree.pyx":895
  *         if algorithm == "single_tree":
  *             for i in range(self.n_samples):
  *                 self._range(self.root, &self._data[i, 0],             # <<<<<<<<<<<<<<
@@ -30323,7 +30081,7 @@ static PyObject *__pyx_pf_11_cover_tree_9CoverTree_16find_all_within_range(struc
       __pyx_t_7 = __pyx_v_i;
       __pyx_t_8 = 0;
 
-      /* "_cover_tree.pyx":920
+      /* "_cover_tree.pyx":896
  *             for i in range(self.n_samples):
  *                 self._range(self.root, &self._data[i, 0],
  *                             self._qdist(self.root.point_index, &self._data[i, 0]),             # <<<<<<<<<<<<<<
@@ -30332,9 +30090,9 @@ static PyObject *__pyx_pf_11_cover_tree_9CoverTree_16find_all_within_range(struc
 */
       __pyx_t_9 = __pyx_v_i;
       __pyx_t_10 = 0;
-      __pyx_t_11 = __pyx_f_11_cover_tree_9CoverTree__qdist(__pyx_v_self, __pyx_v_self->root->point_index, (&(*((double *) ( /* dim=1 */ ((char *) (((double *) ( /* dim=0 */ (__pyx_v_self->_data.data + __pyx_t_9 * __pyx_v_self->_data.strides[0]) )) + __pyx_t_10)) ))))); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 920, __pyx_L1_error)
+      __pyx_t_11 = __pyx_f_11_cover_tree_9CoverTree__qdist(__pyx_v_self, __pyx_v_self->root->point_index, (&(*((double *) ( /* dim=1 */ ((char *) (((double *) ( /* dim=0 */ (__pyx_v_self->_data.data + __pyx_t_9 * __pyx_v_self->_data.strides[0]) )) + __pyx_t_10)) ))))); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 896, __pyx_L1_error)
 
-      /* "_cover_tree.pyx":921
+      /* "_cover_tree.pyx":897
  *                 self._range(self.root, &self._data[i, 0],
  *                             self._qdist(self.root.point_index, &self._data[i, 0]),
  *                             radius, all_ri[i], all_rd[i])             # <<<<<<<<<<<<<<
@@ -30343,25 +30101,25 @@ static PyObject *__pyx_pf_11_cover_tree_9CoverTree_16find_all_within_range(struc
 */
       __pyx_t_5 = __Pyx_PyList_GET_ITEM(__pyx_v_all_ri, __pyx_v_i);
       __Pyx_INCREF(__pyx_t_5);
-      if (!(likely(PyList_CheckExact(__pyx_t_5))||((__pyx_t_5) == Py_None) || __Pyx_RaiseUnexpectedTypeError("list", __pyx_t_5))) __PYX_ERR(0, 921, __pyx_L1_error)
+      if (!(likely(PyList_CheckExact(__pyx_t_5))||((__pyx_t_5) == Py_None) || __Pyx_RaiseUnexpectedTypeError("list", __pyx_t_5))) __PYX_ERR(0, 897, __pyx_L1_error)
       __pyx_t_12 = __Pyx_PyList_GET_ITEM(__pyx_v_all_rd, __pyx_v_i);
       __Pyx_INCREF(__pyx_t_12);
-      if (!(likely(PyList_CheckExact(__pyx_t_12))||((__pyx_t_12) == Py_None) || __Pyx_RaiseUnexpectedTypeError("list", __pyx_t_12))) __PYX_ERR(0, 921, __pyx_L1_error)
+      if (!(likely(PyList_CheckExact(__pyx_t_12))||((__pyx_t_12) == Py_None) || __Pyx_RaiseUnexpectedTypeError("list", __pyx_t_12))) __PYX_ERR(0, 897, __pyx_L1_error)
 
-      /* "_cover_tree.pyx":919
+      /* "_cover_tree.pyx":895
  *         if algorithm == "single_tree":
  *             for i in range(self.n_samples):
  *                 self._range(self.root, &self._data[i, 0],             # <<<<<<<<<<<<<<
  *                             self._qdist(self.root.point_index, &self._data[i, 0]),
  *                             radius, all_ri[i], all_rd[i])
 */
-      ((struct __pyx_vtabstruct_11_cover_tree_CoverTree *)__pyx_v_self->__pyx_vtab)->_range(__pyx_v_self, ((struct __pyx_obj_11_cover_tree_CoverTreeNode *)__pyx_t_1), (&(*((double *) ( /* dim=1 */ ((char *) (((double *) ( /* dim=0 */ (__pyx_v_self->_data.data + __pyx_t_7 * __pyx_v_self->_data.strides[0]) )) + __pyx_t_8)) )))), __pyx_t_11, __pyx_v_radius, ((PyObject*)__pyx_t_5), ((PyObject*)__pyx_t_12)); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 919, __pyx_L1_error)
+      ((struct __pyx_vtabstruct_11_cover_tree_CoverTree *)__pyx_v_self->__pyx_vtab)->_range(__pyx_v_self, ((struct __pyx_obj_11_cover_tree_CoverTreeNode *)__pyx_t_1), (&(*((double *) ( /* dim=1 */ ((char *) (((double *) ( /* dim=0 */ (__pyx_v_self->_data.data + __pyx_t_7 * __pyx_v_self->_data.strides[0]) )) + __pyx_t_8)) )))), __pyx_t_11, __pyx_v_radius, ((PyObject*)__pyx_t_5), ((PyObject*)__pyx_t_12)); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 895, __pyx_L1_error)
       __Pyx_DECREF(__pyx_t_1); __pyx_t_1 = 0;
       __Pyx_DECREF(__pyx_t_5); __pyx_t_5 = 0;
       __Pyx_DECREF(__pyx_t_12); __pyx_t_12 = 0;
     }
 
-    /* "_cover_tree.pyx":917
+    /* "_cover_tree.pyx":893
  *         cdef Py_ssize_t ws_offset = 0
  * 
  *         if algorithm == "single_tree":             # <<<<<<<<<<<<<<
@@ -30371,17 +30129,17 @@ static PyObject *__pyx_pf_11_cover_tree_9CoverTree_16find_all_within_range(struc
     goto __pyx_L7;
   }
 
-  /* "_cover_tree.pyx":922
+  /* "_cover_tree.pyx":898
  *                             self._qdist(self.root.point_index, &self._data[i, 0]),
  *                             radius, all_ri[i], all_rd[i])
  *         elif algorithm == "dual_tree":             # <<<<<<<<<<<<<<
  *             ws.resize(self.n_samples * 2 + 1024)
  *             d0 = self._dist(self.root.point_index, self.root.point_index)
 */
-  __pyx_t_6 = (__Pyx_PyUnicode_Equals(__pyx_v_algorithm, __pyx_mstate_global->__pyx_n_u_dual_tree, Py_EQ)); if (unlikely((__pyx_t_6 < 0))) __PYX_ERR(0, 922, __pyx_L1_error)
+  __pyx_t_6 = (__Pyx_PyUnicode_Equals(__pyx_v_algorithm, __pyx_mstate_global->__pyx_n_u_dual_tree, Py_EQ)); if (unlikely((__pyx_t_6 < 0))) __PYX_ERR(0, 898, __pyx_L1_error)
   if (likely(__pyx_t_6)) {
 
-    /* "_cover_tree.pyx":923
+    /* "_cover_tree.pyx":899
  *                             radius, all_ri[i], all_rd[i])
  *         elif algorithm == "dual_tree":
  *             ws.resize(self.n_samples * 2 + 1024)             # <<<<<<<<<<<<<<
@@ -30392,20 +30150,20 @@ static PyObject *__pyx_pf_11_cover_tree_9CoverTree_16find_all_within_range(struc
       __pyx_v_ws.resize(((__pyx_v_self->n_samples * 2) + 0x400));
     } catch(...) {
       __Pyx_CppExn2PyErr();
-      __PYX_ERR(0, 923, __pyx_L1_error)
+      __PYX_ERR(0, 899, __pyx_L1_error)
     }
 
-    /* "_cover_tree.pyx":924
+    /* "_cover_tree.pyx":900
  *         elif algorithm == "dual_tree":
  *             ws.resize(self.n_samples * 2 + 1024)
  *             d0 = self._dist(self.root.point_index, self.root.point_index)             # <<<<<<<<<<<<<<
  *             self._dt_range(self.root, self.root, False, False, d0, radius, all_ri, all_rd, &ws[0], &ws_offset)
  *         else:
 */
-    __pyx_t_11 = __pyx_f_11_cover_tree_9CoverTree__dist(__pyx_v_self, __pyx_v_self->root->point_index, __pyx_v_self->root->point_index); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 924, __pyx_L1_error)
+    __pyx_t_11 = __pyx_f_11_cover_tree_9CoverTree__dist(__pyx_v_self, __pyx_v_self->root->point_index, __pyx_v_self->root->point_index); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 900, __pyx_L1_error)
     __pyx_v_d0 = __pyx_t_11;
 
-    /* "_cover_tree.pyx":925
+    /* "_cover_tree.pyx":901
  *             ws.resize(self.n_samples * 2 + 1024)
  *             d0 = self._dist(self.root.point_index, self.root.point_index)
  *             self._dt_range(self.root, self.root, False, False, d0, radius, all_ri, all_rd, &ws[0], &ws_offset)             # <<<<<<<<<<<<<<
@@ -30416,11 +30174,11 @@ static PyObject *__pyx_pf_11_cover_tree_9CoverTree_16find_all_within_range(struc
     __Pyx_INCREF(__pyx_t_12);
     __pyx_t_5 = ((PyObject *)__pyx_v_self->root);
     __Pyx_INCREF(__pyx_t_5);
-    ((struct __pyx_vtabstruct_11_cover_tree_CoverTree *)__pyx_v_self->__pyx_vtab)->_dt_range(__pyx_v_self, ((struct __pyx_obj_11_cover_tree_CoverTreeNode *)__pyx_t_12), ((struct __pyx_obj_11_cover_tree_CoverTreeNode *)__pyx_t_5), 0, 0, __pyx_v_d0, __pyx_v_radius, __pyx_v_all_ri, __pyx_v_all_rd, (&(__pyx_v_ws[0])), (&__pyx_v_ws_offset)); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 925, __pyx_L1_error)
+    ((struct __pyx_vtabstruct_11_cover_tree_CoverTree *)__pyx_v_self->__pyx_vtab)->_dt_range(__pyx_v_self, ((struct __pyx_obj_11_cover_tree_CoverTreeNode *)__pyx_t_12), ((struct __pyx_obj_11_cover_tree_CoverTreeNode *)__pyx_t_5), 0, 0, __pyx_v_d0, __pyx_v_radius, __pyx_v_all_ri, __pyx_v_all_rd, (&(__pyx_v_ws[0])), (&__pyx_v_ws_offset)); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 901, __pyx_L1_error)
     __Pyx_DECREF(__pyx_t_12); __pyx_t_12 = 0;
     __Pyx_DECREF(__pyx_t_5); __pyx_t_5 = 0;
 
-    /* "_cover_tree.pyx":922
+    /* "_cover_tree.pyx":898
  *                             self._qdist(self.root.point_index, &self._data[i, 0]),
  *                             radius, all_ri[i], all_rd[i])
  *         elif algorithm == "dual_tree":             # <<<<<<<<<<<<<<
@@ -30430,7 +30188,7 @@ static PyObject *__pyx_pf_11_cover_tree_9CoverTree_16find_all_within_range(struc
     goto __pyx_L7;
   }
 
-  /* "_cover_tree.pyx":927
+  /* "_cover_tree.pyx":903
  *             self._dt_range(self.root, self.root, False, False, d0, radius, all_ri, all_rd, &ws[0], &ws_offset)
  *         else:
  *             raise ValueError("Unknown algorithm")             # <<<<<<<<<<<<<<
@@ -30444,16 +30202,16 @@ static PyObject *__pyx_pf_11_cover_tree_9CoverTree_16find_all_within_range(struc
       PyObject *__pyx_callargs[2] = {__pyx_t_12, __pyx_mstate_global->__pyx_kp_u_Unknown_algorithm_2};
       __pyx_t_5 = __Pyx_PyObject_FastCall((PyObject*)(((PyTypeObject*)PyExc_ValueError)), __pyx_callargs+__pyx_t_13, (2-__pyx_t_13) | (__pyx_t_13*__Pyx_PY_VECTORCALL_ARGUMENTS_OFFSET));
       __Pyx_XDECREF(__pyx_t_12); __pyx_t_12 = 0;
-      if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 927, __pyx_L1_error)
+      if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 903, __pyx_L1_error)
       __Pyx_GOTREF(__pyx_t_5);
     }
     __Pyx_Raise(__pyx_t_5, 0, 0, 0);
     __Pyx_DECREF(__pyx_t_5); __pyx_t_5 = 0;
-    __PYX_ERR(0, 927, __pyx_L1_error)
+    __PYX_ERR(0, 903, __pyx_L1_error)
   }
   __pyx_L7:;
 
-  /* "_cover_tree.pyx":929
+  /* "_cover_tree.pyx":905
  *             raise ValueError("Unknown algorithm")
  * 
  *         for i in range(self.n_samples):             # <<<<<<<<<<<<<<
@@ -30465,7 +30223,7 @@ static PyObject *__pyx_pf_11_cover_tree_9CoverTree_16find_all_within_range(struc
   for (__pyx_t_4 = 0; __pyx_t_4 < __pyx_t_3; __pyx_t_4+=1) {
     __pyx_v_i = __pyx_t_4;
 
-    /* "_cover_tree.pyx":930
+    /* "_cover_tree.pyx":906
  * 
  *         for i in range(self.n_samples):
  *             all_ri[i] = np.array(all_ri[i], dtype=np.intp)             # <<<<<<<<<<<<<<
@@ -30473,14 +30231,14 @@ static PyObject *__pyx_pf_11_cover_tree_9CoverTree_16find_all_within_range(struc
  * 
 */
     __pyx_t_12 = NULL;
-    __Pyx_GetModuleGlobalName(__pyx_t_1, __pyx_mstate_global->__pyx_n_u_np); if (unlikely(!__pyx_t_1)) __PYX_ERR(0, 930, __pyx_L1_error)
+    __Pyx_GetModuleGlobalName(__pyx_t_1, __pyx_mstate_global->__pyx_n_u_np); if (unlikely(!__pyx_t_1)) __PYX_ERR(0, 906, __pyx_L1_error)
     __Pyx_GOTREF(__pyx_t_1);
-    __pyx_t_14 = __Pyx_PyObject_GetAttrStr(__pyx_t_1, __pyx_mstate_global->__pyx_n_u_array); if (unlikely(!__pyx_t_14)) __PYX_ERR(0, 930, __pyx_L1_error)
+    __pyx_t_14 = __Pyx_PyObject_GetAttrStr(__pyx_t_1, __pyx_mstate_global->__pyx_n_u_array); if (unlikely(!__pyx_t_14)) __PYX_ERR(0, 906, __pyx_L1_error)
     __Pyx_GOTREF(__pyx_t_14);
     __Pyx_DECREF(__pyx_t_1); __pyx_t_1 = 0;
-    __Pyx_GetModuleGlobalName(__pyx_t_1, __pyx_mstate_global->__pyx_n_u_np); if (unlikely(!__pyx_t_1)) __PYX_ERR(0, 930, __pyx_L1_error)
+    __Pyx_GetModuleGlobalName(__pyx_t_1, __pyx_mstate_global->__pyx_n_u_np); if (unlikely(!__pyx_t_1)) __PYX_ERR(0, 906, __pyx_L1_error)
     __Pyx_GOTREF(__pyx_t_1);
-    __pyx_t_15 = __Pyx_PyObject_GetAttrStr(__pyx_t_1, __pyx_mstate_global->__pyx_n_u_intp); if (unlikely(!__pyx_t_15)) __PYX_ERR(0, 930, __pyx_L1_error)
+    __pyx_t_15 = __Pyx_PyObject_GetAttrStr(__pyx_t_1, __pyx_mstate_global->__pyx_n_u_intp); if (unlikely(!__pyx_t_15)) __PYX_ERR(0, 906, __pyx_L1_error)
     __Pyx_GOTREF(__pyx_t_15);
     __Pyx_DECREF(__pyx_t_1); __pyx_t_1 = 0;
     __pyx_t_13 = 1;
@@ -30497,21 +30255,21 @@ static PyObject *__pyx_pf_11_cover_tree_9CoverTree_16find_all_within_range(struc
     #endif
     {
       PyObject *__pyx_callargs[2 + ((CYTHON_VECTORCALL) ? 1 : 0)] = {__pyx_t_12, __Pyx_PyList_GET_ITEM(__pyx_v_all_ri, __pyx_v_i)};
-      __pyx_t_1 = __Pyx_MakeVectorcallBuilderKwds(1); if (unlikely(!__pyx_t_1)) __PYX_ERR(0, 930, __pyx_L1_error)
+      __pyx_t_1 = __Pyx_MakeVectorcallBuilderKwds(1); if (unlikely(!__pyx_t_1)) __PYX_ERR(0, 906, __pyx_L1_error)
       __Pyx_GOTREF(__pyx_t_1);
-      if (__Pyx_VectorcallBuilder_AddArg(__pyx_mstate_global->__pyx_n_u_dtype, __pyx_t_15, __pyx_t_1, __pyx_callargs+2, 0) < (0)) __PYX_ERR(0, 930, __pyx_L1_error)
+      if (__Pyx_VectorcallBuilder_AddArg(__pyx_mstate_global->__pyx_n_u_dtype, __pyx_t_15, __pyx_t_1, __pyx_callargs+2, 0) < (0)) __PYX_ERR(0, 906, __pyx_L1_error)
       __pyx_t_5 = __Pyx_Object_Vectorcall_CallFromBuilder((PyObject*)__pyx_t_14, __pyx_callargs+__pyx_t_13, (2-__pyx_t_13) | (__pyx_t_13*__Pyx_PY_VECTORCALL_ARGUMENTS_OFFSET), __pyx_t_1);
       __Pyx_XDECREF(__pyx_t_12); __pyx_t_12 = 0;
       __Pyx_DECREF(__pyx_t_15); __pyx_t_15 = 0;
       __Pyx_DECREF(__pyx_t_1); __pyx_t_1 = 0;
       __Pyx_DECREF(__pyx_t_14); __pyx_t_14 = 0;
-      if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 930, __pyx_L1_error)
+      if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 906, __pyx_L1_error)
       __Pyx_GOTREF(__pyx_t_5);
     }
-    if (unlikely((__Pyx_SetItemInt(__pyx_v_all_ri, __pyx_v_i, __pyx_t_5, Py_ssize_t, 1, PyLong_FromSsize_t, 1, 0, 0, 1, __Pyx_ReferenceSharing_OwnStrongReference) < 0))) __PYX_ERR(0, 930, __pyx_L1_error)
+    if (unlikely((__Pyx_SetItemInt(__pyx_v_all_ri, __pyx_v_i, __pyx_t_5, Py_ssize_t, 1, PyLong_FromSsize_t, 1, 0, 0, 1, __Pyx_ReferenceSharing_OwnStrongReference) < 0))) __PYX_ERR(0, 906, __pyx_L1_error)
     __Pyx_DECREF(__pyx_t_5); __pyx_t_5 = 0;
 
-    /* "_cover_tree.pyx":931
+    /* "_cover_tree.pyx":907
  *         for i in range(self.n_samples):
  *             all_ri[i] = np.array(all_ri[i], dtype=np.intp)
  *             all_rd[i] = np.array(all_rd[i], dtype=np.float64)             # <<<<<<<<<<<<<<
@@ -30519,14 +30277,14 @@ static PyObject *__pyx_pf_11_cover_tree_9CoverTree_16find_all_within_range(struc
  *         return all_ri, all_rd
 */
     __pyx_t_14 = NULL;
-    __Pyx_GetModuleGlobalName(__pyx_t_1, __pyx_mstate_global->__pyx_n_u_np); if (unlikely(!__pyx_t_1)) __PYX_ERR(0, 931, __pyx_L1_error)
+    __Pyx_GetModuleGlobalName(__pyx_t_1, __pyx_mstate_global->__pyx_n_u_np); if (unlikely(!__pyx_t_1)) __PYX_ERR(0, 907, __pyx_L1_error)
     __Pyx_GOTREF(__pyx_t_1);
-    __pyx_t_15 = __Pyx_PyObject_GetAttrStr(__pyx_t_1, __pyx_mstate_global->__pyx_n_u_array); if (unlikely(!__pyx_t_15)) __PYX_ERR(0, 931, __pyx_L1_error)
+    __pyx_t_15 = __Pyx_PyObject_GetAttrStr(__pyx_t_1, __pyx_mstate_global->__pyx_n_u_array); if (unlikely(!__pyx_t_15)) __PYX_ERR(0, 907, __pyx_L1_error)
     __Pyx_GOTREF(__pyx_t_15);
     __Pyx_DECREF(__pyx_t_1); __pyx_t_1 = 0;
-    __Pyx_GetModuleGlobalName(__pyx_t_1, __pyx_mstate_global->__pyx_n_u_np); if (unlikely(!__pyx_t_1)) __PYX_ERR(0, 931, __pyx_L1_error)
+    __Pyx_GetModuleGlobalName(__pyx_t_1, __pyx_mstate_global->__pyx_n_u_np); if (unlikely(!__pyx_t_1)) __PYX_ERR(0, 907, __pyx_L1_error)
     __Pyx_GOTREF(__pyx_t_1);
-    __pyx_t_12 = __Pyx_PyObject_GetAttrStr(__pyx_t_1, __pyx_mstate_global->__pyx_n_u_float64); if (unlikely(!__pyx_t_12)) __PYX_ERR(0, 931, __pyx_L1_error)
+    __pyx_t_12 = __Pyx_PyObject_GetAttrStr(__pyx_t_1, __pyx_mstate_global->__pyx_n_u_float64); if (unlikely(!__pyx_t_12)) __PYX_ERR(0, 907, __pyx_L1_error)
     __Pyx_GOTREF(__pyx_t_12);
     __Pyx_DECREF(__pyx_t_1); __pyx_t_1 = 0;
     __pyx_t_13 = 1;
@@ -30543,22 +30301,22 @@ static PyObject *__pyx_pf_11_cover_tree_9CoverTree_16find_all_within_range(struc
     #endif
     {
       PyObject *__pyx_callargs[2 + ((CYTHON_VECTORCALL) ? 1 : 0)] = {__pyx_t_14, __Pyx_PyList_GET_ITEM(__pyx_v_all_rd, __pyx_v_i)};
-      __pyx_t_1 = __Pyx_MakeVectorcallBuilderKwds(1); if (unlikely(!__pyx_t_1)) __PYX_ERR(0, 931, __pyx_L1_error)
+      __pyx_t_1 = __Pyx_MakeVectorcallBuilderKwds(1); if (unlikely(!__pyx_t_1)) __PYX_ERR(0, 907, __pyx_L1_error)
       __Pyx_GOTREF(__pyx_t_1);
-      if (__Pyx_VectorcallBuilder_AddArg(__pyx_mstate_global->__pyx_n_u_dtype, __pyx_t_12, __pyx_t_1, __pyx_callargs+2, 0) < (0)) __PYX_ERR(0, 931, __pyx_L1_error)
+      if (__Pyx_VectorcallBuilder_AddArg(__pyx_mstate_global->__pyx_n_u_dtype, __pyx_t_12, __pyx_t_1, __pyx_callargs+2, 0) < (0)) __PYX_ERR(0, 907, __pyx_L1_error)
       __pyx_t_5 = __Pyx_Object_Vectorcall_CallFromBuilder((PyObject*)__pyx_t_15, __pyx_callargs+__pyx_t_13, (2-__pyx_t_13) | (__pyx_t_13*__Pyx_PY_VECTORCALL_ARGUMENTS_OFFSET), __pyx_t_1);
       __Pyx_XDECREF(__pyx_t_14); __pyx_t_14 = 0;
       __Pyx_DECREF(__pyx_t_12); __pyx_t_12 = 0;
       __Pyx_DECREF(__pyx_t_1); __pyx_t_1 = 0;
       __Pyx_DECREF(__pyx_t_15); __pyx_t_15 = 0;
-      if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 931, __pyx_L1_error)
+      if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 907, __pyx_L1_error)
       __Pyx_GOTREF(__pyx_t_5);
     }
-    if (unlikely((__Pyx_SetItemInt(__pyx_v_all_rd, __pyx_v_i, __pyx_t_5, Py_ssize_t, 1, PyLong_FromSsize_t, 1, 0, 0, 1, __Pyx_ReferenceSharing_OwnStrongReference) < 0))) __PYX_ERR(0, 931, __pyx_L1_error)
+    if (unlikely((__Pyx_SetItemInt(__pyx_v_all_rd, __pyx_v_i, __pyx_t_5, Py_ssize_t, 1, PyLong_FromSsize_t, 1, 0, 0, 1, __Pyx_ReferenceSharing_OwnStrongReference) < 0))) __PYX_ERR(0, 907, __pyx_L1_error)
     __Pyx_DECREF(__pyx_t_5); __pyx_t_5 = 0;
   }
 
-  /* "_cover_tree.pyx":933
+  /* "_cover_tree.pyx":909
  *             all_rd[i] = np.array(all_rd[i], dtype=np.float64)
  * 
  *         return all_ri, all_rd             # <<<<<<<<<<<<<<
@@ -30566,19 +30324,19 @@ static PyObject *__pyx_pf_11_cover_tree_9CoverTree_16find_all_within_range(struc
  *     cdef void _dt_range(self, CoverTreeNode nq, CoverTreeNode nr,
 */
   __Pyx_XDECREF(__pyx_r);
-  __pyx_t_5 = PyTuple_New(2); if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 933, __pyx_L1_error)
+  __pyx_t_5 = PyTuple_New(2); if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 909, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_5);
   __Pyx_INCREF(__pyx_v_all_ri);
   __Pyx_GIVEREF(__pyx_v_all_ri);
-  if (__Pyx_PyTuple_SET_ITEM(__pyx_t_5, 0, __pyx_v_all_ri) != (0)) __PYX_ERR(0, 933, __pyx_L1_error);
+  if (__Pyx_PyTuple_SET_ITEM(__pyx_t_5, 0, __pyx_v_all_ri) != (0)) __PYX_ERR(0, 909, __pyx_L1_error);
   __Pyx_INCREF(__pyx_v_all_rd);
   __Pyx_GIVEREF(__pyx_v_all_rd);
-  if (__Pyx_PyTuple_SET_ITEM(__pyx_t_5, 1, __pyx_v_all_rd) != (0)) __PYX_ERR(0, 933, __pyx_L1_error);
+  if (__Pyx_PyTuple_SET_ITEM(__pyx_t_5, 1, __pyx_v_all_rd) != (0)) __PYX_ERR(0, 909, __pyx_L1_error);
   __pyx_r = __pyx_t_5;
   __pyx_t_5 = 0;
   goto __pyx_L0;
 
-  /* "_cover_tree.pyx":904
+  /* "_cover_tree.pyx":880
  *                 ws_offset[0] = current_offset
  * 
  *     def find_all_within_range(self, double radius, str algorithm="single_tree"):             # <<<<<<<<<<<<<<
@@ -30603,7 +30361,7 @@ static PyObject *__pyx_pf_11_cover_tree_9CoverTree_16find_all_within_range(struc
   return __pyx_r;
 }
 
-/* "_cover_tree.pyx":935
+/* "_cover_tree.pyx":911
  *         return all_ri, all_rd
  * 
  *     cdef void _dt_range(self, CoverTreeNode nq, CoverTreeNode nr,             # <<<<<<<<<<<<<<
@@ -30638,7 +30396,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__dt_range(struct __pyx_obj_11_cover
   int __pyx_clineno = 0;
   __Pyx_RefNannySetupContext("_dt_range", 0);
 
-  /* "_cover_tree.pyx":938
+  /* "_cover_tree.pyx":914
  *                         bint q_only, bint r_only, double dpiv, double radius,
  *                         list all_ri, list all_rd, ChildData* ws, Py_ssize_t* ws_offset):
  *         cdef double q_max = 0.0 if q_only else nq.max_dist             # <<<<<<<<<<<<<<
@@ -30652,7 +30410,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__dt_range(struct __pyx_obj_11_cover
   }
   __pyx_v_q_max = __pyx_t_1;
 
-  /* "_cover_tree.pyx":939
+  /* "_cover_tree.pyx":915
  *                         list all_ri, list all_rd, ChildData* ws, Py_ssize_t* ws_offset):
  *         cdef double q_max = 0.0 if q_only else nq.max_dist
  *         cdef double r_max = 0.0 if r_only else nr.max_dist             # <<<<<<<<<<<<<<
@@ -30666,7 +30424,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__dt_range(struct __pyx_obj_11_cover
   }
   __pyx_v_r_max = __pyx_t_1;
 
-  /* "_cover_tree.pyx":941
+  /* "_cover_tree.pyx":917
  *         cdef double r_max = 0.0 if r_only else nr.max_dist
  * 
  *         cdef double dmin = dpiv - q_max - r_max             # <<<<<<<<<<<<<<
@@ -30675,7 +30433,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__dt_range(struct __pyx_obj_11_cover
 */
   __pyx_v_dmin = ((__pyx_v_dpiv - __pyx_v_q_max) - __pyx_v_r_max);
 
-  /* "_cover_tree.pyx":942
+  /* "_cover_tree.pyx":918
  * 
  *         cdef double dmin = dpiv - q_max - r_max
  *         if dmin > radius:             # <<<<<<<<<<<<<<
@@ -30685,7 +30443,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__dt_range(struct __pyx_obj_11_cover
   __pyx_t_2 = (__pyx_v_dmin > __pyx_v_radius);
   if (__pyx_t_2) {
 
-    /* "_cover_tree.pyx":943
+    /* "_cover_tree.pyx":919
  *         cdef double dmin = dpiv - q_max - r_max
  *         if dmin > radius:
  *             return             # <<<<<<<<<<<<<<
@@ -30694,7 +30452,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__dt_range(struct __pyx_obj_11_cover
 */
     goto __pyx_L0;
 
-    /* "_cover_tree.pyx":942
+    /* "_cover_tree.pyx":918
  * 
  *         cdef double dmin = dpiv - q_max - r_max
  *         if dmin > radius:             # <<<<<<<<<<<<<<
@@ -30703,7 +30461,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__dt_range(struct __pyx_obj_11_cover
 */
   }
 
-  /* "_cover_tree.pyx":945
+  /* "_cover_tree.pyx":921
  *             return
  * 
  *         cdef bint q_has_children = (not q_only) and (nq._n_children() > 0)             # <<<<<<<<<<<<<<
@@ -30716,13 +30474,13 @@ static void __pyx_f_11_cover_tree_9CoverTree__dt_range(struct __pyx_obj_11_cover
     __pyx_t_2 = __pyx_t_3;
     goto __pyx_L4_bool_binop_done;
   }
-  __pyx_t_4 = __pyx_f_11_cover_tree_13CoverTreeNode__n_children(__pyx_v_nq); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 945, __pyx_L1_error)
+  __pyx_t_4 = __pyx_f_11_cover_tree_13CoverTreeNode__n_children(__pyx_v_nq); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 921, __pyx_L1_error)
   __pyx_t_3 = (__pyx_t_4 > 0);
   __pyx_t_2 = __pyx_t_3;
   __pyx_L4_bool_binop_done:;
   __pyx_v_q_has_children = __pyx_t_2;
 
-  /* "_cover_tree.pyx":946
+  /* "_cover_tree.pyx":922
  * 
  *         cdef bint q_has_children = (not q_only) and (nq._n_children() > 0)
  *         cdef bint r_has_children = (not r_only) and (nr._n_children() > 0)             # <<<<<<<<<<<<<<
@@ -30735,13 +30493,13 @@ static void __pyx_f_11_cover_tree_9CoverTree__dt_range(struct __pyx_obj_11_cover
     __pyx_t_2 = __pyx_t_3;
     goto __pyx_L6_bool_binop_done;
   }
-  __pyx_t_4 = __pyx_f_11_cover_tree_13CoverTreeNode__n_children(__pyx_v_nr); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 946, __pyx_L1_error)
+  __pyx_t_4 = __pyx_f_11_cover_tree_13CoverTreeNode__n_children(__pyx_v_nr); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 922, __pyx_L1_error)
   __pyx_t_3 = (__pyx_t_4 > 0);
   __pyx_t_2 = __pyx_t_3;
   __pyx_L6_bool_binop_done:;
   __pyx_v_r_has_children = __pyx_t_2;
 
-  /* "_cover_tree.pyx":948
+  /* "_cover_tree.pyx":924
  *         cdef bint r_has_children = (not r_only) and (nr._n_children() > 0)
  * 
  *         if not q_has_children and not r_has_children:             # <<<<<<<<<<<<<<
@@ -30759,7 +30517,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__dt_range(struct __pyx_obj_11_cover
   __pyx_L9_bool_binop_done:;
   if (__pyx_t_2) {
 
-    /* "_cover_tree.pyx":949
+    /* "_cover_tree.pyx":925
  * 
  *         if not q_has_children and not r_has_children:
  *             if dpiv <= radius:             # <<<<<<<<<<<<<<
@@ -30769,7 +30527,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__dt_range(struct __pyx_obj_11_cover
     __pyx_t_2 = (__pyx_v_dpiv <= __pyx_v_radius);
     if (__pyx_t_2) {
 
-      /* "_cover_tree.pyx":950
+      /* "_cover_tree.pyx":926
  *         if not q_has_children and not r_has_children:
  *             if dpiv <= radius:
  *                 all_ri[nq.point_index].append(nr.point_index)             # <<<<<<<<<<<<<<
@@ -30778,14 +30536,14 @@ static void __pyx_f_11_cover_tree_9CoverTree__dt_range(struct __pyx_obj_11_cover
 */
       if (unlikely(__pyx_v_all_ri == Py_None)) {
         PyErr_SetString(PyExc_TypeError, "'NoneType' object is not subscriptable");
-        __PYX_ERR(0, 950, __pyx_L1_error)
+        __PYX_ERR(0, 926, __pyx_L1_error)
       }
-      __pyx_t_5 = PyLong_FromSsize_t(__pyx_v_nr->point_index); if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 950, __pyx_L1_error)
+      __pyx_t_5 = PyLong_FromSsize_t(__pyx_v_nr->point_index); if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 926, __pyx_L1_error)
       __Pyx_GOTREF(__pyx_t_5);
-      __pyx_t_6 = __Pyx_PyObject_Append(__Pyx_PyList_GET_ITEM(__pyx_v_all_ri, __pyx_v_nq->point_index), __pyx_t_5); if (unlikely(__pyx_t_6 == ((int)-1))) __PYX_ERR(0, 950, __pyx_L1_error)
+      __pyx_t_6 = __Pyx_PyObject_Append(__Pyx_PyList_GET_ITEM(__pyx_v_all_ri, __pyx_v_nq->point_index), __pyx_t_5); if (unlikely(__pyx_t_6 == ((int)-1))) __PYX_ERR(0, 926, __pyx_L1_error)
       __Pyx_DECREF(__pyx_t_5); __pyx_t_5 = 0;
 
-      /* "_cover_tree.pyx":951
+      /* "_cover_tree.pyx":927
  *             if dpiv <= radius:
  *                 all_ri[nq.point_index].append(nr.point_index)
  *                 all_rd[nq.point_index].append(dpiv)             # <<<<<<<<<<<<<<
@@ -30794,14 +30552,14 @@ static void __pyx_f_11_cover_tree_9CoverTree__dt_range(struct __pyx_obj_11_cover
 */
       if (unlikely(__pyx_v_all_rd == Py_None)) {
         PyErr_SetString(PyExc_TypeError, "'NoneType' object is not subscriptable");
-        __PYX_ERR(0, 951, __pyx_L1_error)
+        __PYX_ERR(0, 927, __pyx_L1_error)
       }
-      __pyx_t_5 = PyFloat_FromDouble(__pyx_v_dpiv); if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 951, __pyx_L1_error)
+      __pyx_t_5 = PyFloat_FromDouble(__pyx_v_dpiv); if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 927, __pyx_L1_error)
       __Pyx_GOTREF(__pyx_t_5);
-      __pyx_t_6 = __Pyx_PyObject_Append(__Pyx_PyList_GET_ITEM(__pyx_v_all_rd, __pyx_v_nq->point_index), __pyx_t_5); if (unlikely(__pyx_t_6 == ((int)-1))) __PYX_ERR(0, 951, __pyx_L1_error)
+      __pyx_t_6 = __Pyx_PyObject_Append(__Pyx_PyList_GET_ITEM(__pyx_v_all_rd, __pyx_v_nq->point_index), __pyx_t_5); if (unlikely(__pyx_t_6 == ((int)-1))) __PYX_ERR(0, 927, __pyx_L1_error)
       __Pyx_DECREF(__pyx_t_5); __pyx_t_5 = 0;
 
-      /* "_cover_tree.pyx":949
+      /* "_cover_tree.pyx":925
  * 
  *         if not q_has_children and not r_has_children:
  *             if dpiv <= radius:             # <<<<<<<<<<<<<<
@@ -30810,7 +30568,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__dt_range(struct __pyx_obj_11_cover
 */
     }
 
-    /* "_cover_tree.pyx":952
+    /* "_cover_tree.pyx":928
  *                 all_ri[nq.point_index].append(nr.point_index)
  *                 all_rd[nq.point_index].append(dpiv)
  *             return             # <<<<<<<<<<<<<<
@@ -30819,7 +30577,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__dt_range(struct __pyx_obj_11_cover
 */
     goto __pyx_L0;
 
-    /* "_cover_tree.pyx":948
+    /* "_cover_tree.pyx":924
  *         cdef bint r_has_children = (not r_only) and (nr._n_children() > 0)
  * 
  *         if not q_has_children and not r_has_children:             # <<<<<<<<<<<<<<
@@ -30828,7 +30586,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__dt_range(struct __pyx_obj_11_cover
 */
   }
 
-  /* "_cover_tree.pyx":955
+  /* "_cover_tree.pyx":931
  * 
  *         cdef bint descend_r
  *         if not q_has_children:             # <<<<<<<<<<<<<<
@@ -30838,7 +30596,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__dt_range(struct __pyx_obj_11_cover
   __pyx_t_2 = (!__pyx_v_q_has_children);
   if (__pyx_t_2) {
 
-    /* "_cover_tree.pyx":956
+    /* "_cover_tree.pyx":932
  *         cdef bint descend_r
  *         if not q_has_children:
  *             descend_r = True             # <<<<<<<<<<<<<<
@@ -30847,7 +30605,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__dt_range(struct __pyx_obj_11_cover
 */
     __pyx_v_descend_r = 1;
 
-    /* "_cover_tree.pyx":955
+    /* "_cover_tree.pyx":931
  * 
  *         cdef bint descend_r
  *         if not q_has_children:             # <<<<<<<<<<<<<<
@@ -30857,7 +30615,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__dt_range(struct __pyx_obj_11_cover
     goto __pyx_L12;
   }
 
-  /* "_cover_tree.pyx":957
+  /* "_cover_tree.pyx":933
  *         if not q_has_children:
  *             descend_r = True
  *         elif not r_has_children:             # <<<<<<<<<<<<<<
@@ -30867,7 +30625,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__dt_range(struct __pyx_obj_11_cover
   __pyx_t_2 = (!__pyx_v_r_has_children);
   if (__pyx_t_2) {
 
-    /* "_cover_tree.pyx":958
+    /* "_cover_tree.pyx":934
  *             descend_r = True
  *         elif not r_has_children:
  *             descend_r = False             # <<<<<<<<<<<<<<
@@ -30876,7 +30634,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__dt_range(struct __pyx_obj_11_cover
 */
     __pyx_v_descend_r = 0;
 
-    /* "_cover_tree.pyx":957
+    /* "_cover_tree.pyx":933
  *         if not q_has_children:
  *             descend_r = True
  *         elif not r_has_children:             # <<<<<<<<<<<<<<
@@ -30886,7 +30644,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__dt_range(struct __pyx_obj_11_cover
     goto __pyx_L12;
   }
 
-  /* "_cover_tree.pyx":959
+  /* "_cover_tree.pyx":935
  *         elif not r_has_children:
  *             descend_r = False
  *         elif nq.level > nr.level:             # <<<<<<<<<<<<<<
@@ -30896,7 +30654,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__dt_range(struct __pyx_obj_11_cover
   __pyx_t_2 = (__pyx_v_nq->level > __pyx_v_nr->level);
   if (__pyx_t_2) {
 
-    /* "_cover_tree.pyx":960
+    /* "_cover_tree.pyx":936
  *             descend_r = False
  *         elif nq.level > nr.level:
  *             descend_r = False             # <<<<<<<<<<<<<<
@@ -30905,7 +30663,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__dt_range(struct __pyx_obj_11_cover
 */
     __pyx_v_descend_r = 0;
 
-    /* "_cover_tree.pyx":959
+    /* "_cover_tree.pyx":935
  *         elif not r_has_children:
  *             descend_r = False
  *         elif nq.level > nr.level:             # <<<<<<<<<<<<<<
@@ -30915,7 +30673,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__dt_range(struct __pyx_obj_11_cover
     goto __pyx_L12;
   }
 
-  /* "_cover_tree.pyx":961
+  /* "_cover_tree.pyx":937
  *         elif nq.level > nr.level:
  *             descend_r = False
  *         elif nr.level > nq.level:             # <<<<<<<<<<<<<<
@@ -30925,7 +30683,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__dt_range(struct __pyx_obj_11_cover
   __pyx_t_2 = (__pyx_v_nr->level > __pyx_v_nq->level);
   if (__pyx_t_2) {
 
-    /* "_cover_tree.pyx":962
+    /* "_cover_tree.pyx":938
  *             descend_r = False
  *         elif nr.level > nq.level:
  *             descend_r = True             # <<<<<<<<<<<<<<
@@ -30934,7 +30692,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__dt_range(struct __pyx_obj_11_cover
 */
     __pyx_v_descend_r = 1;
 
-    /* "_cover_tree.pyx":961
+    /* "_cover_tree.pyx":937
  *         elif nq.level > nr.level:
  *             descend_r = False
  *         elif nr.level > nq.level:             # <<<<<<<<<<<<<<
@@ -30944,7 +30702,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__dt_range(struct __pyx_obj_11_cover
     goto __pyx_L12;
   }
 
-  /* "_cover_tree.pyx":964
+  /* "_cover_tree.pyx":940
  *             descend_r = True
  *         else:
  *             descend_r = (r_max > q_max)             # <<<<<<<<<<<<<<
@@ -30956,7 +30714,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__dt_range(struct __pyx_obj_11_cover
   }
   __pyx_L12:;
 
-  /* "_cover_tree.pyx":968
+  /* "_cover_tree.pyx":944
  *         cdef Py_ssize_t i, n
  *         cdef CoverTreeNode ch
  *         cdef Py_ssize_t current_offset = ws_offset[0]             # <<<<<<<<<<<<<<
@@ -30965,7 +30723,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__dt_range(struct __pyx_obj_11_cover
 */
   __pyx_v_current_offset = (__pyx_v_ws_offset[0]);
 
-  /* "_cover_tree.pyx":971
+  /* "_cover_tree.pyx":947
  *         cdef ChildData* cd
  * 
  *         if descend_r:             # <<<<<<<<<<<<<<
@@ -30974,26 +30732,26 @@ static void __pyx_f_11_cover_tree_9CoverTree__dt_range(struct __pyx_obj_11_cover
 */
   if (__pyx_v_descend_r) {
 
-    /* "_cover_tree.pyx":972
+    /* "_cover_tree.pyx":948
  * 
  *         if descend_r:
  *             self._dt_range(nq, nr, q_only, True, dpiv, radius, all_ri, all_rd, ws, ws_offset)             # <<<<<<<<<<<<<<
  *             n = nr._n_children()
  *             if n > 0:
 */
-    ((struct __pyx_vtabstruct_11_cover_tree_CoverTree *)__pyx_v_self->__pyx_vtab)->_dt_range(__pyx_v_self, __pyx_v_nq, __pyx_v_nr, __pyx_v_q_only, 1, __pyx_v_dpiv, __pyx_v_radius, __pyx_v_all_ri, __pyx_v_all_rd, __pyx_v_ws, __pyx_v_ws_offset); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 972, __pyx_L1_error)
+    ((struct __pyx_vtabstruct_11_cover_tree_CoverTree *)__pyx_v_self->__pyx_vtab)->_dt_range(__pyx_v_self, __pyx_v_nq, __pyx_v_nr, __pyx_v_q_only, 1, __pyx_v_dpiv, __pyx_v_radius, __pyx_v_all_ri, __pyx_v_all_rd, __pyx_v_ws, __pyx_v_ws_offset); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 948, __pyx_L1_error)
 
-    /* "_cover_tree.pyx":973
+    /* "_cover_tree.pyx":949
  *         if descend_r:
  *             self._dt_range(nq, nr, q_only, True, dpiv, radius, all_ri, all_rd, ws, ws_offset)
  *             n = nr._n_children()             # <<<<<<<<<<<<<<
  *             if n > 0:
  *                 cd = ws + current_offset
 */
-    __pyx_t_4 = __pyx_f_11_cover_tree_13CoverTreeNode__n_children(__pyx_v_nr); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 973, __pyx_L1_error)
+    __pyx_t_4 = __pyx_f_11_cover_tree_13CoverTreeNode__n_children(__pyx_v_nr); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 949, __pyx_L1_error)
     __pyx_v_n = __pyx_t_4;
 
-    /* "_cover_tree.pyx":974
+    /* "_cover_tree.pyx":950
  *             self._dt_range(nq, nr, q_only, True, dpiv, radius, all_ri, all_rd, ws, ws_offset)
  *             n = nr._n_children()
  *             if n > 0:             # <<<<<<<<<<<<<<
@@ -31003,7 +30761,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__dt_range(struct __pyx_obj_11_cover
     __pyx_t_2 = (__pyx_v_n > 0);
     if (__pyx_t_2) {
 
-      /* "_cover_tree.pyx":975
+      /* "_cover_tree.pyx":951
  *             n = nr._n_children()
  *             if n > 0:
  *                 cd = ws + current_offset             # <<<<<<<<<<<<<<
@@ -31012,7 +30770,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__dt_range(struct __pyx_obj_11_cover
 */
       __pyx_v_cd = (__pyx_v_ws + __pyx_v_current_offset);
 
-      /* "_cover_tree.pyx":976
+      /* "_cover_tree.pyx":952
  *             if n > 0:
  *                 cd = ws + current_offset
  *                 ws_offset[0] += n             # <<<<<<<<<<<<<<
@@ -31022,7 +30780,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__dt_range(struct __pyx_obj_11_cover
       __pyx_t_7 = 0;
       (__pyx_v_ws_offset[__pyx_t_7]) = ((__pyx_v_ws_offset[__pyx_t_7]) + __pyx_v_n);
 
-      /* "_cover_tree.pyx":977
+      /* "_cover_tree.pyx":953
  *                 cd = ws + current_offset
  *                 ws_offset[0] += n
  *                 for i in range(n):             # <<<<<<<<<<<<<<
@@ -31034,7 +30792,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__dt_range(struct __pyx_obj_11_cover
       for (__pyx_t_9 = 0; __pyx_t_9 < __pyx_t_8; __pyx_t_9+=1) {
         __pyx_v_i = __pyx_t_9;
 
-        /* "_cover_tree.pyx":978
+        /* "_cover_tree.pyx":954
  *                 ws_offset[0] += n
  *                 for i in range(n):
  *                     ch = <CoverTreeNode>nr.children[i]             # <<<<<<<<<<<<<<
@@ -31043,24 +30801,24 @@ static void __pyx_f_11_cover_tree_9CoverTree__dt_range(struct __pyx_obj_11_cover
 */
         if (unlikely(__pyx_v_nr->children == Py_None)) {
           PyErr_SetString(PyExc_TypeError, "'NoneType' object is not subscriptable");
-          __PYX_ERR(0, 978, __pyx_L1_error)
+          __PYX_ERR(0, 954, __pyx_L1_error)
         }
         __pyx_t_5 = __Pyx_PyList_GET_ITEM(__pyx_v_nr->children, __pyx_v_i);
         __Pyx_INCREF(__pyx_t_5);
         __Pyx_XDECREF_SET(__pyx_v_ch, ((struct __pyx_obj_11_cover_tree_CoverTreeNode *)__pyx_t_5));
         __pyx_t_5 = 0;
 
-        /* "_cover_tree.pyx":979
+        /* "_cover_tree.pyx":955
  *                 for i in range(n):
  *                     ch = <CoverTreeNode>nr.children[i]
  *                     cd[i].dpiv = self._dist(nq.point_index, ch.point_index)             # <<<<<<<<<<<<<<
  *                     cd[i].d = cd[i].dpiv - q_max - ch.max_dist
  *                     cd[i].idx = i
 */
-        __pyx_t_1 = __pyx_f_11_cover_tree_9CoverTree__dist(__pyx_v_self, __pyx_v_nq->point_index, __pyx_v_ch->point_index); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 979, __pyx_L1_error)
+        __pyx_t_1 = __pyx_f_11_cover_tree_9CoverTree__dist(__pyx_v_self, __pyx_v_nq->point_index, __pyx_v_ch->point_index); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 955, __pyx_L1_error)
         (__pyx_v_cd[__pyx_v_i]).dpiv = __pyx_t_1;
 
-        /* "_cover_tree.pyx":980
+        /* "_cover_tree.pyx":956
  *                     ch = <CoverTreeNode>nr.children[i]
  *                     cd[i].dpiv = self._dist(nq.point_index, ch.point_index)
  *                     cd[i].d = cd[i].dpiv - q_max - ch.max_dist             # <<<<<<<<<<<<<<
@@ -31069,7 +30827,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__dt_range(struct __pyx_obj_11_cover
 */
         (__pyx_v_cd[__pyx_v_i]).d = (((__pyx_v_cd[__pyx_v_i]).dpiv - __pyx_v_q_max) - __pyx_v_ch->max_dist);
 
-        /* "_cover_tree.pyx":981
+        /* "_cover_tree.pyx":957
  *                     cd[i].dpiv = self._dist(nq.point_index, ch.point_index)
  *                     cd[i].d = cd[i].dpiv - q_max - ch.max_dist
  *                     cd[i].idx = i             # <<<<<<<<<<<<<<
@@ -31079,7 +30837,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__dt_range(struct __pyx_obj_11_cover
         (__pyx_v_cd[__pyx_v_i]).idx = __pyx_v_i;
       }
 
-      /* "_cover_tree.pyx":982
+      /* "_cover_tree.pyx":958
  *                     cd[i].d = cd[i].dpiv - q_max - ch.max_dist
  *                     cd[i].idx = i
  *                 std_sort(cd, cd + n)             # <<<<<<<<<<<<<<
@@ -31088,7 +30846,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__dt_range(struct __pyx_obj_11_cover
 */
       std::sort<ChildData *>(__pyx_v_cd, (__pyx_v_cd + __pyx_v_n));
 
-      /* "_cover_tree.pyx":983
+      /* "_cover_tree.pyx":959
  *                     cd[i].idx = i
  *                 std_sort(cd, cd + n)
  *                 for i in range(n):             # <<<<<<<<<<<<<<
@@ -31100,7 +30858,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__dt_range(struct __pyx_obj_11_cover
       for (__pyx_t_9 = 0; __pyx_t_9 < __pyx_t_8; __pyx_t_9+=1) {
         __pyx_v_i = __pyx_t_9;
 
-        /* "_cover_tree.pyx":984
+        /* "_cover_tree.pyx":960
  *                 std_sort(cd, cd + n)
  *                 for i in range(n):
  *                     ch = <CoverTreeNode>nr.children[cd[i].idx]             # <<<<<<<<<<<<<<
@@ -31109,24 +30867,24 @@ static void __pyx_f_11_cover_tree_9CoverTree__dt_range(struct __pyx_obj_11_cover
 */
         if (unlikely(__pyx_v_nr->children == Py_None)) {
           PyErr_SetString(PyExc_TypeError, "'NoneType' object is not subscriptable");
-          __PYX_ERR(0, 984, __pyx_L1_error)
+          __PYX_ERR(0, 960, __pyx_L1_error)
         }
         __pyx_t_5 = __Pyx_PyList_GET_ITEM(__pyx_v_nr->children, (__pyx_v_cd[__pyx_v_i]).idx);
         __Pyx_INCREF(__pyx_t_5);
         __Pyx_XDECREF_SET(__pyx_v_ch, ((struct __pyx_obj_11_cover_tree_CoverTreeNode *)__pyx_t_5));
         __pyx_t_5 = 0;
 
-        /* "_cover_tree.pyx":985
+        /* "_cover_tree.pyx":961
  *                 for i in range(n):
  *                     ch = <CoverTreeNode>nr.children[cd[i].idx]
  *                     self._dt_range(nq, ch, q_only, False, cd[i].dpiv, radius, all_ri, all_rd, ws, ws_offset)             # <<<<<<<<<<<<<<
  *                 ws_offset[0] = current_offset
  *         else:
 */
-        ((struct __pyx_vtabstruct_11_cover_tree_CoverTree *)__pyx_v_self->__pyx_vtab)->_dt_range(__pyx_v_self, __pyx_v_nq, __pyx_v_ch, __pyx_v_q_only, 0, (__pyx_v_cd[__pyx_v_i]).dpiv, __pyx_v_radius, __pyx_v_all_ri, __pyx_v_all_rd, __pyx_v_ws, __pyx_v_ws_offset); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 985, __pyx_L1_error)
+        ((struct __pyx_vtabstruct_11_cover_tree_CoverTree *)__pyx_v_self->__pyx_vtab)->_dt_range(__pyx_v_self, __pyx_v_nq, __pyx_v_ch, __pyx_v_q_only, 0, (__pyx_v_cd[__pyx_v_i]).dpiv, __pyx_v_radius, __pyx_v_all_ri, __pyx_v_all_rd, __pyx_v_ws, __pyx_v_ws_offset); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 961, __pyx_L1_error)
       }
 
-      /* "_cover_tree.pyx":986
+      /* "_cover_tree.pyx":962
  *                     ch = <CoverTreeNode>nr.children[cd[i].idx]
  *                     self._dt_range(nq, ch, q_only, False, cd[i].dpiv, radius, all_ri, all_rd, ws, ws_offset)
  *                 ws_offset[0] = current_offset             # <<<<<<<<<<<<<<
@@ -31135,7 +30893,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__dt_range(struct __pyx_obj_11_cover
 */
       (__pyx_v_ws_offset[0]) = __pyx_v_current_offset;
 
-      /* "_cover_tree.pyx":974
+      /* "_cover_tree.pyx":950
  *             self._dt_range(nq, nr, q_only, True, dpiv, radius, all_ri, all_rd, ws, ws_offset)
  *             n = nr._n_children()
  *             if n > 0:             # <<<<<<<<<<<<<<
@@ -31144,7 +30902,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__dt_range(struct __pyx_obj_11_cover
 */
     }
 
-    /* "_cover_tree.pyx":971
+    /* "_cover_tree.pyx":947
  *         cdef ChildData* cd
  * 
  *         if descend_r:             # <<<<<<<<<<<<<<
@@ -31154,7 +30912,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__dt_range(struct __pyx_obj_11_cover
     goto __pyx_L13;
   }
 
-  /* "_cover_tree.pyx":988
+  /* "_cover_tree.pyx":964
  *                 ws_offset[0] = current_offset
  *         else:
  *             self._dt_range(nq, nr, True, r_only, dpiv, radius, all_ri, all_rd, ws, ws_offset)             # <<<<<<<<<<<<<<
@@ -31162,19 +30920,19 @@ static void __pyx_f_11_cover_tree_9CoverTree__dt_range(struct __pyx_obj_11_cover
  *             if n > 0:
 */
   /*else*/ {
-    ((struct __pyx_vtabstruct_11_cover_tree_CoverTree *)__pyx_v_self->__pyx_vtab)->_dt_range(__pyx_v_self, __pyx_v_nq, __pyx_v_nr, 1, __pyx_v_r_only, __pyx_v_dpiv, __pyx_v_radius, __pyx_v_all_ri, __pyx_v_all_rd, __pyx_v_ws, __pyx_v_ws_offset); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 988, __pyx_L1_error)
+    ((struct __pyx_vtabstruct_11_cover_tree_CoverTree *)__pyx_v_self->__pyx_vtab)->_dt_range(__pyx_v_self, __pyx_v_nq, __pyx_v_nr, 1, __pyx_v_r_only, __pyx_v_dpiv, __pyx_v_radius, __pyx_v_all_ri, __pyx_v_all_rd, __pyx_v_ws, __pyx_v_ws_offset); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 964, __pyx_L1_error)
 
-    /* "_cover_tree.pyx":989
+    /* "_cover_tree.pyx":965
  *         else:
  *             self._dt_range(nq, nr, True, r_only, dpiv, radius, all_ri, all_rd, ws, ws_offset)
  *             n = nq._n_children()             # <<<<<<<<<<<<<<
  *             if n > 0:
  *                 cd = ws + current_offset
 */
-    __pyx_t_4 = __pyx_f_11_cover_tree_13CoverTreeNode__n_children(__pyx_v_nq); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 989, __pyx_L1_error)
+    __pyx_t_4 = __pyx_f_11_cover_tree_13CoverTreeNode__n_children(__pyx_v_nq); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 965, __pyx_L1_error)
     __pyx_v_n = __pyx_t_4;
 
-    /* "_cover_tree.pyx":990
+    /* "_cover_tree.pyx":966
  *             self._dt_range(nq, nr, True, r_only, dpiv, radius, all_ri, all_rd, ws, ws_offset)
  *             n = nq._n_children()
  *             if n > 0:             # <<<<<<<<<<<<<<
@@ -31184,7 +30942,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__dt_range(struct __pyx_obj_11_cover
     __pyx_t_2 = (__pyx_v_n > 0);
     if (__pyx_t_2) {
 
-      /* "_cover_tree.pyx":991
+      /* "_cover_tree.pyx":967
  *             n = nq._n_children()
  *             if n > 0:
  *                 cd = ws + current_offset             # <<<<<<<<<<<<<<
@@ -31193,7 +30951,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__dt_range(struct __pyx_obj_11_cover
 */
       __pyx_v_cd = (__pyx_v_ws + __pyx_v_current_offset);
 
-      /* "_cover_tree.pyx":992
+      /* "_cover_tree.pyx":968
  *             if n > 0:
  *                 cd = ws + current_offset
  *                 ws_offset[0] += n             # <<<<<<<<<<<<<<
@@ -31203,7 +30961,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__dt_range(struct __pyx_obj_11_cover
       __pyx_t_7 = 0;
       (__pyx_v_ws_offset[__pyx_t_7]) = ((__pyx_v_ws_offset[__pyx_t_7]) + __pyx_v_n);
 
-      /* "_cover_tree.pyx":993
+      /* "_cover_tree.pyx":969
  *                 cd = ws + current_offset
  *                 ws_offset[0] += n
  *                 for i in range(n):             # <<<<<<<<<<<<<<
@@ -31215,7 +30973,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__dt_range(struct __pyx_obj_11_cover
       for (__pyx_t_9 = 0; __pyx_t_9 < __pyx_t_8; __pyx_t_9+=1) {
         __pyx_v_i = __pyx_t_9;
 
-        /* "_cover_tree.pyx":994
+        /* "_cover_tree.pyx":970
  *                 ws_offset[0] += n
  *                 for i in range(n):
  *                     ch = <CoverTreeNode>nq.children[i]             # <<<<<<<<<<<<<<
@@ -31224,24 +30982,24 @@ static void __pyx_f_11_cover_tree_9CoverTree__dt_range(struct __pyx_obj_11_cover
 */
         if (unlikely(__pyx_v_nq->children == Py_None)) {
           PyErr_SetString(PyExc_TypeError, "'NoneType' object is not subscriptable");
-          __PYX_ERR(0, 994, __pyx_L1_error)
+          __PYX_ERR(0, 970, __pyx_L1_error)
         }
         __pyx_t_5 = __Pyx_PyList_GET_ITEM(__pyx_v_nq->children, __pyx_v_i);
         __Pyx_INCREF(__pyx_t_5);
         __Pyx_XDECREF_SET(__pyx_v_ch, ((struct __pyx_obj_11_cover_tree_CoverTreeNode *)__pyx_t_5));
         __pyx_t_5 = 0;
 
-        /* "_cover_tree.pyx":995
+        /* "_cover_tree.pyx":971
  *                 for i in range(n):
  *                     ch = <CoverTreeNode>nq.children[i]
  *                     cd[i].dpiv = self._dist(ch.point_index, nr.point_index)             # <<<<<<<<<<<<<<
  *                     cd[i].d = cd[i].dpiv - ch.max_dist - r_max
  *                     cd[i].idx = i
 */
-        __pyx_t_1 = __pyx_f_11_cover_tree_9CoverTree__dist(__pyx_v_self, __pyx_v_ch->point_index, __pyx_v_nr->point_index); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 995, __pyx_L1_error)
+        __pyx_t_1 = __pyx_f_11_cover_tree_9CoverTree__dist(__pyx_v_self, __pyx_v_ch->point_index, __pyx_v_nr->point_index); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 971, __pyx_L1_error)
         (__pyx_v_cd[__pyx_v_i]).dpiv = __pyx_t_1;
 
-        /* "_cover_tree.pyx":996
+        /* "_cover_tree.pyx":972
  *                     ch = <CoverTreeNode>nq.children[i]
  *                     cd[i].dpiv = self._dist(ch.point_index, nr.point_index)
  *                     cd[i].d = cd[i].dpiv - ch.max_dist - r_max             # <<<<<<<<<<<<<<
@@ -31250,7 +31008,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__dt_range(struct __pyx_obj_11_cover
 */
         (__pyx_v_cd[__pyx_v_i]).d = (((__pyx_v_cd[__pyx_v_i]).dpiv - __pyx_v_ch->max_dist) - __pyx_v_r_max);
 
-        /* "_cover_tree.pyx":997
+        /* "_cover_tree.pyx":973
  *                     cd[i].dpiv = self._dist(ch.point_index, nr.point_index)
  *                     cd[i].d = cd[i].dpiv - ch.max_dist - r_max
  *                     cd[i].idx = i             # <<<<<<<<<<<<<<
@@ -31260,7 +31018,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__dt_range(struct __pyx_obj_11_cover
         (__pyx_v_cd[__pyx_v_i]).idx = __pyx_v_i;
       }
 
-      /* "_cover_tree.pyx":998
+      /* "_cover_tree.pyx":974
  *                     cd[i].d = cd[i].dpiv - ch.max_dist - r_max
  *                     cd[i].idx = i
  *                 std_sort(cd, cd + n)             # <<<<<<<<<<<<<<
@@ -31269,7 +31027,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__dt_range(struct __pyx_obj_11_cover
 */
       std::sort<ChildData *>(__pyx_v_cd, (__pyx_v_cd + __pyx_v_n));
 
-      /* "_cover_tree.pyx":999
+      /* "_cover_tree.pyx":975
  *                     cd[i].idx = i
  *                 std_sort(cd, cd + n)
  *                 for i in range(n):             # <<<<<<<<<<<<<<
@@ -31281,7 +31039,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__dt_range(struct __pyx_obj_11_cover
       for (__pyx_t_9 = 0; __pyx_t_9 < __pyx_t_8; __pyx_t_9+=1) {
         __pyx_v_i = __pyx_t_9;
 
-        /* "_cover_tree.pyx":1000
+        /* "_cover_tree.pyx":976
  *                 std_sort(cd, cd + n)
  *                 for i in range(n):
  *                     ch = <CoverTreeNode>nq.children[cd[i].idx]             # <<<<<<<<<<<<<<
@@ -31290,24 +31048,24 @@ static void __pyx_f_11_cover_tree_9CoverTree__dt_range(struct __pyx_obj_11_cover
 */
         if (unlikely(__pyx_v_nq->children == Py_None)) {
           PyErr_SetString(PyExc_TypeError, "'NoneType' object is not subscriptable");
-          __PYX_ERR(0, 1000, __pyx_L1_error)
+          __PYX_ERR(0, 976, __pyx_L1_error)
         }
         __pyx_t_5 = __Pyx_PyList_GET_ITEM(__pyx_v_nq->children, (__pyx_v_cd[__pyx_v_i]).idx);
         __Pyx_INCREF(__pyx_t_5);
         __Pyx_XDECREF_SET(__pyx_v_ch, ((struct __pyx_obj_11_cover_tree_CoverTreeNode *)__pyx_t_5));
         __pyx_t_5 = 0;
 
-        /* "_cover_tree.pyx":1001
+        /* "_cover_tree.pyx":977
  *                 for i in range(n):
  *                     ch = <CoverTreeNode>nq.children[cd[i].idx]
  *                     self._dt_range(ch, nr, False, r_only, cd[i].dpiv, radius, all_ri, all_rd, ws, ws_offset)             # <<<<<<<<<<<<<<
  *                 ws_offset[0] = current_offset
  * 
 */
-        ((struct __pyx_vtabstruct_11_cover_tree_CoverTree *)__pyx_v_self->__pyx_vtab)->_dt_range(__pyx_v_self, __pyx_v_ch, __pyx_v_nr, 0, __pyx_v_r_only, (__pyx_v_cd[__pyx_v_i]).dpiv, __pyx_v_radius, __pyx_v_all_ri, __pyx_v_all_rd, __pyx_v_ws, __pyx_v_ws_offset); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 1001, __pyx_L1_error)
+        ((struct __pyx_vtabstruct_11_cover_tree_CoverTree *)__pyx_v_self->__pyx_vtab)->_dt_range(__pyx_v_self, __pyx_v_ch, __pyx_v_nr, 0, __pyx_v_r_only, (__pyx_v_cd[__pyx_v_i]).dpiv, __pyx_v_radius, __pyx_v_all_ri, __pyx_v_all_rd, __pyx_v_ws, __pyx_v_ws_offset); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 977, __pyx_L1_error)
       }
 
-      /* "_cover_tree.pyx":1002
+      /* "_cover_tree.pyx":978
  *                     ch = <CoverTreeNode>nq.children[cd[i].idx]
  *                     self._dt_range(ch, nr, False, r_only, cd[i].dpiv, radius, all_ri, all_rd, ws, ws_offset)
  *                 ws_offset[0] = current_offset             # <<<<<<<<<<<<<<
@@ -31316,7 +31074,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__dt_range(struct __pyx_obj_11_cover
 */
       (__pyx_v_ws_offset[0]) = __pyx_v_current_offset;
 
-      /* "_cover_tree.pyx":990
+      /* "_cover_tree.pyx":966
  *             self._dt_range(nq, nr, True, r_only, dpiv, radius, all_ri, all_rd, ws, ws_offset)
  *             n = nq._n_children()
  *             if n > 0:             # <<<<<<<<<<<<<<
@@ -31327,7 +31085,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__dt_range(struct __pyx_obj_11_cover
   }
   __pyx_L13:;
 
-  /* "_cover_tree.pyx":935
+  /* "_cover_tree.pyx":911
  *         return all_ri, all_rd
  * 
  *     cdef void _dt_range(self, CoverTreeNode nq, CoverTreeNode nr,             # <<<<<<<<<<<<<<
@@ -31345,7 +31103,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__dt_range(struct __pyx_obj_11_cover
   __Pyx_RefNannyFinishContext();
 }
 
-/* "_cover_tree.pyx":1007
+/* "_cover_tree.pyx":983
  *     #  Post-construction optimisations
  *     # ==================================================================
  *     cpdef void tighten_max_dist(self):             # <<<<<<<<<<<<<<
@@ -31388,7 +31146,7 @@ static void __pyx_f_11_cover_tree_9CoverTree_tighten_max_dist(struct __pyx_obj_1
     if (unlikely(!__Pyx_object_dict_version_matches(((PyObject *)__pyx_v_self), __pyx_tp_dict_version, __pyx_obj_dict_version))) {
       PY_UINT64_T __pyx_typedict_guard = __Pyx_get_tp_dict_version(((PyObject *)__pyx_v_self));
       #endif
-      __pyx_t_1 = __Pyx_PyObject_GetAttrStr(((PyObject *)__pyx_v_self), __pyx_mstate_global->__pyx_n_u_tighten_max_dist); if (unlikely(!__pyx_t_1)) __PYX_ERR(0, 1007, __pyx_L1_error)
+      __pyx_t_1 = __Pyx_PyObject_GetAttrStr(((PyObject *)__pyx_v_self), __pyx_mstate_global->__pyx_n_u_tighten_max_dist); if (unlikely(!__pyx_t_1)) __PYX_ERR(0, 983, __pyx_L1_error)
       __Pyx_GOTREF(__pyx_t_1);
       if (!__Pyx_IsSameCFunction(__pyx_t_1, (void(*)(void)) __pyx_pw_11_cover_tree_9CoverTree_19tighten_max_dist)) {
         __pyx_t_3 = NULL;
@@ -31411,7 +31169,7 @@ static void __pyx_f_11_cover_tree_9CoverTree_tighten_max_dist(struct __pyx_obj_1
           __pyx_t_2 = __Pyx_PyObject_FastCall((PyObject*)__pyx_t_4, __pyx_callargs+__pyx_t_5, (1-__pyx_t_5) | (__pyx_t_5*__Pyx_PY_VECTORCALL_ARGUMENTS_OFFSET));
           __Pyx_XDECREF(__pyx_t_3); __pyx_t_3 = 0;
           __Pyx_DECREF(__pyx_t_4); __pyx_t_4 = 0;
-          if (unlikely(!__pyx_t_2)) __PYX_ERR(0, 1007, __pyx_L1_error)
+          if (unlikely(!__pyx_t_2)) __PYX_ERR(0, 983, __pyx_L1_error)
           __Pyx_GOTREF(__pyx_t_2);
         }
         __Pyx_DECREF(__pyx_t_2); __pyx_t_2 = 0;
@@ -31431,7 +31189,7 @@ static void __pyx_f_11_cover_tree_9CoverTree_tighten_max_dist(struct __pyx_obj_1
     #endif
   }
 
-  /* "_cover_tree.pyx":1009
+  /* "_cover_tree.pyx":985
  *     cpdef void tighten_max_dist(self):
  *         """Tighten ``max_dist`` bounds bottom-up (triangle-inequality bound)."""
  *         if self.root is not None:             # <<<<<<<<<<<<<<
@@ -31441,7 +31199,7 @@ static void __pyx_f_11_cover_tree_9CoverTree_tighten_max_dist(struct __pyx_obj_1
   __pyx_t_6 = (((PyObject *)__pyx_v_self->root) != Py_None);
   if (__pyx_t_6) {
 
-    /* "_cover_tree.pyx":1010
+    /* "_cover_tree.pyx":986
  *         """Tighten ``max_dist`` bounds bottom-up (triangle-inequality bound)."""
  *         if self.root is not None:
  *             self._tight(self.root)             # <<<<<<<<<<<<<<
@@ -31450,10 +31208,10 @@ static void __pyx_f_11_cover_tree_9CoverTree_tighten_max_dist(struct __pyx_obj_1
 */
     __pyx_t_1 = ((PyObject *)__pyx_v_self->root);
     __Pyx_INCREF(__pyx_t_1);
-    ((struct __pyx_vtabstruct_11_cover_tree_CoverTree *)__pyx_v_self->__pyx_vtab)->_tight(__pyx_v_self, ((struct __pyx_obj_11_cover_tree_CoverTreeNode *)__pyx_t_1)); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 1010, __pyx_L1_error)
+    ((struct __pyx_vtabstruct_11_cover_tree_CoverTree *)__pyx_v_self->__pyx_vtab)->_tight(__pyx_v_self, ((struct __pyx_obj_11_cover_tree_CoverTreeNode *)__pyx_t_1)); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 986, __pyx_L1_error)
     __Pyx_DECREF(__pyx_t_1); __pyx_t_1 = 0;
 
-    /* "_cover_tree.pyx":1009
+    /* "_cover_tree.pyx":985
  *     cpdef void tighten_max_dist(self):
  *         """Tighten ``max_dist`` bounds bottom-up (triangle-inequality bound)."""
  *         if self.root is not None:             # <<<<<<<<<<<<<<
@@ -31462,7 +31220,7 @@ static void __pyx_f_11_cover_tree_9CoverTree_tighten_max_dist(struct __pyx_obj_1
 */
   }
 
-  /* "_cover_tree.pyx":1007
+  /* "_cover_tree.pyx":983
  *     #  Post-construction optimisations
  *     # ==================================================================
  *     cpdef void tighten_max_dist(self):             # <<<<<<<<<<<<<<
@@ -31534,8 +31292,8 @@ static PyObject *__pyx_pf_11_cover_tree_9CoverTree_18tighten_max_dist(struct __p
   int __pyx_clineno = 0;
   __Pyx_RefNannySetupContext("tighten_max_dist", 0);
   __Pyx_XDECREF(__pyx_r);
-  __pyx_f_11_cover_tree_9CoverTree_tighten_max_dist(__pyx_v_self, 1); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 1007, __pyx_L1_error)
-  __pyx_t_1 = __Pyx_void_to_None(NULL); if (unlikely(!__pyx_t_1)) __PYX_ERR(0, 1007, __pyx_L1_error)
+  __pyx_f_11_cover_tree_9CoverTree_tighten_max_dist(__pyx_v_self, 1); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 983, __pyx_L1_error)
+  __pyx_t_1 = __Pyx_void_to_None(NULL); if (unlikely(!__pyx_t_1)) __PYX_ERR(0, 983, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_1);
   __pyx_r = __pyx_t_1;
   __pyx_t_1 = 0;
@@ -31552,7 +31310,7 @@ static PyObject *__pyx_pf_11_cover_tree_9CoverTree_18tighten_max_dist(struct __p
   return __pyx_r;
 }
 
-/* "_cover_tree.pyx":1012
+/* "_cover_tree.pyx":988
  *             self._tight(self.root)
  * 
  *     cdef double _tight(self, CoverTreeNode node):             # <<<<<<<<<<<<<<
@@ -31579,17 +31337,17 @@ static double __pyx_f_11_cover_tree_9CoverTree__tight(struct __pyx_obj_11_cover_
   int __pyx_clineno = 0;
   __Pyx_RefNannySetupContext("_tight", 0);
 
-  /* "_cover_tree.pyx":1013
+  /* "_cover_tree.pyx":989
  * 
  *     cdef double _tight(self, CoverTreeNode node):
  *         if node._is_leaf():             # <<<<<<<<<<<<<<
  *             node.max_dist = 0.0
  *             return 0.0
 */
-  __pyx_t_1 = __pyx_f_11_cover_tree_13CoverTreeNode__is_leaf(__pyx_v_node); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 1013, __pyx_L1_error)
+  __pyx_t_1 = __pyx_f_11_cover_tree_13CoverTreeNode__is_leaf(__pyx_v_node); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 989, __pyx_L1_error)
   if (__pyx_t_1) {
 
-    /* "_cover_tree.pyx":1014
+    /* "_cover_tree.pyx":990
  *     cdef double _tight(self, CoverTreeNode node):
  *         if node._is_leaf():
  *             node.max_dist = 0.0             # <<<<<<<<<<<<<<
@@ -31598,7 +31356,7 @@ static double __pyx_f_11_cover_tree_9CoverTree__tight(struct __pyx_obj_11_cover_
 */
     __pyx_v_node->max_dist = 0.0;
 
-    /* "_cover_tree.pyx":1015
+    /* "_cover_tree.pyx":991
  *         if node._is_leaf():
  *             node.max_dist = 0.0
  *             return 0.0             # <<<<<<<<<<<<<<
@@ -31608,7 +31366,7 @@ static double __pyx_f_11_cover_tree_9CoverTree__tight(struct __pyx_obj_11_cover_
     __pyx_r = 0.0;
     goto __pyx_L0;
 
-    /* "_cover_tree.pyx":1013
+    /* "_cover_tree.pyx":989
  * 
  *     cdef double _tight(self, CoverTreeNode node):
  *         if node._is_leaf():             # <<<<<<<<<<<<<<
@@ -31617,17 +31375,17 @@ static double __pyx_f_11_cover_tree_9CoverTree__tight(struct __pyx_obj_11_cover_
 */
   }
 
-  /* "_cover_tree.pyx":1016
+  /* "_cover_tree.pyx":992
  *             node.max_dist = 0.0
  *             return 0.0
  *         cdef Py_ssize_t i, n = node._n_children()             # <<<<<<<<<<<<<<
  *         cdef CoverTreeNode ch
  *         cdef double d, md = 0.0
 */
-  __pyx_t_2 = __pyx_f_11_cover_tree_13CoverTreeNode__n_children(__pyx_v_node); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 1016, __pyx_L1_error)
+  __pyx_t_2 = __pyx_f_11_cover_tree_13CoverTreeNode__n_children(__pyx_v_node); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 992, __pyx_L1_error)
   __pyx_v_n = __pyx_t_2;
 
-  /* "_cover_tree.pyx":1018
+  /* "_cover_tree.pyx":994
  *         cdef Py_ssize_t i, n = node._n_children()
  *         cdef CoverTreeNode ch
  *         cdef double d, md = 0.0             # <<<<<<<<<<<<<<
@@ -31636,7 +31394,7 @@ static double __pyx_f_11_cover_tree_9CoverTree__tight(struct __pyx_obj_11_cover_
 */
   __pyx_v_md = 0.0;
 
-  /* "_cover_tree.pyx":1019
+  /* "_cover_tree.pyx":995
  *         cdef CoverTreeNode ch
  *         cdef double d, md = 0.0
  *         for i in range(n):             # <<<<<<<<<<<<<<
@@ -31648,38 +31406,38 @@ static double __pyx_f_11_cover_tree_9CoverTree__tight(struct __pyx_obj_11_cover_
   for (__pyx_t_4 = 0; __pyx_t_4 < __pyx_t_3; __pyx_t_4+=1) {
     __pyx_v_i = __pyx_t_4;
 
-    /* "_cover_tree.pyx":1020
+    /* "_cover_tree.pyx":996
  *         cdef double d, md = 0.0
  *         for i in range(n):
  *             ch = node._child(i)             # <<<<<<<<<<<<<<
  *             self._tight(ch)
  *             d = self._dist(node.point_index, ch.point_index)
 */
-    __pyx_t_5 = ((PyObject *)__pyx_f_11_cover_tree_13CoverTreeNode__child(__pyx_v_node, __pyx_v_i)); if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 1020, __pyx_L1_error)
+    __pyx_t_5 = ((PyObject *)__pyx_f_11_cover_tree_13CoverTreeNode__child(__pyx_v_node, __pyx_v_i)); if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 996, __pyx_L1_error)
     __Pyx_GOTREF(__pyx_t_5);
     __Pyx_XDECREF_SET(__pyx_v_ch, ((struct __pyx_obj_11_cover_tree_CoverTreeNode *)__pyx_t_5));
     __pyx_t_5 = 0;
 
-    /* "_cover_tree.pyx":1021
+    /* "_cover_tree.pyx":997
  *         for i in range(n):
  *             ch = node._child(i)
  *             self._tight(ch)             # <<<<<<<<<<<<<<
  *             d = self._dist(node.point_index, ch.point_index)
  *             ch.parent_dist = d
 */
-    ((struct __pyx_vtabstruct_11_cover_tree_CoverTree *)__pyx_v_self->__pyx_vtab)->_tight(__pyx_v_self, __pyx_v_ch); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 1021, __pyx_L1_error)
+    ((struct __pyx_vtabstruct_11_cover_tree_CoverTree *)__pyx_v_self->__pyx_vtab)->_tight(__pyx_v_self, __pyx_v_ch); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 997, __pyx_L1_error)
 
-    /* "_cover_tree.pyx":1022
+    /* "_cover_tree.pyx":998
  *             ch = node._child(i)
  *             self._tight(ch)
  *             d = self._dist(node.point_index, ch.point_index)             # <<<<<<<<<<<<<<
  *             ch.parent_dist = d
  *             d += ch.max_dist          # triangle-inequality upper bound
 */
-    __pyx_t_6 = __pyx_f_11_cover_tree_9CoverTree__dist(__pyx_v_self, __pyx_v_node->point_index, __pyx_v_ch->point_index); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 1022, __pyx_L1_error)
+    __pyx_t_6 = __pyx_f_11_cover_tree_9CoverTree__dist(__pyx_v_self, __pyx_v_node->point_index, __pyx_v_ch->point_index); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 998, __pyx_L1_error)
     __pyx_v_d = __pyx_t_6;
 
-    /* "_cover_tree.pyx":1023
+    /* "_cover_tree.pyx":999
  *             self._tight(ch)
  *             d = self._dist(node.point_index, ch.point_index)
  *             ch.parent_dist = d             # <<<<<<<<<<<<<<
@@ -31688,7 +31446,7 @@ static double __pyx_f_11_cover_tree_9CoverTree__tight(struct __pyx_obj_11_cover_
 */
     __pyx_v_ch->parent_dist = __pyx_v_d;
 
-    /* "_cover_tree.pyx":1024
+    /* "_cover_tree.pyx":1000
  *             d = self._dist(node.point_index, ch.point_index)
  *             ch.parent_dist = d
  *             d += ch.max_dist          # triangle-inequality upper bound             # <<<<<<<<<<<<<<
@@ -31697,7 +31455,7 @@ static double __pyx_f_11_cover_tree_9CoverTree__tight(struct __pyx_obj_11_cover_
 */
     __pyx_v_d = (__pyx_v_d + __pyx_v_ch->max_dist);
 
-    /* "_cover_tree.pyx":1025
+    /* "_cover_tree.pyx":1001
  *             ch.parent_dist = d
  *             d += ch.max_dist          # triangle-inequality upper bound
  *             if d > md:             # <<<<<<<<<<<<<<
@@ -31707,7 +31465,7 @@ static double __pyx_f_11_cover_tree_9CoverTree__tight(struct __pyx_obj_11_cover_
     __pyx_t_1 = (__pyx_v_d > __pyx_v_md);
     if (__pyx_t_1) {
 
-      /* "_cover_tree.pyx":1026
+      /* "_cover_tree.pyx":1002
  *             d += ch.max_dist          # triangle-inequality upper bound
  *             if d > md:
  *                 md = d             # <<<<<<<<<<<<<<
@@ -31716,7 +31474,7 @@ static double __pyx_f_11_cover_tree_9CoverTree__tight(struct __pyx_obj_11_cover_
 */
       __pyx_v_md = __pyx_v_d;
 
-      /* "_cover_tree.pyx":1025
+      /* "_cover_tree.pyx":1001
  *             ch.parent_dist = d
  *             d += ch.max_dist          # triangle-inequality upper bound
  *             if d > md:             # <<<<<<<<<<<<<<
@@ -31726,7 +31484,7 @@ static double __pyx_f_11_cover_tree_9CoverTree__tight(struct __pyx_obj_11_cover_
     }
   }
 
-  /* "_cover_tree.pyx":1027
+  /* "_cover_tree.pyx":1003
  *             if d > md:
  *                 md = d
  *         node.max_dist = md             # <<<<<<<<<<<<<<
@@ -31735,7 +31493,7 @@ static double __pyx_f_11_cover_tree_9CoverTree__tight(struct __pyx_obj_11_cover_
 */
   __pyx_v_node->max_dist = __pyx_v_md;
 
-  /* "_cover_tree.pyx":1028
+  /* "_cover_tree.pyx":1004
  *                 md = d
  *         node.max_dist = md
  *         return md             # <<<<<<<<<<<<<<
@@ -31745,7 +31503,7 @@ static double __pyx_f_11_cover_tree_9CoverTree__tight(struct __pyx_obj_11_cover_
   __pyx_r = __pyx_v_md;
   goto __pyx_L0;
 
-  /* "_cover_tree.pyx":1012
+  /* "_cover_tree.pyx":988
  *             self._tight(self.root)
  * 
  *     cdef double _tight(self, CoverTreeNode node):             # <<<<<<<<<<<<<<
@@ -31764,7 +31522,7 @@ static double __pyx_f_11_cover_tree_9CoverTree__tight(struct __pyx_obj_11_cover_
   return __pyx_r;
 }
 
-/* "_cover_tree.pyx":1030
+/* "_cover_tree.pyx":1006
  *         return md
  * 
  *     cpdef void sort_children(self):             # <<<<<<<<<<<<<<
@@ -31807,7 +31565,7 @@ static void __pyx_f_11_cover_tree_9CoverTree_sort_children(struct __pyx_obj_11_c
     if (unlikely(!__Pyx_object_dict_version_matches(((PyObject *)__pyx_v_self), __pyx_tp_dict_version, __pyx_obj_dict_version))) {
       PY_UINT64_T __pyx_typedict_guard = __Pyx_get_tp_dict_version(((PyObject *)__pyx_v_self));
       #endif
-      __pyx_t_1 = __Pyx_PyObject_GetAttrStr(((PyObject *)__pyx_v_self), __pyx_mstate_global->__pyx_n_u_sort_children); if (unlikely(!__pyx_t_1)) __PYX_ERR(0, 1030, __pyx_L1_error)
+      __pyx_t_1 = __Pyx_PyObject_GetAttrStr(((PyObject *)__pyx_v_self), __pyx_mstate_global->__pyx_n_u_sort_children); if (unlikely(!__pyx_t_1)) __PYX_ERR(0, 1006, __pyx_L1_error)
       __Pyx_GOTREF(__pyx_t_1);
       if (!__Pyx_IsSameCFunction(__pyx_t_1, (void(*)(void)) __pyx_pw_11_cover_tree_9CoverTree_21sort_children)) {
         __pyx_t_3 = NULL;
@@ -31830,7 +31588,7 @@ static void __pyx_f_11_cover_tree_9CoverTree_sort_children(struct __pyx_obj_11_c
           __pyx_t_2 = __Pyx_PyObject_FastCall((PyObject*)__pyx_t_4, __pyx_callargs+__pyx_t_5, (1-__pyx_t_5) | (__pyx_t_5*__Pyx_PY_VECTORCALL_ARGUMENTS_OFFSET));
           __Pyx_XDECREF(__pyx_t_3); __pyx_t_3 = 0;
           __Pyx_DECREF(__pyx_t_4); __pyx_t_4 = 0;
-          if (unlikely(!__pyx_t_2)) __PYX_ERR(0, 1030, __pyx_L1_error)
+          if (unlikely(!__pyx_t_2)) __PYX_ERR(0, 1006, __pyx_L1_error)
           __Pyx_GOTREF(__pyx_t_2);
         }
         __Pyx_DECREF(__pyx_t_2); __pyx_t_2 = 0;
@@ -31850,7 +31608,7 @@ static void __pyx_f_11_cover_tree_9CoverTree_sort_children(struct __pyx_obj_11_c
     #endif
   }
 
-  /* "_cover_tree.pyx":1032
+  /* "_cover_tree.pyx":1008
  *     cpdef void sort_children(self):
  *         """Sort every node's children by distance to parent (ascending)."""
  *         if self.root is not None:             # <<<<<<<<<<<<<<
@@ -31860,7 +31618,7 @@ static void __pyx_f_11_cover_tree_9CoverTree_sort_children(struct __pyx_obj_11_c
   __pyx_t_6 = (((PyObject *)__pyx_v_self->root) != Py_None);
   if (__pyx_t_6) {
 
-    /* "_cover_tree.pyx":1033
+    /* "_cover_tree.pyx":1009
  *         """Sort every node's children by distance to parent (ascending)."""
  *         if self.root is not None:
  *             self._sortch(self.root)             # <<<<<<<<<<<<<<
@@ -31869,10 +31627,10 @@ static void __pyx_f_11_cover_tree_9CoverTree_sort_children(struct __pyx_obj_11_c
 */
     __pyx_t_1 = ((PyObject *)__pyx_v_self->root);
     __Pyx_INCREF(__pyx_t_1);
-    ((struct __pyx_vtabstruct_11_cover_tree_CoverTree *)__pyx_v_self->__pyx_vtab)->_sortch(__pyx_v_self, ((struct __pyx_obj_11_cover_tree_CoverTreeNode *)__pyx_t_1)); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 1033, __pyx_L1_error)
+    ((struct __pyx_vtabstruct_11_cover_tree_CoverTree *)__pyx_v_self->__pyx_vtab)->_sortch(__pyx_v_self, ((struct __pyx_obj_11_cover_tree_CoverTreeNode *)__pyx_t_1)); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 1009, __pyx_L1_error)
     __Pyx_DECREF(__pyx_t_1); __pyx_t_1 = 0;
 
-    /* "_cover_tree.pyx":1032
+    /* "_cover_tree.pyx":1008
  *     cpdef void sort_children(self):
  *         """Sort every node's children by distance to parent (ascending)."""
  *         if self.root is not None:             # <<<<<<<<<<<<<<
@@ -31881,7 +31639,7 @@ static void __pyx_f_11_cover_tree_9CoverTree_sort_children(struct __pyx_obj_11_c
 */
   }
 
-  /* "_cover_tree.pyx":1030
+  /* "_cover_tree.pyx":1006
  *         return md
  * 
  *     cpdef void sort_children(self):             # <<<<<<<<<<<<<<
@@ -31953,8 +31711,8 @@ static PyObject *__pyx_pf_11_cover_tree_9CoverTree_20sort_children(struct __pyx_
   int __pyx_clineno = 0;
   __Pyx_RefNannySetupContext("sort_children", 0);
   __Pyx_XDECREF(__pyx_r);
-  __pyx_f_11_cover_tree_9CoverTree_sort_children(__pyx_v_self, 1); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 1030, __pyx_L1_error)
-  __pyx_t_1 = __Pyx_void_to_None(NULL); if (unlikely(!__pyx_t_1)) __PYX_ERR(0, 1030, __pyx_L1_error)
+  __pyx_f_11_cover_tree_9CoverTree_sort_children(__pyx_v_self, 1); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 1006, __pyx_L1_error)
+  __pyx_t_1 = __Pyx_void_to_None(NULL); if (unlikely(!__pyx_t_1)) __PYX_ERR(0, 1006, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_1);
   __pyx_r = __pyx_t_1;
   __pyx_t_1 = 0;
@@ -31971,7 +31729,7 @@ static PyObject *__pyx_pf_11_cover_tree_9CoverTree_20sort_children(struct __pyx_
   return __pyx_r;
 }
 
-/* "_cover_tree.pyx":1035
+/* "_cover_tree.pyx":1011
  *             self._sortch(self.root)
  * 
  *     cdef void _sortch(self, CoverTreeNode node):             # <<<<<<<<<<<<<<
@@ -31999,17 +31757,17 @@ static void __pyx_f_11_cover_tree_9CoverTree__sortch(struct __pyx_obj_11_cover_t
   int __pyx_clineno = 0;
   __Pyx_RefNannySetupContext("_sortch", 0);
 
-  /* "_cover_tree.pyx":1036
+  /* "_cover_tree.pyx":1012
  * 
  *     cdef void _sortch(self, CoverTreeNode node):
  *         if node._is_leaf():             # <<<<<<<<<<<<<<
  *             return
  *         cdef Py_ssize_t i, n = node._n_children()
 */
-  __pyx_t_1 = __pyx_f_11_cover_tree_13CoverTreeNode__is_leaf(__pyx_v_node); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 1036, __pyx_L1_error)
+  __pyx_t_1 = __pyx_f_11_cover_tree_13CoverTreeNode__is_leaf(__pyx_v_node); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 1012, __pyx_L1_error)
   if (__pyx_t_1) {
 
-    /* "_cover_tree.pyx":1037
+    /* "_cover_tree.pyx":1013
  *     cdef void _sortch(self, CoverTreeNode node):
  *         if node._is_leaf():
  *             return             # <<<<<<<<<<<<<<
@@ -32018,7 +31776,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__sortch(struct __pyx_obj_11_cover_t
 */
     goto __pyx_L0;
 
-    /* "_cover_tree.pyx":1036
+    /* "_cover_tree.pyx":1012
  * 
  *     cdef void _sortch(self, CoverTreeNode node):
  *         if node._is_leaf():             # <<<<<<<<<<<<<<
@@ -32027,17 +31785,17 @@ static void __pyx_f_11_cover_tree_9CoverTree__sortch(struct __pyx_obj_11_cover_t
 */
   }
 
-  /* "_cover_tree.pyx":1038
+  /* "_cover_tree.pyx":1014
  *         if node._is_leaf():
  *             return
  *         cdef Py_ssize_t i, n = node._n_children()             # <<<<<<<<<<<<<<
  *         cdef CoverTreeNode ch
  *         for i in range(n):
 */
-  __pyx_t_2 = __pyx_f_11_cover_tree_13CoverTreeNode__n_children(__pyx_v_node); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 1038, __pyx_L1_error)
+  __pyx_t_2 = __pyx_f_11_cover_tree_13CoverTreeNode__n_children(__pyx_v_node); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 1014, __pyx_L1_error)
   __pyx_v_n = __pyx_t_2;
 
-  /* "_cover_tree.pyx":1040
+  /* "_cover_tree.pyx":1016
  *         cdef Py_ssize_t i, n = node._n_children()
  *         cdef CoverTreeNode ch
  *         for i in range(n):             # <<<<<<<<<<<<<<
@@ -32049,30 +31807,30 @@ static void __pyx_f_11_cover_tree_9CoverTree__sortch(struct __pyx_obj_11_cover_t
   for (__pyx_t_4 = 0; __pyx_t_4 < __pyx_t_3; __pyx_t_4+=1) {
     __pyx_v_i = __pyx_t_4;
 
-    /* "_cover_tree.pyx":1041
+    /* "_cover_tree.pyx":1017
  *         cdef CoverTreeNode ch
  *         for i in range(n):
  *             ch = node._child(i)             # <<<<<<<<<<<<<<
  *             ch.parent_dist = self._dist(node.point_index, ch.point_index)
  *         node.children.sort(key=_pdist_key)
 */
-    __pyx_t_5 = ((PyObject *)__pyx_f_11_cover_tree_13CoverTreeNode__child(__pyx_v_node, __pyx_v_i)); if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 1041, __pyx_L1_error)
+    __pyx_t_5 = ((PyObject *)__pyx_f_11_cover_tree_13CoverTreeNode__child(__pyx_v_node, __pyx_v_i)); if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 1017, __pyx_L1_error)
     __Pyx_GOTREF(__pyx_t_5);
     __Pyx_XDECREF_SET(__pyx_v_ch, ((struct __pyx_obj_11_cover_tree_CoverTreeNode *)__pyx_t_5));
     __pyx_t_5 = 0;
 
-    /* "_cover_tree.pyx":1042
+    /* "_cover_tree.pyx":1018
  *         for i in range(n):
  *             ch = node._child(i)
  *             ch.parent_dist = self._dist(node.point_index, ch.point_index)             # <<<<<<<<<<<<<<
  *         node.children.sort(key=_pdist_key)
  *         for i in range(node._n_children()):
 */
-    __pyx_t_6 = __pyx_f_11_cover_tree_9CoverTree__dist(__pyx_v_self, __pyx_v_node->point_index, __pyx_v_ch->point_index); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 1042, __pyx_L1_error)
+    __pyx_t_6 = __pyx_f_11_cover_tree_9CoverTree__dist(__pyx_v_self, __pyx_v_node->point_index, __pyx_v_ch->point_index); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 1018, __pyx_L1_error)
     __pyx_v_ch->parent_dist = __pyx_t_6;
   }
 
-  /* "_cover_tree.pyx":1043
+  /* "_cover_tree.pyx":1019
  *             ch = node._child(i)
  *             ch.parent_dist = self._dist(node.point_index, ch.point_index)
  *         node.children.sort(key=_pdist_key)             # <<<<<<<<<<<<<<
@@ -32081,49 +31839,49 @@ static void __pyx_f_11_cover_tree_9CoverTree__sortch(struct __pyx_obj_11_cover_t
 */
   __pyx_t_7 = __pyx_v_node->children;
   __Pyx_INCREF(__pyx_t_7);
-  __Pyx_GetModuleGlobalName(__pyx_t_8, __pyx_mstate_global->__pyx_n_u_pdist_key); if (unlikely(!__pyx_t_8)) __PYX_ERR(0, 1043, __pyx_L1_error)
+  __Pyx_GetModuleGlobalName(__pyx_t_8, __pyx_mstate_global->__pyx_n_u_pdist_key); if (unlikely(!__pyx_t_8)) __PYX_ERR(0, 1019, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_8);
   __pyx_t_9 = 0;
   {
     PyObject *__pyx_callargs[2 + ((CYTHON_VECTORCALL) ? 1 : 0)] = {__pyx_t_7, NULL};
-    __pyx_t_10 = __Pyx_MakeVectorcallBuilderKwds(1); if (unlikely(!__pyx_t_10)) __PYX_ERR(0, 1043, __pyx_L1_error)
+    __pyx_t_10 = __Pyx_MakeVectorcallBuilderKwds(1); if (unlikely(!__pyx_t_10)) __PYX_ERR(0, 1019, __pyx_L1_error)
     __Pyx_GOTREF(__pyx_t_10);
-    if (__Pyx_VectorcallBuilder_AddArg(__pyx_mstate_global->__pyx_n_u_key, __pyx_t_8, __pyx_t_10, __pyx_callargs+1, 0) < (0)) __PYX_ERR(0, 1043, __pyx_L1_error)
+    if (__Pyx_VectorcallBuilder_AddArg(__pyx_mstate_global->__pyx_n_u_key, __pyx_t_8, __pyx_t_10, __pyx_callargs+1, 0) < (0)) __PYX_ERR(0, 1019, __pyx_L1_error)
     __pyx_t_5 = __Pyx_Object_VectorcallMethod_CallFromBuilder((PyObject*)__pyx_mstate_global->__pyx_n_u_sort, __pyx_callargs+__pyx_t_9, (1-__pyx_t_9) | (1*__Pyx_PY_VECTORCALL_ARGUMENTS_OFFSET), __pyx_t_10);
     __Pyx_XDECREF(__pyx_t_7); __pyx_t_7 = 0;
     __Pyx_DECREF(__pyx_t_8); __pyx_t_8 = 0;
     __Pyx_DECREF(__pyx_t_10); __pyx_t_10 = 0;
-    if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 1043, __pyx_L1_error)
+    if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 1019, __pyx_L1_error)
     __Pyx_GOTREF(__pyx_t_5);
   }
   __Pyx_DECREF(__pyx_t_5); __pyx_t_5 = 0;
 
-  /* "_cover_tree.pyx":1044
+  /* "_cover_tree.pyx":1020
  *             ch.parent_dist = self._dist(node.point_index, ch.point_index)
  *         node.children.sort(key=_pdist_key)
  *         for i in range(node._n_children()):             # <<<<<<<<<<<<<<
  *             self._sortch(node._child(i))
  * 
 */
-  __pyx_t_2 = __pyx_f_11_cover_tree_13CoverTreeNode__n_children(__pyx_v_node); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 1044, __pyx_L1_error)
+  __pyx_t_2 = __pyx_f_11_cover_tree_13CoverTreeNode__n_children(__pyx_v_node); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 1020, __pyx_L1_error)
   __pyx_t_3 = __pyx_t_2;
   for (__pyx_t_4 = 0; __pyx_t_4 < __pyx_t_3; __pyx_t_4+=1) {
     __pyx_v_i = __pyx_t_4;
 
-    /* "_cover_tree.pyx":1045
+    /* "_cover_tree.pyx":1021
  *         node.children.sort(key=_pdist_key)
  *         for i in range(node._n_children()):
  *             self._sortch(node._child(i))             # <<<<<<<<<<<<<<
  * 
  *     cpdef void adopt_nodes(self):
 */
-    __pyx_t_5 = ((PyObject *)__pyx_f_11_cover_tree_13CoverTreeNode__child(__pyx_v_node, __pyx_v_i)); if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 1045, __pyx_L1_error)
+    __pyx_t_5 = ((PyObject *)__pyx_f_11_cover_tree_13CoverTreeNode__child(__pyx_v_node, __pyx_v_i)); if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 1021, __pyx_L1_error)
     __Pyx_GOTREF(__pyx_t_5);
-    ((struct __pyx_vtabstruct_11_cover_tree_CoverTree *)__pyx_v_self->__pyx_vtab)->_sortch(__pyx_v_self, ((struct __pyx_obj_11_cover_tree_CoverTreeNode *)__pyx_t_5)); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 1045, __pyx_L1_error)
+    ((struct __pyx_vtabstruct_11_cover_tree_CoverTree *)__pyx_v_self->__pyx_vtab)->_sortch(__pyx_v_self, ((struct __pyx_obj_11_cover_tree_CoverTreeNode *)__pyx_t_5)); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 1021, __pyx_L1_error)
     __Pyx_DECREF(__pyx_t_5); __pyx_t_5 = 0;
   }
 
-  /* "_cover_tree.pyx":1035
+  /* "_cover_tree.pyx":1011
  *             self._sortch(self.root)
  * 
  *     cdef void _sortch(self, CoverTreeNode node):             # <<<<<<<<<<<<<<
@@ -32144,7 +31902,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__sortch(struct __pyx_obj_11_cover_t
   __Pyx_RefNannyFinishContext();
 }
 
-/* "_cover_tree.pyx":1047
+/* "_cover_tree.pyx":1023
  *             self._sortch(node._child(i))
  * 
  *     cpdef void adopt_nodes(self):             # <<<<<<<<<<<<<<
@@ -32187,7 +31945,7 @@ static void __pyx_f_11_cover_tree_9CoverTree_adopt_nodes(struct __pyx_obj_11_cov
     if (unlikely(!__Pyx_object_dict_version_matches(((PyObject *)__pyx_v_self), __pyx_tp_dict_version, __pyx_obj_dict_version))) {
       PY_UINT64_T __pyx_typedict_guard = __Pyx_get_tp_dict_version(((PyObject *)__pyx_v_self));
       #endif
-      __pyx_t_1 = __Pyx_PyObject_GetAttrStr(((PyObject *)__pyx_v_self), __pyx_mstate_global->__pyx_n_u_adopt_nodes); if (unlikely(!__pyx_t_1)) __PYX_ERR(0, 1047, __pyx_L1_error)
+      __pyx_t_1 = __Pyx_PyObject_GetAttrStr(((PyObject *)__pyx_v_self), __pyx_mstate_global->__pyx_n_u_adopt_nodes); if (unlikely(!__pyx_t_1)) __PYX_ERR(0, 1023, __pyx_L1_error)
       __Pyx_GOTREF(__pyx_t_1);
       if (!__Pyx_IsSameCFunction(__pyx_t_1, (void(*)(void)) __pyx_pw_11_cover_tree_9CoverTree_23adopt_nodes)) {
         __pyx_t_3 = NULL;
@@ -32210,7 +31968,7 @@ static void __pyx_f_11_cover_tree_9CoverTree_adopt_nodes(struct __pyx_obj_11_cov
           __pyx_t_2 = __Pyx_PyObject_FastCall((PyObject*)__pyx_t_4, __pyx_callargs+__pyx_t_5, (1-__pyx_t_5) | (__pyx_t_5*__Pyx_PY_VECTORCALL_ARGUMENTS_OFFSET));
           __Pyx_XDECREF(__pyx_t_3); __pyx_t_3 = 0;
           __Pyx_DECREF(__pyx_t_4); __pyx_t_4 = 0;
-          if (unlikely(!__pyx_t_2)) __PYX_ERR(0, 1047, __pyx_L1_error)
+          if (unlikely(!__pyx_t_2)) __PYX_ERR(0, 1023, __pyx_L1_error)
           __Pyx_GOTREF(__pyx_t_2);
         }
         __Pyx_DECREF(__pyx_t_2); __pyx_t_2 = 0;
@@ -32230,7 +31988,7 @@ static void __pyx_f_11_cover_tree_9CoverTree_adopt_nodes(struct __pyx_obj_11_cov
     #endif
   }
 
-  /* "_cover_tree.pyx":1049
+  /* "_cover_tree.pyx":1025
  *     cpdef void adopt_nodes(self):
  *         """Uncle-adoption: move nephews to closer uncles (optional rebalance)."""
  *         if self.root is not None:             # <<<<<<<<<<<<<<
@@ -32240,7 +31998,7 @@ static void __pyx_f_11_cover_tree_9CoverTree_adopt_nodes(struct __pyx_obj_11_cov
   __pyx_t_6 = (((PyObject *)__pyx_v_self->root) != Py_None);
   if (__pyx_t_6) {
 
-    /* "_cover_tree.pyx":1050
+    /* "_cover_tree.pyx":1026
  *         """Uncle-adoption: move nephews to closer uncles (optional rebalance)."""
  *         if self.root is not None:
  *             self._adopt(self.root)             # <<<<<<<<<<<<<<
@@ -32249,10 +32007,10 @@ static void __pyx_f_11_cover_tree_9CoverTree_adopt_nodes(struct __pyx_obj_11_cov
 */
     __pyx_t_1 = ((PyObject *)__pyx_v_self->root);
     __Pyx_INCREF(__pyx_t_1);
-    ((struct __pyx_vtabstruct_11_cover_tree_CoverTree *)__pyx_v_self->__pyx_vtab)->_adopt(__pyx_v_self, ((struct __pyx_obj_11_cover_tree_CoverTreeNode *)__pyx_t_1)); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 1050, __pyx_L1_error)
+    ((struct __pyx_vtabstruct_11_cover_tree_CoverTree *)__pyx_v_self->__pyx_vtab)->_adopt(__pyx_v_self, ((struct __pyx_obj_11_cover_tree_CoverTreeNode *)__pyx_t_1)); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 1026, __pyx_L1_error)
     __Pyx_DECREF(__pyx_t_1); __pyx_t_1 = 0;
 
-    /* "_cover_tree.pyx":1049
+    /* "_cover_tree.pyx":1025
  *     cpdef void adopt_nodes(self):
  *         """Uncle-adoption: move nephews to closer uncles (optional rebalance)."""
  *         if self.root is not None:             # <<<<<<<<<<<<<<
@@ -32261,7 +32019,7 @@ static void __pyx_f_11_cover_tree_9CoverTree_adopt_nodes(struct __pyx_obj_11_cov
 */
   }
 
-  /* "_cover_tree.pyx":1047
+  /* "_cover_tree.pyx":1023
  *             self._sortch(node._child(i))
  * 
  *     cpdef void adopt_nodes(self):             # <<<<<<<<<<<<<<
@@ -32333,8 +32091,8 @@ static PyObject *__pyx_pf_11_cover_tree_9CoverTree_22adopt_nodes(struct __pyx_ob
   int __pyx_clineno = 0;
   __Pyx_RefNannySetupContext("adopt_nodes", 0);
   __Pyx_XDECREF(__pyx_r);
-  __pyx_f_11_cover_tree_9CoverTree_adopt_nodes(__pyx_v_self, 1); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 1047, __pyx_L1_error)
-  __pyx_t_1 = __Pyx_void_to_None(NULL); if (unlikely(!__pyx_t_1)) __PYX_ERR(0, 1047, __pyx_L1_error)
+  __pyx_f_11_cover_tree_9CoverTree_adopt_nodes(__pyx_v_self, 1); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 1023, __pyx_L1_error)
+  __pyx_t_1 = __Pyx_void_to_None(NULL); if (unlikely(!__pyx_t_1)) __PYX_ERR(0, 1023, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_1);
   __pyx_r = __pyx_t_1;
   __pyx_t_1 = 0;
@@ -32351,7 +32109,7 @@ static PyObject *__pyx_pf_11_cover_tree_9CoverTree_22adopt_nodes(struct __pyx_ob
   return __pyx_r;
 }
 
-/* "_cover_tree.pyx":1052
+/* "_cover_tree.pyx":1028
  *             self._adopt(self.root)
  * 
  *     cdef void _adopt(self, CoverTreeNode node):             # <<<<<<<<<<<<<<
@@ -32395,17 +32153,17 @@ static void __pyx_f_11_cover_tree_9CoverTree__adopt(struct __pyx_obj_11_cover_tr
   int __pyx_clineno = 0;
   __Pyx_RefNannySetupContext("_adopt", 0);
 
-  /* "_cover_tree.pyx":1053
+  /* "_cover_tree.pyx":1029
  * 
  *     cdef void _adopt(self, CoverTreeNode node):
  *         cdef Py_ssize_t n = node._n_children()             # <<<<<<<<<<<<<<
  *         if n <= 1:
  *             if n == 1:
 */
-  __pyx_t_1 = __pyx_f_11_cover_tree_13CoverTreeNode__n_children(__pyx_v_node); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 1053, __pyx_L1_error)
+  __pyx_t_1 = __pyx_f_11_cover_tree_13CoverTreeNode__n_children(__pyx_v_node); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 1029, __pyx_L1_error)
   __pyx_v_n = __pyx_t_1;
 
-  /* "_cover_tree.pyx":1054
+  /* "_cover_tree.pyx":1030
  *     cdef void _adopt(self, CoverTreeNode node):
  *         cdef Py_ssize_t n = node._n_children()
  *         if n <= 1:             # <<<<<<<<<<<<<<
@@ -32415,7 +32173,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__adopt(struct __pyx_obj_11_cover_tr
   __pyx_t_2 = (__pyx_v_n <= 1);
   if (__pyx_t_2) {
 
-    /* "_cover_tree.pyx":1055
+    /* "_cover_tree.pyx":1031
  *         cdef Py_ssize_t n = node._n_children()
  *         if n <= 1:
  *             if n == 1:             # <<<<<<<<<<<<<<
@@ -32425,19 +32183,19 @@ static void __pyx_f_11_cover_tree_9CoverTree__adopt(struct __pyx_obj_11_cover_tr
     __pyx_t_2 = (__pyx_v_n == 1);
     if (__pyx_t_2) {
 
-      /* "_cover_tree.pyx":1056
+      /* "_cover_tree.pyx":1032
  *         if n <= 1:
  *             if n == 1:
  *                 self._adopt(node._child(0))             # <<<<<<<<<<<<<<
  *             return
  *         cdef Py_ssize_t i, j, k
 */
-      __pyx_t_3 = ((PyObject *)__pyx_f_11_cover_tree_13CoverTreeNode__child(__pyx_v_node, 0)); if (unlikely(!__pyx_t_3)) __PYX_ERR(0, 1056, __pyx_L1_error)
+      __pyx_t_3 = ((PyObject *)__pyx_f_11_cover_tree_13CoverTreeNode__child(__pyx_v_node, 0)); if (unlikely(!__pyx_t_3)) __PYX_ERR(0, 1032, __pyx_L1_error)
       __Pyx_GOTREF(__pyx_t_3);
-      ((struct __pyx_vtabstruct_11_cover_tree_CoverTree *)__pyx_v_self->__pyx_vtab)->_adopt(__pyx_v_self, ((struct __pyx_obj_11_cover_tree_CoverTreeNode *)__pyx_t_3)); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 1056, __pyx_L1_error)
+      ((struct __pyx_vtabstruct_11_cover_tree_CoverTree *)__pyx_v_self->__pyx_vtab)->_adopt(__pyx_v_self, ((struct __pyx_obj_11_cover_tree_CoverTreeNode *)__pyx_t_3)); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 1032, __pyx_L1_error)
       __Pyx_DECREF(__pyx_t_3); __pyx_t_3 = 0;
 
-      /* "_cover_tree.pyx":1055
+      /* "_cover_tree.pyx":1031
  *         cdef Py_ssize_t n = node._n_children()
  *         if n <= 1:
  *             if n == 1:             # <<<<<<<<<<<<<<
@@ -32446,7 +32204,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__adopt(struct __pyx_obj_11_cover_tr
 */
     }
 
-    /* "_cover_tree.pyx":1057
+    /* "_cover_tree.pyx":1033
  *             if n == 1:
  *                 self._adopt(node._child(0))
  *             return             # <<<<<<<<<<<<<<
@@ -32455,7 +32213,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__adopt(struct __pyx_obj_11_cover_tr
 */
     goto __pyx_L0;
 
-    /* "_cover_tree.pyx":1054
+    /* "_cover_tree.pyx":1030
  *     cdef void _adopt(self, CoverTreeNode node):
  *         cdef Py_ssize_t n = node._n_children()
  *         if n <= 1:             # <<<<<<<<<<<<<<
@@ -32464,7 +32222,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__adopt(struct __pyx_obj_11_cover_tr
 */
   }
 
-  /* "_cover_tree.pyx":1062
+  /* "_cover_tree.pyx":1038
  *         cdef double du, ds
  *         cdef list moves
  *         cdef bint changed = True             # <<<<<<<<<<<<<<
@@ -32473,7 +32231,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__adopt(struct __pyx_obj_11_cover_tr
 */
   __pyx_v_changed = 1;
 
-  /* "_cover_tree.pyx":1063
+  /* "_cover_tree.pyx":1039
  *         cdef list moves
  *         cdef bint changed = True
  *         while changed:             # <<<<<<<<<<<<<<
@@ -32483,7 +32241,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__adopt(struct __pyx_obj_11_cover_tr
   while (1) {
     if (!__pyx_v_changed) break;
 
-    /* "_cover_tree.pyx":1064
+    /* "_cover_tree.pyx":1040
  *         cdef bint changed = True
  *         while changed:
  *             changed = False             # <<<<<<<<<<<<<<
@@ -32492,17 +32250,17 @@ static void __pyx_f_11_cover_tree_9CoverTree__adopt(struct __pyx_obj_11_cover_tr
 */
     __pyx_v_changed = 0;
 
-    /* "_cover_tree.pyx":1065
+    /* "_cover_tree.pyx":1041
  *         while changed:
  *             changed = False
  *             n = node._n_children()             # <<<<<<<<<<<<<<
  *             for i in range(n):
  *                 uncle = node._child(i)
 */
-    __pyx_t_1 = __pyx_f_11_cover_tree_13CoverTreeNode__n_children(__pyx_v_node); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 1065, __pyx_L1_error)
+    __pyx_t_1 = __pyx_f_11_cover_tree_13CoverTreeNode__n_children(__pyx_v_node); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 1041, __pyx_L1_error)
     __pyx_v_n = __pyx_t_1;
 
-    /* "_cover_tree.pyx":1066
+    /* "_cover_tree.pyx":1042
  *             changed = False
  *             n = node._n_children()
  *             for i in range(n):             # <<<<<<<<<<<<<<
@@ -32514,19 +32272,19 @@ static void __pyx_f_11_cover_tree_9CoverTree__adopt(struct __pyx_obj_11_cover_tr
     for (__pyx_t_5 = 0; __pyx_t_5 < __pyx_t_4; __pyx_t_5+=1) {
       __pyx_v_i = __pyx_t_5;
 
-      /* "_cover_tree.pyx":1067
+      /* "_cover_tree.pyx":1043
  *             n = node._n_children()
  *             for i in range(n):
  *                 uncle = node._child(i)             # <<<<<<<<<<<<<<
  *                 for j in range(n):
  *                     if i == j:
 */
-      __pyx_t_3 = ((PyObject *)__pyx_f_11_cover_tree_13CoverTreeNode__child(__pyx_v_node, __pyx_v_i)); if (unlikely(!__pyx_t_3)) __PYX_ERR(0, 1067, __pyx_L1_error)
+      __pyx_t_3 = ((PyObject *)__pyx_f_11_cover_tree_13CoverTreeNode__child(__pyx_v_node, __pyx_v_i)); if (unlikely(!__pyx_t_3)) __PYX_ERR(0, 1043, __pyx_L1_error)
       __Pyx_GOTREF(__pyx_t_3);
       __Pyx_XDECREF_SET(__pyx_v_uncle, ((struct __pyx_obj_11_cover_tree_CoverTreeNode *)__pyx_t_3));
       __pyx_t_3 = 0;
 
-      /* "_cover_tree.pyx":1068
+      /* "_cover_tree.pyx":1044
  *             for i in range(n):
  *                 uncle = node._child(i)
  *                 for j in range(n):             # <<<<<<<<<<<<<<
@@ -32538,7 +32296,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__adopt(struct __pyx_obj_11_cover_tr
       for (__pyx_t_8 = 0; __pyx_t_8 < __pyx_t_7; __pyx_t_8+=1) {
         __pyx_v_j = __pyx_t_8;
 
-        /* "_cover_tree.pyx":1069
+        /* "_cover_tree.pyx":1045
  *                 uncle = node._child(i)
  *                 for j in range(n):
  *                     if i == j:             # <<<<<<<<<<<<<<
@@ -32548,7 +32306,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__adopt(struct __pyx_obj_11_cover_tr
         __pyx_t_2 = (__pyx_v_i == __pyx_v_j);
         if (__pyx_t_2) {
 
-          /* "_cover_tree.pyx":1070
+          /* "_cover_tree.pyx":1046
  *                 for j in range(n):
  *                     if i == j:
  *                         continue             # <<<<<<<<<<<<<<
@@ -32557,7 +32315,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__adopt(struct __pyx_obj_11_cover_tr
 */
           goto __pyx_L9_continue;
 
-          /* "_cover_tree.pyx":1069
+          /* "_cover_tree.pyx":1045
  *                 uncle = node._child(i)
  *                 for j in range(n):
  *                     if i == j:             # <<<<<<<<<<<<<<
@@ -32566,75 +32324,75 @@ static void __pyx_f_11_cover_tree_9CoverTree__adopt(struct __pyx_obj_11_cover_tr
 */
         }
 
-        /* "_cover_tree.pyx":1071
+        /* "_cover_tree.pyx":1047
  *                     if i == j:
  *                         continue
  *                     sib = node._child(j)             # <<<<<<<<<<<<<<
  *                     moves = []
  *                     for k in range(sib._n_children()):
 */
-        __pyx_t_3 = ((PyObject *)__pyx_f_11_cover_tree_13CoverTreeNode__child(__pyx_v_node, __pyx_v_j)); if (unlikely(!__pyx_t_3)) __PYX_ERR(0, 1071, __pyx_L1_error)
+        __pyx_t_3 = ((PyObject *)__pyx_f_11_cover_tree_13CoverTreeNode__child(__pyx_v_node, __pyx_v_j)); if (unlikely(!__pyx_t_3)) __PYX_ERR(0, 1047, __pyx_L1_error)
         __Pyx_GOTREF(__pyx_t_3);
         __Pyx_XDECREF_SET(__pyx_v_sib, ((struct __pyx_obj_11_cover_tree_CoverTreeNode *)__pyx_t_3));
         __pyx_t_3 = 0;
 
-        /* "_cover_tree.pyx":1072
+        /* "_cover_tree.pyx":1048
  *                         continue
  *                     sib = node._child(j)
  *                     moves = []             # <<<<<<<<<<<<<<
  *                     for k in range(sib._n_children()):
  *                         gc = sib._child(k)
 */
-        __pyx_t_3 = PyList_New(0); if (unlikely(!__pyx_t_3)) __PYX_ERR(0, 1072, __pyx_L1_error)
+        __pyx_t_3 = PyList_New(0); if (unlikely(!__pyx_t_3)) __PYX_ERR(0, 1048, __pyx_L1_error)
         __Pyx_GOTREF(__pyx_t_3);
         __Pyx_XDECREF_SET(__pyx_v_moves, ((PyObject*)__pyx_t_3));
         __pyx_t_3 = 0;
 
-        /* "_cover_tree.pyx":1073
+        /* "_cover_tree.pyx":1049
  *                     sib = node._child(j)
  *                     moves = []
  *                     for k in range(sib._n_children()):             # <<<<<<<<<<<<<<
  *                         gc = sib._child(k)
  *                         du = self._dist(uncle.point_index, gc.point_index)
 */
-        __pyx_t_9 = __pyx_f_11_cover_tree_13CoverTreeNode__n_children(__pyx_v_sib); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 1073, __pyx_L1_error)
+        __pyx_t_9 = __pyx_f_11_cover_tree_13CoverTreeNode__n_children(__pyx_v_sib); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 1049, __pyx_L1_error)
         __pyx_t_10 = __pyx_t_9;
         for (__pyx_t_11 = 0; __pyx_t_11 < __pyx_t_10; __pyx_t_11+=1) {
           __pyx_v_k = __pyx_t_11;
 
-          /* "_cover_tree.pyx":1074
+          /* "_cover_tree.pyx":1050
  *                     moves = []
  *                     for k in range(sib._n_children()):
  *                         gc = sib._child(k)             # <<<<<<<<<<<<<<
  *                         du = self._dist(uncle.point_index, gc.point_index)
  *                         ds = self._dist(sib.point_index, gc.point_index)
 */
-          __pyx_t_3 = ((PyObject *)__pyx_f_11_cover_tree_13CoverTreeNode__child(__pyx_v_sib, __pyx_v_k)); if (unlikely(!__pyx_t_3)) __PYX_ERR(0, 1074, __pyx_L1_error)
+          __pyx_t_3 = ((PyObject *)__pyx_f_11_cover_tree_13CoverTreeNode__child(__pyx_v_sib, __pyx_v_k)); if (unlikely(!__pyx_t_3)) __PYX_ERR(0, 1050, __pyx_L1_error)
           __Pyx_GOTREF(__pyx_t_3);
           __Pyx_XDECREF_SET(__pyx_v_gc, ((struct __pyx_obj_11_cover_tree_CoverTreeNode *)__pyx_t_3));
           __pyx_t_3 = 0;
 
-          /* "_cover_tree.pyx":1075
+          /* "_cover_tree.pyx":1051
  *                     for k in range(sib._n_children()):
  *                         gc = sib._child(k)
  *                         du = self._dist(uncle.point_index, gc.point_index)             # <<<<<<<<<<<<<<
  *                         ds = self._dist(sib.point_index, gc.point_index)
  *                         if du < ds and du <= self._covdist(uncle):
 */
-          __pyx_t_12 = __pyx_f_11_cover_tree_9CoverTree__dist(__pyx_v_self, __pyx_v_uncle->point_index, __pyx_v_gc->point_index); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 1075, __pyx_L1_error)
+          __pyx_t_12 = __pyx_f_11_cover_tree_9CoverTree__dist(__pyx_v_self, __pyx_v_uncle->point_index, __pyx_v_gc->point_index); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 1051, __pyx_L1_error)
           __pyx_v_du = __pyx_t_12;
 
-          /* "_cover_tree.pyx":1076
+          /* "_cover_tree.pyx":1052
  *                         gc = sib._child(k)
  *                         du = self._dist(uncle.point_index, gc.point_index)
  *                         ds = self._dist(sib.point_index, gc.point_index)             # <<<<<<<<<<<<<<
  *                         if du < ds and du <= self._covdist(uncle):
  *                             moves.append(k)
 */
-          __pyx_t_12 = __pyx_f_11_cover_tree_9CoverTree__dist(__pyx_v_self, __pyx_v_sib->point_index, __pyx_v_gc->point_index); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 1076, __pyx_L1_error)
+          __pyx_t_12 = __pyx_f_11_cover_tree_9CoverTree__dist(__pyx_v_self, __pyx_v_sib->point_index, __pyx_v_gc->point_index); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 1052, __pyx_L1_error)
           __pyx_v_ds = __pyx_t_12;
 
-          /* "_cover_tree.pyx":1077
+          /* "_cover_tree.pyx":1053
  *                         du = self._dist(uncle.point_index, gc.point_index)
  *                         ds = self._dist(sib.point_index, gc.point_index)
  *                         if du < ds and du <= self._covdist(uncle):             # <<<<<<<<<<<<<<
@@ -32647,25 +32405,25 @@ static void __pyx_f_11_cover_tree_9CoverTree__adopt(struct __pyx_obj_11_cover_tr
             __pyx_t_2 = __pyx_t_13;
             goto __pyx_L15_bool_binop_done;
           }
-          __pyx_t_12 = __pyx_f_11_cover_tree_9CoverTree__covdist(__pyx_v_self, __pyx_v_uncle); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 1077, __pyx_L1_error)
+          __pyx_t_12 = __pyx_f_11_cover_tree_9CoverTree__covdist(__pyx_v_self, __pyx_v_uncle); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 1053, __pyx_L1_error)
           __pyx_t_13 = (__pyx_v_du <= __pyx_t_12);
           __pyx_t_2 = __pyx_t_13;
           __pyx_L15_bool_binop_done:;
           if (__pyx_t_2) {
 
-            /* "_cover_tree.pyx":1078
+            /* "_cover_tree.pyx":1054
  *                         ds = self._dist(sib.point_index, gc.point_index)
  *                         if du < ds and du <= self._covdist(uncle):
  *                             moves.append(k)             # <<<<<<<<<<<<<<
  *                     if moves:
  *                         changed = True
 */
-            __pyx_t_3 = PyLong_FromSsize_t(__pyx_v_k); if (unlikely(!__pyx_t_3)) __PYX_ERR(0, 1078, __pyx_L1_error)
+            __pyx_t_3 = PyLong_FromSsize_t(__pyx_v_k); if (unlikely(!__pyx_t_3)) __PYX_ERR(0, 1054, __pyx_L1_error)
             __Pyx_GOTREF(__pyx_t_3);
-            __pyx_t_14 = __Pyx_PyList_Append(__pyx_v_moves, __pyx_t_3); if (unlikely(__pyx_t_14 == ((int)-1))) __PYX_ERR(0, 1078, __pyx_L1_error)
+            __pyx_t_14 = __Pyx_PyList_Append(__pyx_v_moves, __pyx_t_3); if (unlikely(__pyx_t_14 == ((int)-1))) __PYX_ERR(0, 1054, __pyx_L1_error)
             __Pyx_DECREF(__pyx_t_3); __pyx_t_3 = 0;
 
-            /* "_cover_tree.pyx":1077
+            /* "_cover_tree.pyx":1053
  *                         du = self._dist(uncle.point_index, gc.point_index)
  *                         ds = self._dist(sib.point_index, gc.point_index)
  *                         if du < ds and du <= self._covdist(uncle):             # <<<<<<<<<<<<<<
@@ -32675,7 +32433,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__adopt(struct __pyx_obj_11_cover_tr
           }
         }
 
-        /* "_cover_tree.pyx":1079
+        /* "_cover_tree.pyx":1055
  *                         if du < ds and du <= self._covdist(uncle):
  *                             moves.append(k)
  *                     if moves:             # <<<<<<<<<<<<<<
@@ -32684,13 +32442,13 @@ static void __pyx_f_11_cover_tree_9CoverTree__adopt(struct __pyx_obj_11_cover_tr
 */
         {
           Py_ssize_t __pyx_temp = __Pyx_PyList_GET_SIZE(__pyx_v_moves);
-          if (unlikely(((!CYTHON_ASSUME_SAFE_SIZE) && __pyx_temp < 0))) __PYX_ERR(0, 1079, __pyx_L1_error)
+          if (unlikely(((!CYTHON_ASSUME_SAFE_SIZE) && __pyx_temp < 0))) __PYX_ERR(0, 1055, __pyx_L1_error)
           __pyx_t_2 = (__pyx_temp != 0);
         }
 
         if (__pyx_t_2) {
 
-          /* "_cover_tree.pyx":1080
+          /* "_cover_tree.pyx":1056
  *                             moves.append(k)
  *                     if moves:
  *                         changed = True             # <<<<<<<<<<<<<<
@@ -32699,7 +32457,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__adopt(struct __pyx_obj_11_cover_tr
 */
           __pyx_v_changed = 1;
 
-          /* "_cover_tree.pyx":1081
+          /* "_cover_tree.pyx":1057
  *                     if moves:
  *                         changed = True
  *                         moves.sort(reverse=True)             # <<<<<<<<<<<<<<
@@ -32711,30 +32469,30 @@ static void __pyx_f_11_cover_tree_9CoverTree__adopt(struct __pyx_obj_11_cover_tr
           __pyx_t_16 = 0;
           {
             PyObject *__pyx_callargs[2 + ((CYTHON_VECTORCALL) ? 1 : 0)] = {__pyx_t_15, NULL};
-            __pyx_t_17 = __Pyx_MakeVectorcallBuilderKwds(1); if (unlikely(!__pyx_t_17)) __PYX_ERR(0, 1081, __pyx_L1_error)
+            __pyx_t_17 = __Pyx_MakeVectorcallBuilderKwds(1); if (unlikely(!__pyx_t_17)) __PYX_ERR(0, 1057, __pyx_L1_error)
             __Pyx_GOTREF(__pyx_t_17);
-            if (__Pyx_VectorcallBuilder_AddArg(__pyx_mstate_global->__pyx_n_u_reverse, Py_True, __pyx_t_17, __pyx_callargs+1, 0) < (0)) __PYX_ERR(0, 1081, __pyx_L1_error)
+            if (__Pyx_VectorcallBuilder_AddArg(__pyx_mstate_global->__pyx_n_u_reverse, Py_True, __pyx_t_17, __pyx_callargs+1, 0) < (0)) __PYX_ERR(0, 1057, __pyx_L1_error)
             __pyx_t_3 = __Pyx_Object_VectorcallMethod_CallFromBuilder((PyObject*)__pyx_mstate_global->__pyx_n_u_sort, __pyx_callargs+__pyx_t_16, (1-__pyx_t_16) | (1*__Pyx_PY_VECTORCALL_ARGUMENTS_OFFSET), __pyx_t_17);
             __Pyx_XDECREF(__pyx_t_15); __pyx_t_15 = 0;
             __Pyx_DECREF(__pyx_t_17); __pyx_t_17 = 0;
-            if (unlikely(!__pyx_t_3)) __PYX_ERR(0, 1081, __pyx_L1_error)
+            if (unlikely(!__pyx_t_3)) __PYX_ERR(0, 1057, __pyx_L1_error)
             __Pyx_GOTREF(__pyx_t_3);
           }
           __Pyx_DECREF(__pyx_t_3); __pyx_t_3 = 0;
 
-          /* "_cover_tree.pyx":1082
+          /* "_cover_tree.pyx":1058
  *                         changed = True
  *                         moves.sort(reverse=True)
  *                         for k in range(len(moves)):             # <<<<<<<<<<<<<<
  *                             gc = <CoverTreeNode>sib.children.pop(moves[k])
  *                             uncle.children.append(gc)
 */
-          __pyx_t_9 = __Pyx_PyList_GET_SIZE(__pyx_v_moves); if (unlikely(__pyx_t_9 == ((Py_ssize_t)-1))) __PYX_ERR(0, 1082, __pyx_L1_error)
+          __pyx_t_9 = __Pyx_PyList_GET_SIZE(__pyx_v_moves); if (unlikely(__pyx_t_9 == ((Py_ssize_t)-1))) __PYX_ERR(0, 1058, __pyx_L1_error)
           __pyx_t_10 = __pyx_t_9;
           for (__pyx_t_11 = 0; __pyx_t_11 < __pyx_t_10; __pyx_t_11+=1) {
             __pyx_v_k = __pyx_t_11;
 
-            /* "_cover_tree.pyx":1083
+            /* "_cover_tree.pyx":1059
  *                         moves.sort(reverse=True)
  *                         for k in range(len(moves)):
  *                             gc = <CoverTreeNode>sib.children.pop(moves[k])             # <<<<<<<<<<<<<<
@@ -32743,12 +32501,12 @@ static void __pyx_f_11_cover_tree_9CoverTree__adopt(struct __pyx_obj_11_cover_tr
 */
             if (unlikely(__pyx_v_sib->children == Py_None)) {
               PyErr_Format(PyExc_AttributeError, "'NoneType' object has no attribute '%.30s'", "pop");
-              __PYX_ERR(0, 1083, __pyx_L1_error)
+              __PYX_ERR(0, 1059, __pyx_L1_error)
             }
             __pyx_t_3 = __Pyx_PyList_GET_ITEM(__pyx_v_moves, __pyx_v_k);
             __Pyx_INCREF(__pyx_t_3);
-            __pyx_t_18 = __Pyx_PyIndex_AsSsize_t(__pyx_t_3); if (unlikely((__pyx_t_18 == (Py_ssize_t)-1) && PyErr_Occurred())) __PYX_ERR(0, 1083, __pyx_L1_error)
-            __pyx_t_17 = __Pyx_PyList_PopIndex(__pyx_v_sib->children, __pyx_t_3, __pyx_t_18, 1, Py_ssize_t, PyLong_FromSsize_t); if (unlikely(!__pyx_t_17)) __PYX_ERR(0, 1083, __pyx_L1_error)
+            __pyx_t_18 = __Pyx_PyIndex_AsSsize_t(__pyx_t_3); if (unlikely((__pyx_t_18 == (Py_ssize_t)-1) && PyErr_Occurred())) __PYX_ERR(0, 1059, __pyx_L1_error)
+            __pyx_t_17 = __Pyx_PyList_PopIndex(__pyx_v_sib->children, __pyx_t_3, __pyx_t_18, 1, Py_ssize_t, PyLong_FromSsize_t); if (unlikely(!__pyx_t_17)) __PYX_ERR(0, 1059, __pyx_L1_error)
             __Pyx_GOTREF(__pyx_t_17);
             __Pyx_DECREF(__pyx_t_3); __pyx_t_3 = 0;
             __pyx_t_3 = __pyx_t_17;
@@ -32757,7 +32515,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__adopt(struct __pyx_obj_11_cover_tr
             __Pyx_XDECREF_SET(__pyx_v_gc, ((struct __pyx_obj_11_cover_tree_CoverTreeNode *)__pyx_t_3));
             __pyx_t_3 = 0;
 
-            /* "_cover_tree.pyx":1084
+            /* "_cover_tree.pyx":1060
  *                         for k in range(len(moves)):
  *                             gc = <CoverTreeNode>sib.children.pop(moves[k])
  *                             uncle.children.append(gc)             # <<<<<<<<<<<<<<
@@ -32766,11 +32524,11 @@ static void __pyx_f_11_cover_tree_9CoverTree__adopt(struct __pyx_obj_11_cover_tr
 */
             if (unlikely(__pyx_v_uncle->children == Py_None)) {
               PyErr_Format(PyExc_AttributeError, "'NoneType' object has no attribute '%.30s'", "append");
-              __PYX_ERR(0, 1084, __pyx_L1_error)
+              __PYX_ERR(0, 1060, __pyx_L1_error)
             }
-            __pyx_t_14 = __Pyx_PyList_Append(__pyx_v_uncle->children, ((PyObject *)__pyx_v_gc)); if (unlikely(__pyx_t_14 == ((int)-1))) __PYX_ERR(0, 1084, __pyx_L1_error)
+            __pyx_t_14 = __Pyx_PyList_Append(__pyx_v_uncle->children, ((PyObject *)__pyx_v_gc)); if (unlikely(__pyx_t_14 == ((int)-1))) __PYX_ERR(0, 1060, __pyx_L1_error)
 
-            /* "_cover_tree.pyx":1085
+            /* "_cover_tree.pyx":1061
  *                             gc = <CoverTreeNode>sib.children.pop(moves[k])
  *                             uncle.children.append(gc)
  *                             uncle.num_descendants += gc.num_descendants             # <<<<<<<<<<<<<<
@@ -32779,7 +32537,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__adopt(struct __pyx_obj_11_cover_tr
 */
             __pyx_v_uncle->num_descendants = (__pyx_v_uncle->num_descendants + __pyx_v_gc->num_descendants);
 
-            /* "_cover_tree.pyx":1086
+            /* "_cover_tree.pyx":1062
  *                             uncle.children.append(gc)
  *                             uncle.num_descendants += gc.num_descendants
  *                             sib.num_descendants -= gc.num_descendants             # <<<<<<<<<<<<<<
@@ -32789,25 +32547,25 @@ static void __pyx_f_11_cover_tree_9CoverTree__adopt(struct __pyx_obj_11_cover_tr
             __pyx_v_sib->num_descendants = (__pyx_v_sib->num_descendants - __pyx_v_gc->num_descendants);
           }
 
-          /* "_cover_tree.pyx":1087
+          /* "_cover_tree.pyx":1063
  *                             uncle.num_descendants += gc.num_descendants
  *                             sib.num_descendants -= gc.num_descendants
  *                         self._recalc_max(uncle)             # <<<<<<<<<<<<<<
  *                         self._recalc_max(sib)
  *         for i in range(node._n_children()):
 */
-          ((struct __pyx_vtabstruct_11_cover_tree_CoverTree *)__pyx_v_self->__pyx_vtab)->_recalc_max(__pyx_v_self, __pyx_v_uncle); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 1087, __pyx_L1_error)
+          ((struct __pyx_vtabstruct_11_cover_tree_CoverTree *)__pyx_v_self->__pyx_vtab)->_recalc_max(__pyx_v_self, __pyx_v_uncle); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 1063, __pyx_L1_error)
 
-          /* "_cover_tree.pyx":1088
+          /* "_cover_tree.pyx":1064
  *                             sib.num_descendants -= gc.num_descendants
  *                         self._recalc_max(uncle)
  *                         self._recalc_max(sib)             # <<<<<<<<<<<<<<
  *         for i in range(node._n_children()):
  *             self._adopt(node._child(i))
 */
-          ((struct __pyx_vtabstruct_11_cover_tree_CoverTree *)__pyx_v_self->__pyx_vtab)->_recalc_max(__pyx_v_self, __pyx_v_sib); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 1088, __pyx_L1_error)
+          ((struct __pyx_vtabstruct_11_cover_tree_CoverTree *)__pyx_v_self->__pyx_vtab)->_recalc_max(__pyx_v_self, __pyx_v_sib); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 1064, __pyx_L1_error)
 
-          /* "_cover_tree.pyx":1079
+          /* "_cover_tree.pyx":1055
  *                         if du < ds and du <= self._covdist(uncle):
  *                             moves.append(k)
  *                     if moves:             # <<<<<<<<<<<<<<
@@ -32820,32 +32578,32 @@ static void __pyx_f_11_cover_tree_9CoverTree__adopt(struct __pyx_obj_11_cover_tr
     }
   }
 
-  /* "_cover_tree.pyx":1089
+  /* "_cover_tree.pyx":1065
  *                         self._recalc_max(uncle)
  *                         self._recalc_max(sib)
  *         for i in range(node._n_children()):             # <<<<<<<<<<<<<<
  *             self._adopt(node._child(i))
  * 
 */
-  __pyx_t_1 = __pyx_f_11_cover_tree_13CoverTreeNode__n_children(__pyx_v_node); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 1089, __pyx_L1_error)
+  __pyx_t_1 = __pyx_f_11_cover_tree_13CoverTreeNode__n_children(__pyx_v_node); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 1065, __pyx_L1_error)
   __pyx_t_4 = __pyx_t_1;
   for (__pyx_t_5 = 0; __pyx_t_5 < __pyx_t_4; __pyx_t_5+=1) {
     __pyx_v_i = __pyx_t_5;
 
-    /* "_cover_tree.pyx":1090
+    /* "_cover_tree.pyx":1066
  *                         self._recalc_max(sib)
  *         for i in range(node._n_children()):
  *             self._adopt(node._child(i))             # <<<<<<<<<<<<<<
  * 
  *     # ==================================================================
 */
-    __pyx_t_3 = ((PyObject *)__pyx_f_11_cover_tree_13CoverTreeNode__child(__pyx_v_node, __pyx_v_i)); if (unlikely(!__pyx_t_3)) __PYX_ERR(0, 1090, __pyx_L1_error)
+    __pyx_t_3 = ((PyObject *)__pyx_f_11_cover_tree_13CoverTreeNode__child(__pyx_v_node, __pyx_v_i)); if (unlikely(!__pyx_t_3)) __PYX_ERR(0, 1066, __pyx_L1_error)
     __Pyx_GOTREF(__pyx_t_3);
-    ((struct __pyx_vtabstruct_11_cover_tree_CoverTree *)__pyx_v_self->__pyx_vtab)->_adopt(__pyx_v_self, ((struct __pyx_obj_11_cover_tree_CoverTreeNode *)__pyx_t_3)); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 1090, __pyx_L1_error)
+    ((struct __pyx_vtabstruct_11_cover_tree_CoverTree *)__pyx_v_self->__pyx_vtab)->_adopt(__pyx_v_self, ((struct __pyx_obj_11_cover_tree_CoverTreeNode *)__pyx_t_3)); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 1066, __pyx_L1_error)
     __Pyx_DECREF(__pyx_t_3); __pyx_t_3 = 0;
   }
 
-  /* "_cover_tree.pyx":1052
+  /* "_cover_tree.pyx":1028
  *             self._adopt(self.root)
  * 
  *     cdef void _adopt(self, CoverTreeNode node):             # <<<<<<<<<<<<<<
@@ -32868,7 +32626,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__adopt(struct __pyx_obj_11_cover_tr
   __Pyx_RefNannyFinishContext();
 }
 
-/* "_cover_tree.pyx":1095
+/* "_cover_tree.pyx":1071
  *     #  Internal stat helpers
  *     # ==================================================================
  *     cdef void _recalc_max(self, CoverTreeNode node):             # <<<<<<<<<<<<<<
@@ -32893,7 +32651,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__recalc_max(struct __pyx_obj_11_cov
   int __pyx_clineno = 0;
   __Pyx_RefNannySetupContext("_recalc_max", 0);
 
-  /* "_cover_tree.pyx":1096
+  /* "_cover_tree.pyx":1072
  *     # ==================================================================
  *     cdef void _recalc_max(self, CoverTreeNode node):
  *         cdef double md = 0.0, d             # <<<<<<<<<<<<<<
@@ -32902,41 +32660,41 @@ static void __pyx_f_11_cover_tree_9CoverTree__recalc_max(struct __pyx_obj_11_cov
 */
   __pyx_v_md = 0.0;
 
-  /* "_cover_tree.pyx":1099
+  /* "_cover_tree.pyx":1075
  *         cdef Py_ssize_t i
  *         cdef CoverTreeNode ch
  *         for i in range(node._n_children()):             # <<<<<<<<<<<<<<
  *             ch = node._child(i)
  *             d = self._dist(node.point_index, ch.point_index) + ch.max_dist
 */
-  __pyx_t_1 = __pyx_f_11_cover_tree_13CoverTreeNode__n_children(__pyx_v_node); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 1099, __pyx_L1_error)
+  __pyx_t_1 = __pyx_f_11_cover_tree_13CoverTreeNode__n_children(__pyx_v_node); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 1075, __pyx_L1_error)
   __pyx_t_2 = __pyx_t_1;
   for (__pyx_t_3 = 0; __pyx_t_3 < __pyx_t_2; __pyx_t_3+=1) {
     __pyx_v_i = __pyx_t_3;
 
-    /* "_cover_tree.pyx":1100
+    /* "_cover_tree.pyx":1076
  *         cdef CoverTreeNode ch
  *         for i in range(node._n_children()):
  *             ch = node._child(i)             # <<<<<<<<<<<<<<
  *             d = self._dist(node.point_index, ch.point_index) + ch.max_dist
  *             if d > md:
 */
-    __pyx_t_4 = ((PyObject *)__pyx_f_11_cover_tree_13CoverTreeNode__child(__pyx_v_node, __pyx_v_i)); if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 1100, __pyx_L1_error)
+    __pyx_t_4 = ((PyObject *)__pyx_f_11_cover_tree_13CoverTreeNode__child(__pyx_v_node, __pyx_v_i)); if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 1076, __pyx_L1_error)
     __Pyx_GOTREF(__pyx_t_4);
     __Pyx_XDECREF_SET(__pyx_v_ch, ((struct __pyx_obj_11_cover_tree_CoverTreeNode *)__pyx_t_4));
     __pyx_t_4 = 0;
 
-    /* "_cover_tree.pyx":1101
+    /* "_cover_tree.pyx":1077
  *         for i in range(node._n_children()):
  *             ch = node._child(i)
  *             d = self._dist(node.point_index, ch.point_index) + ch.max_dist             # <<<<<<<<<<<<<<
  *             if d > md:
  *                 md = d
 */
-    __pyx_t_5 = __pyx_f_11_cover_tree_9CoverTree__dist(__pyx_v_self, __pyx_v_node->point_index, __pyx_v_ch->point_index); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 1101, __pyx_L1_error)
+    __pyx_t_5 = __pyx_f_11_cover_tree_9CoverTree__dist(__pyx_v_self, __pyx_v_node->point_index, __pyx_v_ch->point_index); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 1077, __pyx_L1_error)
     __pyx_v_d = (__pyx_t_5 + __pyx_v_ch->max_dist);
 
-    /* "_cover_tree.pyx":1102
+    /* "_cover_tree.pyx":1078
  *             ch = node._child(i)
  *             d = self._dist(node.point_index, ch.point_index) + ch.max_dist
  *             if d > md:             # <<<<<<<<<<<<<<
@@ -32946,7 +32704,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__recalc_max(struct __pyx_obj_11_cov
     __pyx_t_6 = (__pyx_v_d > __pyx_v_md);
     if (__pyx_t_6) {
 
-      /* "_cover_tree.pyx":1103
+      /* "_cover_tree.pyx":1079
  *             d = self._dist(node.point_index, ch.point_index) + ch.max_dist
  *             if d > md:
  *                 md = d             # <<<<<<<<<<<<<<
@@ -32955,7 +32713,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__recalc_max(struct __pyx_obj_11_cov
 */
       __pyx_v_md = __pyx_v_d;
 
-      /* "_cover_tree.pyx":1102
+      /* "_cover_tree.pyx":1078
  *             ch = node._child(i)
  *             d = self._dist(node.point_index, ch.point_index) + ch.max_dist
  *             if d > md:             # <<<<<<<<<<<<<<
@@ -32965,7 +32723,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__recalc_max(struct __pyx_obj_11_cov
     }
   }
 
-  /* "_cover_tree.pyx":1104
+  /* "_cover_tree.pyx":1080
  *             if d > md:
  *                 md = d
  *         node.max_dist = md             # <<<<<<<<<<<<<<
@@ -32974,7 +32732,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__recalc_max(struct __pyx_obj_11_cov
 */
   __pyx_v_node->max_dist = __pyx_v_md;
 
-  /* "_cover_tree.pyx":1095
+  /* "_cover_tree.pyx":1071
  *     #  Internal stat helpers
  *     # ==================================================================
  *     cdef void _recalc_max(self, CoverTreeNode node):             # <<<<<<<<<<<<<<
@@ -32992,7 +32750,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__recalc_max(struct __pyx_obj_11_cov
   __Pyx_RefNannyFinishContext();
 }
 
-/* "_cover_tree.pyx":1106
+/* "_cover_tree.pyx":1082
  *         node.max_dist = md
  * 
  *     cdef void _restat(self, CoverTreeNode node):             # <<<<<<<<<<<<<<
@@ -33016,7 +32774,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__restat(struct __pyx_obj_11_cover_t
   int __pyx_clineno = 0;
   __Pyx_RefNannySetupContext("_restat", 0);
 
-  /* "_cover_tree.pyx":1111
+  /* "_cover_tree.pyx":1087
  *         cdef CoverTreeNode ch
  *         cdef double d
  *         node.num_descendants = 1             # <<<<<<<<<<<<<<
@@ -33025,7 +32783,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__restat(struct __pyx_obj_11_cover_t
 */
   __pyx_v_node->num_descendants = 1;
 
-  /* "_cover_tree.pyx":1112
+  /* "_cover_tree.pyx":1088
  *         cdef double d
  *         node.num_descendants = 1
  *         node.max_dist = 0.0             # <<<<<<<<<<<<<<
@@ -33034,40 +32792,40 @@ static void __pyx_f_11_cover_tree_9CoverTree__restat(struct __pyx_obj_11_cover_t
 */
   __pyx_v_node->max_dist = 0.0;
 
-  /* "_cover_tree.pyx":1113
+  /* "_cover_tree.pyx":1089
  *         node.num_descendants = 1
  *         node.max_dist = 0.0
  *         for i in range(node._n_children()):             # <<<<<<<<<<<<<<
  *             ch = node._child(i)
  *             self._restat(ch)
 */
-  __pyx_t_1 = __pyx_f_11_cover_tree_13CoverTreeNode__n_children(__pyx_v_node); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 1113, __pyx_L1_error)
+  __pyx_t_1 = __pyx_f_11_cover_tree_13CoverTreeNode__n_children(__pyx_v_node); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 1089, __pyx_L1_error)
   __pyx_t_2 = __pyx_t_1;
   for (__pyx_t_3 = 0; __pyx_t_3 < __pyx_t_2; __pyx_t_3+=1) {
     __pyx_v_i = __pyx_t_3;
 
-    /* "_cover_tree.pyx":1114
+    /* "_cover_tree.pyx":1090
  *         node.max_dist = 0.0
  *         for i in range(node._n_children()):
  *             ch = node._child(i)             # <<<<<<<<<<<<<<
  *             self._restat(ch)
  *             node.num_descendants += ch.num_descendants
 */
-    __pyx_t_4 = ((PyObject *)__pyx_f_11_cover_tree_13CoverTreeNode__child(__pyx_v_node, __pyx_v_i)); if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 1114, __pyx_L1_error)
+    __pyx_t_4 = ((PyObject *)__pyx_f_11_cover_tree_13CoverTreeNode__child(__pyx_v_node, __pyx_v_i)); if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 1090, __pyx_L1_error)
     __Pyx_GOTREF(__pyx_t_4);
     __Pyx_XDECREF_SET(__pyx_v_ch, ((struct __pyx_obj_11_cover_tree_CoverTreeNode *)__pyx_t_4));
     __pyx_t_4 = 0;
 
-    /* "_cover_tree.pyx":1115
+    /* "_cover_tree.pyx":1091
  *         for i in range(node._n_children()):
  *             ch = node._child(i)
  *             self._restat(ch)             # <<<<<<<<<<<<<<
  *             node.num_descendants += ch.num_descendants
  *             d = self._dist(node.point_index, ch.point_index) + ch.max_dist
 */
-    ((struct __pyx_vtabstruct_11_cover_tree_CoverTree *)__pyx_v_self->__pyx_vtab)->_restat(__pyx_v_self, __pyx_v_ch); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 1115, __pyx_L1_error)
+    ((struct __pyx_vtabstruct_11_cover_tree_CoverTree *)__pyx_v_self->__pyx_vtab)->_restat(__pyx_v_self, __pyx_v_ch); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 1091, __pyx_L1_error)
 
-    /* "_cover_tree.pyx":1116
+    /* "_cover_tree.pyx":1092
  *             ch = node._child(i)
  *             self._restat(ch)
  *             node.num_descendants += ch.num_descendants             # <<<<<<<<<<<<<<
@@ -33076,17 +32834,17 @@ static void __pyx_f_11_cover_tree_9CoverTree__restat(struct __pyx_obj_11_cover_t
 */
     __pyx_v_node->num_descendants = (__pyx_v_node->num_descendants + __pyx_v_ch->num_descendants);
 
-    /* "_cover_tree.pyx":1117
+    /* "_cover_tree.pyx":1093
  *             self._restat(ch)
  *             node.num_descendants += ch.num_descendants
  *             d = self._dist(node.point_index, ch.point_index) + ch.max_dist             # <<<<<<<<<<<<<<
  *             if d > node.max_dist:
  *                 node.max_dist = d
 */
-    __pyx_t_5 = __pyx_f_11_cover_tree_9CoverTree__dist(__pyx_v_self, __pyx_v_node->point_index, __pyx_v_ch->point_index); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 1117, __pyx_L1_error)
+    __pyx_t_5 = __pyx_f_11_cover_tree_9CoverTree__dist(__pyx_v_self, __pyx_v_node->point_index, __pyx_v_ch->point_index); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 1093, __pyx_L1_error)
     __pyx_v_d = (__pyx_t_5 + __pyx_v_ch->max_dist);
 
-    /* "_cover_tree.pyx":1118
+    /* "_cover_tree.pyx":1094
  *             node.num_descendants += ch.num_descendants
  *             d = self._dist(node.point_index, ch.point_index) + ch.max_dist
  *             if d > node.max_dist:             # <<<<<<<<<<<<<<
@@ -33096,7 +32854,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__restat(struct __pyx_obj_11_cover_t
     __pyx_t_6 = (__pyx_v_d > __pyx_v_node->max_dist);
     if (__pyx_t_6) {
 
-      /* "_cover_tree.pyx":1119
+      /* "_cover_tree.pyx":1095
  *             d = self._dist(node.point_index, ch.point_index) + ch.max_dist
  *             if d > node.max_dist:
  *                 node.max_dist = d             # <<<<<<<<<<<<<<
@@ -33105,7 +32863,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__restat(struct __pyx_obj_11_cover_t
 */
       __pyx_v_node->max_dist = __pyx_v_d;
 
-      /* "_cover_tree.pyx":1118
+      /* "_cover_tree.pyx":1094
  *             node.num_descendants += ch.num_descendants
  *             d = self._dist(node.point_index, ch.point_index) + ch.max_dist
  *             if d > node.max_dist:             # <<<<<<<<<<<<<<
@@ -33115,7 +32873,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__restat(struct __pyx_obj_11_cover_t
     }
   }
 
-  /* "_cover_tree.pyx":1106
+  /* "_cover_tree.pyx":1082
  *         node.max_dist = md
  * 
  *     cdef void _restat(self, CoverTreeNode node):             # <<<<<<<<<<<<<<
@@ -33134,7 +32892,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__restat(struct __pyx_obj_11_cover_t
 }
 static PyObject *__pyx_gb_11_cover_tree_9CoverTree_26generator(__pyx_CoroutineObject *__pyx_generator, CYTHON_UNUSED PyThreadState *__pyx_tstate, PyObject *__pyx_sent_value); /* proto */
 
-/* "_cover_tree.pyx":1124
+/* "_cover_tree.pyx":1100
  *     #  Traversal utilities
  *     # ==================================================================
  *     def depth_first(self):             # <<<<<<<<<<<<<<
@@ -33197,7 +32955,7 @@ static PyObject *__pyx_pf_11_cover_tree_9CoverTree_24depth_first(struct __pyx_ob
   if (unlikely(!__pyx_cur_scope)) {
     __pyx_cur_scope = ((struct __pyx_obj_11_cover_tree___pyx_scope_struct__depth_first *)Py_None);
     __Pyx_INCREF(Py_None);
-    __PYX_ERR(0, 1124, __pyx_L1_error)
+    __PYX_ERR(0, 1100, __pyx_L1_error)
   } else {
     __Pyx_GOTREF((PyObject *)__pyx_cur_scope);
   }
@@ -33205,7 +32963,7 @@ static PyObject *__pyx_pf_11_cover_tree_9CoverTree_24depth_first(struct __pyx_ob
   __Pyx_INCREF((PyObject *)__pyx_cur_scope->__pyx_v_self);
   __Pyx_GIVEREF((PyObject *)__pyx_cur_scope->__pyx_v_self);
   {
-    __pyx_CoroutineObject *gen = __Pyx_Generator_New((__pyx_coroutine_body_t) __pyx_gb_11_cover_tree_9CoverTree_26generator, ((PyObject *)__pyx_mstate_global->__pyx_codeobj_tab[0]), (PyObject *) __pyx_cur_scope, __pyx_mstate_global->__pyx_n_u_depth_first, __pyx_mstate_global->__pyx_n_u_CoverTree_depth_first, __pyx_mstate_global->__pyx_n_u_cover_tree); if (unlikely(!gen)) __PYX_ERR(0, 1124, __pyx_L1_error)
+    __pyx_CoroutineObject *gen = __Pyx_Generator_New((__pyx_coroutine_body_t) __pyx_gb_11_cover_tree_9CoverTree_26generator, ((PyObject *)__pyx_mstate_global->__pyx_codeobj_tab[0]), (PyObject *) __pyx_cur_scope, __pyx_mstate_global->__pyx_n_u_depth_first, __pyx_mstate_global->__pyx_n_u_CoverTree_depth_first, __pyx_mstate_global->__pyx_n_u_cover_tree); if (unlikely(!gen)) __PYX_ERR(0, 1100, __pyx_L1_error)
     __Pyx_DECREF(__pyx_cur_scope);
     __Pyx_RefNannyFinishContext();
     return (PyObject *) gen;
@@ -33250,10 +33008,10 @@ static PyObject *__pyx_gb_11_cover_tree_9CoverTree_26generator(__pyx_CoroutineOb
   __pyx_L3_first_run:;
   if (unlikely(__pyx_sent_value != Py_None)) {
     if (unlikely(__pyx_sent_value)) PyErr_SetString(PyExc_TypeError, "can't send non-None value to a just-started generator");
-    __PYX_ERR(0, 1124, __pyx_L1_error)
+    __PYX_ERR(0, 1100, __pyx_L1_error)
   }
 
-  /* "_cover_tree.pyx":1126
+  /* "_cover_tree.pyx":1102
  *     def depth_first(self):
  *         """Yield ``(node, depth)`` in DFS order."""
  *         if self.root is None:             # <<<<<<<<<<<<<<
@@ -33263,7 +33021,7 @@ static PyObject *__pyx_gb_11_cover_tree_9CoverTree_26generator(__pyx_CoroutineOb
   __pyx_t_1 = (((PyObject *)__pyx_cur_scope->__pyx_v_self->root) == Py_None);
   if (__pyx_t_1) {
 
-    /* "_cover_tree.pyx":1127
+    /* "_cover_tree.pyx":1103
  *         """Yield ``(node, depth)`` in DFS order."""
  *         if self.root is None:
  *             return             # <<<<<<<<<<<<<<
@@ -33274,7 +33032,7 @@ static PyObject *__pyx_gb_11_cover_tree_9CoverTree_26generator(__pyx_CoroutineOb
     __pyx_r = Py_None; __Pyx_INCREF(Py_None);
     goto __pyx_L0;
 
-    /* "_cover_tree.pyx":1126
+    /* "_cover_tree.pyx":1102
  *     def depth_first(self):
  *         """Yield ``(node, depth)`` in DFS order."""
  *         if self.root is None:             # <<<<<<<<<<<<<<
@@ -33283,31 +33041,31 @@ static PyObject *__pyx_gb_11_cover_tree_9CoverTree_26generator(__pyx_CoroutineOb
 */
   }
 
-  /* "_cover_tree.pyx":1128
+  /* "_cover_tree.pyx":1104
  *         if self.root is None:
  *             return
  *         cdef list stack = [(self.root, 0)]             # <<<<<<<<<<<<<<
  *         cdef CoverTreeNode nd
  *         cdef int dep
 */
-  __pyx_t_2 = PyTuple_New(2); if (unlikely(!__pyx_t_2)) __PYX_ERR(0, 1128, __pyx_L1_error)
+  __pyx_t_2 = PyTuple_New(2); if (unlikely(!__pyx_t_2)) __PYX_ERR(0, 1104, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_2);
   __Pyx_INCREF((PyObject *)__pyx_cur_scope->__pyx_v_self->root);
   __Pyx_GIVEREF((PyObject *)__pyx_cur_scope->__pyx_v_self->root);
-  if (__Pyx_PyTuple_SET_ITEM(__pyx_t_2, 0, ((PyObject *)__pyx_cur_scope->__pyx_v_self->root)) != (0)) __PYX_ERR(0, 1128, __pyx_L1_error);
+  if (__Pyx_PyTuple_SET_ITEM(__pyx_t_2, 0, ((PyObject *)__pyx_cur_scope->__pyx_v_self->root)) != (0)) __PYX_ERR(0, 1104, __pyx_L1_error);
   __Pyx_INCREF(__pyx_mstate_global->__pyx_int_0);
   __Pyx_GIVEREF(__pyx_mstate_global->__pyx_int_0);
-  if (__Pyx_PyTuple_SET_ITEM(__pyx_t_2, 1, __pyx_mstate_global->__pyx_int_0) != (0)) __PYX_ERR(0, 1128, __pyx_L1_error);
-  __pyx_t_3 = PyList_New(1); if (unlikely(!__pyx_t_3)) __PYX_ERR(0, 1128, __pyx_L1_error)
+  if (__Pyx_PyTuple_SET_ITEM(__pyx_t_2, 1, __pyx_mstate_global->__pyx_int_0) != (0)) __PYX_ERR(0, 1104, __pyx_L1_error);
+  __pyx_t_3 = PyList_New(1); if (unlikely(!__pyx_t_3)) __PYX_ERR(0, 1104, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_3);
   __Pyx_GIVEREF(__pyx_t_2);
-  if (__Pyx_PyList_SET_ITEM(__pyx_t_3, 0, __pyx_t_2) != (0)) __PYX_ERR(0, 1128, __pyx_L1_error);
+  if (__Pyx_PyList_SET_ITEM(__pyx_t_3, 0, __pyx_t_2) != (0)) __PYX_ERR(0, 1104, __pyx_L1_error);
   __pyx_t_2 = 0;
   __Pyx_GIVEREF(__pyx_t_3);
   __pyx_cur_scope->__pyx_v_stack = ((PyObject*)__pyx_t_3);
   __pyx_t_3 = 0;
 
-  /* "_cover_tree.pyx":1132
+  /* "_cover_tree.pyx":1108
  *         cdef int dep
  *         cdef Py_ssize_t i
  *         while stack:             # <<<<<<<<<<<<<<
@@ -33317,20 +33075,20 @@ static PyObject *__pyx_gb_11_cover_tree_9CoverTree_26generator(__pyx_CoroutineOb
   while (1) {
     {
       Py_ssize_t __pyx_temp = __Pyx_PyList_GET_SIZE(__pyx_cur_scope->__pyx_v_stack);
-      if (unlikely(((!CYTHON_ASSUME_SAFE_SIZE) && __pyx_temp < 0))) __PYX_ERR(0, 1132, __pyx_L1_error)
+      if (unlikely(((!CYTHON_ASSUME_SAFE_SIZE) && __pyx_temp < 0))) __PYX_ERR(0, 1108, __pyx_L1_error)
       __pyx_t_1 = (__pyx_temp != 0);
     }
 
     if (!__pyx_t_1) break;
 
-    /* "_cover_tree.pyx":1133
+    /* "_cover_tree.pyx":1109
  *         cdef Py_ssize_t i
  *         while stack:
  *             nd, dep = stack.pop()             # <<<<<<<<<<<<<<
  *             yield nd, dep
  *             # push children in reverse so left-most is visited first
 */
-    __pyx_t_3 = __Pyx_PyList_Pop(__pyx_cur_scope->__pyx_v_stack); if (unlikely(!__pyx_t_3)) __PYX_ERR(0, 1133, __pyx_L1_error)
+    __pyx_t_3 = __Pyx_PyList_Pop(__pyx_cur_scope->__pyx_v_stack); if (unlikely(!__pyx_t_3)) __PYX_ERR(0, 1109, __pyx_L1_error)
     __Pyx_GOTREF(__pyx_t_3);
     if ((likely(PyTuple_CheckExact(__pyx_t_3))) || (PyList_CheckExact(__pyx_t_3))) {
       PyObject* sequence = __pyx_t_3;
@@ -33338,7 +33096,7 @@ static PyObject *__pyx_gb_11_cover_tree_9CoverTree_26generator(__pyx_CoroutineOb
       if (unlikely(size != 2)) {
         if (size > 2) __Pyx_RaiseTooManyValuesError(2);
         else if (size >= 0) __Pyx_RaiseNeedMoreValuesError(size);
-        __PYX_ERR(0, 1133, __pyx_L1_error)
+        __PYX_ERR(0, 1109, __pyx_L1_error)
       }
       #if CYTHON_ASSUME_SAFE_MACROS && !CYTHON_AVOID_BORROWED_REFS
       if (likely(PyTuple_CheckExact(sequence))) {
@@ -33348,22 +33106,22 @@ static PyObject *__pyx_gb_11_cover_tree_9CoverTree_26generator(__pyx_CoroutineOb
         __Pyx_INCREF(__pyx_t_4);
       } else {
         __pyx_t_2 = __Pyx_PyList_GetItemRefFast(sequence, 0, __Pyx_ReferenceSharing_SharedReference);
-        if (unlikely(!__pyx_t_2)) __PYX_ERR(0, 1133, __pyx_L1_error)
+        if (unlikely(!__pyx_t_2)) __PYX_ERR(0, 1109, __pyx_L1_error)
         __Pyx_XGOTREF(__pyx_t_2);
         __pyx_t_4 = __Pyx_PyList_GetItemRefFast(sequence, 1, __Pyx_ReferenceSharing_SharedReference);
-        if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 1133, __pyx_L1_error)
+        if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 1109, __pyx_L1_error)
         __Pyx_XGOTREF(__pyx_t_4);
       }
       #else
-      __pyx_t_2 = __Pyx_PySequence_ITEM(sequence, 0); if (unlikely(!__pyx_t_2)) __PYX_ERR(0, 1133, __pyx_L1_error)
+      __pyx_t_2 = __Pyx_PySequence_ITEM(sequence, 0); if (unlikely(!__pyx_t_2)) __PYX_ERR(0, 1109, __pyx_L1_error)
       __Pyx_GOTREF(__pyx_t_2);
-      __pyx_t_4 = __Pyx_PySequence_ITEM(sequence, 1); if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 1133, __pyx_L1_error)
+      __pyx_t_4 = __Pyx_PySequence_ITEM(sequence, 1); if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 1109, __pyx_L1_error)
       __Pyx_GOTREF(__pyx_t_4);
       #endif
       __Pyx_DECREF(__pyx_t_3); __pyx_t_3 = 0;
     } else {
       Py_ssize_t index = -1;
-      __pyx_t_5 = PyObject_GetIter(__pyx_t_3); if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 1133, __pyx_L1_error)
+      __pyx_t_5 = PyObject_GetIter(__pyx_t_3); if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 1109, __pyx_L1_error)
       __Pyx_GOTREF(__pyx_t_5);
       __Pyx_DECREF(__pyx_t_3); __pyx_t_3 = 0;
       __pyx_t_6 = (CYTHON_COMPILING_IN_LIMITED_API) ? PyIter_Next : __Pyx_PyObject_GetIterNextFunc(__pyx_t_5);
@@ -33371,7 +33129,7 @@ static PyObject *__pyx_gb_11_cover_tree_9CoverTree_26generator(__pyx_CoroutineOb
       __Pyx_GOTREF(__pyx_t_2);
       index = 1; __pyx_t_4 = __pyx_t_6(__pyx_t_5); if (unlikely(!__pyx_t_4)) goto __pyx_L7_unpacking_failed;
       __Pyx_GOTREF(__pyx_t_4);
-      if (__Pyx_IternextUnpackEndCheck(__pyx_t_6(__pyx_t_5), 2) < (0)) __PYX_ERR(0, 1133, __pyx_L1_error)
+      if (__Pyx_IternextUnpackEndCheck(__pyx_t_6(__pyx_t_5), 2) < (0)) __PYX_ERR(0, 1109, __pyx_L1_error)
       __pyx_t_6 = NULL;
       __Pyx_DECREF(__pyx_t_5); __pyx_t_5 = 0;
       goto __pyx_L8_unpacking_done;
@@ -33379,11 +33137,11 @@ static PyObject *__pyx_gb_11_cover_tree_9CoverTree_26generator(__pyx_CoroutineOb
       __Pyx_DECREF(__pyx_t_5); __pyx_t_5 = 0;
       __pyx_t_6 = NULL;
       if (__Pyx_IterFinish() == 0) __Pyx_RaiseNeedMoreValuesError(index);
-      __PYX_ERR(0, 1133, __pyx_L1_error)
+      __PYX_ERR(0, 1109, __pyx_L1_error)
       __pyx_L8_unpacking_done:;
     }
-    if (!(likely(((__pyx_t_2) == Py_None) || likely(__Pyx_TypeTest(__pyx_t_2, __pyx_mstate_global->__pyx_ptype_11_cover_tree_CoverTreeNode))))) __PYX_ERR(0, 1133, __pyx_L1_error)
-    __pyx_t_7 = __Pyx_PyLong_As_int(__pyx_t_4); if (unlikely((__pyx_t_7 == (int)-1) && PyErr_Occurred())) __PYX_ERR(0, 1133, __pyx_L1_error)
+    if (!(likely(((__pyx_t_2) == Py_None) || likely(__Pyx_TypeTest(__pyx_t_2, __pyx_mstate_global->__pyx_ptype_11_cover_tree_CoverTreeNode))))) __PYX_ERR(0, 1109, __pyx_L1_error)
+    __pyx_t_7 = __Pyx_PyLong_As_int(__pyx_t_4); if (unlikely((__pyx_t_7 == (int)-1) && PyErr_Occurred())) __PYX_ERR(0, 1109, __pyx_L1_error)
     __Pyx_DECREF(__pyx_t_4); __pyx_t_4 = 0;
     __Pyx_XGOTREF((PyObject *)__pyx_cur_scope->__pyx_v_nd);
     __Pyx_XDECREF_SET(__pyx_cur_scope->__pyx_v_nd, ((struct __pyx_obj_11_cover_tree_CoverTreeNode *)__pyx_t_2));
@@ -33391,22 +33149,22 @@ static PyObject *__pyx_gb_11_cover_tree_9CoverTree_26generator(__pyx_CoroutineOb
     __pyx_t_2 = 0;
     __pyx_cur_scope->__pyx_v_dep = __pyx_t_7;
 
-    /* "_cover_tree.pyx":1134
+    /* "_cover_tree.pyx":1110
  *         while stack:
  *             nd, dep = stack.pop()
  *             yield nd, dep             # <<<<<<<<<<<<<<
  *             # push children in reverse so left-most is visited first
  *             for i in range(nd._n_children() - 1, -1, -1):
 */
-    __pyx_t_3 = __Pyx_PyLong_From_int(__pyx_cur_scope->__pyx_v_dep); if (unlikely(!__pyx_t_3)) __PYX_ERR(0, 1134, __pyx_L1_error)
+    __pyx_t_3 = __Pyx_PyLong_From_int(__pyx_cur_scope->__pyx_v_dep); if (unlikely(!__pyx_t_3)) __PYX_ERR(0, 1110, __pyx_L1_error)
     __Pyx_GOTREF(__pyx_t_3);
-    __pyx_t_4 = PyTuple_New(2); if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 1134, __pyx_L1_error)
+    __pyx_t_4 = PyTuple_New(2); if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 1110, __pyx_L1_error)
     __Pyx_GOTREF(__pyx_t_4);
     __Pyx_INCREF((PyObject *)__pyx_cur_scope->__pyx_v_nd);
     __Pyx_GIVEREF((PyObject *)__pyx_cur_scope->__pyx_v_nd);
-    if (__Pyx_PyTuple_SET_ITEM(__pyx_t_4, 0, ((PyObject *)__pyx_cur_scope->__pyx_v_nd)) != (0)) __PYX_ERR(0, 1134, __pyx_L1_error);
+    if (__Pyx_PyTuple_SET_ITEM(__pyx_t_4, 0, ((PyObject *)__pyx_cur_scope->__pyx_v_nd)) != (0)) __PYX_ERR(0, 1110, __pyx_L1_error);
     __Pyx_GIVEREF(__pyx_t_3);
-    if (__Pyx_PyTuple_SET_ITEM(__pyx_t_4, 1, __pyx_t_3) != (0)) __PYX_ERR(0, 1134, __pyx_L1_error);
+    if (__Pyx_PyTuple_SET_ITEM(__pyx_t_4, 1, __pyx_t_3) != (0)) __PYX_ERR(0, 1110, __pyx_L1_error);
     __pyx_t_3 = 0;
     __pyx_r = __pyx_t_4;
     __pyx_t_4 = 0;
@@ -33417,45 +33175,45 @@ static PyObject *__pyx_gb_11_cover_tree_9CoverTree_26generator(__pyx_CoroutineOb
     __pyx_generator->resume_label = 1;
     return __pyx_r;
     __pyx_L9_resume_from_yield:;
-    if (unlikely(!__pyx_sent_value)) __PYX_ERR(0, 1134, __pyx_L1_error)
+    if (unlikely(!__pyx_sent_value)) __PYX_ERR(0, 1110, __pyx_L1_error)
 
-    /* "_cover_tree.pyx":1136
+    /* "_cover_tree.pyx":1112
  *             yield nd, dep
  *             # push children in reverse so left-most is visited first
  *             for i in range(nd._n_children() - 1, -1, -1):             # <<<<<<<<<<<<<<
  *                 stack.append((nd._child(i), dep + 1))
  * 
 */
-    __pyx_t_8 = __pyx_f_11_cover_tree_13CoverTreeNode__n_children(__pyx_cur_scope->__pyx_v_nd); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 1136, __pyx_L1_error)
+    __pyx_t_8 = __pyx_f_11_cover_tree_13CoverTreeNode__n_children(__pyx_cur_scope->__pyx_v_nd); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 1112, __pyx_L1_error)
     for (__pyx_t_9 = (__pyx_t_8 - 1); __pyx_t_9 > -1L; __pyx_t_9-=1) {
       __pyx_cur_scope->__pyx_v_i = __pyx_t_9;
 
-      /* "_cover_tree.pyx":1137
+      /* "_cover_tree.pyx":1113
  *             # push children in reverse so left-most is visited first
  *             for i in range(nd._n_children() - 1, -1, -1):
  *                 stack.append((nd._child(i), dep + 1))             # <<<<<<<<<<<<<<
  * 
  *     def breadth_first(self):
 */
-      __pyx_t_4 = ((PyObject *)__pyx_f_11_cover_tree_13CoverTreeNode__child(__pyx_cur_scope->__pyx_v_nd, __pyx_cur_scope->__pyx_v_i)); if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 1137, __pyx_L1_error)
+      __pyx_t_4 = ((PyObject *)__pyx_f_11_cover_tree_13CoverTreeNode__child(__pyx_cur_scope->__pyx_v_nd, __pyx_cur_scope->__pyx_v_i)); if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 1113, __pyx_L1_error)
       __Pyx_GOTREF(__pyx_t_4);
-      __pyx_t_3 = __Pyx_PyLong_From_long((__pyx_cur_scope->__pyx_v_dep + 1)); if (unlikely(!__pyx_t_3)) __PYX_ERR(0, 1137, __pyx_L1_error)
+      __pyx_t_3 = __Pyx_PyLong_From_long((__pyx_cur_scope->__pyx_v_dep + 1)); if (unlikely(!__pyx_t_3)) __PYX_ERR(0, 1113, __pyx_L1_error)
       __Pyx_GOTREF(__pyx_t_3);
-      __pyx_t_2 = PyTuple_New(2); if (unlikely(!__pyx_t_2)) __PYX_ERR(0, 1137, __pyx_L1_error)
+      __pyx_t_2 = PyTuple_New(2); if (unlikely(!__pyx_t_2)) __PYX_ERR(0, 1113, __pyx_L1_error)
       __Pyx_GOTREF(__pyx_t_2);
       __Pyx_GIVEREF(__pyx_t_4);
-      if (__Pyx_PyTuple_SET_ITEM(__pyx_t_2, 0, __pyx_t_4) != (0)) __PYX_ERR(0, 1137, __pyx_L1_error);
+      if (__Pyx_PyTuple_SET_ITEM(__pyx_t_2, 0, __pyx_t_4) != (0)) __PYX_ERR(0, 1113, __pyx_L1_error);
       __Pyx_GIVEREF(__pyx_t_3);
-      if (__Pyx_PyTuple_SET_ITEM(__pyx_t_2, 1, __pyx_t_3) != (0)) __PYX_ERR(0, 1137, __pyx_L1_error);
+      if (__Pyx_PyTuple_SET_ITEM(__pyx_t_2, 1, __pyx_t_3) != (0)) __PYX_ERR(0, 1113, __pyx_L1_error);
       __pyx_t_4 = 0;
       __pyx_t_3 = 0;
-      __pyx_t_10 = __Pyx_PyList_Append(__pyx_cur_scope->__pyx_v_stack, __pyx_t_2); if (unlikely(__pyx_t_10 == ((int)-1))) __PYX_ERR(0, 1137, __pyx_L1_error)
+      __pyx_t_10 = __Pyx_PyList_Append(__pyx_cur_scope->__pyx_v_stack, __pyx_t_2); if (unlikely(__pyx_t_10 == ((int)-1))) __PYX_ERR(0, 1113, __pyx_L1_error)
       __Pyx_DECREF(__pyx_t_2); __pyx_t_2 = 0;
     }
   }
   CYTHON_MAYBE_UNUSED_VAR(__pyx_cur_scope);
 
-  /* "_cover_tree.pyx":1124
+  /* "_cover_tree.pyx":1100
  *     #  Traversal utilities
  *     # ==================================================================
  *     def depth_first(self):             # <<<<<<<<<<<<<<
@@ -33487,7 +33245,7 @@ static PyObject *__pyx_gb_11_cover_tree_9CoverTree_26generator(__pyx_CoroutineOb
 }
 static PyObject *__pyx_gb_11_cover_tree_9CoverTree_29generator1(__pyx_CoroutineObject *__pyx_generator, CYTHON_UNUSED PyThreadState *__pyx_tstate, PyObject *__pyx_sent_value); /* proto */
 
-/* "_cover_tree.pyx":1139
+/* "_cover_tree.pyx":1115
  *                 stack.append((nd._child(i), dep + 1))
  * 
  *     def breadth_first(self):             # <<<<<<<<<<<<<<
@@ -33550,7 +33308,7 @@ static PyObject *__pyx_pf_11_cover_tree_9CoverTree_27breadth_first(struct __pyx_
   if (unlikely(!__pyx_cur_scope)) {
     __pyx_cur_scope = ((struct __pyx_obj_11_cover_tree___pyx_scope_struct_1_breadth_first *)Py_None);
     __Pyx_INCREF(Py_None);
-    __PYX_ERR(0, 1139, __pyx_L1_error)
+    __PYX_ERR(0, 1115, __pyx_L1_error)
   } else {
     __Pyx_GOTREF((PyObject *)__pyx_cur_scope);
   }
@@ -33558,7 +33316,7 @@ static PyObject *__pyx_pf_11_cover_tree_9CoverTree_27breadth_first(struct __pyx_
   __Pyx_INCREF((PyObject *)__pyx_cur_scope->__pyx_v_self);
   __Pyx_GIVEREF((PyObject *)__pyx_cur_scope->__pyx_v_self);
   {
-    __pyx_CoroutineObject *gen = __Pyx_Generator_New((__pyx_coroutine_body_t) __pyx_gb_11_cover_tree_9CoverTree_29generator1, ((PyObject *)__pyx_mstate_global->__pyx_codeobj_tab[1]), (PyObject *) __pyx_cur_scope, __pyx_mstate_global->__pyx_n_u_breadth_first, __pyx_mstate_global->__pyx_n_u_CoverTree_breadth_first, __pyx_mstate_global->__pyx_n_u_cover_tree); if (unlikely(!gen)) __PYX_ERR(0, 1139, __pyx_L1_error)
+    __pyx_CoroutineObject *gen = __Pyx_Generator_New((__pyx_coroutine_body_t) __pyx_gb_11_cover_tree_9CoverTree_29generator1, ((PyObject *)__pyx_mstate_global->__pyx_codeobj_tab[1]), (PyObject *) __pyx_cur_scope, __pyx_mstate_global->__pyx_n_u_breadth_first, __pyx_mstate_global->__pyx_n_u_CoverTree_breadth_first, __pyx_mstate_global->__pyx_n_u_cover_tree); if (unlikely(!gen)) __PYX_ERR(0, 1115, __pyx_L1_error)
     __Pyx_DECREF(__pyx_cur_scope);
     __Pyx_RefNannyFinishContext();
     return (PyObject *) gen;
@@ -33606,10 +33364,10 @@ static PyObject *__pyx_gb_11_cover_tree_9CoverTree_29generator1(__pyx_CoroutineO
   __pyx_L3_first_run:;
   if (unlikely(__pyx_sent_value != Py_None)) {
     if (unlikely(__pyx_sent_value)) PyErr_SetString(PyExc_TypeError, "can't send non-None value to a just-started generator");
-    __PYX_ERR(0, 1139, __pyx_L1_error)
+    __PYX_ERR(0, 1115, __pyx_L1_error)
   }
 
-  /* "_cover_tree.pyx":1141
+  /* "_cover_tree.pyx":1117
  *     def breadth_first(self):
  *         """Yield ``(node, depth)`` in BFS order."""
  *         if self.root is None:             # <<<<<<<<<<<<<<
@@ -33619,7 +33377,7 @@ static PyObject *__pyx_gb_11_cover_tree_9CoverTree_29generator1(__pyx_CoroutineO
   __pyx_t_1 = (((PyObject *)__pyx_cur_scope->__pyx_v_self->root) == Py_None);
   if (__pyx_t_1) {
 
-    /* "_cover_tree.pyx":1142
+    /* "_cover_tree.pyx":1118
  *         """Yield ``(node, depth)`` in BFS order."""
  *         if self.root is None:
  *             return             # <<<<<<<<<<<<<<
@@ -33630,7 +33388,7 @@ static PyObject *__pyx_gb_11_cover_tree_9CoverTree_29generator1(__pyx_CoroutineO
     __pyx_r = Py_None; __Pyx_INCREF(Py_None);
     goto __pyx_L0;
 
-    /* "_cover_tree.pyx":1141
+    /* "_cover_tree.pyx":1117
  *     def breadth_first(self):
  *         """Yield ``(node, depth)`` in BFS order."""
  *         if self.root is None:             # <<<<<<<<<<<<<<
@@ -33639,7 +33397,7 @@ static PyObject *__pyx_gb_11_cover_tree_9CoverTree_29generator1(__pyx_CoroutineO
 */
   }
 
-  /* "_cover_tree.pyx":1143
+  /* "_cover_tree.pyx":1119
  *         if self.root is None:
  *             return
  *         from collections import deque             # <<<<<<<<<<<<<<
@@ -33648,14 +33406,14 @@ static PyObject *__pyx_gb_11_cover_tree_9CoverTree_29generator1(__pyx_CoroutineO
 */
   {
     PyObject* const __pyx_imported_names[] = {__pyx_mstate_global->__pyx_n_u_deque};
-    __pyx_t_3 = __Pyx_Import(__pyx_mstate_global->__pyx_n_u_collections, __pyx_imported_names, 1, NULL, 0); if (unlikely(!__pyx_t_3)) __PYX_ERR(0, 1143, __pyx_L1_error)
+    __pyx_t_3 = __Pyx_Import(__pyx_mstate_global->__pyx_n_u_collections, __pyx_imported_names, 1, NULL, 0); if (unlikely(!__pyx_t_3)) __PYX_ERR(0, 1119, __pyx_L1_error)
   }
   __pyx_t_2 = __pyx_t_3;
   __Pyx_GOTREF(__pyx_t_2);
   {
     PyObject* const __pyx_imported_names[] = {__pyx_mstate_global->__pyx_n_u_deque};
     __pyx_t_4 = 0; {
-      __pyx_t_5 = __Pyx_ImportFrom(__pyx_t_2, __pyx_imported_names[__pyx_t_4]); if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 1143, __pyx_L1_error)
+      __pyx_t_5 = __Pyx_ImportFrom(__pyx_t_2, __pyx_imported_names[__pyx_t_4]); if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 1119, __pyx_L1_error)
       __Pyx_GOTREF(__pyx_t_5);
       switch (__pyx_t_4) {
         case 0:
@@ -33670,7 +33428,7 @@ static PyObject *__pyx_gb_11_cover_tree_9CoverTree_29generator1(__pyx_CoroutineO
   }
   __Pyx_DECREF(__pyx_t_2); __pyx_t_2 = 0;
 
-  /* "_cover_tree.pyx":1144
+  /* "_cover_tree.pyx":1120
  *             return
  *         from collections import deque
  *         cdef object q = deque()             # <<<<<<<<<<<<<<
@@ -33697,32 +33455,32 @@ static PyObject *__pyx_gb_11_cover_tree_9CoverTree_29generator1(__pyx_CoroutineO
     __pyx_t_2 = __Pyx_PyObject_FastCall((PyObject*)__pyx_t_6, __pyx_callargs+__pyx_t_7, (1-__pyx_t_7) | (__pyx_t_7*__Pyx_PY_VECTORCALL_ARGUMENTS_OFFSET));
     __Pyx_XDECREF(__pyx_t_5); __pyx_t_5 = 0;
     __Pyx_DECREF(__pyx_t_6); __pyx_t_6 = 0;
-    if (unlikely(!__pyx_t_2)) __PYX_ERR(0, 1144, __pyx_L1_error)
+    if (unlikely(!__pyx_t_2)) __PYX_ERR(0, 1120, __pyx_L1_error)
     __Pyx_GOTREF(__pyx_t_2);
   }
   __Pyx_GIVEREF(__pyx_t_2);
   __pyx_cur_scope->__pyx_v_q = __pyx_t_2;
   __pyx_t_2 = 0;
 
-  /* "_cover_tree.pyx":1145
+  /* "_cover_tree.pyx":1121
  *         from collections import deque
  *         cdef object q = deque()
  *         q.append((self.root, 0))             # <<<<<<<<<<<<<<
  *         cdef CoverTreeNode nd
  *         cdef int dep
 */
-  __pyx_t_2 = PyTuple_New(2); if (unlikely(!__pyx_t_2)) __PYX_ERR(0, 1145, __pyx_L1_error)
+  __pyx_t_2 = PyTuple_New(2); if (unlikely(!__pyx_t_2)) __PYX_ERR(0, 1121, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_2);
   __Pyx_INCREF((PyObject *)__pyx_cur_scope->__pyx_v_self->root);
   __Pyx_GIVEREF((PyObject *)__pyx_cur_scope->__pyx_v_self->root);
-  if (__Pyx_PyTuple_SET_ITEM(__pyx_t_2, 0, ((PyObject *)__pyx_cur_scope->__pyx_v_self->root)) != (0)) __PYX_ERR(0, 1145, __pyx_L1_error);
+  if (__Pyx_PyTuple_SET_ITEM(__pyx_t_2, 0, ((PyObject *)__pyx_cur_scope->__pyx_v_self->root)) != (0)) __PYX_ERR(0, 1121, __pyx_L1_error);
   __Pyx_INCREF(__pyx_mstate_global->__pyx_int_0);
   __Pyx_GIVEREF(__pyx_mstate_global->__pyx_int_0);
-  if (__Pyx_PyTuple_SET_ITEM(__pyx_t_2, 1, __pyx_mstate_global->__pyx_int_0) != (0)) __PYX_ERR(0, 1145, __pyx_L1_error);
-  __pyx_t_8 = __Pyx_PyObject_Append(__pyx_cur_scope->__pyx_v_q, __pyx_t_2); if (unlikely(__pyx_t_8 == ((int)-1))) __PYX_ERR(0, 1145, __pyx_L1_error)
+  if (__Pyx_PyTuple_SET_ITEM(__pyx_t_2, 1, __pyx_mstate_global->__pyx_int_0) != (0)) __PYX_ERR(0, 1121, __pyx_L1_error);
+  __pyx_t_8 = __Pyx_PyObject_Append(__pyx_cur_scope->__pyx_v_q, __pyx_t_2); if (unlikely(__pyx_t_8 == ((int)-1))) __PYX_ERR(0, 1121, __pyx_L1_error)
   __Pyx_DECREF(__pyx_t_2); __pyx_t_2 = 0;
 
-  /* "_cover_tree.pyx":1149
+  /* "_cover_tree.pyx":1125
  *         cdef int dep
  *         cdef Py_ssize_t i
  *         while q:             # <<<<<<<<<<<<<<
@@ -33730,10 +33488,10 @@ static PyObject *__pyx_gb_11_cover_tree_9CoverTree_29generator1(__pyx_CoroutineO
  *             yield nd, dep
 */
   while (1) {
-    __pyx_t_1 = __Pyx_PyObject_IsTrue(__pyx_cur_scope->__pyx_v_q); if (unlikely((__pyx_t_1 < 0))) __PYX_ERR(0, 1149, __pyx_L1_error)
+    __pyx_t_1 = __Pyx_PyObject_IsTrue(__pyx_cur_scope->__pyx_v_q); if (unlikely((__pyx_t_1 < 0))) __PYX_ERR(0, 1125, __pyx_L1_error)
     if (!__pyx_t_1) break;
 
-    /* "_cover_tree.pyx":1150
+    /* "_cover_tree.pyx":1126
  *         cdef Py_ssize_t i
  *         while q:
  *             nd, dep = q.popleft()             # <<<<<<<<<<<<<<
@@ -33747,7 +33505,7 @@ static PyObject *__pyx_gb_11_cover_tree_9CoverTree_29generator1(__pyx_CoroutineO
       PyObject *__pyx_callargs[2] = {__pyx_t_6, NULL};
       __pyx_t_2 = __Pyx_PyObject_FastCallMethod((PyObject*)__pyx_mstate_global->__pyx_n_u_popleft, __pyx_callargs+__pyx_t_7, (1-__pyx_t_7) | (1*__Pyx_PY_VECTORCALL_ARGUMENTS_OFFSET));
       __Pyx_XDECREF(__pyx_t_6); __pyx_t_6 = 0;
-      if (unlikely(!__pyx_t_2)) __PYX_ERR(0, 1150, __pyx_L1_error)
+      if (unlikely(!__pyx_t_2)) __PYX_ERR(0, 1126, __pyx_L1_error)
       __Pyx_GOTREF(__pyx_t_2);
     }
     if ((likely(PyTuple_CheckExact(__pyx_t_2))) || (PyList_CheckExact(__pyx_t_2))) {
@@ -33756,7 +33514,7 @@ static PyObject *__pyx_gb_11_cover_tree_9CoverTree_29generator1(__pyx_CoroutineO
       if (unlikely(size != 2)) {
         if (size > 2) __Pyx_RaiseTooManyValuesError(2);
         else if (size >= 0) __Pyx_RaiseNeedMoreValuesError(size);
-        __PYX_ERR(0, 1150, __pyx_L1_error)
+        __PYX_ERR(0, 1126, __pyx_L1_error)
       }
       #if CYTHON_ASSUME_SAFE_MACROS && !CYTHON_AVOID_BORROWED_REFS
       if (likely(PyTuple_CheckExact(sequence))) {
@@ -33766,22 +33524,22 @@ static PyObject *__pyx_gb_11_cover_tree_9CoverTree_29generator1(__pyx_CoroutineO
         __Pyx_INCREF(__pyx_t_5);
       } else {
         __pyx_t_6 = __Pyx_PyList_GetItemRefFast(sequence, 0, __Pyx_ReferenceSharing_SharedReference);
-        if (unlikely(!__pyx_t_6)) __PYX_ERR(0, 1150, __pyx_L1_error)
+        if (unlikely(!__pyx_t_6)) __PYX_ERR(0, 1126, __pyx_L1_error)
         __Pyx_XGOTREF(__pyx_t_6);
         __pyx_t_5 = __Pyx_PyList_GetItemRefFast(sequence, 1, __Pyx_ReferenceSharing_SharedReference);
-        if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 1150, __pyx_L1_error)
+        if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 1126, __pyx_L1_error)
         __Pyx_XGOTREF(__pyx_t_5);
       }
       #else
-      __pyx_t_6 = __Pyx_PySequence_ITEM(sequence, 0); if (unlikely(!__pyx_t_6)) __PYX_ERR(0, 1150, __pyx_L1_error)
+      __pyx_t_6 = __Pyx_PySequence_ITEM(sequence, 0); if (unlikely(!__pyx_t_6)) __PYX_ERR(0, 1126, __pyx_L1_error)
       __Pyx_GOTREF(__pyx_t_6);
-      __pyx_t_5 = __Pyx_PySequence_ITEM(sequence, 1); if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 1150, __pyx_L1_error)
+      __pyx_t_5 = __Pyx_PySequence_ITEM(sequence, 1); if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 1126, __pyx_L1_error)
       __Pyx_GOTREF(__pyx_t_5);
       #endif
       __Pyx_DECREF(__pyx_t_2); __pyx_t_2 = 0;
     } else {
       Py_ssize_t index = -1;
-      __pyx_t_9 = PyObject_GetIter(__pyx_t_2); if (unlikely(!__pyx_t_9)) __PYX_ERR(0, 1150, __pyx_L1_error)
+      __pyx_t_9 = PyObject_GetIter(__pyx_t_2); if (unlikely(!__pyx_t_9)) __PYX_ERR(0, 1126, __pyx_L1_error)
       __Pyx_GOTREF(__pyx_t_9);
       __Pyx_DECREF(__pyx_t_2); __pyx_t_2 = 0;
       __pyx_t_10 = (CYTHON_COMPILING_IN_LIMITED_API) ? PyIter_Next : __Pyx_PyObject_GetIterNextFunc(__pyx_t_9);
@@ -33789,7 +33547,7 @@ static PyObject *__pyx_gb_11_cover_tree_9CoverTree_29generator1(__pyx_CoroutineO
       __Pyx_GOTREF(__pyx_t_6);
       index = 1; __pyx_t_5 = __pyx_t_10(__pyx_t_9); if (unlikely(!__pyx_t_5)) goto __pyx_L7_unpacking_failed;
       __Pyx_GOTREF(__pyx_t_5);
-      if (__Pyx_IternextUnpackEndCheck(__pyx_t_10(__pyx_t_9), 2) < (0)) __PYX_ERR(0, 1150, __pyx_L1_error)
+      if (__Pyx_IternextUnpackEndCheck(__pyx_t_10(__pyx_t_9), 2) < (0)) __PYX_ERR(0, 1126, __pyx_L1_error)
       __pyx_t_10 = NULL;
       __Pyx_DECREF(__pyx_t_9); __pyx_t_9 = 0;
       goto __pyx_L8_unpacking_done;
@@ -33797,11 +33555,11 @@ static PyObject *__pyx_gb_11_cover_tree_9CoverTree_29generator1(__pyx_CoroutineO
       __Pyx_DECREF(__pyx_t_9); __pyx_t_9 = 0;
       __pyx_t_10 = NULL;
       if (__Pyx_IterFinish() == 0) __Pyx_RaiseNeedMoreValuesError(index);
-      __PYX_ERR(0, 1150, __pyx_L1_error)
+      __PYX_ERR(0, 1126, __pyx_L1_error)
       __pyx_L8_unpacking_done:;
     }
-    if (!(likely(((__pyx_t_6) == Py_None) || likely(__Pyx_TypeTest(__pyx_t_6, __pyx_mstate_global->__pyx_ptype_11_cover_tree_CoverTreeNode))))) __PYX_ERR(0, 1150, __pyx_L1_error)
-    __pyx_t_11 = __Pyx_PyLong_As_int(__pyx_t_5); if (unlikely((__pyx_t_11 == (int)-1) && PyErr_Occurred())) __PYX_ERR(0, 1150, __pyx_L1_error)
+    if (!(likely(((__pyx_t_6) == Py_None) || likely(__Pyx_TypeTest(__pyx_t_6, __pyx_mstate_global->__pyx_ptype_11_cover_tree_CoverTreeNode))))) __PYX_ERR(0, 1126, __pyx_L1_error)
+    __pyx_t_11 = __Pyx_PyLong_As_int(__pyx_t_5); if (unlikely((__pyx_t_11 == (int)-1) && PyErr_Occurred())) __PYX_ERR(0, 1126, __pyx_L1_error)
     __Pyx_DECREF(__pyx_t_5); __pyx_t_5 = 0;
     __Pyx_XGOTREF((PyObject *)__pyx_cur_scope->__pyx_v_nd);
     __Pyx_XDECREF_SET(__pyx_cur_scope->__pyx_v_nd, ((struct __pyx_obj_11_cover_tree_CoverTreeNode *)__pyx_t_6));
@@ -33809,22 +33567,22 @@ static PyObject *__pyx_gb_11_cover_tree_9CoverTree_29generator1(__pyx_CoroutineO
     __pyx_t_6 = 0;
     __pyx_cur_scope->__pyx_v_dep = __pyx_t_11;
 
-    /* "_cover_tree.pyx":1151
+    /* "_cover_tree.pyx":1127
  *         while q:
  *             nd, dep = q.popleft()
  *             yield nd, dep             # <<<<<<<<<<<<<<
  *             for i in range(nd._n_children()):
  *                 q.append((nd._child(i), dep + 1))
 */
-    __pyx_t_2 = __Pyx_PyLong_From_int(__pyx_cur_scope->__pyx_v_dep); if (unlikely(!__pyx_t_2)) __PYX_ERR(0, 1151, __pyx_L1_error)
+    __pyx_t_2 = __Pyx_PyLong_From_int(__pyx_cur_scope->__pyx_v_dep); if (unlikely(!__pyx_t_2)) __PYX_ERR(0, 1127, __pyx_L1_error)
     __Pyx_GOTREF(__pyx_t_2);
-    __pyx_t_5 = PyTuple_New(2); if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 1151, __pyx_L1_error)
+    __pyx_t_5 = PyTuple_New(2); if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 1127, __pyx_L1_error)
     __Pyx_GOTREF(__pyx_t_5);
     __Pyx_INCREF((PyObject *)__pyx_cur_scope->__pyx_v_nd);
     __Pyx_GIVEREF((PyObject *)__pyx_cur_scope->__pyx_v_nd);
-    if (__Pyx_PyTuple_SET_ITEM(__pyx_t_5, 0, ((PyObject *)__pyx_cur_scope->__pyx_v_nd)) != (0)) __PYX_ERR(0, 1151, __pyx_L1_error);
+    if (__Pyx_PyTuple_SET_ITEM(__pyx_t_5, 0, ((PyObject *)__pyx_cur_scope->__pyx_v_nd)) != (0)) __PYX_ERR(0, 1127, __pyx_L1_error);
     __Pyx_GIVEREF(__pyx_t_2);
-    if (__Pyx_PyTuple_SET_ITEM(__pyx_t_5, 1, __pyx_t_2) != (0)) __PYX_ERR(0, 1151, __pyx_L1_error);
+    if (__Pyx_PyTuple_SET_ITEM(__pyx_t_5, 1, __pyx_t_2) != (0)) __PYX_ERR(0, 1127, __pyx_L1_error);
     __pyx_t_2 = 0;
     __pyx_r = __pyx_t_5;
     __pyx_t_5 = 0;
@@ -33835,46 +33593,46 @@ static PyObject *__pyx_gb_11_cover_tree_9CoverTree_29generator1(__pyx_CoroutineO
     __pyx_generator->resume_label = 1;
     return __pyx_r;
     __pyx_L9_resume_from_yield:;
-    if (unlikely(!__pyx_sent_value)) __PYX_ERR(0, 1151, __pyx_L1_error)
+    if (unlikely(!__pyx_sent_value)) __PYX_ERR(0, 1127, __pyx_L1_error)
 
-    /* "_cover_tree.pyx":1152
+    /* "_cover_tree.pyx":1128
  *             nd, dep = q.popleft()
  *             yield nd, dep
  *             for i in range(nd._n_children()):             # <<<<<<<<<<<<<<
  *                 q.append((nd._child(i), dep + 1))
  * 
 */
-    __pyx_t_4 = __pyx_f_11_cover_tree_13CoverTreeNode__n_children(__pyx_cur_scope->__pyx_v_nd); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 1152, __pyx_L1_error)
+    __pyx_t_4 = __pyx_f_11_cover_tree_13CoverTreeNode__n_children(__pyx_cur_scope->__pyx_v_nd); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 1128, __pyx_L1_error)
     __pyx_t_12 = __pyx_t_4;
     for (__pyx_t_13 = 0; __pyx_t_13 < __pyx_t_12; __pyx_t_13+=1) {
       __pyx_cur_scope->__pyx_v_i = __pyx_t_13;
 
-      /* "_cover_tree.pyx":1153
+      /* "_cover_tree.pyx":1129
  *             yield nd, dep
  *             for i in range(nd._n_children()):
  *                 q.append((nd._child(i), dep + 1))             # <<<<<<<<<<<<<<
  * 
  *     def get_all_point_indices(self):
 */
-      __pyx_t_5 = ((PyObject *)__pyx_f_11_cover_tree_13CoverTreeNode__child(__pyx_cur_scope->__pyx_v_nd, __pyx_cur_scope->__pyx_v_i)); if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 1153, __pyx_L1_error)
+      __pyx_t_5 = ((PyObject *)__pyx_f_11_cover_tree_13CoverTreeNode__child(__pyx_cur_scope->__pyx_v_nd, __pyx_cur_scope->__pyx_v_i)); if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 1129, __pyx_L1_error)
       __Pyx_GOTREF(__pyx_t_5);
-      __pyx_t_2 = __Pyx_PyLong_From_long((__pyx_cur_scope->__pyx_v_dep + 1)); if (unlikely(!__pyx_t_2)) __PYX_ERR(0, 1153, __pyx_L1_error)
+      __pyx_t_2 = __Pyx_PyLong_From_long((__pyx_cur_scope->__pyx_v_dep + 1)); if (unlikely(!__pyx_t_2)) __PYX_ERR(0, 1129, __pyx_L1_error)
       __Pyx_GOTREF(__pyx_t_2);
-      __pyx_t_6 = PyTuple_New(2); if (unlikely(!__pyx_t_6)) __PYX_ERR(0, 1153, __pyx_L1_error)
+      __pyx_t_6 = PyTuple_New(2); if (unlikely(!__pyx_t_6)) __PYX_ERR(0, 1129, __pyx_L1_error)
       __Pyx_GOTREF(__pyx_t_6);
       __Pyx_GIVEREF(__pyx_t_5);
-      if (__Pyx_PyTuple_SET_ITEM(__pyx_t_6, 0, __pyx_t_5) != (0)) __PYX_ERR(0, 1153, __pyx_L1_error);
+      if (__Pyx_PyTuple_SET_ITEM(__pyx_t_6, 0, __pyx_t_5) != (0)) __PYX_ERR(0, 1129, __pyx_L1_error);
       __Pyx_GIVEREF(__pyx_t_2);
-      if (__Pyx_PyTuple_SET_ITEM(__pyx_t_6, 1, __pyx_t_2) != (0)) __PYX_ERR(0, 1153, __pyx_L1_error);
+      if (__Pyx_PyTuple_SET_ITEM(__pyx_t_6, 1, __pyx_t_2) != (0)) __PYX_ERR(0, 1129, __pyx_L1_error);
       __pyx_t_5 = 0;
       __pyx_t_2 = 0;
-      __pyx_t_8 = __Pyx_PyObject_Append(__pyx_cur_scope->__pyx_v_q, __pyx_t_6); if (unlikely(__pyx_t_8 == ((int)-1))) __PYX_ERR(0, 1153, __pyx_L1_error)
+      __pyx_t_8 = __Pyx_PyObject_Append(__pyx_cur_scope->__pyx_v_q, __pyx_t_6); if (unlikely(__pyx_t_8 == ((int)-1))) __PYX_ERR(0, 1129, __pyx_L1_error)
       __Pyx_DECREF(__pyx_t_6); __pyx_t_6 = 0;
     }
   }
   CYTHON_MAYBE_UNUSED_VAR(__pyx_cur_scope);
 
-  /* "_cover_tree.pyx":1139
+  /* "_cover_tree.pyx":1115
  *                 stack.append((nd._child(i), dep + 1))
  * 
  *     def breadth_first(self):             # <<<<<<<<<<<<<<
@@ -33905,7 +33663,7 @@ static PyObject *__pyx_gb_11_cover_tree_9CoverTree_29generator1(__pyx_CoroutineO
   return __pyx_r;
 }
 
-/* "_cover_tree.pyx":1155
+/* "_cover_tree.pyx":1131
  *                 q.append((nd._child(i), dep + 1))
  * 
  *     def get_all_point_indices(self):             # <<<<<<<<<<<<<<
@@ -33972,7 +33730,7 @@ static PyObject *__pyx_pf_11_cover_tree_9CoverTree_30get_all_point_indices(struc
   int __pyx_clineno = 0;
   __Pyx_RefNannySetupContext("get_all_point_indices", 0);
 
-  /* "_cover_tree.pyx":1157
+  /* "_cover_tree.pyx":1133
  *     def get_all_point_indices(self):
  *         """Return all point indices in the tree as a NumPy array."""
  *         if self.root is None:             # <<<<<<<<<<<<<<
@@ -33982,7 +33740,7 @@ static PyObject *__pyx_pf_11_cover_tree_9CoverTree_30get_all_point_indices(struc
   __pyx_t_1 = (((PyObject *)__pyx_v_self->root) == Py_None);
   if (__pyx_t_1) {
 
-    /* "_cover_tree.pyx":1158
+    /* "_cover_tree.pyx":1134
  *         """Return all point indices in the tree as a NumPy array."""
  *         if self.root is None:
  *             return np.empty(0, dtype=np.intp)             # <<<<<<<<<<<<<<
@@ -33991,14 +33749,14 @@ static PyObject *__pyx_pf_11_cover_tree_9CoverTree_30get_all_point_indices(struc
 */
     __Pyx_XDECREF(__pyx_r);
     __pyx_t_3 = NULL;
-    __Pyx_GetModuleGlobalName(__pyx_t_4, __pyx_mstate_global->__pyx_n_u_np); if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 1158, __pyx_L1_error)
+    __Pyx_GetModuleGlobalName(__pyx_t_4, __pyx_mstate_global->__pyx_n_u_np); if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 1134, __pyx_L1_error)
     __Pyx_GOTREF(__pyx_t_4);
-    __pyx_t_5 = __Pyx_PyObject_GetAttrStr(__pyx_t_4, __pyx_mstate_global->__pyx_n_u_empty); if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 1158, __pyx_L1_error)
+    __pyx_t_5 = __Pyx_PyObject_GetAttrStr(__pyx_t_4, __pyx_mstate_global->__pyx_n_u_empty); if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 1134, __pyx_L1_error)
     __Pyx_GOTREF(__pyx_t_5);
     __Pyx_DECREF(__pyx_t_4); __pyx_t_4 = 0;
-    __Pyx_GetModuleGlobalName(__pyx_t_4, __pyx_mstate_global->__pyx_n_u_np); if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 1158, __pyx_L1_error)
+    __Pyx_GetModuleGlobalName(__pyx_t_4, __pyx_mstate_global->__pyx_n_u_np); if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 1134, __pyx_L1_error)
     __Pyx_GOTREF(__pyx_t_4);
-    __pyx_t_6 = __Pyx_PyObject_GetAttrStr(__pyx_t_4, __pyx_mstate_global->__pyx_n_u_intp); if (unlikely(!__pyx_t_6)) __PYX_ERR(0, 1158, __pyx_L1_error)
+    __pyx_t_6 = __Pyx_PyObject_GetAttrStr(__pyx_t_4, __pyx_mstate_global->__pyx_n_u_intp); if (unlikely(!__pyx_t_6)) __PYX_ERR(0, 1134, __pyx_L1_error)
     __Pyx_GOTREF(__pyx_t_6);
     __Pyx_DECREF(__pyx_t_4); __pyx_t_4 = 0;
     __pyx_t_7 = 1;
@@ -34015,22 +33773,22 @@ static PyObject *__pyx_pf_11_cover_tree_9CoverTree_30get_all_point_indices(struc
     #endif
     {
       PyObject *__pyx_callargs[2 + ((CYTHON_VECTORCALL) ? 1 : 0)] = {__pyx_t_3, __pyx_mstate_global->__pyx_int_0};
-      __pyx_t_4 = __Pyx_MakeVectorcallBuilderKwds(1); if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 1158, __pyx_L1_error)
+      __pyx_t_4 = __Pyx_MakeVectorcallBuilderKwds(1); if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 1134, __pyx_L1_error)
       __Pyx_GOTREF(__pyx_t_4);
-      if (__Pyx_VectorcallBuilder_AddArg(__pyx_mstate_global->__pyx_n_u_dtype, __pyx_t_6, __pyx_t_4, __pyx_callargs+2, 0) < (0)) __PYX_ERR(0, 1158, __pyx_L1_error)
+      if (__Pyx_VectorcallBuilder_AddArg(__pyx_mstate_global->__pyx_n_u_dtype, __pyx_t_6, __pyx_t_4, __pyx_callargs+2, 0) < (0)) __PYX_ERR(0, 1134, __pyx_L1_error)
       __pyx_t_2 = __Pyx_Object_Vectorcall_CallFromBuilder((PyObject*)__pyx_t_5, __pyx_callargs+__pyx_t_7, (2-__pyx_t_7) | (__pyx_t_7*__Pyx_PY_VECTORCALL_ARGUMENTS_OFFSET), __pyx_t_4);
       __Pyx_XDECREF(__pyx_t_3); __pyx_t_3 = 0;
       __Pyx_DECREF(__pyx_t_6); __pyx_t_6 = 0;
       __Pyx_DECREF(__pyx_t_4); __pyx_t_4 = 0;
       __Pyx_DECREF(__pyx_t_5); __pyx_t_5 = 0;
-      if (unlikely(!__pyx_t_2)) __PYX_ERR(0, 1158, __pyx_L1_error)
+      if (unlikely(!__pyx_t_2)) __PYX_ERR(0, 1134, __pyx_L1_error)
       __Pyx_GOTREF(__pyx_t_2);
     }
     __pyx_r = __pyx_t_2;
     __pyx_t_2 = 0;
     goto __pyx_L0;
 
-    /* "_cover_tree.pyx":1157
+    /* "_cover_tree.pyx":1133
  *     def get_all_point_indices(self):
  *         """Return all point indices in the tree as a NumPy array."""
  *         if self.root is None:             # <<<<<<<<<<<<<<
@@ -34039,19 +33797,19 @@ static PyObject *__pyx_pf_11_cover_tree_9CoverTree_30get_all_point_indices(struc
 */
   }
 
-  /* "_cover_tree.pyx":1159
+  /* "_cover_tree.pyx":1135
  *         if self.root is None:
  *             return np.empty(0, dtype=np.intp)
  *         cdef list pts = []             # <<<<<<<<<<<<<<
  *         self._collect(self.root, pts)
  *         return np.asarray(pts, dtype=np.intp)
 */
-  __pyx_t_2 = PyList_New(0); if (unlikely(!__pyx_t_2)) __PYX_ERR(0, 1159, __pyx_L1_error)
+  __pyx_t_2 = PyList_New(0); if (unlikely(!__pyx_t_2)) __PYX_ERR(0, 1135, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_2);
   __pyx_v_pts = ((PyObject*)__pyx_t_2);
   __pyx_t_2 = 0;
 
-  /* "_cover_tree.pyx":1160
+  /* "_cover_tree.pyx":1136
  *             return np.empty(0, dtype=np.intp)
  *         cdef list pts = []
  *         self._collect(self.root, pts)             # <<<<<<<<<<<<<<
@@ -34060,10 +33818,10 @@ static PyObject *__pyx_pf_11_cover_tree_9CoverTree_30get_all_point_indices(struc
 */
   __pyx_t_2 = ((PyObject *)__pyx_v_self->root);
   __Pyx_INCREF(__pyx_t_2);
-  ((struct __pyx_vtabstruct_11_cover_tree_CoverTree *)__pyx_v_self->__pyx_vtab)->_collect(__pyx_v_self, ((struct __pyx_obj_11_cover_tree_CoverTreeNode *)__pyx_t_2), __pyx_v_pts); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 1160, __pyx_L1_error)
+  ((struct __pyx_vtabstruct_11_cover_tree_CoverTree *)__pyx_v_self->__pyx_vtab)->_collect(__pyx_v_self, ((struct __pyx_obj_11_cover_tree_CoverTreeNode *)__pyx_t_2), __pyx_v_pts); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 1136, __pyx_L1_error)
   __Pyx_DECREF(__pyx_t_2); __pyx_t_2 = 0;
 
-  /* "_cover_tree.pyx":1161
+  /* "_cover_tree.pyx":1137
  *         cdef list pts = []
  *         self._collect(self.root, pts)
  *         return np.asarray(pts, dtype=np.intp)             # <<<<<<<<<<<<<<
@@ -34072,14 +33830,14 @@ static PyObject *__pyx_pf_11_cover_tree_9CoverTree_30get_all_point_indices(struc
 */
   __Pyx_XDECREF(__pyx_r);
   __pyx_t_5 = NULL;
-  __Pyx_GetModuleGlobalName(__pyx_t_4, __pyx_mstate_global->__pyx_n_u_np); if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 1161, __pyx_L1_error)
+  __Pyx_GetModuleGlobalName(__pyx_t_4, __pyx_mstate_global->__pyx_n_u_np); if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 1137, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_4);
-  __pyx_t_6 = __Pyx_PyObject_GetAttrStr(__pyx_t_4, __pyx_mstate_global->__pyx_n_u_asarray); if (unlikely(!__pyx_t_6)) __PYX_ERR(0, 1161, __pyx_L1_error)
+  __pyx_t_6 = __Pyx_PyObject_GetAttrStr(__pyx_t_4, __pyx_mstate_global->__pyx_n_u_asarray); if (unlikely(!__pyx_t_6)) __PYX_ERR(0, 1137, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_6);
   __Pyx_DECREF(__pyx_t_4); __pyx_t_4 = 0;
-  __Pyx_GetModuleGlobalName(__pyx_t_4, __pyx_mstate_global->__pyx_n_u_np); if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 1161, __pyx_L1_error)
+  __Pyx_GetModuleGlobalName(__pyx_t_4, __pyx_mstate_global->__pyx_n_u_np); if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 1137, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_4);
-  __pyx_t_3 = __Pyx_PyObject_GetAttrStr(__pyx_t_4, __pyx_mstate_global->__pyx_n_u_intp); if (unlikely(!__pyx_t_3)) __PYX_ERR(0, 1161, __pyx_L1_error)
+  __pyx_t_3 = __Pyx_PyObject_GetAttrStr(__pyx_t_4, __pyx_mstate_global->__pyx_n_u_intp); if (unlikely(!__pyx_t_3)) __PYX_ERR(0, 1137, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_3);
   __Pyx_DECREF(__pyx_t_4); __pyx_t_4 = 0;
   __pyx_t_7 = 1;
@@ -34096,22 +33854,22 @@ static PyObject *__pyx_pf_11_cover_tree_9CoverTree_30get_all_point_indices(struc
   #endif
   {
     PyObject *__pyx_callargs[2 + ((CYTHON_VECTORCALL) ? 1 : 0)] = {__pyx_t_5, __pyx_v_pts};
-    __pyx_t_4 = __Pyx_MakeVectorcallBuilderKwds(1); if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 1161, __pyx_L1_error)
+    __pyx_t_4 = __Pyx_MakeVectorcallBuilderKwds(1); if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 1137, __pyx_L1_error)
     __Pyx_GOTREF(__pyx_t_4);
-    if (__Pyx_VectorcallBuilder_AddArg(__pyx_mstate_global->__pyx_n_u_dtype, __pyx_t_3, __pyx_t_4, __pyx_callargs+2, 0) < (0)) __PYX_ERR(0, 1161, __pyx_L1_error)
+    if (__Pyx_VectorcallBuilder_AddArg(__pyx_mstate_global->__pyx_n_u_dtype, __pyx_t_3, __pyx_t_4, __pyx_callargs+2, 0) < (0)) __PYX_ERR(0, 1137, __pyx_L1_error)
     __pyx_t_2 = __Pyx_Object_Vectorcall_CallFromBuilder((PyObject*)__pyx_t_6, __pyx_callargs+__pyx_t_7, (2-__pyx_t_7) | (__pyx_t_7*__Pyx_PY_VECTORCALL_ARGUMENTS_OFFSET), __pyx_t_4);
     __Pyx_XDECREF(__pyx_t_5); __pyx_t_5 = 0;
     __Pyx_DECREF(__pyx_t_3); __pyx_t_3 = 0;
     __Pyx_DECREF(__pyx_t_4); __pyx_t_4 = 0;
     __Pyx_DECREF(__pyx_t_6); __pyx_t_6 = 0;
-    if (unlikely(!__pyx_t_2)) __PYX_ERR(0, 1161, __pyx_L1_error)
+    if (unlikely(!__pyx_t_2)) __PYX_ERR(0, 1137, __pyx_L1_error)
     __Pyx_GOTREF(__pyx_t_2);
   }
   __pyx_r = __pyx_t_2;
   __pyx_t_2 = 0;
   goto __pyx_L0;
 
-  /* "_cover_tree.pyx":1155
+  /* "_cover_tree.pyx":1131
  *                 q.append((nd._child(i), dep + 1))
  * 
  *     def get_all_point_indices(self):             # <<<<<<<<<<<<<<
@@ -34135,7 +33893,7 @@ static PyObject *__pyx_pf_11_cover_tree_9CoverTree_30get_all_point_indices(struc
   return __pyx_r;
 }
 
-/* "_cover_tree.pyx":1166
+/* "_cover_tree.pyx":1142
  *     #  Properties / stats
  *     # ==================================================================
  *     @property             # <<<<<<<<<<<<<<
@@ -34169,7 +33927,7 @@ static PyObject *__pyx_pf_11_cover_tree_9CoverTree_10tree_depth___get__(struct _
   int __pyx_clineno = 0;
   __Pyx_RefNannySetupContext("__get__", 0);
 
-  /* "_cover_tree.pyx":1168
+  /* "_cover_tree.pyx":1144
  *     @property
  *     def tree_depth(self):
  *         if self.root is None:             # <<<<<<<<<<<<<<
@@ -34179,7 +33937,7 @@ static PyObject *__pyx_pf_11_cover_tree_9CoverTree_10tree_depth___get__(struct _
   __pyx_t_1 = (((PyObject *)__pyx_v_self->root) == Py_None);
   if (__pyx_t_1) {
 
-    /* "_cover_tree.pyx":1169
+    /* "_cover_tree.pyx":1145
  *     def tree_depth(self):
  *         if self.root is None:
  *             return 0             # <<<<<<<<<<<<<<
@@ -34191,7 +33949,7 @@ static PyObject *__pyx_pf_11_cover_tree_9CoverTree_10tree_depth___get__(struct _
     __pyx_r = __pyx_mstate_global->__pyx_int_0;
     goto __pyx_L0;
 
-    /* "_cover_tree.pyx":1168
+    /* "_cover_tree.pyx":1144
  *     @property
  *     def tree_depth(self):
  *         if self.root is None:             # <<<<<<<<<<<<<<
@@ -34200,7 +33958,7 @@ static PyObject *__pyx_pf_11_cover_tree_9CoverTree_10tree_depth___get__(struct _
 */
   }
 
-  /* "_cover_tree.pyx":1170
+  /* "_cover_tree.pyx":1146
  *         if self.root is None:
  *             return 0
  *         return self._depth(self.root)             # <<<<<<<<<<<<<<
@@ -34210,15 +33968,15 @@ static PyObject *__pyx_pf_11_cover_tree_9CoverTree_10tree_depth___get__(struct _
   __Pyx_XDECREF(__pyx_r);
   __pyx_t_2 = ((PyObject *)__pyx_v_self->root);
   __Pyx_INCREF(__pyx_t_2);
-  __pyx_t_3 = ((struct __pyx_vtabstruct_11_cover_tree_CoverTree *)__pyx_v_self->__pyx_vtab)->_depth(__pyx_v_self, ((struct __pyx_obj_11_cover_tree_CoverTreeNode *)__pyx_t_2)); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 1170, __pyx_L1_error)
+  __pyx_t_3 = ((struct __pyx_vtabstruct_11_cover_tree_CoverTree *)__pyx_v_self->__pyx_vtab)->_depth(__pyx_v_self, ((struct __pyx_obj_11_cover_tree_CoverTreeNode *)__pyx_t_2)); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 1146, __pyx_L1_error)
   __Pyx_DECREF(__pyx_t_2); __pyx_t_2 = 0;
-  __pyx_t_2 = __Pyx_PyLong_From_int(__pyx_t_3); if (unlikely(!__pyx_t_2)) __PYX_ERR(0, 1170, __pyx_L1_error)
+  __pyx_t_2 = __Pyx_PyLong_From_int(__pyx_t_3); if (unlikely(!__pyx_t_2)) __PYX_ERR(0, 1146, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_2);
   __pyx_r = __pyx_t_2;
   __pyx_t_2 = 0;
   goto __pyx_L0;
 
-  /* "_cover_tree.pyx":1166
+  /* "_cover_tree.pyx":1142
  *     #  Properties / stats
  *     # ==================================================================
  *     @property             # <<<<<<<<<<<<<<
@@ -34237,7 +33995,7 @@ static PyObject *__pyx_pf_11_cover_tree_9CoverTree_10tree_depth___get__(struct _
   return __pyx_r;
 }
 
-/* "_cover_tree.pyx":1172
+/* "_cover_tree.pyx":1148
  *         return self._depth(self.root)
  * 
  *     cdef int _depth(self, CoverTreeNode node):             # <<<<<<<<<<<<<<
@@ -34262,7 +34020,7 @@ static int __pyx_f_11_cover_tree_9CoverTree__depth(struct __pyx_obj_11_cover_tre
   int __pyx_clineno = 0;
   __Pyx_RefNannySetupContext("_depth", 0);
 
-  /* "_cover_tree.pyx":1173
+  /* "_cover_tree.pyx":1149
  * 
  *     cdef int _depth(self, CoverTreeNode node):
  *         cdef int mx = 0, d             # <<<<<<<<<<<<<<
@@ -34271,32 +34029,32 @@ static int __pyx_f_11_cover_tree_9CoverTree__depth(struct __pyx_obj_11_cover_tre
 */
   __pyx_v_mx = 0;
 
-  /* "_cover_tree.pyx":1175
+  /* "_cover_tree.pyx":1151
  *         cdef int mx = 0, d
  *         cdef Py_ssize_t i
  *         for i in range(node._n_children()):             # <<<<<<<<<<<<<<
  *             d = self._depth(node._child(i))
  *             if d > mx:
 */
-  __pyx_t_1 = __pyx_f_11_cover_tree_13CoverTreeNode__n_children(__pyx_v_node); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 1175, __pyx_L1_error)
+  __pyx_t_1 = __pyx_f_11_cover_tree_13CoverTreeNode__n_children(__pyx_v_node); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 1151, __pyx_L1_error)
   __pyx_t_2 = __pyx_t_1;
   for (__pyx_t_3 = 0; __pyx_t_3 < __pyx_t_2; __pyx_t_3+=1) {
     __pyx_v_i = __pyx_t_3;
 
-    /* "_cover_tree.pyx":1176
+    /* "_cover_tree.pyx":1152
  *         cdef Py_ssize_t i
  *         for i in range(node._n_children()):
  *             d = self._depth(node._child(i))             # <<<<<<<<<<<<<<
  *             if d > mx:
  *                 mx = d
 */
-    __pyx_t_4 = ((PyObject *)__pyx_f_11_cover_tree_13CoverTreeNode__child(__pyx_v_node, __pyx_v_i)); if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 1176, __pyx_L1_error)
+    __pyx_t_4 = ((PyObject *)__pyx_f_11_cover_tree_13CoverTreeNode__child(__pyx_v_node, __pyx_v_i)); if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 1152, __pyx_L1_error)
     __Pyx_GOTREF(__pyx_t_4);
-    __pyx_t_5 = ((struct __pyx_vtabstruct_11_cover_tree_CoverTree *)__pyx_v_self->__pyx_vtab)->_depth(__pyx_v_self, ((struct __pyx_obj_11_cover_tree_CoverTreeNode *)__pyx_t_4)); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 1176, __pyx_L1_error)
+    __pyx_t_5 = ((struct __pyx_vtabstruct_11_cover_tree_CoverTree *)__pyx_v_self->__pyx_vtab)->_depth(__pyx_v_self, ((struct __pyx_obj_11_cover_tree_CoverTreeNode *)__pyx_t_4)); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 1152, __pyx_L1_error)
     __Pyx_DECREF(__pyx_t_4); __pyx_t_4 = 0;
     __pyx_v_d = __pyx_t_5;
 
-    /* "_cover_tree.pyx":1177
+    /* "_cover_tree.pyx":1153
  *         for i in range(node._n_children()):
  *             d = self._depth(node._child(i))
  *             if d > mx:             # <<<<<<<<<<<<<<
@@ -34306,7 +34064,7 @@ static int __pyx_f_11_cover_tree_9CoverTree__depth(struct __pyx_obj_11_cover_tre
     __pyx_t_6 = (__pyx_v_d > __pyx_v_mx);
     if (__pyx_t_6) {
 
-      /* "_cover_tree.pyx":1178
+      /* "_cover_tree.pyx":1154
  *             d = self._depth(node._child(i))
  *             if d > mx:
  *                 mx = d             # <<<<<<<<<<<<<<
@@ -34315,7 +34073,7 @@ static int __pyx_f_11_cover_tree_9CoverTree__depth(struct __pyx_obj_11_cover_tre
 */
       __pyx_v_mx = __pyx_v_d;
 
-      /* "_cover_tree.pyx":1177
+      /* "_cover_tree.pyx":1153
  *         for i in range(node._n_children()):
  *             d = self._depth(node._child(i))
  *             if d > mx:             # <<<<<<<<<<<<<<
@@ -34325,7 +34083,7 @@ static int __pyx_f_11_cover_tree_9CoverTree__depth(struct __pyx_obj_11_cover_tre
     }
   }
 
-  /* "_cover_tree.pyx":1179
+  /* "_cover_tree.pyx":1155
  *             if d > mx:
  *                 mx = d
  *         return mx + 1             # <<<<<<<<<<<<<<
@@ -34335,7 +34093,7 @@ static int __pyx_f_11_cover_tree_9CoverTree__depth(struct __pyx_obj_11_cover_tre
   __pyx_r = (__pyx_v_mx + 1);
   goto __pyx_L0;
 
-  /* "_cover_tree.pyx":1172
+  /* "_cover_tree.pyx":1148
  *         return self._depth(self.root)
  * 
  *     cdef int _depth(self, CoverTreeNode node):             # <<<<<<<<<<<<<<
@@ -34353,7 +34111,7 @@ static int __pyx_f_11_cover_tree_9CoverTree__depth(struct __pyx_obj_11_cover_tre
   return __pyx_r;
 }
 
-/* "_cover_tree.pyx":1181
+/* "_cover_tree.pyx":1157
  *         return mx + 1
  * 
  *     @property             # <<<<<<<<<<<<<<
@@ -34386,7 +34144,7 @@ static PyObject *__pyx_pf_11_cover_tree_9CoverTree_7n_nodes___get__(struct __pyx
   int __pyx_clineno = 0;
   __Pyx_RefNannySetupContext("__get__", 0);
 
-  /* "_cover_tree.pyx":1183
+  /* "_cover_tree.pyx":1159
  *     @property
  *     def n_nodes(self):
  *         if self.root is None:             # <<<<<<<<<<<<<<
@@ -34396,7 +34154,7 @@ static PyObject *__pyx_pf_11_cover_tree_9CoverTree_7n_nodes___get__(struct __pyx
   __pyx_t_1 = (((PyObject *)__pyx_v_self->root) == Py_None);
   if (__pyx_t_1) {
 
-    /* "_cover_tree.pyx":1184
+    /* "_cover_tree.pyx":1160
  *     def n_nodes(self):
  *         if self.root is None:
  *             return 0             # <<<<<<<<<<<<<<
@@ -34408,7 +34166,7 @@ static PyObject *__pyx_pf_11_cover_tree_9CoverTree_7n_nodes___get__(struct __pyx
     __pyx_r = __pyx_mstate_global->__pyx_int_0;
     goto __pyx_L0;
 
-    /* "_cover_tree.pyx":1183
+    /* "_cover_tree.pyx":1159
  *     @property
  *     def n_nodes(self):
  *         if self.root is None:             # <<<<<<<<<<<<<<
@@ -34417,7 +34175,7 @@ static PyObject *__pyx_pf_11_cover_tree_9CoverTree_7n_nodes___get__(struct __pyx
 */
   }
 
-  /* "_cover_tree.pyx":1185
+  /* "_cover_tree.pyx":1161
  *         if self.root is None:
  *             return 0
  *         return self.root.num_descendants             # <<<<<<<<<<<<<<
@@ -34425,13 +34183,13 @@ static PyObject *__pyx_pf_11_cover_tree_9CoverTree_7n_nodes___get__(struct __pyx
  *     def tree_stats(self):
 */
   __Pyx_XDECREF(__pyx_r);
-  __pyx_t_2 = PyLong_FromSsize_t(__pyx_v_self->root->num_descendants); if (unlikely(!__pyx_t_2)) __PYX_ERR(0, 1185, __pyx_L1_error)
+  __pyx_t_2 = PyLong_FromSsize_t(__pyx_v_self->root->num_descendants); if (unlikely(!__pyx_t_2)) __PYX_ERR(0, 1161, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_2);
   __pyx_r = __pyx_t_2;
   __pyx_t_2 = 0;
   goto __pyx_L0;
 
-  /* "_cover_tree.pyx":1181
+  /* "_cover_tree.pyx":1157
  *         return mx + 1
  * 
  *     @property             # <<<<<<<<<<<<<<
@@ -34450,7 +34208,7 @@ static PyObject *__pyx_pf_11_cover_tree_9CoverTree_7n_nodes___get__(struct __pyx
   return __pyx_r;
 }
 
-/* "_cover_tree.pyx":1187
+/* "_cover_tree.pyx":1163
  *         return self.root.num_descendants
  * 
  *     def tree_stats(self):             # <<<<<<<<<<<<<<
@@ -34530,7 +34288,7 @@ static PyObject *__pyx_pf_11_cover_tree_9CoverTree_32tree_stats(struct __pyx_obj
   int __pyx_clineno = 0;
   __Pyx_RefNannySetupContext("tree_stats", 0);
 
-  /* "_cover_tree.pyx":1189
+  /* "_cover_tree.pyx":1165
  *     def tree_stats(self):
  *         """Return a dict of tree statistics."""
  *         if self.root is None:             # <<<<<<<<<<<<<<
@@ -34540,7 +34298,7 @@ static PyObject *__pyx_pf_11_cover_tree_9CoverTree_32tree_stats(struct __pyx_obj
   __pyx_t_1 = (((PyObject *)__pyx_v_self->root) == Py_None);
   if (__pyx_t_1) {
 
-    /* "_cover_tree.pyx":1190
+    /* "_cover_tree.pyx":1166
  *         """Return a dict of tree statistics."""
  *         if self.root is None:
  *             return {"n_nodes": 0, "depth": 0}             # <<<<<<<<<<<<<<
@@ -34548,15 +34306,15 @@ static PyObject *__pyx_pf_11_cover_tree_9CoverTree_32tree_stats(struct __pyx_obj
  *         cdef int n_leaves = 0, n_internal = 0, tot_ch = 0
 */
     __Pyx_XDECREF(__pyx_r);
-    __pyx_t_2 = __Pyx_PyDict_NewPresized(2); if (unlikely(!__pyx_t_2)) __PYX_ERR(0, 1190, __pyx_L1_error)
+    __pyx_t_2 = __Pyx_PyDict_NewPresized(2); if (unlikely(!__pyx_t_2)) __PYX_ERR(0, 1166, __pyx_L1_error)
     __Pyx_GOTREF(__pyx_t_2);
-    if (PyDict_SetItem(__pyx_t_2, __pyx_mstate_global->__pyx_n_u_n_nodes, __pyx_mstate_global->__pyx_int_0) < (0)) __PYX_ERR(0, 1190, __pyx_L1_error)
-    if (PyDict_SetItem(__pyx_t_2, __pyx_mstate_global->__pyx_n_u_depth, __pyx_mstate_global->__pyx_int_0) < (0)) __PYX_ERR(0, 1190, __pyx_L1_error)
+    if (PyDict_SetItem(__pyx_t_2, __pyx_mstate_global->__pyx_n_u_n_nodes, __pyx_mstate_global->__pyx_int_0) < (0)) __PYX_ERR(0, 1166, __pyx_L1_error)
+    if (PyDict_SetItem(__pyx_t_2, __pyx_mstate_global->__pyx_n_u_depth, __pyx_mstate_global->__pyx_int_0) < (0)) __PYX_ERR(0, 1166, __pyx_L1_error)
     __pyx_r = __pyx_t_2;
     __pyx_t_2 = 0;
     goto __pyx_L0;
 
-    /* "_cover_tree.pyx":1189
+    /* "_cover_tree.pyx":1165
  *     def tree_stats(self):
  *         """Return a dict of tree statistics."""
  *         if self.root is None:             # <<<<<<<<<<<<<<
@@ -34565,7 +34323,7 @@ static PyObject *__pyx_pf_11_cover_tree_9CoverTree_32tree_stats(struct __pyx_obj
 */
   }
 
-  /* "_cover_tree.pyx":1191
+  /* "_cover_tree.pyx":1167
  *         if self.root is None:
  *             return {"n_nodes": 0, "depth": 0}
  *         cdef int min_lv = self.root.level, max_lv = self.root.level             # <<<<<<<<<<<<<<
@@ -34577,7 +34335,7 @@ static PyObject *__pyx_pf_11_cover_tree_9CoverTree_32tree_stats(struct __pyx_obj
   __pyx_t_3 = __pyx_v_self->root->level;
   __pyx_v_max_lv = __pyx_t_3;
 
-  /* "_cover_tree.pyx":1192
+  /* "_cover_tree.pyx":1168
  *             return {"n_nodes": 0, "depth": 0}
  *         cdef int min_lv = self.root.level, max_lv = self.root.level
  *         cdef int n_leaves = 0, n_internal = 0, tot_ch = 0             # <<<<<<<<<<<<<<
@@ -34588,7 +34346,7 @@ static PyObject *__pyx_pf_11_cover_tree_9CoverTree_32tree_stats(struct __pyx_obj
   __pyx_v_n_internal = 0;
   __pyx_v_tot_ch = 0;
 
-  /* "_cover_tree.pyx":1194
+  /* "_cover_tree.pyx":1170
  *         cdef int n_leaves = 0, n_internal = 0, tot_ch = 0
  *         cdef CoverTreeNode nd
  *         for nd, _ in self.depth_first():             # <<<<<<<<<<<<<<
@@ -34602,7 +34360,7 @@ static PyObject *__pyx_pf_11_cover_tree_9CoverTree_32tree_stats(struct __pyx_obj
     PyObject *__pyx_callargs[2] = {__pyx_t_4, NULL};
     __pyx_t_2 = __Pyx_PyObject_FastCallMethod((PyObject*)__pyx_mstate_global->__pyx_n_u_depth_first, __pyx_callargs+__pyx_t_5, (1-__pyx_t_5) | (1*__Pyx_PY_VECTORCALL_ARGUMENTS_OFFSET));
     __Pyx_XDECREF(__pyx_t_4); __pyx_t_4 = 0;
-    if (unlikely(!__pyx_t_2)) __PYX_ERR(0, 1194, __pyx_L1_error)
+    if (unlikely(!__pyx_t_2)) __PYX_ERR(0, 1170, __pyx_L1_error)
     __Pyx_GOTREF(__pyx_t_2);
   }
   if (likely(PyList_CheckExact(__pyx_t_2)) || PyTuple_CheckExact(__pyx_t_2)) {
@@ -34610,9 +34368,9 @@ static PyObject *__pyx_pf_11_cover_tree_9CoverTree_32tree_stats(struct __pyx_obj
     __pyx_t_6 = 0;
     __pyx_t_7 = NULL;
   } else {
-    __pyx_t_6 = -1; __pyx_t_4 = PyObject_GetIter(__pyx_t_2); if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 1194, __pyx_L1_error)
+    __pyx_t_6 = -1; __pyx_t_4 = PyObject_GetIter(__pyx_t_2); if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 1170, __pyx_L1_error)
     __Pyx_GOTREF(__pyx_t_4);
-    __pyx_t_7 = (CYTHON_COMPILING_IN_LIMITED_API) ? PyIter_Next : __Pyx_PyObject_GetIterNextFunc(__pyx_t_4); if (unlikely(!__pyx_t_7)) __PYX_ERR(0, 1194, __pyx_L1_error)
+    __pyx_t_7 = (CYTHON_COMPILING_IN_LIMITED_API) ? PyIter_Next : __Pyx_PyObject_GetIterNextFunc(__pyx_t_4); if (unlikely(!__pyx_t_7)) __PYX_ERR(0, 1170, __pyx_L1_error)
   }
   __Pyx_DECREF(__pyx_t_2); __pyx_t_2 = 0;
   for (;;) {
@@ -34621,7 +34379,7 @@ static PyObject *__pyx_pf_11_cover_tree_9CoverTree_32tree_stats(struct __pyx_obj
         {
           Py_ssize_t __pyx_temp = __Pyx_PyList_GET_SIZE(__pyx_t_4);
           #if !CYTHON_ASSUME_SAFE_SIZE
-          if (unlikely((__pyx_temp < 0))) __PYX_ERR(0, 1194, __pyx_L1_error)
+          if (unlikely((__pyx_temp < 0))) __PYX_ERR(0, 1170, __pyx_L1_error)
           #endif
           if (__pyx_t_6 >= __pyx_temp) break;
         }
@@ -34631,7 +34389,7 @@ static PyObject *__pyx_pf_11_cover_tree_9CoverTree_32tree_stats(struct __pyx_obj
         {
           Py_ssize_t __pyx_temp = __Pyx_PyTuple_GET_SIZE(__pyx_t_4);
           #if !CYTHON_ASSUME_SAFE_SIZE
-          if (unlikely((__pyx_temp < 0))) __PYX_ERR(0, 1194, __pyx_L1_error)
+          if (unlikely((__pyx_temp < 0))) __PYX_ERR(0, 1170, __pyx_L1_error)
           #endif
           if (__pyx_t_6 >= __pyx_temp) break;
         }
@@ -34642,13 +34400,13 @@ static PyObject *__pyx_pf_11_cover_tree_9CoverTree_32tree_stats(struct __pyx_obj
         #endif
         ++__pyx_t_6;
       }
-      if (unlikely(!__pyx_t_2)) __PYX_ERR(0, 1194, __pyx_L1_error)
+      if (unlikely(!__pyx_t_2)) __PYX_ERR(0, 1170, __pyx_L1_error)
     } else {
       __pyx_t_2 = __pyx_t_7(__pyx_t_4);
       if (unlikely(!__pyx_t_2)) {
         PyObject* exc_type = PyErr_Occurred();
         if (exc_type) {
-          if (unlikely(!__Pyx_PyErr_GivenExceptionMatches(exc_type, PyExc_StopIteration))) __PYX_ERR(0, 1194, __pyx_L1_error)
+          if (unlikely(!__Pyx_PyErr_GivenExceptionMatches(exc_type, PyExc_StopIteration))) __PYX_ERR(0, 1170, __pyx_L1_error)
           PyErr_Clear();
         }
         break;
@@ -34661,7 +34419,7 @@ static PyObject *__pyx_pf_11_cover_tree_9CoverTree_32tree_stats(struct __pyx_obj
       if (unlikely(size != 2)) {
         if (size > 2) __Pyx_RaiseTooManyValuesError(2);
         else if (size >= 0) __Pyx_RaiseNeedMoreValuesError(size);
-        __PYX_ERR(0, 1194, __pyx_L1_error)
+        __PYX_ERR(0, 1170, __pyx_L1_error)
       }
       #if CYTHON_ASSUME_SAFE_MACROS && !CYTHON_AVOID_BORROWED_REFS
       if (likely(PyTuple_CheckExact(sequence))) {
@@ -34671,22 +34429,22 @@ static PyObject *__pyx_pf_11_cover_tree_9CoverTree_32tree_stats(struct __pyx_obj
         __Pyx_INCREF(__pyx_t_9);
       } else {
         __pyx_t_8 = __Pyx_PyList_GetItemRefFast(sequence, 0, __Pyx_ReferenceSharing_SharedReference);
-        if (unlikely(!__pyx_t_8)) __PYX_ERR(0, 1194, __pyx_L1_error)
+        if (unlikely(!__pyx_t_8)) __PYX_ERR(0, 1170, __pyx_L1_error)
         __Pyx_XGOTREF(__pyx_t_8);
         __pyx_t_9 = __Pyx_PyList_GetItemRefFast(sequence, 1, __Pyx_ReferenceSharing_SharedReference);
-        if (unlikely(!__pyx_t_9)) __PYX_ERR(0, 1194, __pyx_L1_error)
+        if (unlikely(!__pyx_t_9)) __PYX_ERR(0, 1170, __pyx_L1_error)
         __Pyx_XGOTREF(__pyx_t_9);
       }
       #else
-      __pyx_t_8 = __Pyx_PySequence_ITEM(sequence, 0); if (unlikely(!__pyx_t_8)) __PYX_ERR(0, 1194, __pyx_L1_error)
+      __pyx_t_8 = __Pyx_PySequence_ITEM(sequence, 0); if (unlikely(!__pyx_t_8)) __PYX_ERR(0, 1170, __pyx_L1_error)
       __Pyx_GOTREF(__pyx_t_8);
-      __pyx_t_9 = __Pyx_PySequence_ITEM(sequence, 1); if (unlikely(!__pyx_t_9)) __PYX_ERR(0, 1194, __pyx_L1_error)
+      __pyx_t_9 = __Pyx_PySequence_ITEM(sequence, 1); if (unlikely(!__pyx_t_9)) __PYX_ERR(0, 1170, __pyx_L1_error)
       __Pyx_GOTREF(__pyx_t_9);
       #endif
       __Pyx_DECREF(__pyx_t_2); __pyx_t_2 = 0;
     } else {
       Py_ssize_t index = -1;
-      __pyx_t_10 = PyObject_GetIter(__pyx_t_2); if (unlikely(!__pyx_t_10)) __PYX_ERR(0, 1194, __pyx_L1_error)
+      __pyx_t_10 = PyObject_GetIter(__pyx_t_2); if (unlikely(!__pyx_t_10)) __PYX_ERR(0, 1170, __pyx_L1_error)
       __Pyx_GOTREF(__pyx_t_10);
       __Pyx_DECREF(__pyx_t_2); __pyx_t_2 = 0;
       __pyx_t_11 = (CYTHON_COMPILING_IN_LIMITED_API) ? PyIter_Next : __Pyx_PyObject_GetIterNextFunc(__pyx_t_10);
@@ -34694,7 +34452,7 @@ static PyObject *__pyx_pf_11_cover_tree_9CoverTree_32tree_stats(struct __pyx_obj
       __Pyx_GOTREF(__pyx_t_8);
       index = 1; __pyx_t_9 = __pyx_t_11(__pyx_t_10); if (unlikely(!__pyx_t_9)) goto __pyx_L6_unpacking_failed;
       __Pyx_GOTREF(__pyx_t_9);
-      if (__Pyx_IternextUnpackEndCheck(__pyx_t_11(__pyx_t_10), 2) < (0)) __PYX_ERR(0, 1194, __pyx_L1_error)
+      if (__Pyx_IternextUnpackEndCheck(__pyx_t_11(__pyx_t_10), 2) < (0)) __PYX_ERR(0, 1170, __pyx_L1_error)
       __pyx_t_11 = NULL;
       __Pyx_DECREF(__pyx_t_10); __pyx_t_10 = 0;
       goto __pyx_L7_unpacking_done;
@@ -34702,16 +34460,16 @@ static PyObject *__pyx_pf_11_cover_tree_9CoverTree_32tree_stats(struct __pyx_obj
       __Pyx_DECREF(__pyx_t_10); __pyx_t_10 = 0;
       __pyx_t_11 = NULL;
       if (__Pyx_IterFinish() == 0) __Pyx_RaiseNeedMoreValuesError(index);
-      __PYX_ERR(0, 1194, __pyx_L1_error)
+      __PYX_ERR(0, 1170, __pyx_L1_error)
       __pyx_L7_unpacking_done:;
     }
-    if (!(likely(((__pyx_t_8) == Py_None) || likely(__Pyx_TypeTest(__pyx_t_8, __pyx_mstate_global->__pyx_ptype_11_cover_tree_CoverTreeNode))))) __PYX_ERR(0, 1194, __pyx_L1_error)
+    if (!(likely(((__pyx_t_8) == Py_None) || likely(__Pyx_TypeTest(__pyx_t_8, __pyx_mstate_global->__pyx_ptype_11_cover_tree_CoverTreeNode))))) __PYX_ERR(0, 1170, __pyx_L1_error)
     __Pyx_XDECREF_SET(__pyx_v_nd, ((struct __pyx_obj_11_cover_tree_CoverTreeNode *)__pyx_t_8));
     __pyx_t_8 = 0;
     __Pyx_XDECREF_SET(__pyx_v__, __pyx_t_9);
     __pyx_t_9 = 0;
 
-    /* "_cover_tree.pyx":1195
+    /* "_cover_tree.pyx":1171
  *         cdef CoverTreeNode nd
  *         for nd, _ in self.depth_first():
  *             if nd.level < min_lv:             # <<<<<<<<<<<<<<
@@ -34721,7 +34479,7 @@ static PyObject *__pyx_pf_11_cover_tree_9CoverTree_32tree_stats(struct __pyx_obj
     __pyx_t_1 = (__pyx_v_nd->level < __pyx_v_min_lv);
     if (__pyx_t_1) {
 
-      /* "_cover_tree.pyx":1196
+      /* "_cover_tree.pyx":1172
  *         for nd, _ in self.depth_first():
  *             if nd.level < min_lv:
  *                 min_lv = nd.level             # <<<<<<<<<<<<<<
@@ -34731,7 +34489,7 @@ static PyObject *__pyx_pf_11_cover_tree_9CoverTree_32tree_stats(struct __pyx_obj
       __pyx_t_3 = __pyx_v_nd->level;
       __pyx_v_min_lv = __pyx_t_3;
 
-      /* "_cover_tree.pyx":1195
+      /* "_cover_tree.pyx":1171
  *         cdef CoverTreeNode nd
  *         for nd, _ in self.depth_first():
  *             if nd.level < min_lv:             # <<<<<<<<<<<<<<
@@ -34740,7 +34498,7 @@ static PyObject *__pyx_pf_11_cover_tree_9CoverTree_32tree_stats(struct __pyx_obj
 */
     }
 
-    /* "_cover_tree.pyx":1197
+    /* "_cover_tree.pyx":1173
  *             if nd.level < min_lv:
  *                 min_lv = nd.level
  *             if nd.level > max_lv:             # <<<<<<<<<<<<<<
@@ -34750,7 +34508,7 @@ static PyObject *__pyx_pf_11_cover_tree_9CoverTree_32tree_stats(struct __pyx_obj
     __pyx_t_1 = (__pyx_v_nd->level > __pyx_v_max_lv);
     if (__pyx_t_1) {
 
-      /* "_cover_tree.pyx":1198
+      /* "_cover_tree.pyx":1174
  *                 min_lv = nd.level
  *             if nd.level > max_lv:
  *                 max_lv = nd.level             # <<<<<<<<<<<<<<
@@ -34760,7 +34518,7 @@ static PyObject *__pyx_pf_11_cover_tree_9CoverTree_32tree_stats(struct __pyx_obj
       __pyx_t_3 = __pyx_v_nd->level;
       __pyx_v_max_lv = __pyx_t_3;
 
-      /* "_cover_tree.pyx":1197
+      /* "_cover_tree.pyx":1173
  *             if nd.level < min_lv:
  *                 min_lv = nd.level
  *             if nd.level > max_lv:             # <<<<<<<<<<<<<<
@@ -34769,17 +34527,17 @@ static PyObject *__pyx_pf_11_cover_tree_9CoverTree_32tree_stats(struct __pyx_obj
 */
     }
 
-    /* "_cover_tree.pyx":1199
+    /* "_cover_tree.pyx":1175
  *             if nd.level > max_lv:
  *                 max_lv = nd.level
  *             if nd._is_leaf():             # <<<<<<<<<<<<<<
  *                 n_leaves += 1
  *             else:
 */
-    __pyx_t_1 = __pyx_f_11_cover_tree_13CoverTreeNode__is_leaf(__pyx_v_nd); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 1199, __pyx_L1_error)
+    __pyx_t_1 = __pyx_f_11_cover_tree_13CoverTreeNode__is_leaf(__pyx_v_nd); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 1175, __pyx_L1_error)
     if (__pyx_t_1) {
 
-      /* "_cover_tree.pyx":1200
+      /* "_cover_tree.pyx":1176
  *                 max_lv = nd.level
  *             if nd._is_leaf():
  *                 n_leaves += 1             # <<<<<<<<<<<<<<
@@ -34788,7 +34546,7 @@ static PyObject *__pyx_pf_11_cover_tree_9CoverTree_32tree_stats(struct __pyx_obj
 */
       __pyx_v_n_leaves = (__pyx_v_n_leaves + 1);
 
-      /* "_cover_tree.pyx":1199
+      /* "_cover_tree.pyx":1175
  *             if nd.level > max_lv:
  *                 max_lv = nd.level
  *             if nd._is_leaf():             # <<<<<<<<<<<<<<
@@ -34798,7 +34556,7 @@ static PyObject *__pyx_pf_11_cover_tree_9CoverTree_32tree_stats(struct __pyx_obj
       goto __pyx_L10;
     }
 
-    /* "_cover_tree.pyx":1202
+    /* "_cover_tree.pyx":1178
  *                 n_leaves += 1
  *             else:
  *                 n_internal += 1             # <<<<<<<<<<<<<<
@@ -34808,19 +34566,19 @@ static PyObject *__pyx_pf_11_cover_tree_9CoverTree_32tree_stats(struct __pyx_obj
     /*else*/ {
       __pyx_v_n_internal = (__pyx_v_n_internal + 1);
 
-      /* "_cover_tree.pyx":1203
+      /* "_cover_tree.pyx":1179
  *             else:
  *                 n_internal += 1
  *                 tot_ch += nd._n_children()             # <<<<<<<<<<<<<<
  *         return {
  *             "n_nodes": self.root.num_descendants,
 */
-      __pyx_t_12 = __pyx_f_11_cover_tree_13CoverTreeNode__n_children(__pyx_v_nd); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 1203, __pyx_L1_error)
+      __pyx_t_12 = __pyx_f_11_cover_tree_13CoverTreeNode__n_children(__pyx_v_nd); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 1179, __pyx_L1_error)
       __pyx_v_tot_ch = (__pyx_v_tot_ch + __pyx_t_12);
     }
     __pyx_L10:;
 
-    /* "_cover_tree.pyx":1194
+    /* "_cover_tree.pyx":1170
  *         cdef int n_leaves = 0, n_internal = 0, tot_ch = 0
  *         cdef CoverTreeNode nd
  *         for nd, _ in self.depth_first():             # <<<<<<<<<<<<<<
@@ -34830,7 +34588,7 @@ static PyObject *__pyx_pf_11_cover_tree_9CoverTree_32tree_stats(struct __pyx_obj
   }
   __Pyx_DECREF(__pyx_t_4); __pyx_t_4 = 0;
 
-  /* "_cover_tree.pyx":1204
+  /* "_cover_tree.pyx":1180
  *                 n_internal += 1
  *                 tot_ch += nd._n_children()
  *         return {             # <<<<<<<<<<<<<<
@@ -34839,93 +34597,93 @@ static PyObject *__pyx_pf_11_cover_tree_9CoverTree_32tree_stats(struct __pyx_obj
 */
   __Pyx_XDECREF(__pyx_r);
 
-  /* "_cover_tree.pyx":1205
+  /* "_cover_tree.pyx":1181
  *                 tot_ch += nd._n_children()
  *         return {
  *             "n_nodes": self.root.num_descendants,             # <<<<<<<<<<<<<<
  *             "depth": self.tree_depth,
  *             "root_level": self.root.level,
 */
-  __pyx_t_4 = __Pyx_PyDict_NewPresized(10); if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 1205, __pyx_L1_error)
+  __pyx_t_4 = __Pyx_PyDict_NewPresized(10); if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 1181, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_4);
-  __pyx_t_2 = PyLong_FromSsize_t(__pyx_v_self->root->num_descendants); if (unlikely(!__pyx_t_2)) __PYX_ERR(0, 1205, __pyx_L1_error)
+  __pyx_t_2 = PyLong_FromSsize_t(__pyx_v_self->root->num_descendants); if (unlikely(!__pyx_t_2)) __PYX_ERR(0, 1181, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_2);
-  if (PyDict_SetItem(__pyx_t_4, __pyx_mstate_global->__pyx_n_u_n_nodes, __pyx_t_2) < (0)) __PYX_ERR(0, 1205, __pyx_L1_error)
+  if (PyDict_SetItem(__pyx_t_4, __pyx_mstate_global->__pyx_n_u_n_nodes, __pyx_t_2) < (0)) __PYX_ERR(0, 1181, __pyx_L1_error)
   __Pyx_DECREF(__pyx_t_2); __pyx_t_2 = 0;
 
-  /* "_cover_tree.pyx":1206
+  /* "_cover_tree.pyx":1182
  *         return {
  *             "n_nodes": self.root.num_descendants,
  *             "depth": self.tree_depth,             # <<<<<<<<<<<<<<
  *             "root_level": self.root.level,
  *             "min_level": min_lv,
 */
-  __pyx_t_2 = __Pyx_PyObject_GetAttrStr(((PyObject *)__pyx_v_self), __pyx_mstate_global->__pyx_n_u_tree_depth); if (unlikely(!__pyx_t_2)) __PYX_ERR(0, 1206, __pyx_L1_error)
+  __pyx_t_2 = __Pyx_PyObject_GetAttrStr(((PyObject *)__pyx_v_self), __pyx_mstate_global->__pyx_n_u_tree_depth); if (unlikely(!__pyx_t_2)) __PYX_ERR(0, 1182, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_2);
-  if (PyDict_SetItem(__pyx_t_4, __pyx_mstate_global->__pyx_n_u_depth, __pyx_t_2) < (0)) __PYX_ERR(0, 1205, __pyx_L1_error)
+  if (PyDict_SetItem(__pyx_t_4, __pyx_mstate_global->__pyx_n_u_depth, __pyx_t_2) < (0)) __PYX_ERR(0, 1181, __pyx_L1_error)
   __Pyx_DECREF(__pyx_t_2); __pyx_t_2 = 0;
 
-  /* "_cover_tree.pyx":1207
+  /* "_cover_tree.pyx":1183
  *             "n_nodes": self.root.num_descendants,
  *             "depth": self.tree_depth,
  *             "root_level": self.root.level,             # <<<<<<<<<<<<<<
  *             "min_level": min_lv,
  *             "max_level": max_lv,
 */
-  __pyx_t_2 = __Pyx_PyLong_From_int(__pyx_v_self->root->level); if (unlikely(!__pyx_t_2)) __PYX_ERR(0, 1207, __pyx_L1_error)
+  __pyx_t_2 = __Pyx_PyLong_From_int(__pyx_v_self->root->level); if (unlikely(!__pyx_t_2)) __PYX_ERR(0, 1183, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_2);
-  if (PyDict_SetItem(__pyx_t_4, __pyx_mstate_global->__pyx_n_u_root_level, __pyx_t_2) < (0)) __PYX_ERR(0, 1205, __pyx_L1_error)
+  if (PyDict_SetItem(__pyx_t_4, __pyx_mstate_global->__pyx_n_u_root_level, __pyx_t_2) < (0)) __PYX_ERR(0, 1181, __pyx_L1_error)
   __Pyx_DECREF(__pyx_t_2); __pyx_t_2 = 0;
 
-  /* "_cover_tree.pyx":1208
+  /* "_cover_tree.pyx":1184
  *             "depth": self.tree_depth,
  *             "root_level": self.root.level,
  *             "min_level": min_lv,             # <<<<<<<<<<<<<<
  *             "max_level": max_lv,
  *             "n_leaves": n_leaves,
 */
-  __pyx_t_2 = __Pyx_PyLong_From_int(__pyx_v_min_lv); if (unlikely(!__pyx_t_2)) __PYX_ERR(0, 1208, __pyx_L1_error)
+  __pyx_t_2 = __Pyx_PyLong_From_int(__pyx_v_min_lv); if (unlikely(!__pyx_t_2)) __PYX_ERR(0, 1184, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_2);
-  if (PyDict_SetItem(__pyx_t_4, __pyx_mstate_global->__pyx_n_u_min_level, __pyx_t_2) < (0)) __PYX_ERR(0, 1205, __pyx_L1_error)
+  if (PyDict_SetItem(__pyx_t_4, __pyx_mstate_global->__pyx_n_u_min_level, __pyx_t_2) < (0)) __PYX_ERR(0, 1181, __pyx_L1_error)
   __Pyx_DECREF(__pyx_t_2); __pyx_t_2 = 0;
 
-  /* "_cover_tree.pyx":1209
+  /* "_cover_tree.pyx":1185
  *             "root_level": self.root.level,
  *             "min_level": min_lv,
  *             "max_level": max_lv,             # <<<<<<<<<<<<<<
  *             "n_leaves": n_leaves,
  *             "n_internal": n_internal,
 */
-  __pyx_t_2 = __Pyx_PyLong_From_int(__pyx_v_max_lv); if (unlikely(!__pyx_t_2)) __PYX_ERR(0, 1209, __pyx_L1_error)
+  __pyx_t_2 = __Pyx_PyLong_From_int(__pyx_v_max_lv); if (unlikely(!__pyx_t_2)) __PYX_ERR(0, 1185, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_2);
-  if (PyDict_SetItem(__pyx_t_4, __pyx_mstate_global->__pyx_n_u_max_level, __pyx_t_2) < (0)) __PYX_ERR(0, 1205, __pyx_L1_error)
+  if (PyDict_SetItem(__pyx_t_4, __pyx_mstate_global->__pyx_n_u_max_level, __pyx_t_2) < (0)) __PYX_ERR(0, 1181, __pyx_L1_error)
   __Pyx_DECREF(__pyx_t_2); __pyx_t_2 = 0;
 
-  /* "_cover_tree.pyx":1210
+  /* "_cover_tree.pyx":1186
  *             "min_level": min_lv,
  *             "max_level": max_lv,
  *             "n_leaves": n_leaves,             # <<<<<<<<<<<<<<
  *             "n_internal": n_internal,
  *             "avg_children": tot_ch / max(n_internal, 1),
 */
-  __pyx_t_2 = __Pyx_PyLong_From_int(__pyx_v_n_leaves); if (unlikely(!__pyx_t_2)) __PYX_ERR(0, 1210, __pyx_L1_error)
+  __pyx_t_2 = __Pyx_PyLong_From_int(__pyx_v_n_leaves); if (unlikely(!__pyx_t_2)) __PYX_ERR(0, 1186, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_2);
-  if (PyDict_SetItem(__pyx_t_4, __pyx_mstate_global->__pyx_n_u_n_leaves, __pyx_t_2) < (0)) __PYX_ERR(0, 1205, __pyx_L1_error)
+  if (PyDict_SetItem(__pyx_t_4, __pyx_mstate_global->__pyx_n_u_n_leaves, __pyx_t_2) < (0)) __PYX_ERR(0, 1181, __pyx_L1_error)
   __Pyx_DECREF(__pyx_t_2); __pyx_t_2 = 0;
 
-  /* "_cover_tree.pyx":1211
+  /* "_cover_tree.pyx":1187
  *             "max_level": max_lv,
  *             "n_leaves": n_leaves,
  *             "n_internal": n_internal,             # <<<<<<<<<<<<<<
  *             "avg_children": tot_ch / max(n_internal, 1),
  *             "max_dist_root": self.root.max_dist,
 */
-  __pyx_t_2 = __Pyx_PyLong_From_int(__pyx_v_n_internal); if (unlikely(!__pyx_t_2)) __PYX_ERR(0, 1211, __pyx_L1_error)
+  __pyx_t_2 = __Pyx_PyLong_From_int(__pyx_v_n_internal); if (unlikely(!__pyx_t_2)) __PYX_ERR(0, 1187, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_2);
-  if (PyDict_SetItem(__pyx_t_4, __pyx_mstate_global->__pyx_n_u_n_internal, __pyx_t_2) < (0)) __PYX_ERR(0, 1205, __pyx_L1_error)
+  if (PyDict_SetItem(__pyx_t_4, __pyx_mstate_global->__pyx_n_u_n_internal, __pyx_t_2) < (0)) __PYX_ERR(0, 1181, __pyx_L1_error)
   __Pyx_DECREF(__pyx_t_2); __pyx_t_2 = 0;
 
-  /* "_cover_tree.pyx":1212
+  /* "_cover_tree.pyx":1188
  *             "n_leaves": n_leaves,
  *             "n_internal": n_internal,
  *             "avg_children": tot_ch / max(n_internal, 1),             # <<<<<<<<<<<<<<
@@ -34940,39 +34698,39 @@ static PyObject *__pyx_pf_11_cover_tree_9CoverTree_32tree_stats(struct __pyx_obj
   } else {
     __pyx_t_14 = __pyx_t_3;
   }
-  __pyx_t_2 = __Pyx_PyLong_From_long((((long)__pyx_v_tot_ch) / __pyx_t_14)); if (unlikely(!__pyx_t_2)) __PYX_ERR(0, 1212, __pyx_L1_error)
+  __pyx_t_2 = __Pyx_PyLong_From_long((((long)__pyx_v_tot_ch) / __pyx_t_14)); if (unlikely(!__pyx_t_2)) __PYX_ERR(0, 1188, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_2);
-  if (PyDict_SetItem(__pyx_t_4, __pyx_mstate_global->__pyx_n_u_avg_children, __pyx_t_2) < (0)) __PYX_ERR(0, 1205, __pyx_L1_error)
+  if (PyDict_SetItem(__pyx_t_4, __pyx_mstate_global->__pyx_n_u_avg_children, __pyx_t_2) < (0)) __PYX_ERR(0, 1181, __pyx_L1_error)
   __Pyx_DECREF(__pyx_t_2); __pyx_t_2 = 0;
 
-  /* "_cover_tree.pyx":1213
+  /* "_cover_tree.pyx":1189
  *             "n_internal": n_internal,
  *             "avg_children": tot_ch / max(n_internal, 1),
  *             "max_dist_root": self.root.max_dist,             # <<<<<<<<<<<<<<
  *             "distance_computations": self.distance_computations,
  *         }
 */
-  __pyx_t_2 = PyFloat_FromDouble(__pyx_v_self->root->max_dist); if (unlikely(!__pyx_t_2)) __PYX_ERR(0, 1213, __pyx_L1_error)
+  __pyx_t_2 = PyFloat_FromDouble(__pyx_v_self->root->max_dist); if (unlikely(!__pyx_t_2)) __PYX_ERR(0, 1189, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_2);
-  if (PyDict_SetItem(__pyx_t_4, __pyx_mstate_global->__pyx_n_u_max_dist_root, __pyx_t_2) < (0)) __PYX_ERR(0, 1205, __pyx_L1_error)
+  if (PyDict_SetItem(__pyx_t_4, __pyx_mstate_global->__pyx_n_u_max_dist_root, __pyx_t_2) < (0)) __PYX_ERR(0, 1181, __pyx_L1_error)
   __Pyx_DECREF(__pyx_t_2); __pyx_t_2 = 0;
 
-  /* "_cover_tree.pyx":1214
+  /* "_cover_tree.pyx":1190
  *             "avg_children": tot_ch / max(n_internal, 1),
  *             "max_dist_root": self.root.max_dist,
  *             "distance_computations": self.distance_computations,             # <<<<<<<<<<<<<<
  *         }
  * 
 */
-  __pyx_t_2 = PyLong_FromSsize_t(__pyx_v_self->distance_computations); if (unlikely(!__pyx_t_2)) __PYX_ERR(0, 1214, __pyx_L1_error)
+  __pyx_t_2 = PyLong_FromSsize_t(__pyx_v_self->distance_computations); if (unlikely(!__pyx_t_2)) __PYX_ERR(0, 1190, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_2);
-  if (PyDict_SetItem(__pyx_t_4, __pyx_mstate_global->__pyx_n_u_distance_computations, __pyx_t_2) < (0)) __PYX_ERR(0, 1205, __pyx_L1_error)
+  if (PyDict_SetItem(__pyx_t_4, __pyx_mstate_global->__pyx_n_u_distance_computations, __pyx_t_2) < (0)) __PYX_ERR(0, 1181, __pyx_L1_error)
   __Pyx_DECREF(__pyx_t_2); __pyx_t_2 = 0;
   __pyx_r = __pyx_t_4;
   __pyx_t_4 = 0;
   goto __pyx_L0;
 
-  /* "_cover_tree.pyx":1187
+  /* "_cover_tree.pyx":1163
  *         return self.root.num_descendants
  * 
  *     def tree_stats(self):             # <<<<<<<<<<<<<<
@@ -34997,7 +34755,7 @@ static PyObject *__pyx_pf_11_cover_tree_9CoverTree_32tree_stats(struct __pyx_obj
   return __pyx_r;
 }
 
-/* "_cover_tree.pyx":1220
+/* "_cover_tree.pyx":1196
  *     #  build  (class method)
  *     # ==================================================================
  *     @classmethod             # <<<<<<<<<<<<<<
@@ -35050,67 +34808,67 @@ PyObject *__pyx_args, PyObject *__pyx_kwds
   {
     PyObject ** const __pyx_pyargnames[] = {&__pyx_mstate_global->__pyx_n_u_data,&__pyx_mstate_global->__pyx_n_u_metric,&__pyx_mstate_global->__pyx_n_u_base,&__pyx_mstate_global->__pyx_n_u_use_nearest_ancestor,&__pyx_mstate_global->__pyx_n_u_shuffle,&__pyx_mstate_global->__pyx_n_u_random_state,0};
     const Py_ssize_t __pyx_kwds_len = (__pyx_kwds) ? __Pyx_NumKwargs_FASTCALL(__pyx_kwds) : 0;
-    if (unlikely(__pyx_kwds_len < 0)) __PYX_ERR(0, 1220, __pyx_L3_error)
+    if (unlikely(__pyx_kwds_len < 0)) __PYX_ERR(0, 1196, __pyx_L3_error)
     if (__pyx_kwds_len > 0) {
       switch (__pyx_nargs) {
         case  6:
         values[5] = __Pyx_ArgRef_FASTCALL(__pyx_args, 5);
-        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[5])) __PYX_ERR(0, 1220, __pyx_L3_error)
+        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[5])) __PYX_ERR(0, 1196, __pyx_L3_error)
         CYTHON_FALLTHROUGH;
         case  5:
         values[4] = __Pyx_ArgRef_FASTCALL(__pyx_args, 4);
-        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[4])) __PYX_ERR(0, 1220, __pyx_L3_error)
+        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[4])) __PYX_ERR(0, 1196, __pyx_L3_error)
         CYTHON_FALLTHROUGH;
         case  4:
         values[3] = __Pyx_ArgRef_FASTCALL(__pyx_args, 3);
-        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[3])) __PYX_ERR(0, 1220, __pyx_L3_error)
+        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[3])) __PYX_ERR(0, 1196, __pyx_L3_error)
         CYTHON_FALLTHROUGH;
         case  3:
         values[2] = __Pyx_ArgRef_FASTCALL(__pyx_args, 2);
-        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[2])) __PYX_ERR(0, 1220, __pyx_L3_error)
+        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[2])) __PYX_ERR(0, 1196, __pyx_L3_error)
         CYTHON_FALLTHROUGH;
         case  2:
         values[1] = __Pyx_ArgRef_FASTCALL(__pyx_args, 1);
-        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[1])) __PYX_ERR(0, 1220, __pyx_L3_error)
+        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[1])) __PYX_ERR(0, 1196, __pyx_L3_error)
         CYTHON_FALLTHROUGH;
         case  1:
         values[0] = __Pyx_ArgRef_FASTCALL(__pyx_args, 0);
-        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[0])) __PYX_ERR(0, 1220, __pyx_L3_error)
+        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[0])) __PYX_ERR(0, 1196, __pyx_L3_error)
         CYTHON_FALLTHROUGH;
         case  0: break;
         default: goto __pyx_L5_argtuple_error;
       }
       const Py_ssize_t kwd_pos_args = __pyx_nargs;
-      if (__Pyx_ParseKeywords(__pyx_kwds, __pyx_kwvalues, __pyx_pyargnames, 0, values, kwd_pos_args, __pyx_kwds_len, "build", 0) < (0)) __PYX_ERR(0, 1220, __pyx_L3_error)
+      if (__Pyx_ParseKeywords(__pyx_kwds, __pyx_kwvalues, __pyx_pyargnames, 0, values, kwd_pos_args, __pyx_kwds_len, "build", 0) < (0)) __PYX_ERR(0, 1196, __pyx_L3_error)
       if (!values[1]) values[1] = __Pyx_NewRef(((PyObject*)__pyx_mstate_global->__pyx_n_u_euclidean));
       for (Py_ssize_t i = __pyx_nargs; i < 1; i++) {
-        if (unlikely(!values[i])) { __Pyx_RaiseArgtupleInvalid("build", 0, 1, 6, i); __PYX_ERR(0, 1220, __pyx_L3_error) }
+        if (unlikely(!values[i])) { __Pyx_RaiseArgtupleInvalid("build", 0, 1, 6, i); __PYX_ERR(0, 1196, __pyx_L3_error) }
       }
     } else {
       switch (__pyx_nargs) {
         case  6:
         values[5] = __Pyx_ArgRef_FASTCALL(__pyx_args, 5);
-        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[5])) __PYX_ERR(0, 1220, __pyx_L3_error)
+        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[5])) __PYX_ERR(0, 1196, __pyx_L3_error)
         CYTHON_FALLTHROUGH;
         case  5:
         values[4] = __Pyx_ArgRef_FASTCALL(__pyx_args, 4);
-        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[4])) __PYX_ERR(0, 1220, __pyx_L3_error)
+        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[4])) __PYX_ERR(0, 1196, __pyx_L3_error)
         CYTHON_FALLTHROUGH;
         case  4:
         values[3] = __Pyx_ArgRef_FASTCALL(__pyx_args, 3);
-        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[3])) __PYX_ERR(0, 1220, __pyx_L3_error)
+        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[3])) __PYX_ERR(0, 1196, __pyx_L3_error)
         CYTHON_FALLTHROUGH;
         case  3:
         values[2] = __Pyx_ArgRef_FASTCALL(__pyx_args, 2);
-        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[2])) __PYX_ERR(0, 1220, __pyx_L3_error)
+        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[2])) __PYX_ERR(0, 1196, __pyx_L3_error)
         CYTHON_FALLTHROUGH;
         case  2:
         values[1] = __Pyx_ArgRef_FASTCALL(__pyx_args, 1);
-        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[1])) __PYX_ERR(0, 1220, __pyx_L3_error)
+        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[1])) __PYX_ERR(0, 1196, __pyx_L3_error)
         CYTHON_FALLTHROUGH;
         case  1:
         values[0] = __Pyx_ArgRef_FASTCALL(__pyx_args, 0);
-        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[0])) __PYX_ERR(0, 1220, __pyx_L3_error)
+        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[0])) __PYX_ERR(0, 1196, __pyx_L3_error)
         break;
         default: goto __pyx_L5_argtuple_error;
       }
@@ -35119,15 +34877,15 @@ PyObject *__pyx_args, PyObject *__pyx_kwds
     __pyx_v_data = ((PyArrayObject *)values[0]);
     __pyx_v_metric = ((PyObject*)values[1]);
     if (values[2]) {
-      __pyx_v_base = __Pyx_PyFloat_AsDouble(values[2]); if (unlikely((__pyx_v_base == (double)-1) && PyErr_Occurred())) __PYX_ERR(0, 1222, __pyx_L3_error)
+      __pyx_v_base = __Pyx_PyFloat_AsDouble(values[2]); if (unlikely((__pyx_v_base == (double)-1) && PyErr_Occurred())) __PYX_ERR(0, 1198, __pyx_L3_error)
     } else {
       __pyx_v_base = ((double)2.0);
     }
     if (values[3]) {
-      __pyx_v_use_nearest_ancestor = __Pyx_PyObject_IsTrue(values[3]); if (unlikely((__pyx_v_use_nearest_ancestor == (int)-1) && PyErr_Occurred())) __PYX_ERR(0, 1222, __pyx_L3_error)
+      __pyx_v_use_nearest_ancestor = __Pyx_PyObject_IsTrue(values[3]); if (unlikely((__pyx_v_use_nearest_ancestor == (int)-1) && PyErr_Occurred())) __PYX_ERR(0, 1198, __pyx_L3_error)
     } else {
 
-      /* "_cover_tree.pyx":1222
+      /* "_cover_tree.pyx":1198
  *     @classmethod
  *     def build(cls, np.ndarray data not None, str metric="euclidean",
  *               double base=2.0, bint use_nearest_ancestor=True,             # <<<<<<<<<<<<<<
@@ -35137,10 +34895,10 @@ PyObject *__pyx_args, PyObject *__pyx_kwds
       __pyx_v_use_nearest_ancestor = ((int)1);
     }
     if (values[4]) {
-      __pyx_v_shuffle = __Pyx_PyObject_IsTrue(values[4]); if (unlikely((__pyx_v_shuffle == (int)-1) && PyErr_Occurred())) __PYX_ERR(0, 1223, __pyx_L3_error)
+      __pyx_v_shuffle = __Pyx_PyObject_IsTrue(values[4]); if (unlikely((__pyx_v_shuffle == (int)-1) && PyErr_Occurred())) __PYX_ERR(0, 1199, __pyx_L3_error)
     } else {
 
-      /* "_cover_tree.pyx":1223
+      /* "_cover_tree.pyx":1199
  *     def build(cls, np.ndarray data not None, str metric="euclidean",
  *               double base=2.0, bint use_nearest_ancestor=True,
  *               bint shuffle=True, unsigned int random_state=42):             # <<<<<<<<<<<<<<
@@ -35150,14 +34908,14 @@ PyObject *__pyx_args, PyObject *__pyx_kwds
       __pyx_v_shuffle = ((int)1);
     }
     if (values[5]) {
-      __pyx_v_random_state = __Pyx_PyLong_As_unsigned_int(values[5]); if (unlikely((__pyx_v_random_state == (unsigned int)-1) && PyErr_Occurred())) __PYX_ERR(0, 1223, __pyx_L3_error)
+      __pyx_v_random_state = __Pyx_PyLong_As_unsigned_int(values[5]); if (unlikely((__pyx_v_random_state == (unsigned int)-1) && PyErr_Occurred())) __PYX_ERR(0, 1199, __pyx_L3_error)
     } else {
       __pyx_v_random_state = ((unsigned int)42);
     }
   }
   goto __pyx_L6_skip;
   __pyx_L5_argtuple_error:;
-  __Pyx_RaiseArgtupleInvalid("build", 0, 1, 6, __pyx_nargs); __PYX_ERR(0, 1220, __pyx_L3_error)
+  __Pyx_RaiseArgtupleInvalid("build", 0, 1, 6, __pyx_nargs); __PYX_ERR(0, 1196, __pyx_L3_error)
   __pyx_L6_skip:;
   goto __pyx_L4_argument_unpacking_done;
   __pyx_L3_error:;
@@ -35168,11 +34926,11 @@ PyObject *__pyx_args, PyObject *__pyx_kwds
   __Pyx_RefNannyFinishContext();
   return NULL;
   __pyx_L4_argument_unpacking_done:;
-  if (unlikely(!__Pyx_ArgTypeTest(((PyObject *)__pyx_v_data), __pyx_mstate_global->__pyx_ptype_5numpy_ndarray, 0, "data", 0))) __PYX_ERR(0, 1221, __pyx_L1_error)
-  if (unlikely(!__Pyx_ArgTypeTest(((PyObject *)__pyx_v_metric), (&PyUnicode_Type), 1, "metric", 1))) __PYX_ERR(0, 1221, __pyx_L1_error)
+  if (unlikely(!__Pyx_ArgTypeTest(((PyObject *)__pyx_v_data), __pyx_mstate_global->__pyx_ptype_5numpy_ndarray, 0, "data", 0))) __PYX_ERR(0, 1197, __pyx_L1_error)
+  if (unlikely(!__Pyx_ArgTypeTest(((PyObject *)__pyx_v_metric), (&PyUnicode_Type), 1, "metric", 1))) __PYX_ERR(0, 1197, __pyx_L1_error)
   __pyx_r = __pyx_pf_11_cover_tree_9CoverTree_34build(((PyTypeObject*)__pyx_v_cls), __pyx_v_data, __pyx_v_metric, __pyx_v_base, __pyx_v_use_nearest_ancestor, __pyx_v_shuffle, __pyx_v_random_state);
 
-  /* "_cover_tree.pyx":1220
+  /* "_cover_tree.pyx":1196
  *     #  build  (class method)
  *     # ==================================================================
  *     @classmethod             # <<<<<<<<<<<<<<
@@ -35239,7 +34997,7 @@ static PyObject *__pyx_pf_11_cover_tree_9CoverTree_34build(PyTypeObject *__pyx_v
   __pyx_pybuffernd_order.data = NULL;
   __pyx_pybuffernd_order.rcbuffer = &__pyx_pybuffer_order;
 
-  /* "_cover_tree.pyx":1240
+  /* "_cover_tree.pyx":1216
  *         """
  *         cdef np.ndarray[double, ndim=2] d2
  *         if data.ndim == 1:             # <<<<<<<<<<<<<<
@@ -35249,7 +35007,7 @@ static PyObject *__pyx_pf_11_cover_tree_9CoverTree_34build(PyTypeObject *__pyx_v
   __pyx_t_1 = (__pyx_f_5numpy_7ndarray_4ndim_ndim(__pyx_v_data) == 1);
   if (__pyx_t_1) {
 
-    /* "_cover_tree.pyx":1241
+    /* "_cover_tree.pyx":1217
  *         cdef np.ndarray[double, ndim=2] d2
  *         if data.ndim == 1:
  *             d2 = np.ascontiguousarray(data.reshape(1, -1), dtype=np.float64)             # <<<<<<<<<<<<<<
@@ -35257,19 +35015,19 @@ static PyObject *__pyx_pf_11_cover_tree_9CoverTree_34build(PyTypeObject *__pyx_v
  *             d2 = np.ascontiguousarray(data, dtype=np.float64)
 */
     __pyx_t_3 = NULL;
-    __Pyx_GetModuleGlobalName(__pyx_t_4, __pyx_mstate_global->__pyx_n_u_np); if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 1241, __pyx_L1_error)
+    __Pyx_GetModuleGlobalName(__pyx_t_4, __pyx_mstate_global->__pyx_n_u_np); if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 1217, __pyx_L1_error)
     __Pyx_GOTREF(__pyx_t_4);
-    __pyx_t_5 = __Pyx_PyObject_GetAttrStr(__pyx_t_4, __pyx_mstate_global->__pyx_n_u_ascontiguousarray); if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 1241, __pyx_L1_error)
+    __pyx_t_5 = __Pyx_PyObject_GetAttrStr(__pyx_t_4, __pyx_mstate_global->__pyx_n_u_ascontiguousarray); if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 1217, __pyx_L1_error)
     __Pyx_GOTREF(__pyx_t_5);
     __Pyx_DECREF(__pyx_t_4); __pyx_t_4 = 0;
-    __pyx_t_4 = __Pyx_PyObject_GetAttrStr(((PyObject *)__pyx_v_data), __pyx_mstate_global->__pyx_n_u_reshape); if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 1241, __pyx_L1_error)
+    __pyx_t_4 = __Pyx_PyObject_GetAttrStr(((PyObject *)__pyx_v_data), __pyx_mstate_global->__pyx_n_u_reshape); if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 1217, __pyx_L1_error)
     __Pyx_GOTREF(__pyx_t_4);
-    __pyx_t_6 = __Pyx_PyObject_Call(__pyx_t_4, __pyx_mstate_global->__pyx_tuple[1], NULL); if (unlikely(!__pyx_t_6)) __PYX_ERR(0, 1241, __pyx_L1_error)
+    __pyx_t_6 = __Pyx_PyObject_Call(__pyx_t_4, __pyx_mstate_global->__pyx_tuple[1], NULL); if (unlikely(!__pyx_t_6)) __PYX_ERR(0, 1217, __pyx_L1_error)
     __Pyx_GOTREF(__pyx_t_6);
     __Pyx_DECREF(__pyx_t_4); __pyx_t_4 = 0;
-    __Pyx_GetModuleGlobalName(__pyx_t_4, __pyx_mstate_global->__pyx_n_u_np); if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 1241, __pyx_L1_error)
+    __Pyx_GetModuleGlobalName(__pyx_t_4, __pyx_mstate_global->__pyx_n_u_np); if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 1217, __pyx_L1_error)
     __Pyx_GOTREF(__pyx_t_4);
-    __pyx_t_7 = __Pyx_PyObject_GetAttrStr(__pyx_t_4, __pyx_mstate_global->__pyx_n_u_float64); if (unlikely(!__pyx_t_7)) __PYX_ERR(0, 1241, __pyx_L1_error)
+    __pyx_t_7 = __Pyx_PyObject_GetAttrStr(__pyx_t_4, __pyx_mstate_global->__pyx_n_u_float64); if (unlikely(!__pyx_t_7)) __PYX_ERR(0, 1217, __pyx_L1_error)
     __Pyx_GOTREF(__pyx_t_7);
     __Pyx_DECREF(__pyx_t_4); __pyx_t_4 = 0;
     __pyx_t_8 = 1;
@@ -35286,19 +35044,19 @@ static PyObject *__pyx_pf_11_cover_tree_9CoverTree_34build(PyTypeObject *__pyx_v
     #endif
     {
       PyObject *__pyx_callargs[2 + ((CYTHON_VECTORCALL) ? 1 : 0)] = {__pyx_t_3, __pyx_t_6};
-      __pyx_t_4 = __Pyx_MakeVectorcallBuilderKwds(1); if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 1241, __pyx_L1_error)
+      __pyx_t_4 = __Pyx_MakeVectorcallBuilderKwds(1); if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 1217, __pyx_L1_error)
       __Pyx_GOTREF(__pyx_t_4);
-      if (__Pyx_VectorcallBuilder_AddArg(__pyx_mstate_global->__pyx_n_u_dtype, __pyx_t_7, __pyx_t_4, __pyx_callargs+2, 0) < (0)) __PYX_ERR(0, 1241, __pyx_L1_error)
+      if (__Pyx_VectorcallBuilder_AddArg(__pyx_mstate_global->__pyx_n_u_dtype, __pyx_t_7, __pyx_t_4, __pyx_callargs+2, 0) < (0)) __PYX_ERR(0, 1217, __pyx_L1_error)
       __pyx_t_2 = __Pyx_Object_Vectorcall_CallFromBuilder((PyObject*)__pyx_t_5, __pyx_callargs+__pyx_t_8, (2-__pyx_t_8) | (__pyx_t_8*__Pyx_PY_VECTORCALL_ARGUMENTS_OFFSET), __pyx_t_4);
       __Pyx_XDECREF(__pyx_t_3); __pyx_t_3 = 0;
       __Pyx_DECREF(__pyx_t_6); __pyx_t_6 = 0;
       __Pyx_DECREF(__pyx_t_7); __pyx_t_7 = 0;
       __Pyx_DECREF(__pyx_t_4); __pyx_t_4 = 0;
       __Pyx_DECREF(__pyx_t_5); __pyx_t_5 = 0;
-      if (unlikely(!__pyx_t_2)) __PYX_ERR(0, 1241, __pyx_L1_error)
+      if (unlikely(!__pyx_t_2)) __PYX_ERR(0, 1217, __pyx_L1_error)
       __Pyx_GOTREF(__pyx_t_2);
     }
-    if (!(likely(((__pyx_t_2) == Py_None) || likely(__Pyx_TypeTest(__pyx_t_2, __pyx_mstate_global->__pyx_ptype_5numpy_ndarray))))) __PYX_ERR(0, 1241, __pyx_L1_error)
+    if (!(likely(((__pyx_t_2) == Py_None) || likely(__Pyx_TypeTest(__pyx_t_2, __pyx_mstate_global->__pyx_ptype_5numpy_ndarray))))) __PYX_ERR(0, 1217, __pyx_L1_error)
     {
       __Pyx_BufFmt_StackElem __pyx_stack[1];
       __Pyx_SafeReleaseBuffer(&__pyx_pybuffernd_d2.rcbuffer->pybuffer);
@@ -35314,12 +35072,12 @@ static PyObject *__pyx_pf_11_cover_tree_9CoverTree_34build(PyTypeObject *__pyx_v
         __pyx_t_10 = __pyx_t_11 = __pyx_t_12 = 0;
       }
       __pyx_pybuffernd_d2.diminfo[0].strides = __pyx_pybuffernd_d2.rcbuffer->pybuffer.strides[0]; __pyx_pybuffernd_d2.diminfo[0].shape = __pyx_pybuffernd_d2.rcbuffer->pybuffer.shape[0]; __pyx_pybuffernd_d2.diminfo[1].strides = __pyx_pybuffernd_d2.rcbuffer->pybuffer.strides[1]; __pyx_pybuffernd_d2.diminfo[1].shape = __pyx_pybuffernd_d2.rcbuffer->pybuffer.shape[1];
-      if (unlikely((__pyx_t_9 < 0))) __PYX_ERR(0, 1241, __pyx_L1_error)
+      if (unlikely((__pyx_t_9 < 0))) __PYX_ERR(0, 1217, __pyx_L1_error)
     }
     __pyx_v_d2 = ((PyArrayObject *)__pyx_t_2);
     __pyx_t_2 = 0;
 
-    /* "_cover_tree.pyx":1240
+    /* "_cover_tree.pyx":1216
  *         """
  *         cdef np.ndarray[double, ndim=2] d2
  *         if data.ndim == 1:             # <<<<<<<<<<<<<<
@@ -35329,7 +35087,7 @@ static PyObject *__pyx_pf_11_cover_tree_9CoverTree_34build(PyTypeObject *__pyx_v
     goto __pyx_L3;
   }
 
-  /* "_cover_tree.pyx":1243
+  /* "_cover_tree.pyx":1219
  *             d2 = np.ascontiguousarray(data.reshape(1, -1), dtype=np.float64)
  *         else:
  *             d2 = np.ascontiguousarray(data, dtype=np.float64)             # <<<<<<<<<<<<<<
@@ -35338,14 +35096,14 @@ static PyObject *__pyx_pf_11_cover_tree_9CoverTree_34build(PyTypeObject *__pyx_v
 */
   /*else*/ {
     __pyx_t_5 = NULL;
-    __Pyx_GetModuleGlobalName(__pyx_t_4, __pyx_mstate_global->__pyx_n_u_np); if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 1243, __pyx_L1_error)
+    __Pyx_GetModuleGlobalName(__pyx_t_4, __pyx_mstate_global->__pyx_n_u_np); if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 1219, __pyx_L1_error)
     __Pyx_GOTREF(__pyx_t_4);
-    __pyx_t_7 = __Pyx_PyObject_GetAttrStr(__pyx_t_4, __pyx_mstate_global->__pyx_n_u_ascontiguousarray); if (unlikely(!__pyx_t_7)) __PYX_ERR(0, 1243, __pyx_L1_error)
+    __pyx_t_7 = __Pyx_PyObject_GetAttrStr(__pyx_t_4, __pyx_mstate_global->__pyx_n_u_ascontiguousarray); if (unlikely(!__pyx_t_7)) __PYX_ERR(0, 1219, __pyx_L1_error)
     __Pyx_GOTREF(__pyx_t_7);
     __Pyx_DECREF(__pyx_t_4); __pyx_t_4 = 0;
-    __Pyx_GetModuleGlobalName(__pyx_t_4, __pyx_mstate_global->__pyx_n_u_np); if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 1243, __pyx_L1_error)
+    __Pyx_GetModuleGlobalName(__pyx_t_4, __pyx_mstate_global->__pyx_n_u_np); if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 1219, __pyx_L1_error)
     __Pyx_GOTREF(__pyx_t_4);
-    __pyx_t_6 = __Pyx_PyObject_GetAttrStr(__pyx_t_4, __pyx_mstate_global->__pyx_n_u_float64); if (unlikely(!__pyx_t_6)) __PYX_ERR(0, 1243, __pyx_L1_error)
+    __pyx_t_6 = __Pyx_PyObject_GetAttrStr(__pyx_t_4, __pyx_mstate_global->__pyx_n_u_float64); if (unlikely(!__pyx_t_6)) __PYX_ERR(0, 1219, __pyx_L1_error)
     __Pyx_GOTREF(__pyx_t_6);
     __Pyx_DECREF(__pyx_t_4); __pyx_t_4 = 0;
     __pyx_t_8 = 1;
@@ -35362,18 +35120,18 @@ static PyObject *__pyx_pf_11_cover_tree_9CoverTree_34build(PyTypeObject *__pyx_v
     #endif
     {
       PyObject *__pyx_callargs[2 + ((CYTHON_VECTORCALL) ? 1 : 0)] = {__pyx_t_5, ((PyObject *)__pyx_v_data)};
-      __pyx_t_4 = __Pyx_MakeVectorcallBuilderKwds(1); if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 1243, __pyx_L1_error)
+      __pyx_t_4 = __Pyx_MakeVectorcallBuilderKwds(1); if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 1219, __pyx_L1_error)
       __Pyx_GOTREF(__pyx_t_4);
-      if (__Pyx_VectorcallBuilder_AddArg(__pyx_mstate_global->__pyx_n_u_dtype, __pyx_t_6, __pyx_t_4, __pyx_callargs+2, 0) < (0)) __PYX_ERR(0, 1243, __pyx_L1_error)
+      if (__Pyx_VectorcallBuilder_AddArg(__pyx_mstate_global->__pyx_n_u_dtype, __pyx_t_6, __pyx_t_4, __pyx_callargs+2, 0) < (0)) __PYX_ERR(0, 1219, __pyx_L1_error)
       __pyx_t_2 = __Pyx_Object_Vectorcall_CallFromBuilder((PyObject*)__pyx_t_7, __pyx_callargs+__pyx_t_8, (2-__pyx_t_8) | (__pyx_t_8*__Pyx_PY_VECTORCALL_ARGUMENTS_OFFSET), __pyx_t_4);
       __Pyx_XDECREF(__pyx_t_5); __pyx_t_5 = 0;
       __Pyx_DECREF(__pyx_t_6); __pyx_t_6 = 0;
       __Pyx_DECREF(__pyx_t_4); __pyx_t_4 = 0;
       __Pyx_DECREF(__pyx_t_7); __pyx_t_7 = 0;
-      if (unlikely(!__pyx_t_2)) __PYX_ERR(0, 1243, __pyx_L1_error)
+      if (unlikely(!__pyx_t_2)) __PYX_ERR(0, 1219, __pyx_L1_error)
       __Pyx_GOTREF(__pyx_t_2);
     }
-    if (!(likely(((__pyx_t_2) == Py_None) || likely(__Pyx_TypeTest(__pyx_t_2, __pyx_mstate_global->__pyx_ptype_5numpy_ndarray))))) __PYX_ERR(0, 1243, __pyx_L1_error)
+    if (!(likely(((__pyx_t_2) == Py_None) || likely(__Pyx_TypeTest(__pyx_t_2, __pyx_mstate_global->__pyx_ptype_5numpy_ndarray))))) __PYX_ERR(0, 1219, __pyx_L1_error)
     {
       __Pyx_BufFmt_StackElem __pyx_stack[1];
       __Pyx_SafeReleaseBuffer(&__pyx_pybuffernd_d2.rcbuffer->pybuffer);
@@ -35389,14 +35147,14 @@ static PyObject *__pyx_pf_11_cover_tree_9CoverTree_34build(PyTypeObject *__pyx_v
         __pyx_t_12 = __pyx_t_11 = __pyx_t_10 = 0;
       }
       __pyx_pybuffernd_d2.diminfo[0].strides = __pyx_pybuffernd_d2.rcbuffer->pybuffer.strides[0]; __pyx_pybuffernd_d2.diminfo[0].shape = __pyx_pybuffernd_d2.rcbuffer->pybuffer.shape[0]; __pyx_pybuffernd_d2.diminfo[1].strides = __pyx_pybuffernd_d2.rcbuffer->pybuffer.strides[1]; __pyx_pybuffernd_d2.diminfo[1].shape = __pyx_pybuffernd_d2.rcbuffer->pybuffer.shape[1];
-      if (unlikely((__pyx_t_9 < 0))) __PYX_ERR(0, 1243, __pyx_L1_error)
+      if (unlikely((__pyx_t_9 < 0))) __PYX_ERR(0, 1219, __pyx_L1_error)
     }
     __pyx_v_d2 = ((PyArrayObject *)__pyx_t_2);
     __pyx_t_2 = 0;
   }
   __pyx_L3:;
 
-  /* "_cover_tree.pyx":1244
+  /* "_cover_tree.pyx":1220
  *         else:
  *             d2 = np.ascontiguousarray(data, dtype=np.float64)
  *         cdef Py_ssize_t n = d2.shape[0]             # <<<<<<<<<<<<<<
@@ -35405,7 +35163,7 @@ static PyObject *__pyx_pf_11_cover_tree_9CoverTree_34build(PyTypeObject *__pyx_v
 */
   __pyx_v_n = (__pyx_f_5numpy_7ndarray_5shape_shape(((PyArrayObject *)__pyx_v_d2))[0]);
 
-  /* "_cover_tree.pyx":1245
+  /* "_cover_tree.pyx":1221
  *             d2 = np.ascontiguousarray(data, dtype=np.float64)
  *         cdef Py_ssize_t n = d2.shape[0]
  *         if n == 0:             # <<<<<<<<<<<<<<
@@ -35415,7 +35173,7 @@ static PyObject *__pyx_pf_11_cover_tree_9CoverTree_34build(PyTypeObject *__pyx_v
   __pyx_t_1 = (__pyx_v_n == 0);
   if (__pyx_t_1) {
 
-    /* "_cover_tree.pyx":1246
+    /* "_cover_tree.pyx":1222
  *         cdef Py_ssize_t n = d2.shape[0]
  *         if n == 0:
  *             return cls(d2, metric, base, use_nearest_ancestor)             # <<<<<<<<<<<<<<
@@ -35424,9 +35182,9 @@ static PyObject *__pyx_pf_11_cover_tree_9CoverTree_34build(PyTypeObject *__pyx_v
 */
     __Pyx_XDECREF(__pyx_r);
     __pyx_t_7 = NULL;
-    __pyx_t_4 = PyFloat_FromDouble(__pyx_v_base); if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 1246, __pyx_L1_error)
+    __pyx_t_4 = PyFloat_FromDouble(__pyx_v_base); if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 1222, __pyx_L1_error)
     __Pyx_GOTREF(__pyx_t_4);
-    __pyx_t_6 = __Pyx_PyBool_FromLong(__pyx_v_use_nearest_ancestor); if (unlikely(!__pyx_t_6)) __PYX_ERR(0, 1246, __pyx_L1_error)
+    __pyx_t_6 = __Pyx_PyBool_FromLong(__pyx_v_use_nearest_ancestor); if (unlikely(!__pyx_t_6)) __PYX_ERR(0, 1222, __pyx_L1_error)
     __Pyx_GOTREF(__pyx_t_6);
     __pyx_t_8 = 1;
     {
@@ -35435,14 +35193,14 @@ static PyObject *__pyx_pf_11_cover_tree_9CoverTree_34build(PyTypeObject *__pyx_v
       __Pyx_XDECREF(__pyx_t_7); __pyx_t_7 = 0;
       __Pyx_DECREF(__pyx_t_4); __pyx_t_4 = 0;
       __Pyx_DECREF(__pyx_t_6); __pyx_t_6 = 0;
-      if (unlikely(!__pyx_t_2)) __PYX_ERR(0, 1246, __pyx_L1_error)
+      if (unlikely(!__pyx_t_2)) __PYX_ERR(0, 1222, __pyx_L1_error)
       __Pyx_GOTREF(__pyx_t_2);
     }
     __pyx_r = __pyx_t_2;
     __pyx_t_2 = 0;
     goto __pyx_L0;
 
-    /* "_cover_tree.pyx":1245
+    /* "_cover_tree.pyx":1221
  *             d2 = np.ascontiguousarray(data, dtype=np.float64)
  *         cdef Py_ssize_t n = d2.shape[0]
  *         if n == 0:             # <<<<<<<<<<<<<<
@@ -35451,7 +35209,7 @@ static PyObject *__pyx_pf_11_cover_tree_9CoverTree_34build(PyTypeObject *__pyx_v
 */
   }
 
-  /* "_cover_tree.pyx":1248
+  /* "_cover_tree.pyx":1224
  *             return cls(d2, metric, base, use_nearest_ancestor)
  * 
  *         cdef CoverTree tree = cls(d2, metric, base, use_nearest_ancestor)             # <<<<<<<<<<<<<<
@@ -35459,9 +35217,9 @@ static PyObject *__pyx_pf_11_cover_tree_9CoverTree_34build(PyTypeObject *__pyx_v
  *         if shuffle:
 */
   __pyx_t_6 = NULL;
-  __pyx_t_4 = PyFloat_FromDouble(__pyx_v_base); if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 1248, __pyx_L1_error)
+  __pyx_t_4 = PyFloat_FromDouble(__pyx_v_base); if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 1224, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_4);
-  __pyx_t_7 = __Pyx_PyBool_FromLong(__pyx_v_use_nearest_ancestor); if (unlikely(!__pyx_t_7)) __PYX_ERR(0, 1248, __pyx_L1_error)
+  __pyx_t_7 = __Pyx_PyBool_FromLong(__pyx_v_use_nearest_ancestor); if (unlikely(!__pyx_t_7)) __PYX_ERR(0, 1224, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_7);
   __pyx_t_8 = 1;
   {
@@ -35470,14 +35228,14 @@ static PyObject *__pyx_pf_11_cover_tree_9CoverTree_34build(PyTypeObject *__pyx_v
     __Pyx_XDECREF(__pyx_t_6); __pyx_t_6 = 0;
     __Pyx_DECREF(__pyx_t_4); __pyx_t_4 = 0;
     __Pyx_DECREF(__pyx_t_7); __pyx_t_7 = 0;
-    if (unlikely(!__pyx_t_2)) __PYX_ERR(0, 1248, __pyx_L1_error)
+    if (unlikely(!__pyx_t_2)) __PYX_ERR(0, 1224, __pyx_L1_error)
     __Pyx_GOTREF(__pyx_t_2);
   }
-  if (!(likely(((__pyx_t_2) == Py_None) || likely(__Pyx_TypeTest(__pyx_t_2, __pyx_mstate_global->__pyx_ptype_11_cover_tree_CoverTree))))) __PYX_ERR(0, 1248, __pyx_L1_error)
+  if (!(likely(((__pyx_t_2) == Py_None) || likely(__Pyx_TypeTest(__pyx_t_2, __pyx_mstate_global->__pyx_ptype_11_cover_tree_CoverTree))))) __PYX_ERR(0, 1224, __pyx_L1_error)
   __pyx_v_tree = ((struct __pyx_obj_11_cover_tree_CoverTree *)__pyx_t_2);
   __pyx_t_2 = 0;
 
-  /* "_cover_tree.pyx":1250
+  /* "_cover_tree.pyx":1226
  *         cdef CoverTree tree = cls(d2, metric, base, use_nearest_ancestor)
  *         cdef np.ndarray[np.intp_t, ndim=1] order
  *         if shuffle:             # <<<<<<<<<<<<<<
@@ -35486,21 +35244,21 @@ static PyObject *__pyx_pf_11_cover_tree_9CoverTree_34build(PyTypeObject *__pyx_v
 */
   if (__pyx_v_shuffle) {
 
-    /* "_cover_tree.pyx":1251
+    /* "_cover_tree.pyx":1227
  *         cdef np.ndarray[np.intp_t, ndim=1] order
  *         if shuffle:
  *             rng = np.random.RandomState(random_state)             # <<<<<<<<<<<<<<
  *             order = rng.permutation(n).astype(np.intp)
  *         else:
 */
-    __Pyx_GetModuleGlobalName(__pyx_t_4, __pyx_mstate_global->__pyx_n_u_np); if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 1251, __pyx_L1_error)
+    __Pyx_GetModuleGlobalName(__pyx_t_4, __pyx_mstate_global->__pyx_n_u_np); if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 1227, __pyx_L1_error)
     __Pyx_GOTREF(__pyx_t_4);
-    __pyx_t_6 = __Pyx_PyObject_GetAttrStr(__pyx_t_4, __pyx_mstate_global->__pyx_n_u_random); if (unlikely(!__pyx_t_6)) __PYX_ERR(0, 1251, __pyx_L1_error)
+    __pyx_t_6 = __Pyx_PyObject_GetAttrStr(__pyx_t_4, __pyx_mstate_global->__pyx_n_u_random); if (unlikely(!__pyx_t_6)) __PYX_ERR(0, 1227, __pyx_L1_error)
     __Pyx_GOTREF(__pyx_t_6);
     __Pyx_DECREF(__pyx_t_4); __pyx_t_4 = 0;
     __pyx_t_7 = __pyx_t_6;
     __Pyx_INCREF(__pyx_t_7);
-    __pyx_t_4 = __Pyx_PyLong_From_unsigned_int(__pyx_v_random_state); if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 1251, __pyx_L1_error)
+    __pyx_t_4 = __Pyx_PyLong_From_unsigned_int(__pyx_v_random_state); if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 1227, __pyx_L1_error)
     __Pyx_GOTREF(__pyx_t_4);
     __pyx_t_8 = 0;
     {
@@ -35509,13 +35267,13 @@ static PyObject *__pyx_pf_11_cover_tree_9CoverTree_34build(PyTypeObject *__pyx_v
       __Pyx_XDECREF(__pyx_t_7); __pyx_t_7 = 0;
       __Pyx_DECREF(__pyx_t_4); __pyx_t_4 = 0;
       __Pyx_DECREF(__pyx_t_6); __pyx_t_6 = 0;
-      if (unlikely(!__pyx_t_2)) __PYX_ERR(0, 1251, __pyx_L1_error)
+      if (unlikely(!__pyx_t_2)) __PYX_ERR(0, 1227, __pyx_L1_error)
       __Pyx_GOTREF(__pyx_t_2);
     }
     __pyx_v_rng = __pyx_t_2;
     __pyx_t_2 = 0;
 
-    /* "_cover_tree.pyx":1252
+    /* "_cover_tree.pyx":1228
  *         if shuffle:
  *             rng = np.random.RandomState(random_state)
  *             order = rng.permutation(n).astype(np.intp)             # <<<<<<<<<<<<<<
@@ -35524,7 +35282,7 @@ static PyObject *__pyx_pf_11_cover_tree_9CoverTree_34build(PyTypeObject *__pyx_v
 */
     __pyx_t_7 = __pyx_v_rng;
     __Pyx_INCREF(__pyx_t_7);
-    __pyx_t_5 = PyLong_FromSsize_t(__pyx_v_n); if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 1252, __pyx_L1_error)
+    __pyx_t_5 = PyLong_FromSsize_t(__pyx_v_n); if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 1228, __pyx_L1_error)
     __Pyx_GOTREF(__pyx_t_5);
     __pyx_t_8 = 0;
     {
@@ -35532,14 +35290,14 @@ static PyObject *__pyx_pf_11_cover_tree_9CoverTree_34build(PyTypeObject *__pyx_v
       __pyx_t_4 = __Pyx_PyObject_FastCallMethod((PyObject*)__pyx_mstate_global->__pyx_n_u_permutation, __pyx_callargs+__pyx_t_8, (2-__pyx_t_8) | (1*__Pyx_PY_VECTORCALL_ARGUMENTS_OFFSET));
       __Pyx_XDECREF(__pyx_t_7); __pyx_t_7 = 0;
       __Pyx_DECREF(__pyx_t_5); __pyx_t_5 = 0;
-      if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 1252, __pyx_L1_error)
+      if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 1228, __pyx_L1_error)
       __Pyx_GOTREF(__pyx_t_4);
     }
     __pyx_t_6 = __pyx_t_4;
     __Pyx_INCREF(__pyx_t_6);
-    __Pyx_GetModuleGlobalName(__pyx_t_5, __pyx_mstate_global->__pyx_n_u_np); if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 1252, __pyx_L1_error)
+    __Pyx_GetModuleGlobalName(__pyx_t_5, __pyx_mstate_global->__pyx_n_u_np); if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 1228, __pyx_L1_error)
     __Pyx_GOTREF(__pyx_t_5);
-    __pyx_t_7 = __Pyx_PyObject_GetAttrStr(__pyx_t_5, __pyx_mstate_global->__pyx_n_u_intp); if (unlikely(!__pyx_t_7)) __PYX_ERR(0, 1252, __pyx_L1_error)
+    __pyx_t_7 = __Pyx_PyObject_GetAttrStr(__pyx_t_5, __pyx_mstate_global->__pyx_n_u_intp); if (unlikely(!__pyx_t_7)) __PYX_ERR(0, 1228, __pyx_L1_error)
     __Pyx_GOTREF(__pyx_t_7);
     __Pyx_DECREF(__pyx_t_5); __pyx_t_5 = 0;
     __pyx_t_8 = 0;
@@ -35549,10 +35307,10 @@ static PyObject *__pyx_pf_11_cover_tree_9CoverTree_34build(PyTypeObject *__pyx_v
       __Pyx_XDECREF(__pyx_t_6); __pyx_t_6 = 0;
       __Pyx_DECREF(__pyx_t_7); __pyx_t_7 = 0;
       __Pyx_DECREF(__pyx_t_4); __pyx_t_4 = 0;
-      if (unlikely(!__pyx_t_2)) __PYX_ERR(0, 1252, __pyx_L1_error)
+      if (unlikely(!__pyx_t_2)) __PYX_ERR(0, 1228, __pyx_L1_error)
       __Pyx_GOTREF(__pyx_t_2);
     }
-    if (!(likely(((__pyx_t_2) == Py_None) || likely(__Pyx_TypeTest(__pyx_t_2, __pyx_mstate_global->__pyx_ptype_5numpy_ndarray))))) __PYX_ERR(0, 1252, __pyx_L1_error)
+    if (!(likely(((__pyx_t_2) == Py_None) || likely(__Pyx_TypeTest(__pyx_t_2, __pyx_mstate_global->__pyx_ptype_5numpy_ndarray))))) __PYX_ERR(0, 1228, __pyx_L1_error)
     {
       __Pyx_BufFmt_StackElem __pyx_stack[1];
       __Pyx_SafeReleaseBuffer(&__pyx_pybuffernd_order.rcbuffer->pybuffer);
@@ -35568,12 +35326,12 @@ static PyObject *__pyx_pf_11_cover_tree_9CoverTree_34build(PyTypeObject *__pyx_v
         __pyx_t_10 = __pyx_t_11 = __pyx_t_12 = 0;
       }
       __pyx_pybuffernd_order.diminfo[0].strides = __pyx_pybuffernd_order.rcbuffer->pybuffer.strides[0]; __pyx_pybuffernd_order.diminfo[0].shape = __pyx_pybuffernd_order.rcbuffer->pybuffer.shape[0];
-      if (unlikely((__pyx_t_9 < 0))) __PYX_ERR(0, 1252, __pyx_L1_error)
+      if (unlikely((__pyx_t_9 < 0))) __PYX_ERR(0, 1228, __pyx_L1_error)
     }
     __pyx_v_order = ((PyArrayObject *)__pyx_t_2);
     __pyx_t_2 = 0;
 
-    /* "_cover_tree.pyx":1250
+    /* "_cover_tree.pyx":1226
  *         cdef CoverTree tree = cls(d2, metric, base, use_nearest_ancestor)
  *         cdef np.ndarray[np.intp_t, ndim=1] order
  *         if shuffle:             # <<<<<<<<<<<<<<
@@ -35583,7 +35341,7 @@ static PyObject *__pyx_pf_11_cover_tree_9CoverTree_34build(PyTypeObject *__pyx_v
     goto __pyx_L5;
   }
 
-  /* "_cover_tree.pyx":1254
+  /* "_cover_tree.pyx":1230
  *             order = rng.permutation(n).astype(np.intp)
  *         else:
  *             order = np.arange(n, dtype=np.intp)             # <<<<<<<<<<<<<<
@@ -35592,16 +35350,16 @@ static PyObject *__pyx_pf_11_cover_tree_9CoverTree_34build(PyTypeObject *__pyx_v
 */
   /*else*/ {
     __pyx_t_4 = NULL;
-    __Pyx_GetModuleGlobalName(__pyx_t_7, __pyx_mstate_global->__pyx_n_u_np); if (unlikely(!__pyx_t_7)) __PYX_ERR(0, 1254, __pyx_L1_error)
+    __Pyx_GetModuleGlobalName(__pyx_t_7, __pyx_mstate_global->__pyx_n_u_np); if (unlikely(!__pyx_t_7)) __PYX_ERR(0, 1230, __pyx_L1_error)
     __Pyx_GOTREF(__pyx_t_7);
-    __pyx_t_6 = __Pyx_PyObject_GetAttrStr(__pyx_t_7, __pyx_mstate_global->__pyx_n_u_arange); if (unlikely(!__pyx_t_6)) __PYX_ERR(0, 1254, __pyx_L1_error)
+    __pyx_t_6 = __Pyx_PyObject_GetAttrStr(__pyx_t_7, __pyx_mstate_global->__pyx_n_u_arange); if (unlikely(!__pyx_t_6)) __PYX_ERR(0, 1230, __pyx_L1_error)
     __Pyx_GOTREF(__pyx_t_6);
     __Pyx_DECREF(__pyx_t_7); __pyx_t_7 = 0;
-    __pyx_t_7 = PyLong_FromSsize_t(__pyx_v_n); if (unlikely(!__pyx_t_7)) __PYX_ERR(0, 1254, __pyx_L1_error)
+    __pyx_t_7 = PyLong_FromSsize_t(__pyx_v_n); if (unlikely(!__pyx_t_7)) __PYX_ERR(0, 1230, __pyx_L1_error)
     __Pyx_GOTREF(__pyx_t_7);
-    __Pyx_GetModuleGlobalName(__pyx_t_5, __pyx_mstate_global->__pyx_n_u_np); if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 1254, __pyx_L1_error)
+    __Pyx_GetModuleGlobalName(__pyx_t_5, __pyx_mstate_global->__pyx_n_u_np); if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 1230, __pyx_L1_error)
     __Pyx_GOTREF(__pyx_t_5);
-    __pyx_t_3 = __Pyx_PyObject_GetAttrStr(__pyx_t_5, __pyx_mstate_global->__pyx_n_u_intp); if (unlikely(!__pyx_t_3)) __PYX_ERR(0, 1254, __pyx_L1_error)
+    __pyx_t_3 = __Pyx_PyObject_GetAttrStr(__pyx_t_5, __pyx_mstate_global->__pyx_n_u_intp); if (unlikely(!__pyx_t_3)) __PYX_ERR(0, 1230, __pyx_L1_error)
     __Pyx_GOTREF(__pyx_t_3);
     __Pyx_DECREF(__pyx_t_5); __pyx_t_5 = 0;
     __pyx_t_8 = 1;
@@ -35618,19 +35376,19 @@ static PyObject *__pyx_pf_11_cover_tree_9CoverTree_34build(PyTypeObject *__pyx_v
     #endif
     {
       PyObject *__pyx_callargs[2 + ((CYTHON_VECTORCALL) ? 1 : 0)] = {__pyx_t_4, __pyx_t_7};
-      __pyx_t_5 = __Pyx_MakeVectorcallBuilderKwds(1); if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 1254, __pyx_L1_error)
+      __pyx_t_5 = __Pyx_MakeVectorcallBuilderKwds(1); if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 1230, __pyx_L1_error)
       __Pyx_GOTREF(__pyx_t_5);
-      if (__Pyx_VectorcallBuilder_AddArg(__pyx_mstate_global->__pyx_n_u_dtype, __pyx_t_3, __pyx_t_5, __pyx_callargs+2, 0) < (0)) __PYX_ERR(0, 1254, __pyx_L1_error)
+      if (__Pyx_VectorcallBuilder_AddArg(__pyx_mstate_global->__pyx_n_u_dtype, __pyx_t_3, __pyx_t_5, __pyx_callargs+2, 0) < (0)) __PYX_ERR(0, 1230, __pyx_L1_error)
       __pyx_t_2 = __Pyx_Object_Vectorcall_CallFromBuilder((PyObject*)__pyx_t_6, __pyx_callargs+__pyx_t_8, (2-__pyx_t_8) | (__pyx_t_8*__Pyx_PY_VECTORCALL_ARGUMENTS_OFFSET), __pyx_t_5);
       __Pyx_XDECREF(__pyx_t_4); __pyx_t_4 = 0;
       __Pyx_DECREF(__pyx_t_7); __pyx_t_7 = 0;
       __Pyx_DECREF(__pyx_t_3); __pyx_t_3 = 0;
       __Pyx_DECREF(__pyx_t_5); __pyx_t_5 = 0;
       __Pyx_DECREF(__pyx_t_6); __pyx_t_6 = 0;
-      if (unlikely(!__pyx_t_2)) __PYX_ERR(0, 1254, __pyx_L1_error)
+      if (unlikely(!__pyx_t_2)) __PYX_ERR(0, 1230, __pyx_L1_error)
       __Pyx_GOTREF(__pyx_t_2);
     }
-    if (!(likely(((__pyx_t_2) == Py_None) || likely(__Pyx_TypeTest(__pyx_t_2, __pyx_mstate_global->__pyx_ptype_5numpy_ndarray))))) __PYX_ERR(0, 1254, __pyx_L1_error)
+    if (!(likely(((__pyx_t_2) == Py_None) || likely(__Pyx_TypeTest(__pyx_t_2, __pyx_mstate_global->__pyx_ptype_5numpy_ndarray))))) __PYX_ERR(0, 1230, __pyx_L1_error)
     {
       __Pyx_BufFmt_StackElem __pyx_stack[1];
       __Pyx_SafeReleaseBuffer(&__pyx_pybuffernd_order.rcbuffer->pybuffer);
@@ -35646,14 +35404,14 @@ static PyObject *__pyx_pf_11_cover_tree_9CoverTree_34build(PyTypeObject *__pyx_v
         __pyx_t_12 = __pyx_t_11 = __pyx_t_10 = 0;
       }
       __pyx_pybuffernd_order.diminfo[0].strides = __pyx_pybuffernd_order.rcbuffer->pybuffer.strides[0]; __pyx_pybuffernd_order.diminfo[0].shape = __pyx_pybuffernd_order.rcbuffer->pybuffer.shape[0];
-      if (unlikely((__pyx_t_9 < 0))) __PYX_ERR(0, 1254, __pyx_L1_error)
+      if (unlikely((__pyx_t_9 < 0))) __PYX_ERR(0, 1230, __pyx_L1_error)
     }
     __pyx_v_order = ((PyArrayObject *)__pyx_t_2);
     __pyx_t_2 = 0;
   }
   __pyx_L5:;
 
-  /* "_cover_tree.pyx":1257
+  /* "_cover_tree.pyx":1233
  * 
  *         cdef Py_ssize_t i
  *         for i in range(n):             # <<<<<<<<<<<<<<
@@ -35665,7 +35423,7 @@ static PyObject *__pyx_pf_11_cover_tree_9CoverTree_34build(PyTypeObject *__pyx_v
   for (__pyx_t_15 = 0; __pyx_t_15 < __pyx_t_14; __pyx_t_15+=1) {
     __pyx_v_i = __pyx_t_15;
 
-    /* "_cover_tree.pyx":1258
+    /* "_cover_tree.pyx":1234
  *         cdef Py_ssize_t i
  *         for i in range(n):
  *             tree.insert(order[i])             # <<<<<<<<<<<<<<
@@ -35673,28 +35431,28 @@ static PyObject *__pyx_pf_11_cover_tree_9CoverTree_34build(PyTypeObject *__pyx_v
  *         tree.tighten_max_dist()
 */
     __pyx_t_16 = __pyx_v_i;
-    ((struct __pyx_vtabstruct_11_cover_tree_CoverTree *)__pyx_v_tree->__pyx_vtab)->insert(__pyx_v_tree, (*__Pyx_BufPtrStrided1d(__pyx_t_5numpy_intp_t *, __pyx_pybuffernd_order.rcbuffer->pybuffer.buf, __pyx_t_16, __pyx_pybuffernd_order.diminfo[0].strides)), 0); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 1258, __pyx_L1_error)
+    ((struct __pyx_vtabstruct_11_cover_tree_CoverTree *)__pyx_v_tree->__pyx_vtab)->insert(__pyx_v_tree, (*__Pyx_BufPtrStrided1d(__pyx_t_5numpy_intp_t *, __pyx_pybuffernd_order.rcbuffer->pybuffer.buf, __pyx_t_16, __pyx_pybuffernd_order.diminfo[0].strides)), 0); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 1234, __pyx_L1_error)
   }
 
-  /* "_cover_tree.pyx":1260
+  /* "_cover_tree.pyx":1236
  *             tree.insert(order[i])
  * 
  *         tree.tighten_max_dist()             # <<<<<<<<<<<<<<
  *         tree.sort_children()
  *         return tree
 */
-  ((struct __pyx_vtabstruct_11_cover_tree_CoverTree *)__pyx_v_tree->__pyx_vtab)->tighten_max_dist(__pyx_v_tree, 0); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 1260, __pyx_L1_error)
+  ((struct __pyx_vtabstruct_11_cover_tree_CoverTree *)__pyx_v_tree->__pyx_vtab)->tighten_max_dist(__pyx_v_tree, 0); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 1236, __pyx_L1_error)
 
-  /* "_cover_tree.pyx":1261
+  /* "_cover_tree.pyx":1237
  * 
  *         tree.tighten_max_dist()
  *         tree.sort_children()             # <<<<<<<<<<<<<<
  *         return tree
  * 
 */
-  ((struct __pyx_vtabstruct_11_cover_tree_CoverTree *)__pyx_v_tree->__pyx_vtab)->sort_children(__pyx_v_tree, 0); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 1261, __pyx_L1_error)
+  ((struct __pyx_vtabstruct_11_cover_tree_CoverTree *)__pyx_v_tree->__pyx_vtab)->sort_children(__pyx_v_tree, 0); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 1237, __pyx_L1_error)
 
-  /* "_cover_tree.pyx":1262
+  /* "_cover_tree.pyx":1238
  *         tree.tighten_max_dist()
  *         tree.sort_children()
  *         return tree             # <<<<<<<<<<<<<<
@@ -35706,7 +35464,7 @@ static PyObject *__pyx_pf_11_cover_tree_9CoverTree_34build(PyTypeObject *__pyx_v
   __pyx_r = ((PyObject *)__pyx_v_tree);
   goto __pyx_L0;
 
-  /* "_cover_tree.pyx":1220
+  /* "_cover_tree.pyx":1196
  *     #  build  (class method)
  *     # ==================================================================
  *     @classmethod             # <<<<<<<<<<<<<<
@@ -35745,7 +35503,7 @@ static PyObject *__pyx_pf_11_cover_tree_9CoverTree_34build(PyTypeObject *__pyx_v
   return __pyx_r;
 }
 
-/* "_cover_tree.pyx":1267
+/* "_cover_tree.pyx":1243
  *     #  Pretty-print
  *     # ==================================================================
  *     def __repr__(self):             # <<<<<<<<<<<<<<
@@ -35784,7 +35542,7 @@ static PyObject *__pyx_pf_11_cover_tree_9CoverTree_36__repr__(struct __pyx_obj_1
   int __pyx_clineno = 0;
   __Pyx_RefNannySetupContext("__repr__", 0);
 
-  /* "_cover_tree.pyx":1268
+  /* "_cover_tree.pyx":1244
  *     # ==================================================================
  *     def __repr__(self):
  *         return (f"CoverTree(n={self.n_samples}, d={self.n_features}, "             # <<<<<<<<<<<<<<
@@ -35792,41 +35550,41 @@ static PyObject *__pyx_pf_11_cover_tree_9CoverTree_36__repr__(struct __pyx_obj_1
  *                 f"nodes={self.n_nodes}, depth={self.tree_depth})")
 */
   __Pyx_XDECREF(__pyx_r);
-  __pyx_t_1 = __Pyx_PyUnicode_From_Py_ssize_t(__pyx_v_self->n_samples, 0, ' ', 'd'); if (unlikely(!__pyx_t_1)) __PYX_ERR(0, 1268, __pyx_L1_error)
+  __pyx_t_1 = __Pyx_PyUnicode_From_Py_ssize_t(__pyx_v_self->n_samples, 0, ' ', 'd'); if (unlikely(!__pyx_t_1)) __PYX_ERR(0, 1244, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_1);
-  __pyx_t_2 = __Pyx_PyUnicode_From_Py_ssize_t(__pyx_v_self->n_features, 0, ' ', 'd'); if (unlikely(!__pyx_t_2)) __PYX_ERR(0, 1268, __pyx_L1_error)
+  __pyx_t_2 = __Pyx_PyUnicode_From_Py_ssize_t(__pyx_v_self->n_features, 0, ' ', 'd'); if (unlikely(!__pyx_t_2)) __PYX_ERR(0, 1244, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_2);
 
-  /* "_cover_tree.pyx":1269
+  /* "_cover_tree.pyx":1245
  *     def __repr__(self):
  *         return (f"CoverTree(n={self.n_samples}, d={self.n_features}, "
  *                 f"base={self.base}, metric='{self.metric}', "             # <<<<<<<<<<<<<<
  *                 f"nodes={self.n_nodes}, depth={self.tree_depth})")
  * 
 */
-  __pyx_t_3 = PyFloat_FromDouble(__pyx_v_self->base); if (unlikely(!__pyx_t_3)) __PYX_ERR(0, 1269, __pyx_L1_error)
+  __pyx_t_3 = PyFloat_FromDouble(__pyx_v_self->base); if (unlikely(!__pyx_t_3)) __PYX_ERR(0, 1245, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_3);
-  __pyx_t_4 = __Pyx_PyObject_FormatSimple(__pyx_t_3, __pyx_mstate_global->__pyx_empty_unicode); if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 1269, __pyx_L1_error)
+  __pyx_t_4 = __Pyx_PyObject_FormatSimple(__pyx_t_3, __pyx_mstate_global->__pyx_empty_unicode); if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 1245, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_4);
   __Pyx_DECREF(__pyx_t_3); __pyx_t_3 = 0;
-  __pyx_t_3 = __Pyx_PyUnicode_Unicode(__pyx_v_self->metric); if (unlikely(!__pyx_t_3)) __PYX_ERR(0, 1269, __pyx_L1_error)
+  __pyx_t_3 = __Pyx_PyUnicode_Unicode(__pyx_v_self->metric); if (unlikely(!__pyx_t_3)) __PYX_ERR(0, 1245, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_3);
 
-  /* "_cover_tree.pyx":1270
+  /* "_cover_tree.pyx":1246
  *         return (f"CoverTree(n={self.n_samples}, d={self.n_features}, "
  *                 f"base={self.base}, metric='{self.metric}', "
  *                 f"nodes={self.n_nodes}, depth={self.tree_depth})")             # <<<<<<<<<<<<<<
  * 
  *     def print_tree(self, int max_depth=-1):
 */
-  __pyx_t_5 = __Pyx_PyObject_GetAttrStr(((PyObject *)__pyx_v_self), __pyx_mstate_global->__pyx_n_u_n_nodes); if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 1270, __pyx_L1_error)
+  __pyx_t_5 = __Pyx_PyObject_GetAttrStr(((PyObject *)__pyx_v_self), __pyx_mstate_global->__pyx_n_u_n_nodes); if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 1246, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_5);
-  __pyx_t_6 = __Pyx_PyObject_FormatSimple(__pyx_t_5, __pyx_mstate_global->__pyx_empty_unicode); if (unlikely(!__pyx_t_6)) __PYX_ERR(0, 1270, __pyx_L1_error)
+  __pyx_t_6 = __Pyx_PyObject_FormatSimple(__pyx_t_5, __pyx_mstate_global->__pyx_empty_unicode); if (unlikely(!__pyx_t_6)) __PYX_ERR(0, 1246, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_6);
   __Pyx_DECREF(__pyx_t_5); __pyx_t_5 = 0;
-  __pyx_t_5 = __Pyx_PyObject_GetAttrStr(((PyObject *)__pyx_v_self), __pyx_mstate_global->__pyx_n_u_tree_depth); if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 1270, __pyx_L1_error)
+  __pyx_t_5 = __Pyx_PyObject_GetAttrStr(((PyObject *)__pyx_v_self), __pyx_mstate_global->__pyx_n_u_tree_depth); if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 1246, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_5);
-  __pyx_t_7 = __Pyx_PyObject_FormatSimple(__pyx_t_5, __pyx_mstate_global->__pyx_empty_unicode); if (unlikely(!__pyx_t_7)) __PYX_ERR(0, 1270, __pyx_L1_error)
+  __pyx_t_7 = __Pyx_PyObject_FormatSimple(__pyx_t_5, __pyx_mstate_global->__pyx_empty_unicode); if (unlikely(!__pyx_t_7)) __PYX_ERR(0, 1246, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_7);
   __Pyx_DECREF(__pyx_t_5); __pyx_t_5 = 0;
   __pyx_t_8[0] = __pyx_mstate_global->__pyx_kp_u_CoverTree_n;
@@ -35843,7 +35601,7 @@ static PyObject *__pyx_pf_11_cover_tree_9CoverTree_36__repr__(struct __pyx_obj_1
   __pyx_t_8[11] = __pyx_t_7;
   __pyx_t_8[12] = __pyx_mstate_global->__pyx_kp_u__5;
 
-  /* "_cover_tree.pyx":1268
+  /* "_cover_tree.pyx":1244
  *     # ==================================================================
  *     def __repr__(self):
  *         return (f"CoverTree(n={self.n_samples}, d={self.n_features}, "             # <<<<<<<<<<<<<<
@@ -35851,7 +35609,7 @@ static PyObject *__pyx_pf_11_cover_tree_9CoverTree_36__repr__(struct __pyx_obj_1
  *                 f"nodes={self.n_nodes}, depth={self.tree_depth})")
 */
   __pyx_t_5 = __Pyx_PyUnicode_Join(__pyx_t_8, 13, 12 + __Pyx_PyUnicode_GET_LENGTH(__pyx_t_1) + 4 + __Pyx_PyUnicode_GET_LENGTH(__pyx_t_2) + 7 + __Pyx_PyUnicode_GET_LENGTH(__pyx_t_4) + 10 + __Pyx_PyUnicode_GET_LENGTH(__pyx_t_3) + 9 + __Pyx_PyUnicode_GET_LENGTH(__pyx_t_6) + 8 + __Pyx_PyUnicode_GET_LENGTH(__pyx_t_7) + 1, 127 | __Pyx_PyUnicode_MAX_CHAR_VALUE(__pyx_t_4) | __Pyx_PyUnicode_MAX_CHAR_VALUE(__pyx_t_3) | __Pyx_PyUnicode_MAX_CHAR_VALUE(__pyx_t_6) | __Pyx_PyUnicode_MAX_CHAR_VALUE(__pyx_t_7));
-  if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 1268, __pyx_L1_error)
+  if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 1244, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_5);
   __Pyx_DECREF(__pyx_t_1); __pyx_t_1 = 0;
   __Pyx_DECREF(__pyx_t_2); __pyx_t_2 = 0;
@@ -35863,7 +35621,7 @@ static PyObject *__pyx_pf_11_cover_tree_9CoverTree_36__repr__(struct __pyx_obj_1
   __pyx_t_5 = 0;
   goto __pyx_L0;
 
-  /* "_cover_tree.pyx":1267
+  /* "_cover_tree.pyx":1243
  *     #  Pretty-print
  *     # ==================================================================
  *     def __repr__(self):             # <<<<<<<<<<<<<<
@@ -35888,7 +35646,7 @@ static PyObject *__pyx_pf_11_cover_tree_9CoverTree_36__repr__(struct __pyx_obj_1
   return __pyx_r;
 }
 
-/* "_cover_tree.pyx":1272
+/* "_cover_tree.pyx":1248
  *                 f"nodes={self.n_nodes}, depth={self.tree_depth})")
  * 
  *     def print_tree(self, int max_depth=-1):             # <<<<<<<<<<<<<<
@@ -35936,37 +35694,37 @@ PyObject *__pyx_args, PyObject *__pyx_kwds
   {
     PyObject ** const __pyx_pyargnames[] = {&__pyx_mstate_global->__pyx_n_u_max_depth,0};
     const Py_ssize_t __pyx_kwds_len = (__pyx_kwds) ? __Pyx_NumKwargs_FASTCALL(__pyx_kwds) : 0;
-    if (unlikely(__pyx_kwds_len < 0)) __PYX_ERR(0, 1272, __pyx_L3_error)
+    if (unlikely(__pyx_kwds_len < 0)) __PYX_ERR(0, 1248, __pyx_L3_error)
     if (__pyx_kwds_len > 0) {
       switch (__pyx_nargs) {
         case  1:
         values[0] = __Pyx_ArgRef_FASTCALL(__pyx_args, 0);
-        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[0])) __PYX_ERR(0, 1272, __pyx_L3_error)
+        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[0])) __PYX_ERR(0, 1248, __pyx_L3_error)
         CYTHON_FALLTHROUGH;
         case  0: break;
         default: goto __pyx_L5_argtuple_error;
       }
       const Py_ssize_t kwd_pos_args = __pyx_nargs;
-      if (__Pyx_ParseKeywords(__pyx_kwds, __pyx_kwvalues, __pyx_pyargnames, 0, values, kwd_pos_args, __pyx_kwds_len, "print_tree", 0) < (0)) __PYX_ERR(0, 1272, __pyx_L3_error)
+      if (__Pyx_ParseKeywords(__pyx_kwds, __pyx_kwvalues, __pyx_pyargnames, 0, values, kwd_pos_args, __pyx_kwds_len, "print_tree", 0) < (0)) __PYX_ERR(0, 1248, __pyx_L3_error)
     } else {
       switch (__pyx_nargs) {
         case  1:
         values[0] = __Pyx_ArgRef_FASTCALL(__pyx_args, 0);
-        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[0])) __PYX_ERR(0, 1272, __pyx_L3_error)
+        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[0])) __PYX_ERR(0, 1248, __pyx_L3_error)
         CYTHON_FALLTHROUGH;
         case  0: break;
         default: goto __pyx_L5_argtuple_error;
       }
     }
     if (values[0]) {
-      __pyx_v_max_depth = __Pyx_PyLong_As_int(values[0]); if (unlikely((__pyx_v_max_depth == (int)-1) && PyErr_Occurred())) __PYX_ERR(0, 1272, __pyx_L3_error)
+      __pyx_v_max_depth = __Pyx_PyLong_As_int(values[0]); if (unlikely((__pyx_v_max_depth == (int)-1) && PyErr_Occurred())) __PYX_ERR(0, 1248, __pyx_L3_error)
     } else {
       __pyx_v_max_depth = ((int)-1);
     }
   }
   goto __pyx_L6_skip;
   __pyx_L5_argtuple_error:;
-  __Pyx_RaiseArgtupleInvalid("print_tree", 0, 0, 1, __pyx_nargs); __PYX_ERR(0, 1272, __pyx_L3_error)
+  __Pyx_RaiseArgtupleInvalid("print_tree", 0, 0, 1, __pyx_nargs); __PYX_ERR(0, 1248, __pyx_L3_error)
   __pyx_L6_skip:;
   goto __pyx_L4_argument_unpacking_done;
   __pyx_L3_error:;
@@ -35999,7 +35757,7 @@ static PyObject *__pyx_pf_11_cover_tree_9CoverTree_38print_tree(struct __pyx_obj
   int __pyx_clineno = 0;
   __Pyx_RefNannySetupContext("print_tree", 0);
 
-  /* "_cover_tree.pyx":1274
+  /* "_cover_tree.pyx":1250
  *     def print_tree(self, int max_depth=-1):
  *         """Print a visual representation (for debugging)."""
  *         if self.root is None:             # <<<<<<<<<<<<<<
@@ -36009,7 +35767,7 @@ static PyObject *__pyx_pf_11_cover_tree_9CoverTree_38print_tree(struct __pyx_obj
   __pyx_t_1 = (((PyObject *)__pyx_v_self->root) == Py_None);
   if (__pyx_t_1) {
 
-    /* "_cover_tree.pyx":1275
+    /* "_cover_tree.pyx":1251
  *         """Print a visual representation (for debugging)."""
  *         if self.root is None:
  *             print("(empty)")             # <<<<<<<<<<<<<<
@@ -36022,12 +35780,12 @@ static PyObject *__pyx_pf_11_cover_tree_9CoverTree_38print_tree(struct __pyx_obj
       PyObject *__pyx_callargs[2] = {__pyx_t_3, __pyx_mstate_global->__pyx_kp_u_empty_2};
       __pyx_t_2 = __Pyx_PyObject_FastCall((PyObject*)__pyx_builtin_print, __pyx_callargs+__pyx_t_4, (2-__pyx_t_4) | (__pyx_t_4*__Pyx_PY_VECTORCALL_ARGUMENTS_OFFSET));
       __Pyx_XDECREF(__pyx_t_3); __pyx_t_3 = 0;
-      if (unlikely(!__pyx_t_2)) __PYX_ERR(0, 1275, __pyx_L1_error)
+      if (unlikely(!__pyx_t_2)) __PYX_ERR(0, 1251, __pyx_L1_error)
       __Pyx_GOTREF(__pyx_t_2);
     }
     __Pyx_DECREF(__pyx_t_2); __pyx_t_2 = 0;
 
-    /* "_cover_tree.pyx":1276
+    /* "_cover_tree.pyx":1252
  *         if self.root is None:
  *             print("(empty)")
  *             return             # <<<<<<<<<<<<<<
@@ -36038,7 +35796,7 @@ static PyObject *__pyx_pf_11_cover_tree_9CoverTree_38print_tree(struct __pyx_obj
     __pyx_r = Py_None; __Pyx_INCREF(Py_None);
     goto __pyx_L0;
 
-    /* "_cover_tree.pyx":1274
+    /* "_cover_tree.pyx":1250
  *     def print_tree(self, int max_depth=-1):
  *         """Print a visual representation (for debugging)."""
  *         if self.root is None:             # <<<<<<<<<<<<<<
@@ -36047,7 +35805,7 @@ static PyObject *__pyx_pf_11_cover_tree_9CoverTree_38print_tree(struct __pyx_obj
 */
   }
 
-  /* "_cover_tree.pyx":1277
+  /* "_cover_tree.pyx":1253
  *             print("(empty)")
  *             return
  *         self._pt(self.root, 0, max_depth)             # <<<<<<<<<<<<<<
@@ -36056,10 +35814,10 @@ static PyObject *__pyx_pf_11_cover_tree_9CoverTree_38print_tree(struct __pyx_obj
 */
   __pyx_t_2 = ((PyObject *)__pyx_v_self->root);
   __Pyx_INCREF(__pyx_t_2);
-  ((struct __pyx_vtabstruct_11_cover_tree_CoverTree *)__pyx_v_self->__pyx_vtab)->_pt(__pyx_v_self, ((struct __pyx_obj_11_cover_tree_CoverTreeNode *)__pyx_t_2), 0, __pyx_v_max_depth); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 1277, __pyx_L1_error)
+  ((struct __pyx_vtabstruct_11_cover_tree_CoverTree *)__pyx_v_self->__pyx_vtab)->_pt(__pyx_v_self, ((struct __pyx_obj_11_cover_tree_CoverTreeNode *)__pyx_t_2), 0, __pyx_v_max_depth); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 1253, __pyx_L1_error)
   __Pyx_DECREF(__pyx_t_2); __pyx_t_2 = 0;
 
-  /* "_cover_tree.pyx":1272
+  /* "_cover_tree.pyx":1248
  *                 f"nodes={self.n_nodes}, depth={self.tree_depth})")
  * 
  *     def print_tree(self, int max_depth=-1):             # <<<<<<<<<<<<<<
@@ -36081,7 +35839,7 @@ static PyObject *__pyx_pf_11_cover_tree_9CoverTree_38print_tree(struct __pyx_obj
   return __pyx_r;
 }
 
-/* "_cover_tree.pyx":1279
+/* "_cover_tree.pyx":1255
  *         self._pt(self.root, 0, max_depth)
  * 
  *     cdef void _pt(self, CoverTreeNode nd, int dep, int mx):             # <<<<<<<<<<<<<<
@@ -36111,7 +35869,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__pt(struct __pyx_obj_11_cover_tree_
   int __pyx_clineno = 0;
   __Pyx_RefNannySetupContext("_pt", 0);
 
-  /* "_cover_tree.pyx":1280
+  /* "_cover_tree.pyx":1256
  * 
  *     cdef void _pt(self, CoverTreeNode nd, int dep, int mx):
  *         if 0 <= mx < dep:             # <<<<<<<<<<<<<<
@@ -36124,7 +35882,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__pt(struct __pyx_obj_11_cover_tree_
   }
   if (__pyx_t_1) {
 
-    /* "_cover_tree.pyx":1281
+    /* "_cover_tree.pyx":1257
  *     cdef void _pt(self, CoverTreeNode nd, int dep, int mx):
  *         if 0 <= mx < dep:
  *             return             # <<<<<<<<<<<<<<
@@ -36133,7 +35891,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__pt(struct __pyx_obj_11_cover_tree_
 */
     goto __pyx_L0;
 
-    /* "_cover_tree.pyx":1280
+    /* "_cover_tree.pyx":1256
  * 
  *     cdef void _pt(self, CoverTreeNode nd, int dep, int mx):
  *         if 0 <= mx < dep:             # <<<<<<<<<<<<<<
@@ -36142,14 +35900,14 @@ static void __pyx_f_11_cover_tree_9CoverTree__pt(struct __pyx_obj_11_cover_tree_
 */
   }
 
-  /* "_cover_tree.pyx":1282
+  /* "_cover_tree.pyx":1258
  *         if 0 <= mx < dep:
  *             return
  *         cdef str pre = "  " * dep + ("" if dep else "")             # <<<<<<<<<<<<<<
  *         print(f"{pre}[L{nd.level}] idx={nd.point_index} "
  *               f"md={nd.max_dist:.3f} desc={nd.num_descendants}")
 */
-  __pyx_t_2 = __Pyx_PySequence_Multiply(__pyx_mstate_global->__pyx_kp_u__6, __pyx_v_dep); if (unlikely(!__pyx_t_2)) __PYX_ERR(0, 1282, __pyx_L1_error)
+  __pyx_t_2 = __Pyx_PySequence_Multiply(__pyx_mstate_global->__pyx_kp_u__6, __pyx_v_dep); if (unlikely(!__pyx_t_2)) __PYX_ERR(0, 1258, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_2);
   __pyx_t_1 = (__pyx_v_dep != 0);
   if (__pyx_t_1) {
@@ -36159,14 +35917,14 @@ static void __pyx_f_11_cover_tree_9CoverTree__pt(struct __pyx_obj_11_cover_tree_
     __Pyx_INCREF(__pyx_mstate_global->__pyx_kp_u__8);
     __pyx_t_3 = __pyx_mstate_global->__pyx_kp_u__8;
   }
-  __pyx_t_4 = __Pyx_PyUnicode_Concat__Pyx_ReferenceSharing_OwnStrongReferenceInPlaceSafe(__pyx_t_2, __pyx_t_3); if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 1282, __pyx_L1_error)
+  __pyx_t_4 = __Pyx_PyUnicode_Concat__Pyx_ReferenceSharing_OwnStrongReferenceInPlaceSafe(__pyx_t_2, __pyx_t_3); if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 1258, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_4);
   __Pyx_DECREF(__pyx_t_2); __pyx_t_2 = 0;
   __Pyx_DECREF(__pyx_t_3); __pyx_t_3 = 0;
   __pyx_v_pre = ((PyObject*)__pyx_t_4);
   __pyx_t_4 = 0;
 
-  /* "_cover_tree.pyx":1283
+  /* "_cover_tree.pyx":1259
  *             return
  *         cdef str pre = "  " * dep + ("" if dep else "")
  *         print(f"{pre}[L{nd.level}] idx={nd.point_index} "             # <<<<<<<<<<<<<<
@@ -36174,24 +35932,24 @@ static void __pyx_f_11_cover_tree_9CoverTree__pt(struct __pyx_obj_11_cover_tree_
  *         cdef Py_ssize_t i
 */
   __pyx_t_3 = NULL;
-  __pyx_t_2 = __Pyx_PyUnicode_From_int(__pyx_v_nd->level, 0, ' ', 'd'); if (unlikely(!__pyx_t_2)) __PYX_ERR(0, 1283, __pyx_L1_error)
+  __pyx_t_2 = __Pyx_PyUnicode_From_int(__pyx_v_nd->level, 0, ' ', 'd'); if (unlikely(!__pyx_t_2)) __PYX_ERR(0, 1259, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_2);
-  __pyx_t_5 = __Pyx_PyUnicode_From_Py_ssize_t(__pyx_v_nd->point_index, 0, ' ', 'd'); if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 1283, __pyx_L1_error)
+  __pyx_t_5 = __Pyx_PyUnicode_From_Py_ssize_t(__pyx_v_nd->point_index, 0, ' ', 'd'); if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 1259, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_5);
 
-  /* "_cover_tree.pyx":1284
+  /* "_cover_tree.pyx":1260
  *         cdef str pre = "  " * dep + ("" if dep else "")
  *         print(f"{pre}[L{nd.level}] idx={nd.point_index} "
  *               f"md={nd.max_dist:.3f} desc={nd.num_descendants}")             # <<<<<<<<<<<<<<
  *         cdef Py_ssize_t i
  *         for i in range(nd._n_children()):
 */
-  __pyx_t_6 = PyFloat_FromDouble(__pyx_v_nd->max_dist); if (unlikely(!__pyx_t_6)) __PYX_ERR(0, 1284, __pyx_L1_error)
+  __pyx_t_6 = PyFloat_FromDouble(__pyx_v_nd->max_dist); if (unlikely(!__pyx_t_6)) __PYX_ERR(0, 1260, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_6);
-  __pyx_t_7 = __Pyx_PyObject_Format(__pyx_t_6, __pyx_mstate_global->__pyx_kp_u_3f); if (unlikely(!__pyx_t_7)) __PYX_ERR(0, 1284, __pyx_L1_error)
+  __pyx_t_7 = __Pyx_PyObject_Format(__pyx_t_6, __pyx_mstate_global->__pyx_kp_u_3f); if (unlikely(!__pyx_t_7)) __PYX_ERR(0, 1260, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_7);
   __Pyx_DECREF(__pyx_t_6); __pyx_t_6 = 0;
-  __pyx_t_6 = __Pyx_PyUnicode_From_Py_ssize_t(__pyx_v_nd->num_descendants, 0, ' ', 'd'); if (unlikely(!__pyx_t_6)) __PYX_ERR(0, 1284, __pyx_L1_error)
+  __pyx_t_6 = __Pyx_PyUnicode_From_Py_ssize_t(__pyx_v_nd->num_descendants, 0, ' ', 'd'); if (unlikely(!__pyx_t_6)) __PYX_ERR(0, 1260, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_6);
   __pyx_t_8[0] = __pyx_v_pre;
   __pyx_t_8[1] = __pyx_mstate_global->__pyx_kp_u_L;
@@ -36203,7 +35961,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__pt(struct __pyx_obj_11_cover_tree_
   __pyx_t_8[7] = __pyx_mstate_global->__pyx_kp_u_desc;
   __pyx_t_8[8] = __pyx_t_6;
 
-  /* "_cover_tree.pyx":1283
+  /* "_cover_tree.pyx":1259
  *             return
  *         cdef str pre = "  " * dep + ("" if dep else "")
  *         print(f"{pre}[L{nd.level}] idx={nd.point_index} "             # <<<<<<<<<<<<<<
@@ -36211,7 +35969,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__pt(struct __pyx_obj_11_cover_tree_
  *         cdef Py_ssize_t i
 */
   __pyx_t_9 = __Pyx_PyUnicode_Join(__pyx_t_8, 9, __Pyx_PyUnicode_GET_LENGTH(__pyx_v_pre) + 2 + __Pyx_PyUnicode_GET_LENGTH(__pyx_t_2) + 6 * 2 + __Pyx_PyUnicode_GET_LENGTH(__pyx_t_5) + 4 + __Pyx_PyUnicode_GET_LENGTH(__pyx_t_7) + __Pyx_PyUnicode_GET_LENGTH(__pyx_t_6), 127 | __Pyx_PyUnicode_MAX_CHAR_VALUE(__pyx_v_pre) | __Pyx_PyUnicode_MAX_CHAR_VALUE(__pyx_t_7));
-  if (unlikely(!__pyx_t_9)) __PYX_ERR(0, 1283, __pyx_L1_error)
+  if (unlikely(!__pyx_t_9)) __PYX_ERR(0, 1259, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_9);
   __Pyx_DECREF(__pyx_t_2); __pyx_t_2 = 0;
   __Pyx_DECREF(__pyx_t_5); __pyx_t_5 = 0;
@@ -36223,37 +35981,37 @@ static void __pyx_f_11_cover_tree_9CoverTree__pt(struct __pyx_obj_11_cover_tree_
     __pyx_t_4 = __Pyx_PyObject_FastCall((PyObject*)__pyx_builtin_print, __pyx_callargs+__pyx_t_10, (2-__pyx_t_10) | (__pyx_t_10*__Pyx_PY_VECTORCALL_ARGUMENTS_OFFSET));
     __Pyx_XDECREF(__pyx_t_3); __pyx_t_3 = 0;
     __Pyx_DECREF(__pyx_t_9); __pyx_t_9 = 0;
-    if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 1283, __pyx_L1_error)
+    if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 1259, __pyx_L1_error)
     __Pyx_GOTREF(__pyx_t_4);
   }
   __Pyx_DECREF(__pyx_t_4); __pyx_t_4 = 0;
 
-  /* "_cover_tree.pyx":1286
+  /* "_cover_tree.pyx":1262
  *               f"md={nd.max_dist:.3f} desc={nd.num_descendants}")
  *         cdef Py_ssize_t i
  *         for i in range(nd._n_children()):             # <<<<<<<<<<<<<<
  *             self._pt(nd._child(i), dep + 1, mx)
  * 
 */
-  __pyx_t_11 = __pyx_f_11_cover_tree_13CoverTreeNode__n_children(__pyx_v_nd); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 1286, __pyx_L1_error)
+  __pyx_t_11 = __pyx_f_11_cover_tree_13CoverTreeNode__n_children(__pyx_v_nd); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 1262, __pyx_L1_error)
   __pyx_t_12 = __pyx_t_11;
   for (__pyx_t_13 = 0; __pyx_t_13 < __pyx_t_12; __pyx_t_13+=1) {
     __pyx_v_i = __pyx_t_13;
 
-    /* "_cover_tree.pyx":1287
+    /* "_cover_tree.pyx":1263
  *         cdef Py_ssize_t i
  *         for i in range(nd._n_children()):
  *             self._pt(nd._child(i), dep + 1, mx)             # <<<<<<<<<<<<<<
  * 
  * 
 */
-    __pyx_t_4 = ((PyObject *)__pyx_f_11_cover_tree_13CoverTreeNode__child(__pyx_v_nd, __pyx_v_i)); if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 1287, __pyx_L1_error)
+    __pyx_t_4 = ((PyObject *)__pyx_f_11_cover_tree_13CoverTreeNode__child(__pyx_v_nd, __pyx_v_i)); if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 1263, __pyx_L1_error)
     __Pyx_GOTREF(__pyx_t_4);
-    ((struct __pyx_vtabstruct_11_cover_tree_CoverTree *)__pyx_v_self->__pyx_vtab)->_pt(__pyx_v_self, ((struct __pyx_obj_11_cover_tree_CoverTreeNode *)__pyx_t_4), (__pyx_v_dep + 1), __pyx_v_mx); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 1287, __pyx_L1_error)
+    ((struct __pyx_vtabstruct_11_cover_tree_CoverTree *)__pyx_v_self->__pyx_vtab)->_pt(__pyx_v_self, ((struct __pyx_obj_11_cover_tree_CoverTreeNode *)__pyx_t_4), (__pyx_v_dep + 1), __pyx_v_mx); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 1263, __pyx_L1_error)
     __Pyx_DECREF(__pyx_t_4); __pyx_t_4 = 0;
   }
 
-  /* "_cover_tree.pyx":1279
+  /* "_cover_tree.pyx":1255
  *         self._pt(self.root, 0, max_depth)
  * 
  *     cdef void _pt(self, CoverTreeNode nd, int dep, int mx):             # <<<<<<<<<<<<<<
@@ -36277,7 +36035,7 @@ static void __pyx_f_11_cover_tree_9CoverTree__pt(struct __pyx_obj_11_cover_tree_
   __Pyx_RefNannyFinishContext();
 }
 
-/* "_cover_tree.pxd":45
+/* "_cover_tree.pxd":129
  * 
  * cdef class CoverTree:
  *     cdef readonly object data_arr             # <<<<<<<<<<<<<<
@@ -36316,7 +36074,7 @@ static PyObject *__pyx_pf_11_cover_tree_9CoverTree_8data_arr___get__(struct __py
   return __pyx_r;
 }
 
-/* "_cover_tree.pxd":48
+/* "_cover_tree.pxd":132
  *     cdef double[:, ::1] _data
  *     cdef const double* _data_ptr
  *     cdef readonly Py_ssize_t n_samples             # <<<<<<<<<<<<<<
@@ -36348,7 +36106,7 @@ static PyObject *__pyx_pf_11_cover_tree_9CoverTree_9n_samples___get__(struct __p
   int __pyx_clineno = 0;
   __Pyx_RefNannySetupContext("__get__", 0);
   __Pyx_XDECREF(__pyx_r);
-  __pyx_t_1 = PyLong_FromSsize_t(__pyx_v_self->n_samples); if (unlikely(!__pyx_t_1)) __PYX_ERR(3, 48, __pyx_L1_error)
+  __pyx_t_1 = PyLong_FromSsize_t(__pyx_v_self->n_samples); if (unlikely(!__pyx_t_1)) __PYX_ERR(3, 132, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_1);
   __pyx_r = __pyx_t_1;
   __pyx_t_1 = 0;
@@ -36365,7 +36123,7 @@ static PyObject *__pyx_pf_11_cover_tree_9CoverTree_9n_samples___get__(struct __p
   return __pyx_r;
 }
 
-/* "_cover_tree.pxd":49
+/* "_cover_tree.pxd":133
  *     cdef const double* _data_ptr
  *     cdef readonly Py_ssize_t n_samples
  *     cdef readonly Py_ssize_t n_features             # <<<<<<<<<<<<<<
@@ -36397,7 +36155,7 @@ static PyObject *__pyx_pf_11_cover_tree_9CoverTree_10n_features___get__(struct _
   int __pyx_clineno = 0;
   __Pyx_RefNannySetupContext("__get__", 0);
   __Pyx_XDECREF(__pyx_r);
-  __pyx_t_1 = PyLong_FromSsize_t(__pyx_v_self->n_features); if (unlikely(!__pyx_t_1)) __PYX_ERR(3, 49, __pyx_L1_error)
+  __pyx_t_1 = PyLong_FromSsize_t(__pyx_v_self->n_features); if (unlikely(!__pyx_t_1)) __PYX_ERR(3, 133, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_1);
   __pyx_r = __pyx_t_1;
   __pyx_t_1 = 0;
@@ -36414,7 +36172,7 @@ static PyObject *__pyx_pf_11_cover_tree_9CoverTree_10n_features___get__(struct _
   return __pyx_r;
 }
 
-/* "_cover_tree.pxd":50
+/* "_cover_tree.pxd":134
  *     cdef readonly Py_ssize_t n_samples
  *     cdef readonly Py_ssize_t n_features
  *     cdef public CoverTreeNode root             # <<<<<<<<<<<<<<
@@ -36478,7 +36236,7 @@ static int __pyx_pf_11_cover_tree_9CoverTree_4root_2__set__(struct __pyx_obj_11_
   __Pyx_RefNannySetupContext("__set__", 0);
   __pyx_t_1 = __pyx_v_value;
   __Pyx_INCREF(__pyx_t_1);
-  if (!(likely(((__pyx_t_1) == Py_None) || likely(__Pyx_TypeTest(__pyx_t_1, __pyx_mstate_global->__pyx_ptype_11_cover_tree_CoverTreeNode))))) __PYX_ERR(3, 50, __pyx_L1_error)
+  if (!(likely(((__pyx_t_1) == Py_None) || likely(__Pyx_TypeTest(__pyx_t_1, __pyx_mstate_global->__pyx_ptype_11_cover_tree_CoverTreeNode))))) __PYX_ERR(3, 134, __pyx_L1_error)
   __Pyx_GIVEREF(__pyx_t_1);
   __Pyx_GOTREF((PyObject *)__pyx_v_self->root);
   __Pyx_DECREF((PyObject *)__pyx_v_self->root);
@@ -36528,7 +36286,7 @@ static int __pyx_pf_11_cover_tree_9CoverTree_4root_4__del__(struct __pyx_obj_11_
   return __pyx_r;
 }
 
-/* "_cover_tree.pxd":51
+/* "_cover_tree.pxd":135
  *     cdef readonly Py_ssize_t n_features
  *     cdef public CoverTreeNode root
  *     cdef readonly double base             # <<<<<<<<<<<<<<
@@ -36560,7 +36318,7 @@ static PyObject *__pyx_pf_11_cover_tree_9CoverTree_4base___get__(struct __pyx_ob
   int __pyx_clineno = 0;
   __Pyx_RefNannySetupContext("__get__", 0);
   __Pyx_XDECREF(__pyx_r);
-  __pyx_t_1 = PyFloat_FromDouble(__pyx_v_self->base); if (unlikely(!__pyx_t_1)) __PYX_ERR(3, 51, __pyx_L1_error)
+  __pyx_t_1 = PyFloat_FromDouble(__pyx_v_self->base); if (unlikely(!__pyx_t_1)) __PYX_ERR(3, 135, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_1);
   __pyx_r = __pyx_t_1;
   __pyx_t_1 = 0;
@@ -36577,7 +36335,7 @@ static PyObject *__pyx_pf_11_cover_tree_9CoverTree_4base___get__(struct __pyx_ob
   return __pyx_r;
 }
 
-/* "_cover_tree.pxd":54
+/* "_cover_tree.pxd":138
  *     cdef double _log_base
  *     cdef double _inv_log_base
  *     cdef readonly str metric             # <<<<<<<<<<<<<<
@@ -36616,7 +36374,7 @@ static PyObject *__pyx_pf_11_cover_tree_9CoverTree_6metric___get__(struct __pyx_
   return __pyx_r;
 }
 
-/* "_cover_tree.pxd":57
+/* "_cover_tree.pxd":141
  *     cdef int _metric_id
  *     cdef bint _use_nearest_ancestor
  *     cdef public Py_ssize_t distance_computations             # <<<<<<<<<<<<<<
@@ -36648,7 +36406,7 @@ static PyObject *__pyx_pf_11_cover_tree_9CoverTree_21distance_computations___get
   int __pyx_clineno = 0;
   __Pyx_RefNannySetupContext("__get__", 0);
   __Pyx_XDECREF(__pyx_r);
-  __pyx_t_1 = PyLong_FromSsize_t(__pyx_v_self->distance_computations); if (unlikely(!__pyx_t_1)) __PYX_ERR(3, 57, __pyx_L1_error)
+  __pyx_t_1 = PyLong_FromSsize_t(__pyx_v_self->distance_computations); if (unlikely(!__pyx_t_1)) __PYX_ERR(3, 141, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_1);
   __pyx_r = __pyx_t_1;
   __pyx_t_1 = 0;
@@ -36686,7 +36444,7 @@ static int __pyx_pf_11_cover_tree_9CoverTree_21distance_computations_2__set__(st
   int __pyx_lineno = 0;
   const char *__pyx_filename = NULL;
   int __pyx_clineno = 0;
-  __pyx_t_1 = __Pyx_PyIndex_AsSsize_t(__pyx_v_value); if (unlikely((__pyx_t_1 == (Py_ssize_t)-1) && PyErr_Occurred())) __PYX_ERR(3, 57, __pyx_L1_error)
+  __pyx_t_1 = __Pyx_PyIndex_AsSsize_t(__pyx_v_value); if (unlikely((__pyx_t_1 == (Py_ssize_t)-1) && PyErr_Occurred())) __PYX_ERR(3, 141, __pyx_L1_error)
   __pyx_v_self->distance_computations = __pyx_t_1;
 
   /* function exit code */
@@ -36903,7 +36661,7 @@ static PyObject *__pyx_pf_11_cover_tree_9CoverTree_42__setstate_cython__(CYTHON_
   return __pyx_r;
 }
 
-/* "_cover_tree.pyx":1293
+/* "_cover_tree.pyx":1269
  * # Helper used as sort key  (module-level so it's picklable)
  * # ===================================================================
  * def _pdist_key(CoverTreeNode nd):             # <<<<<<<<<<<<<<
@@ -36949,32 +36707,32 @@ PyObject *__pyx_args, PyObject *__pyx_kwds
   {
     PyObject ** const __pyx_pyargnames[] = {&__pyx_mstate_global->__pyx_n_u_nd,0};
     const Py_ssize_t __pyx_kwds_len = (__pyx_kwds) ? __Pyx_NumKwargs_FASTCALL(__pyx_kwds) : 0;
-    if (unlikely(__pyx_kwds_len < 0)) __PYX_ERR(0, 1293, __pyx_L3_error)
+    if (unlikely(__pyx_kwds_len < 0)) __PYX_ERR(0, 1269, __pyx_L3_error)
     if (__pyx_kwds_len > 0) {
       switch (__pyx_nargs) {
         case  1:
         values[0] = __Pyx_ArgRef_FASTCALL(__pyx_args, 0);
-        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[0])) __PYX_ERR(0, 1293, __pyx_L3_error)
+        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[0])) __PYX_ERR(0, 1269, __pyx_L3_error)
         CYTHON_FALLTHROUGH;
         case  0: break;
         default: goto __pyx_L5_argtuple_error;
       }
       const Py_ssize_t kwd_pos_args = __pyx_nargs;
-      if (__Pyx_ParseKeywords(__pyx_kwds, __pyx_kwvalues, __pyx_pyargnames, 0, values, kwd_pos_args, __pyx_kwds_len, "_pdist_key", 0) < (0)) __PYX_ERR(0, 1293, __pyx_L3_error)
+      if (__Pyx_ParseKeywords(__pyx_kwds, __pyx_kwvalues, __pyx_pyargnames, 0, values, kwd_pos_args, __pyx_kwds_len, "_pdist_key", 0) < (0)) __PYX_ERR(0, 1269, __pyx_L3_error)
       for (Py_ssize_t i = __pyx_nargs; i < 1; i++) {
-        if (unlikely(!values[i])) { __Pyx_RaiseArgtupleInvalid("_pdist_key", 1, 1, 1, i); __PYX_ERR(0, 1293, __pyx_L3_error) }
+        if (unlikely(!values[i])) { __Pyx_RaiseArgtupleInvalid("_pdist_key", 1, 1, 1, i); __PYX_ERR(0, 1269, __pyx_L3_error) }
       }
     } else if (unlikely(__pyx_nargs != 1)) {
       goto __pyx_L5_argtuple_error;
     } else {
       values[0] = __Pyx_ArgRef_FASTCALL(__pyx_args, 0);
-      if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[0])) __PYX_ERR(0, 1293, __pyx_L3_error)
+      if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[0])) __PYX_ERR(0, 1269, __pyx_L3_error)
     }
     __pyx_v_nd = ((struct __pyx_obj_11_cover_tree_CoverTreeNode *)values[0]);
   }
   goto __pyx_L6_skip;
   __pyx_L5_argtuple_error:;
-  __Pyx_RaiseArgtupleInvalid("_pdist_key", 1, 1, 1, __pyx_nargs); __PYX_ERR(0, 1293, __pyx_L3_error)
+  __Pyx_RaiseArgtupleInvalid("_pdist_key", 1, 1, 1, __pyx_nargs); __PYX_ERR(0, 1269, __pyx_L3_error)
   __pyx_L6_skip:;
   goto __pyx_L4_argument_unpacking_done;
   __pyx_L3_error:;
@@ -36985,7 +36743,7 @@ PyObject *__pyx_args, PyObject *__pyx_kwds
   __Pyx_RefNannyFinishContext();
   return NULL;
   __pyx_L4_argument_unpacking_done:;
-  if (unlikely(!__Pyx_ArgTypeTest(((PyObject *)__pyx_v_nd), __pyx_mstate_global->__pyx_ptype_11_cover_tree_CoverTreeNode, 1, "nd", 0))) __PYX_ERR(0, 1293, __pyx_L1_error)
+  if (unlikely(!__Pyx_ArgTypeTest(((PyObject *)__pyx_v_nd), __pyx_mstate_global->__pyx_ptype_11_cover_tree_CoverTreeNode, 1, "nd", 0))) __PYX_ERR(0, 1269, __pyx_L1_error)
   __pyx_r = __pyx_pf_11_cover_tree__pdist_key(__pyx_self, __pyx_v_nd);
 
   /* function exit code */
@@ -37014,19 +36772,19 @@ static PyObject *__pyx_pf_11_cover_tree__pdist_key(CYTHON_UNUSED PyObject *__pyx
   int __pyx_clineno = 0;
   __Pyx_RefNannySetupContext("_pdist_key", 0);
 
-  /* "_cover_tree.pyx":1294
+  /* "_cover_tree.pyx":1270
  * # ===================================================================
  * def _pdist_key(CoverTreeNode nd):
  *     return nd.parent_dist             # <<<<<<<<<<<<<<
 */
   __Pyx_XDECREF(__pyx_r);
-  __pyx_t_1 = PyFloat_FromDouble(__pyx_v_nd->parent_dist); if (unlikely(!__pyx_t_1)) __PYX_ERR(0, 1294, __pyx_L1_error)
+  __pyx_t_1 = PyFloat_FromDouble(__pyx_v_nd->parent_dist); if (unlikely(!__pyx_t_1)) __PYX_ERR(0, 1270, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_1);
   __pyx_r = __pyx_t_1;
   __pyx_t_1 = 0;
   goto __pyx_L0;
 
-  /* "_cover_tree.pyx":1293
+  /* "_cover_tree.pyx":1269
  * # Helper used as sort key  (module-level so it's picklable)
  * # ===================================================================
  * def _pdist_key(CoverTreeNode nd):             # <<<<<<<<<<<<<<
@@ -39109,15 +38867,15 @@ static int __Pyx_modinit_type_init_code(__pyx_mstatetype *__pyx_mstate) {
   __pyx_vtable_11_cover_tree_CoverTreeNode._n_children = (Py_ssize_t (*)(struct __pyx_obj_11_cover_tree_CoverTreeNode *))__pyx_f_11_cover_tree_13CoverTreeNode__n_children;
   __pyx_vtable_11_cover_tree_CoverTreeNode._child = (struct __pyx_obj_11_cover_tree_CoverTreeNode *(*)(struct __pyx_obj_11_cover_tree_CoverTreeNode *, Py_ssize_t))__pyx_f_11_cover_tree_13CoverTreeNode__child;
   #if CYTHON_USE_TYPE_SPECS
-  __pyx_mstate->__pyx_ptype_11_cover_tree_CoverTreeNode = (PyTypeObject *) __Pyx_PyType_FromModuleAndSpec(__pyx_m, &__pyx_type_11_cover_tree_CoverTreeNode_spec, NULL); if (unlikely(!__pyx_mstate->__pyx_ptype_11_cover_tree_CoverTreeNode)) __PYX_ERR(0, 142, __pyx_L1_error)
-  if (__Pyx_fix_up_extension_type_from_spec(&__pyx_type_11_cover_tree_CoverTreeNode_spec, __pyx_mstate->__pyx_ptype_11_cover_tree_CoverTreeNode) < (0)) __PYX_ERR(0, 142, __pyx_L1_error)
+  __pyx_mstate->__pyx_ptype_11_cover_tree_CoverTreeNode = (PyTypeObject *) __Pyx_PyType_FromModuleAndSpec(__pyx_m, &__pyx_type_11_cover_tree_CoverTreeNode_spec, NULL); if (unlikely(!__pyx_mstate->__pyx_ptype_11_cover_tree_CoverTreeNode)) __PYX_ERR(0, 127, __pyx_L1_error)
+  if (__Pyx_fix_up_extension_type_from_spec(&__pyx_type_11_cover_tree_CoverTreeNode_spec, __pyx_mstate->__pyx_ptype_11_cover_tree_CoverTreeNode) < (0)) __PYX_ERR(0, 127, __pyx_L1_error)
   #else
   __pyx_mstate->__pyx_ptype_11_cover_tree_CoverTreeNode = &__pyx_type_11_cover_tree_CoverTreeNode;
   #endif
   #if !CYTHON_COMPILING_IN_LIMITED_API
   #endif
   #if !CYTHON_USE_TYPE_SPECS
-  if (__Pyx_PyType_Ready(__pyx_mstate->__pyx_ptype_11_cover_tree_CoverTreeNode) < (0)) __PYX_ERR(0, 142, __pyx_L1_error)
+  if (__Pyx_PyType_Ready(__pyx_mstate->__pyx_ptype_11_cover_tree_CoverTreeNode) < (0)) __PYX_ERR(0, 127, __pyx_L1_error)
   #endif
   #if CYTHON_COMPILING_IN_CPYTHON && PY_VERSION_HEX >= 0x030E0000
   PyUnstable_Object_EnableDeferredRefcount((PyObject*)__pyx_mstate->__pyx_ptype_11_cover_tree_CoverTreeNode);
@@ -39127,10 +38885,10 @@ static int __Pyx_modinit_type_init_code(__pyx_mstatetype *__pyx_mstate) {
     __pyx_mstate->__pyx_ptype_11_cover_tree_CoverTreeNode->tp_getattro = PyObject_GenericGetAttr;
   }
   #endif
-  if (__Pyx_SetVtable(__pyx_mstate->__pyx_ptype_11_cover_tree_CoverTreeNode, __pyx_vtabptr_11_cover_tree_CoverTreeNode) < (0)) __PYX_ERR(0, 142, __pyx_L1_error)
-  if (__Pyx_MergeVtables(__pyx_mstate->__pyx_ptype_11_cover_tree_CoverTreeNode) < (0)) __PYX_ERR(0, 142, __pyx_L1_error)
-  if (PyObject_SetAttr(__pyx_m, __pyx_mstate_global->__pyx_n_u_CoverTreeNode, (PyObject *) __pyx_mstate->__pyx_ptype_11_cover_tree_CoverTreeNode) < (0)) __PYX_ERR(0, 142, __pyx_L1_error)
-  if (__Pyx_setup_reduce((PyObject *) __pyx_mstate->__pyx_ptype_11_cover_tree_CoverTreeNode) < (0)) __PYX_ERR(0, 142, __pyx_L1_error)
+  if (__Pyx_SetVtable(__pyx_mstate->__pyx_ptype_11_cover_tree_CoverTreeNode, __pyx_vtabptr_11_cover_tree_CoverTreeNode) < (0)) __PYX_ERR(0, 127, __pyx_L1_error)
+  if (__Pyx_MergeVtables(__pyx_mstate->__pyx_ptype_11_cover_tree_CoverTreeNode) < (0)) __PYX_ERR(0, 127, __pyx_L1_error)
+  if (PyObject_SetAttr(__pyx_m, __pyx_mstate_global->__pyx_n_u_CoverTreeNode, (PyObject *) __pyx_mstate->__pyx_ptype_11_cover_tree_CoverTreeNode) < (0)) __PYX_ERR(0, 127, __pyx_L1_error)
+  if (__Pyx_setup_reduce((PyObject *) __pyx_mstate->__pyx_ptype_11_cover_tree_CoverTreeNode) < (0)) __PYX_ERR(0, 127, __pyx_L1_error)
   __pyx_vtabptr_11_cover_tree_CoverTree = &__pyx_vtable_11_cover_tree_CoverTree;
   __pyx_vtable_11_cover_tree_CoverTree._dist = (double (*)(struct __pyx_obj_11_cover_tree_CoverTree *, Py_ssize_t, Py_ssize_t))__pyx_f_11_cover_tree_9CoverTree__dist;
   __pyx_vtable_11_cover_tree_CoverTree._qdist = (double (*)(struct __pyx_obj_11_cover_tree_CoverTree *, Py_ssize_t, double const *))__pyx_f_11_cover_tree_9CoverTree__qdist;
@@ -39165,15 +38923,15 @@ static int __Pyx_modinit_type_init_code(__pyx_mstatetype *__pyx_mstate) {
   __pyx_vtable_11_cover_tree_CoverTree._depth = (int (*)(struct __pyx_obj_11_cover_tree_CoverTree *, struct __pyx_obj_11_cover_tree_CoverTreeNode *))__pyx_f_11_cover_tree_9CoverTree__depth;
   __pyx_vtable_11_cover_tree_CoverTree._pt = (void (*)(struct __pyx_obj_11_cover_tree_CoverTree *, struct __pyx_obj_11_cover_tree_CoverTreeNode *, int, int))__pyx_f_11_cover_tree_9CoverTree__pt;
   #if CYTHON_USE_TYPE_SPECS
-  __pyx_mstate->__pyx_ptype_11_cover_tree_CoverTree = (PyTypeObject *) __Pyx_PyType_FromModuleAndSpec(__pyx_m, &__pyx_type_11_cover_tree_CoverTree_spec, NULL); if (unlikely(!__pyx_mstate->__pyx_ptype_11_cover_tree_CoverTree)) __PYX_ERR(0, 179, __pyx_L1_error)
-  if (__Pyx_fix_up_extension_type_from_spec(&__pyx_type_11_cover_tree_CoverTree_spec, __pyx_mstate->__pyx_ptype_11_cover_tree_CoverTree) < (0)) __PYX_ERR(0, 179, __pyx_L1_error)
+  __pyx_mstate->__pyx_ptype_11_cover_tree_CoverTree = (PyTypeObject *) __Pyx_PyType_FromModuleAndSpec(__pyx_m, &__pyx_type_11_cover_tree_CoverTree_spec, NULL); if (unlikely(!__pyx_mstate->__pyx_ptype_11_cover_tree_CoverTree)) __PYX_ERR(0, 164, __pyx_L1_error)
+  if (__Pyx_fix_up_extension_type_from_spec(&__pyx_type_11_cover_tree_CoverTree_spec, __pyx_mstate->__pyx_ptype_11_cover_tree_CoverTree) < (0)) __PYX_ERR(0, 164, __pyx_L1_error)
   #else
   __pyx_mstate->__pyx_ptype_11_cover_tree_CoverTree = &__pyx_type_11_cover_tree_CoverTree;
   #endif
   #if !CYTHON_COMPILING_IN_LIMITED_API
   #endif
   #if !CYTHON_USE_TYPE_SPECS
-  if (__Pyx_PyType_Ready(__pyx_mstate->__pyx_ptype_11_cover_tree_CoverTree) < (0)) __PYX_ERR(0, 179, __pyx_L1_error)
+  if (__Pyx_PyType_Ready(__pyx_mstate->__pyx_ptype_11_cover_tree_CoverTree) < (0)) __PYX_ERR(0, 164, __pyx_L1_error)
   #endif
   #if CYTHON_COMPILING_IN_CPYTHON && PY_VERSION_HEX >= 0x030E0000
   PyUnstable_Object_EnableDeferredRefcount((PyObject*)__pyx_mstate->__pyx_ptype_11_cover_tree_CoverTree);
@@ -39183,20 +38941,20 @@ static int __Pyx_modinit_type_init_code(__pyx_mstatetype *__pyx_mstate) {
     __pyx_mstate->__pyx_ptype_11_cover_tree_CoverTree->tp_getattro = PyObject_GenericGetAttr;
   }
   #endif
-  if (__Pyx_SetVtable(__pyx_mstate->__pyx_ptype_11_cover_tree_CoverTree, __pyx_vtabptr_11_cover_tree_CoverTree) < (0)) __PYX_ERR(0, 179, __pyx_L1_error)
-  if (__Pyx_MergeVtables(__pyx_mstate->__pyx_ptype_11_cover_tree_CoverTree) < (0)) __PYX_ERR(0, 179, __pyx_L1_error)
-  if (PyObject_SetAttr(__pyx_m, __pyx_mstate_global->__pyx_n_u_CoverTree, (PyObject *) __pyx_mstate->__pyx_ptype_11_cover_tree_CoverTree) < (0)) __PYX_ERR(0, 179, __pyx_L1_error)
-  if (__Pyx_setup_reduce((PyObject *) __pyx_mstate->__pyx_ptype_11_cover_tree_CoverTree) < (0)) __PYX_ERR(0, 179, __pyx_L1_error)
+  if (__Pyx_SetVtable(__pyx_mstate->__pyx_ptype_11_cover_tree_CoverTree, __pyx_vtabptr_11_cover_tree_CoverTree) < (0)) __PYX_ERR(0, 164, __pyx_L1_error)
+  if (__Pyx_MergeVtables(__pyx_mstate->__pyx_ptype_11_cover_tree_CoverTree) < (0)) __PYX_ERR(0, 164, __pyx_L1_error)
+  if (PyObject_SetAttr(__pyx_m, __pyx_mstate_global->__pyx_n_u_CoverTree, (PyObject *) __pyx_mstate->__pyx_ptype_11_cover_tree_CoverTree) < (0)) __PYX_ERR(0, 164, __pyx_L1_error)
+  if (__Pyx_setup_reduce((PyObject *) __pyx_mstate->__pyx_ptype_11_cover_tree_CoverTree) < (0)) __PYX_ERR(0, 164, __pyx_L1_error)
   #if CYTHON_USE_TYPE_SPECS
-  __pyx_mstate->__pyx_ptype_11_cover_tree___pyx_scope_struct__depth_first = (PyTypeObject *) __Pyx_PyType_FromModuleAndSpec(__pyx_m, &__pyx_type_11_cover_tree___pyx_scope_struct__depth_first_spec, NULL); if (unlikely(!__pyx_mstate->__pyx_ptype_11_cover_tree___pyx_scope_struct__depth_first)) __PYX_ERR(0, 1124, __pyx_L1_error)
-  if (__Pyx_fix_up_extension_type_from_spec(&__pyx_type_11_cover_tree___pyx_scope_struct__depth_first_spec, __pyx_mstate->__pyx_ptype_11_cover_tree___pyx_scope_struct__depth_first) < (0)) __PYX_ERR(0, 1124, __pyx_L1_error)
+  __pyx_mstate->__pyx_ptype_11_cover_tree___pyx_scope_struct__depth_first = (PyTypeObject *) __Pyx_PyType_FromModuleAndSpec(__pyx_m, &__pyx_type_11_cover_tree___pyx_scope_struct__depth_first_spec, NULL); if (unlikely(!__pyx_mstate->__pyx_ptype_11_cover_tree___pyx_scope_struct__depth_first)) __PYX_ERR(0, 1100, __pyx_L1_error)
+  if (__Pyx_fix_up_extension_type_from_spec(&__pyx_type_11_cover_tree___pyx_scope_struct__depth_first_spec, __pyx_mstate->__pyx_ptype_11_cover_tree___pyx_scope_struct__depth_first) < (0)) __PYX_ERR(0, 1100, __pyx_L1_error)
   #else
   __pyx_mstate->__pyx_ptype_11_cover_tree___pyx_scope_struct__depth_first = &__pyx_type_11_cover_tree___pyx_scope_struct__depth_first;
   #endif
   #if !CYTHON_COMPILING_IN_LIMITED_API
   #endif
   #if !CYTHON_USE_TYPE_SPECS
-  if (__Pyx_PyType_Ready(__pyx_mstate->__pyx_ptype_11_cover_tree___pyx_scope_struct__depth_first) < (0)) __PYX_ERR(0, 1124, __pyx_L1_error)
+  if (__Pyx_PyType_Ready(__pyx_mstate->__pyx_ptype_11_cover_tree___pyx_scope_struct__depth_first) < (0)) __PYX_ERR(0, 1100, __pyx_L1_error)
   #endif
   #if CYTHON_COMPILING_IN_CPYTHON && PY_VERSION_HEX >= 0x030E0000
   PyUnstable_Object_EnableDeferredRefcount((PyObject*)__pyx_mstate->__pyx_ptype_11_cover_tree___pyx_scope_struct__depth_first);
@@ -39207,15 +38965,15 @@ static int __Pyx_modinit_type_init_code(__pyx_mstatetype *__pyx_mstate) {
   }
   #endif
   #if CYTHON_USE_TYPE_SPECS
-  __pyx_mstate->__pyx_ptype_11_cover_tree___pyx_scope_struct_1_breadth_first = (PyTypeObject *) __Pyx_PyType_FromModuleAndSpec(__pyx_m, &__pyx_type_11_cover_tree___pyx_scope_struct_1_breadth_first_spec, NULL); if (unlikely(!__pyx_mstate->__pyx_ptype_11_cover_tree___pyx_scope_struct_1_breadth_first)) __PYX_ERR(0, 1139, __pyx_L1_error)
-  if (__Pyx_fix_up_extension_type_from_spec(&__pyx_type_11_cover_tree___pyx_scope_struct_1_breadth_first_spec, __pyx_mstate->__pyx_ptype_11_cover_tree___pyx_scope_struct_1_breadth_first) < (0)) __PYX_ERR(0, 1139, __pyx_L1_error)
+  __pyx_mstate->__pyx_ptype_11_cover_tree___pyx_scope_struct_1_breadth_first = (PyTypeObject *) __Pyx_PyType_FromModuleAndSpec(__pyx_m, &__pyx_type_11_cover_tree___pyx_scope_struct_1_breadth_first_spec, NULL); if (unlikely(!__pyx_mstate->__pyx_ptype_11_cover_tree___pyx_scope_struct_1_breadth_first)) __PYX_ERR(0, 1115, __pyx_L1_error)
+  if (__Pyx_fix_up_extension_type_from_spec(&__pyx_type_11_cover_tree___pyx_scope_struct_1_breadth_first_spec, __pyx_mstate->__pyx_ptype_11_cover_tree___pyx_scope_struct_1_breadth_first) < (0)) __PYX_ERR(0, 1115, __pyx_L1_error)
   #else
   __pyx_mstate->__pyx_ptype_11_cover_tree___pyx_scope_struct_1_breadth_first = &__pyx_type_11_cover_tree___pyx_scope_struct_1_breadth_first;
   #endif
   #if !CYTHON_COMPILING_IN_LIMITED_API
   #endif
   #if !CYTHON_USE_TYPE_SPECS
-  if (__Pyx_PyType_Ready(__pyx_mstate->__pyx_ptype_11_cover_tree___pyx_scope_struct_1_breadth_first) < (0)) __PYX_ERR(0, 1139, __pyx_L1_error)
+  if (__Pyx_PyType_Ready(__pyx_mstate->__pyx_ptype_11_cover_tree___pyx_scope_struct_1_breadth_first) < (0)) __PYX_ERR(0, 1115, __pyx_L1_error)
   #endif
   #if CYTHON_COMPILING_IN_CPYTHON && PY_VERSION_HEX >= 0x030E0000
   PyUnstable_Object_EnableDeferredRefcount((PyObject*)__pyx_mstate->__pyx_ptype_11_cover_tree___pyx_scope_struct_1_breadth_first);
@@ -40357,272 +40115,272 @@ __Pyx_RefNannySetupContext("PyInit__cover_tree", 0);
   if (__Pyx_SetItemOnTypeDict(__pyx_mstate_global->__pyx_ptype_11_cover_tree_CoverTreeNode, __pyx_mstate_global->__pyx_n_u_setstate_cython, __pyx_t_4) < (0)) __PYX_ERR(1, 16, __pyx_L1_error)
   __Pyx_DECREF(__pyx_t_4); __pyx_t_4 = 0;
 
-  /* "_cover_tree.pyx":332
+  /* "_cover_tree.pyx":317
  *     #  Insertion  (simplified cover tree, optionally nearest-ancestor)
  *     # ==================================================================
  *     cpdef void insert(self, Py_ssize_t point_idx):             # <<<<<<<<<<<<<<
  *         """Insert data point *point_idx* into the tree."""
  *         if self.root is None:
 */
-  __pyx_t_4 = __Pyx_CyFunction_New(&__pyx_mdef_11_cover_tree_9CoverTree_3insert, __Pyx_CYFUNCTION_CCLASS, __pyx_mstate_global->__pyx_n_u_CoverTree_insert, NULL, __pyx_mstate_global->__pyx_n_u_cover_tree, __pyx_mstate_global->__pyx_d, ((PyObject *)__pyx_mstate_global->__pyx_codeobj_tab[4])); if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 332, __pyx_L1_error)
+  __pyx_t_4 = __Pyx_CyFunction_New(&__pyx_mdef_11_cover_tree_9CoverTree_3insert, __Pyx_CYFUNCTION_CCLASS, __pyx_mstate_global->__pyx_n_u_CoverTree_insert, NULL, __pyx_mstate_global->__pyx_n_u_cover_tree, __pyx_mstate_global->__pyx_d, ((PyObject *)__pyx_mstate_global->__pyx_codeobj_tab[4])); if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 317, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_4);
   #if CYTHON_COMPILING_IN_CPYTHON && PY_VERSION_HEX >= 0x030E0000
   PyUnstable_Object_EnableDeferredRefcount(__pyx_t_4);
   #endif
-  if (__Pyx_SetItemOnTypeDict(__pyx_mstate_global->__pyx_ptype_11_cover_tree_CoverTree, __pyx_mstate_global->__pyx_n_u_insert, __pyx_t_4) < (0)) __PYX_ERR(0, 332, __pyx_L1_error)
+  if (__Pyx_SetItemOnTypeDict(__pyx_mstate_global->__pyx_ptype_11_cover_tree_CoverTree, __pyx_mstate_global->__pyx_n_u_insert, __pyx_t_4) < (0)) __PYX_ERR(0, 317, __pyx_L1_error)
   __Pyx_DECREF(__pyx_t_4); __pyx_t_4 = 0;
 
-  /* "_cover_tree.pyx":411
+  /* "_cover_tree.pyx":396
  *     #  Nearest-neighbour (single query)
  *     # ==================================================================
  *     def find_nearest_neighbor(self, np.ndarray[double, ndim=1] query not None):             # <<<<<<<<<<<<<<
  *         """Return ``(index, distance)`` for the nearest neighbour of *query*."""
  *         if self.root is None:
 */
-  __pyx_t_4 = __Pyx_CyFunction_New(&__pyx_mdef_11_cover_tree_9CoverTree_5find_nearest_neighbor, __Pyx_CYFUNCTION_CCLASS, __pyx_mstate_global->__pyx_n_u_CoverTree_find_nearest_neighbor, NULL, __pyx_mstate_global->__pyx_n_u_cover_tree, __pyx_mstate_global->__pyx_d, ((PyObject *)__pyx_mstate_global->__pyx_codeobj_tab[5])); if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 411, __pyx_L1_error)
+  __pyx_t_4 = __Pyx_CyFunction_New(&__pyx_mdef_11_cover_tree_9CoverTree_5find_nearest_neighbor, __Pyx_CYFUNCTION_CCLASS, __pyx_mstate_global->__pyx_n_u_CoverTree_find_nearest_neighbor, NULL, __pyx_mstate_global->__pyx_n_u_cover_tree, __pyx_mstate_global->__pyx_d, ((PyObject *)__pyx_mstate_global->__pyx_codeobj_tab[5])); if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 396, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_4);
   #if CYTHON_COMPILING_IN_CPYTHON && PY_VERSION_HEX >= 0x030E0000
   PyUnstable_Object_EnableDeferredRefcount(__pyx_t_4);
   #endif
-  if (__Pyx_SetItemOnTypeDict(__pyx_mstate_global->__pyx_ptype_11_cover_tree_CoverTree, __pyx_mstate_global->__pyx_n_u_find_nearest_neighbor, __pyx_t_4) < (0)) __PYX_ERR(0, 411, __pyx_L1_error)
+  if (__Pyx_SetItemOnTypeDict(__pyx_mstate_global->__pyx_ptype_11_cover_tree_CoverTree, __pyx_mstate_global->__pyx_n_u_find_nearest_neighbor, __pyx_t_4) < (0)) __PYX_ERR(0, 396, __pyx_L1_error)
   __Pyx_DECREF(__pyx_t_4); __pyx_t_4 = 0;
 
-  /* "_cover_tree.pyx":466
+  /* "_cover_tree.pyx":451
  *     #  k-NN (single query)
  *     # ==================================================================
  *     def find_k_nearest_neighbors(self,             # <<<<<<<<<<<<<<
  *                                  np.ndarray[double, ndim=1] query not None,
  *                                  Py_ssize_t k=1):
 */
-  __pyx_t_4 = __Pyx_CyFunction_New(&__pyx_mdef_11_cover_tree_9CoverTree_7find_k_nearest_neighbors, __Pyx_CYFUNCTION_CCLASS, __pyx_mstate_global->__pyx_n_u_CoverTree_find_k_nearest_neighbo, NULL, __pyx_mstate_global->__pyx_n_u_cover_tree, __pyx_mstate_global->__pyx_d, ((PyObject *)__pyx_mstate_global->__pyx_codeobj_tab[6])); if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 466, __pyx_L1_error)
+  __pyx_t_4 = __Pyx_CyFunction_New(&__pyx_mdef_11_cover_tree_9CoverTree_7find_k_nearest_neighbors, __Pyx_CYFUNCTION_CCLASS, __pyx_mstate_global->__pyx_n_u_CoverTree_find_k_nearest_neighbo, NULL, __pyx_mstate_global->__pyx_n_u_cover_tree, __pyx_mstate_global->__pyx_d, ((PyObject *)__pyx_mstate_global->__pyx_codeobj_tab[6])); if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 451, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_4);
   #if CYTHON_COMPILING_IN_CPYTHON && PY_VERSION_HEX >= 0x030E0000
   PyUnstable_Object_EnableDeferredRefcount(__pyx_t_4);
   #endif
   __Pyx_CyFunction_SetDefaultsTuple(__pyx_t_4, __pyx_mstate_global->__pyx_tuple[3]);
-  if (__Pyx_SetItemOnTypeDict(__pyx_mstate_global->__pyx_ptype_11_cover_tree_CoverTree, __pyx_mstate_global->__pyx_n_u_find_k_nearest_neighbors, __pyx_t_4) < (0)) __PYX_ERR(0, 466, __pyx_L1_error)
+  if (__Pyx_SetItemOnTypeDict(__pyx_mstate_global->__pyx_ptype_11_cover_tree_CoverTree, __pyx_mstate_global->__pyx_n_u_find_k_nearest_neighbors, __pyx_t_4) < (0)) __PYX_ERR(0, 451, __pyx_L1_error)
   __Pyx_DECREF(__pyx_t_4); __pyx_t_4 = 0;
 
-  /* "_cover_tree.pyx":533
+  /* "_cover_tree.pyx":518
  *     #  Range search
  *     # ==================================================================
  *     def find_within_range(self,             # <<<<<<<<<<<<<<
  *                           np.ndarray[double, ndim=1] query not None,
  *                           double radius):
 */
-  __pyx_t_4 = __Pyx_CyFunction_New(&__pyx_mdef_11_cover_tree_9CoverTree_9find_within_range, __Pyx_CYFUNCTION_CCLASS, __pyx_mstate_global->__pyx_n_u_CoverTree_find_within_range, NULL, __pyx_mstate_global->__pyx_n_u_cover_tree, __pyx_mstate_global->__pyx_d, ((PyObject *)__pyx_mstate_global->__pyx_codeobj_tab[7])); if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 533, __pyx_L1_error)
+  __pyx_t_4 = __Pyx_CyFunction_New(&__pyx_mdef_11_cover_tree_9CoverTree_9find_within_range, __Pyx_CYFUNCTION_CCLASS, __pyx_mstate_global->__pyx_n_u_CoverTree_find_within_range, NULL, __pyx_mstate_global->__pyx_n_u_cover_tree, __pyx_mstate_global->__pyx_d, ((PyObject *)__pyx_mstate_global->__pyx_codeobj_tab[7])); if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 518, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_4);
   #if CYTHON_COMPILING_IN_CPYTHON && PY_VERSION_HEX >= 0x030E0000
   PyUnstable_Object_EnableDeferredRefcount(__pyx_t_4);
   #endif
-  if (__Pyx_SetItemOnTypeDict(__pyx_mstate_global->__pyx_ptype_11_cover_tree_CoverTree, __pyx_mstate_global->__pyx_n_u_find_within_range, __pyx_t_4) < (0)) __PYX_ERR(0, 533, __pyx_L1_error)
+  if (__Pyx_SetItemOnTypeDict(__pyx_mstate_global->__pyx_ptype_11_cover_tree_CoverTree, __pyx_mstate_global->__pyx_n_u_find_within_range, __pyx_t_4) < (0)) __PYX_ERR(0, 518, __pyx_L1_error)
   __Pyx_DECREF(__pyx_t_4); __pyx_t_4 = 0;
 
-  /* "_cover_tree.pyx":563
+  /* "_cover_tree.pyx":548
  *     #  Removal
  *     # ==================================================================
  *     cpdef bint remove(self, Py_ssize_t point_idx):             # <<<<<<<<<<<<<<
  *         """Remove the point at *point_idx*.  Returns True on success."""
  *         if self.root is None:
 */
-  __pyx_t_4 = __Pyx_CyFunction_New(&__pyx_mdef_11_cover_tree_9CoverTree_11remove, __Pyx_CYFUNCTION_CCLASS, __pyx_mstate_global->__pyx_n_u_CoverTree_remove, NULL, __pyx_mstate_global->__pyx_n_u_cover_tree, __pyx_mstate_global->__pyx_d, ((PyObject *)__pyx_mstate_global->__pyx_codeobj_tab[8])); if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 563, __pyx_L1_error)
+  __pyx_t_4 = __Pyx_CyFunction_New(&__pyx_mdef_11_cover_tree_9CoverTree_11remove, __Pyx_CYFUNCTION_CCLASS, __pyx_mstate_global->__pyx_n_u_CoverTree_remove, NULL, __pyx_mstate_global->__pyx_n_u_cover_tree, __pyx_mstate_global->__pyx_d, ((PyObject *)__pyx_mstate_global->__pyx_codeobj_tab[8])); if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 548, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_4);
   #if CYTHON_COMPILING_IN_CPYTHON && PY_VERSION_HEX >= 0x030E0000
   PyUnstable_Object_EnableDeferredRefcount(__pyx_t_4);
   #endif
-  if (__Pyx_SetItemOnTypeDict(__pyx_mstate_global->__pyx_ptype_11_cover_tree_CoverTree, __pyx_mstate_global->__pyx_n_u_remove, __pyx_t_4) < (0)) __PYX_ERR(0, 563, __pyx_L1_error)
+  if (__Pyx_SetItemOnTypeDict(__pyx_mstate_global->__pyx_ptype_11_cover_tree_CoverTree, __pyx_mstate_global->__pyx_n_u_remove, __pyx_t_4) < (0)) __PYX_ERR(0, 548, __pyx_L1_error)
   __Pyx_DECREF(__pyx_t_4); __pyx_t_4 = 0;
 
-  /* "_cover_tree.pyx":623
+  /* "_cover_tree.pyx":608
  *     #  All-NN  (batch: one NN per dataset point, excluding self)
  *     # ==================================================================
  *     def find_all_nearest_neighbors(self, str algorithm="single_tree"):             # <<<<<<<<<<<<<<
  *         """Return ``(indices, distances)`` arrays of shape ``(n,)``."""
  *         cdef Py_ssize_t n = self.n_samples
 */
-  __pyx_t_4 = __Pyx_CyFunction_New(&__pyx_mdef_11_cover_tree_9CoverTree_13find_all_nearest_neighbors, __Pyx_CYFUNCTION_CCLASS, __pyx_mstate_global->__pyx_n_u_CoverTree_find_all_nearest_neigh, NULL, __pyx_mstate_global->__pyx_n_u_cover_tree, __pyx_mstate_global->__pyx_d, ((PyObject *)__pyx_mstate_global->__pyx_codeobj_tab[9])); if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 623, __pyx_L1_error)
+  __pyx_t_4 = __Pyx_CyFunction_New(&__pyx_mdef_11_cover_tree_9CoverTree_13find_all_nearest_neighbors, __Pyx_CYFUNCTION_CCLASS, __pyx_mstate_global->__pyx_n_u_CoverTree_find_all_nearest_neigh, NULL, __pyx_mstate_global->__pyx_n_u_cover_tree, __pyx_mstate_global->__pyx_d, ((PyObject *)__pyx_mstate_global->__pyx_codeobj_tab[9])); if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 608, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_4);
   #if CYTHON_COMPILING_IN_CPYTHON && PY_VERSION_HEX >= 0x030E0000
   PyUnstable_Object_EnableDeferredRefcount(__pyx_t_4);
   #endif
   __Pyx_CyFunction_SetDefaultsTuple(__pyx_t_4, __pyx_mstate_global->__pyx_tuple[4]);
-  if (__Pyx_SetItemOnTypeDict(__pyx_mstate_global->__pyx_ptype_11_cover_tree_CoverTree, __pyx_mstate_global->__pyx_n_u_find_all_nearest_neighbors, __pyx_t_4) < (0)) __PYX_ERR(0, 623, __pyx_L1_error)
+  if (__Pyx_SetItemOnTypeDict(__pyx_mstate_global->__pyx_ptype_11_cover_tree_CoverTree, __pyx_mstate_global->__pyx_n_u_find_all_nearest_neighbors, __pyx_t_4) < (0)) __PYX_ERR(0, 608, __pyx_L1_error)
   __Pyx_DECREF(__pyx_t_4); __pyx_t_4 = 0;
 
-  /* "_cover_tree.pyx":690
+  /* "_cover_tree.pyx":675
  *     #  All-kNN  (batch)
  *     # ==================================================================
  *     def find_all_k_nearest_neighbors(self, Py_ssize_t k=1, str algorithm="single_tree"):             # <<<<<<<<<<<<<<
  *         """Return ``(indices, distances)`` arrays of shape ``(n, k)``."""
  *         cdef Py_ssize_t n = self.n_samples
 */
-  __pyx_t_4 = __Pyx_CyFunction_New(&__pyx_mdef_11_cover_tree_9CoverTree_15find_all_k_nearest_neighbors, __Pyx_CYFUNCTION_CCLASS, __pyx_mstate_global->__pyx_n_u_CoverTree_find_all_k_nearest_nei, NULL, __pyx_mstate_global->__pyx_n_u_cover_tree, __pyx_mstate_global->__pyx_d, ((PyObject *)__pyx_mstate_global->__pyx_codeobj_tab[10])); if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 690, __pyx_L1_error)
+  __pyx_t_4 = __Pyx_CyFunction_New(&__pyx_mdef_11_cover_tree_9CoverTree_15find_all_k_nearest_neighbors, __Pyx_CYFUNCTION_CCLASS, __pyx_mstate_global->__pyx_n_u_CoverTree_find_all_k_nearest_nei, NULL, __pyx_mstate_global->__pyx_n_u_cover_tree, __pyx_mstate_global->__pyx_d, ((PyObject *)__pyx_mstate_global->__pyx_codeobj_tab[10])); if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 675, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_4);
   #if CYTHON_COMPILING_IN_CPYTHON && PY_VERSION_HEX >= 0x030E0000
   PyUnstable_Object_EnableDeferredRefcount(__pyx_t_4);
   #endif
   __Pyx_CyFunction_SetDefaultsTuple(__pyx_t_4, __pyx_mstate_global->__pyx_tuple[5]);
-  if (__Pyx_SetItemOnTypeDict(__pyx_mstate_global->__pyx_ptype_11_cover_tree_CoverTree, __pyx_mstate_global->__pyx_n_u_find_all_k_nearest_neighbors, __pyx_t_4) < (0)) __PYX_ERR(0, 690, __pyx_L1_error)
+  if (__Pyx_SetItemOnTypeDict(__pyx_mstate_global->__pyx_ptype_11_cover_tree_CoverTree, __pyx_mstate_global->__pyx_n_u_find_all_k_nearest_neighbors, __pyx_t_4) < (0)) __PYX_ERR(0, 675, __pyx_L1_error)
   __Pyx_DECREF(__pyx_t_4); __pyx_t_4 = 0;
 
-  /* "_cover_tree.pyx":904
+  /* "_cover_tree.pyx":880
  *                 ws_offset[0] = current_offset
  * 
  *     def find_all_within_range(self, double radius, str algorithm="single_tree"):             # <<<<<<<<<<<<<<
  *         """
  *         Find all points within a given radius for all points in the tree.
 */
-  __pyx_t_4 = __Pyx_CyFunction_New(&__pyx_mdef_11_cover_tree_9CoverTree_17find_all_within_range, __Pyx_CYFUNCTION_CCLASS, __pyx_mstate_global->__pyx_n_u_CoverTree_find_all_within_range, NULL, __pyx_mstate_global->__pyx_n_u_cover_tree, __pyx_mstate_global->__pyx_d, ((PyObject *)__pyx_mstate_global->__pyx_codeobj_tab[11])); if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 904, __pyx_L1_error)
+  __pyx_t_4 = __Pyx_CyFunction_New(&__pyx_mdef_11_cover_tree_9CoverTree_17find_all_within_range, __Pyx_CYFUNCTION_CCLASS, __pyx_mstate_global->__pyx_n_u_CoverTree_find_all_within_range, NULL, __pyx_mstate_global->__pyx_n_u_cover_tree, __pyx_mstate_global->__pyx_d, ((PyObject *)__pyx_mstate_global->__pyx_codeobj_tab[11])); if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 880, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_4);
   #if CYTHON_COMPILING_IN_CPYTHON && PY_VERSION_HEX >= 0x030E0000
   PyUnstable_Object_EnableDeferredRefcount(__pyx_t_4);
   #endif
   __Pyx_CyFunction_SetDefaultsTuple(__pyx_t_4, __pyx_mstate_global->__pyx_tuple[4]);
-  if (__Pyx_SetItemOnTypeDict(__pyx_mstate_global->__pyx_ptype_11_cover_tree_CoverTree, __pyx_mstate_global->__pyx_n_u_find_all_within_range, __pyx_t_4) < (0)) __PYX_ERR(0, 904, __pyx_L1_error)
+  if (__Pyx_SetItemOnTypeDict(__pyx_mstate_global->__pyx_ptype_11_cover_tree_CoverTree, __pyx_mstate_global->__pyx_n_u_find_all_within_range, __pyx_t_4) < (0)) __PYX_ERR(0, 880, __pyx_L1_error)
   __Pyx_DECREF(__pyx_t_4); __pyx_t_4 = 0;
 
-  /* "_cover_tree.pyx":1007
+  /* "_cover_tree.pyx":983
  *     #  Post-construction optimisations
  *     # ==================================================================
  *     cpdef void tighten_max_dist(self):             # <<<<<<<<<<<<<<
  *         """Tighten ``max_dist`` bounds bottom-up (triangle-inequality bound)."""
  *         if self.root is not None:
 */
-  __pyx_t_4 = __Pyx_CyFunction_New(&__pyx_mdef_11_cover_tree_9CoverTree_19tighten_max_dist, __Pyx_CYFUNCTION_CCLASS, __pyx_mstate_global->__pyx_n_u_CoverTree_tighten_max_dist, NULL, __pyx_mstate_global->__pyx_n_u_cover_tree, __pyx_mstate_global->__pyx_d, ((PyObject *)__pyx_mstate_global->__pyx_codeobj_tab[12])); if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 1007, __pyx_L1_error)
+  __pyx_t_4 = __Pyx_CyFunction_New(&__pyx_mdef_11_cover_tree_9CoverTree_19tighten_max_dist, __Pyx_CYFUNCTION_CCLASS, __pyx_mstate_global->__pyx_n_u_CoverTree_tighten_max_dist, NULL, __pyx_mstate_global->__pyx_n_u_cover_tree, __pyx_mstate_global->__pyx_d, ((PyObject *)__pyx_mstate_global->__pyx_codeobj_tab[12])); if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 983, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_4);
   #if CYTHON_COMPILING_IN_CPYTHON && PY_VERSION_HEX >= 0x030E0000
   PyUnstable_Object_EnableDeferredRefcount(__pyx_t_4);
   #endif
-  if (__Pyx_SetItemOnTypeDict(__pyx_mstate_global->__pyx_ptype_11_cover_tree_CoverTree, __pyx_mstate_global->__pyx_n_u_tighten_max_dist, __pyx_t_4) < (0)) __PYX_ERR(0, 1007, __pyx_L1_error)
+  if (__Pyx_SetItemOnTypeDict(__pyx_mstate_global->__pyx_ptype_11_cover_tree_CoverTree, __pyx_mstate_global->__pyx_n_u_tighten_max_dist, __pyx_t_4) < (0)) __PYX_ERR(0, 983, __pyx_L1_error)
   __Pyx_DECREF(__pyx_t_4); __pyx_t_4 = 0;
 
-  /* "_cover_tree.pyx":1030
+  /* "_cover_tree.pyx":1006
  *         return md
  * 
  *     cpdef void sort_children(self):             # <<<<<<<<<<<<<<
  *         """Sort every node's children by distance to parent (ascending)."""
  *         if self.root is not None:
 */
-  __pyx_t_4 = __Pyx_CyFunction_New(&__pyx_mdef_11_cover_tree_9CoverTree_21sort_children, __Pyx_CYFUNCTION_CCLASS, __pyx_mstate_global->__pyx_n_u_CoverTree_sort_children, NULL, __pyx_mstate_global->__pyx_n_u_cover_tree, __pyx_mstate_global->__pyx_d, ((PyObject *)__pyx_mstate_global->__pyx_codeobj_tab[13])); if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 1030, __pyx_L1_error)
+  __pyx_t_4 = __Pyx_CyFunction_New(&__pyx_mdef_11_cover_tree_9CoverTree_21sort_children, __Pyx_CYFUNCTION_CCLASS, __pyx_mstate_global->__pyx_n_u_CoverTree_sort_children, NULL, __pyx_mstate_global->__pyx_n_u_cover_tree, __pyx_mstate_global->__pyx_d, ((PyObject *)__pyx_mstate_global->__pyx_codeobj_tab[13])); if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 1006, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_4);
   #if CYTHON_COMPILING_IN_CPYTHON && PY_VERSION_HEX >= 0x030E0000
   PyUnstable_Object_EnableDeferredRefcount(__pyx_t_4);
   #endif
-  if (__Pyx_SetItemOnTypeDict(__pyx_mstate_global->__pyx_ptype_11_cover_tree_CoverTree, __pyx_mstate_global->__pyx_n_u_sort_children, __pyx_t_4) < (0)) __PYX_ERR(0, 1030, __pyx_L1_error)
+  if (__Pyx_SetItemOnTypeDict(__pyx_mstate_global->__pyx_ptype_11_cover_tree_CoverTree, __pyx_mstate_global->__pyx_n_u_sort_children, __pyx_t_4) < (0)) __PYX_ERR(0, 1006, __pyx_L1_error)
   __Pyx_DECREF(__pyx_t_4); __pyx_t_4 = 0;
 
-  /* "_cover_tree.pyx":1047
+  /* "_cover_tree.pyx":1023
  *             self._sortch(node._child(i))
  * 
  *     cpdef void adopt_nodes(self):             # <<<<<<<<<<<<<<
  *         """Uncle-adoption: move nephews to closer uncles (optional rebalance)."""
  *         if self.root is not None:
 */
-  __pyx_t_4 = __Pyx_CyFunction_New(&__pyx_mdef_11_cover_tree_9CoverTree_23adopt_nodes, __Pyx_CYFUNCTION_CCLASS, __pyx_mstate_global->__pyx_n_u_CoverTree_adopt_nodes, NULL, __pyx_mstate_global->__pyx_n_u_cover_tree, __pyx_mstate_global->__pyx_d, ((PyObject *)__pyx_mstate_global->__pyx_codeobj_tab[14])); if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 1047, __pyx_L1_error)
+  __pyx_t_4 = __Pyx_CyFunction_New(&__pyx_mdef_11_cover_tree_9CoverTree_23adopt_nodes, __Pyx_CYFUNCTION_CCLASS, __pyx_mstate_global->__pyx_n_u_CoverTree_adopt_nodes, NULL, __pyx_mstate_global->__pyx_n_u_cover_tree, __pyx_mstate_global->__pyx_d, ((PyObject *)__pyx_mstate_global->__pyx_codeobj_tab[14])); if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 1023, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_4);
   #if CYTHON_COMPILING_IN_CPYTHON && PY_VERSION_HEX >= 0x030E0000
   PyUnstable_Object_EnableDeferredRefcount(__pyx_t_4);
   #endif
-  if (__Pyx_SetItemOnTypeDict(__pyx_mstate_global->__pyx_ptype_11_cover_tree_CoverTree, __pyx_mstate_global->__pyx_n_u_adopt_nodes, __pyx_t_4) < (0)) __PYX_ERR(0, 1047, __pyx_L1_error)
+  if (__Pyx_SetItemOnTypeDict(__pyx_mstate_global->__pyx_ptype_11_cover_tree_CoverTree, __pyx_mstate_global->__pyx_n_u_adopt_nodes, __pyx_t_4) < (0)) __PYX_ERR(0, 1023, __pyx_L1_error)
   __Pyx_DECREF(__pyx_t_4); __pyx_t_4 = 0;
 
-  /* "_cover_tree.pyx":1124
+  /* "_cover_tree.pyx":1100
  *     #  Traversal utilities
  *     # ==================================================================
  *     def depth_first(self):             # <<<<<<<<<<<<<<
  *         """Yield ``(node, depth)`` in DFS order."""
  *         if self.root is None:
 */
-  __pyx_t_4 = __Pyx_CyFunction_New(&__pyx_mdef_11_cover_tree_9CoverTree_25depth_first, __Pyx_CYFUNCTION_CCLASS, __pyx_mstate_global->__pyx_n_u_CoverTree_depth_first, NULL, __pyx_mstate_global->__pyx_n_u_cover_tree, __pyx_mstate_global->__pyx_d, ((PyObject *)__pyx_mstate_global->__pyx_codeobj_tab[0])); if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 1124, __pyx_L1_error)
+  __pyx_t_4 = __Pyx_CyFunction_New(&__pyx_mdef_11_cover_tree_9CoverTree_25depth_first, __Pyx_CYFUNCTION_CCLASS, __pyx_mstate_global->__pyx_n_u_CoverTree_depth_first, NULL, __pyx_mstate_global->__pyx_n_u_cover_tree, __pyx_mstate_global->__pyx_d, ((PyObject *)__pyx_mstate_global->__pyx_codeobj_tab[0])); if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 1100, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_4);
   #if CYTHON_COMPILING_IN_CPYTHON && PY_VERSION_HEX >= 0x030E0000
   PyUnstable_Object_EnableDeferredRefcount(__pyx_t_4);
   #endif
-  if (__Pyx_SetItemOnTypeDict(__pyx_mstate_global->__pyx_ptype_11_cover_tree_CoverTree, __pyx_mstate_global->__pyx_n_u_depth_first, __pyx_t_4) < (0)) __PYX_ERR(0, 1124, __pyx_L1_error)
+  if (__Pyx_SetItemOnTypeDict(__pyx_mstate_global->__pyx_ptype_11_cover_tree_CoverTree, __pyx_mstate_global->__pyx_n_u_depth_first, __pyx_t_4) < (0)) __PYX_ERR(0, 1100, __pyx_L1_error)
   __Pyx_DECREF(__pyx_t_4); __pyx_t_4 = 0;
 
-  /* "_cover_tree.pyx":1139
+  /* "_cover_tree.pyx":1115
  *                 stack.append((nd._child(i), dep + 1))
  * 
  *     def breadth_first(self):             # <<<<<<<<<<<<<<
  *         """Yield ``(node, depth)`` in BFS order."""
  *         if self.root is None:
 */
-  __pyx_t_4 = __Pyx_CyFunction_New(&__pyx_mdef_11_cover_tree_9CoverTree_28breadth_first, __Pyx_CYFUNCTION_CCLASS, __pyx_mstate_global->__pyx_n_u_CoverTree_breadth_first, NULL, __pyx_mstate_global->__pyx_n_u_cover_tree, __pyx_mstate_global->__pyx_d, ((PyObject *)__pyx_mstate_global->__pyx_codeobj_tab[1])); if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 1139, __pyx_L1_error)
+  __pyx_t_4 = __Pyx_CyFunction_New(&__pyx_mdef_11_cover_tree_9CoverTree_28breadth_first, __Pyx_CYFUNCTION_CCLASS, __pyx_mstate_global->__pyx_n_u_CoverTree_breadth_first, NULL, __pyx_mstate_global->__pyx_n_u_cover_tree, __pyx_mstate_global->__pyx_d, ((PyObject *)__pyx_mstate_global->__pyx_codeobj_tab[1])); if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 1115, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_4);
   #if CYTHON_COMPILING_IN_CPYTHON && PY_VERSION_HEX >= 0x030E0000
   PyUnstable_Object_EnableDeferredRefcount(__pyx_t_4);
   #endif
-  if (__Pyx_SetItemOnTypeDict(__pyx_mstate_global->__pyx_ptype_11_cover_tree_CoverTree, __pyx_mstate_global->__pyx_n_u_breadth_first, __pyx_t_4) < (0)) __PYX_ERR(0, 1139, __pyx_L1_error)
+  if (__Pyx_SetItemOnTypeDict(__pyx_mstate_global->__pyx_ptype_11_cover_tree_CoverTree, __pyx_mstate_global->__pyx_n_u_breadth_first, __pyx_t_4) < (0)) __PYX_ERR(0, 1115, __pyx_L1_error)
   __Pyx_DECREF(__pyx_t_4); __pyx_t_4 = 0;
 
-  /* "_cover_tree.pyx":1155
+  /* "_cover_tree.pyx":1131
  *                 q.append((nd._child(i), dep + 1))
  * 
  *     def get_all_point_indices(self):             # <<<<<<<<<<<<<<
  *         """Return all point indices in the tree as a NumPy array."""
  *         if self.root is None:
 */
-  __pyx_t_4 = __Pyx_CyFunction_New(&__pyx_mdef_11_cover_tree_9CoverTree_31get_all_point_indices, __Pyx_CYFUNCTION_CCLASS, __pyx_mstate_global->__pyx_n_u_CoverTree_get_all_point_indices, NULL, __pyx_mstate_global->__pyx_n_u_cover_tree, __pyx_mstate_global->__pyx_d, ((PyObject *)__pyx_mstate_global->__pyx_codeobj_tab[15])); if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 1155, __pyx_L1_error)
+  __pyx_t_4 = __Pyx_CyFunction_New(&__pyx_mdef_11_cover_tree_9CoverTree_31get_all_point_indices, __Pyx_CYFUNCTION_CCLASS, __pyx_mstate_global->__pyx_n_u_CoverTree_get_all_point_indices, NULL, __pyx_mstate_global->__pyx_n_u_cover_tree, __pyx_mstate_global->__pyx_d, ((PyObject *)__pyx_mstate_global->__pyx_codeobj_tab[15])); if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 1131, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_4);
   #if CYTHON_COMPILING_IN_CPYTHON && PY_VERSION_HEX >= 0x030E0000
   PyUnstable_Object_EnableDeferredRefcount(__pyx_t_4);
   #endif
-  if (__Pyx_SetItemOnTypeDict(__pyx_mstate_global->__pyx_ptype_11_cover_tree_CoverTree, __pyx_mstate_global->__pyx_n_u_get_all_point_indices, __pyx_t_4) < (0)) __PYX_ERR(0, 1155, __pyx_L1_error)
+  if (__Pyx_SetItemOnTypeDict(__pyx_mstate_global->__pyx_ptype_11_cover_tree_CoverTree, __pyx_mstate_global->__pyx_n_u_get_all_point_indices, __pyx_t_4) < (0)) __PYX_ERR(0, 1131, __pyx_L1_error)
   __Pyx_DECREF(__pyx_t_4); __pyx_t_4 = 0;
 
-  /* "_cover_tree.pyx":1187
+  /* "_cover_tree.pyx":1163
  *         return self.root.num_descendants
  * 
  *     def tree_stats(self):             # <<<<<<<<<<<<<<
  *         """Return a dict of tree statistics."""
  *         if self.root is None:
 */
-  __pyx_t_4 = __Pyx_CyFunction_New(&__pyx_mdef_11_cover_tree_9CoverTree_33tree_stats, __Pyx_CYFUNCTION_CCLASS, __pyx_mstate_global->__pyx_n_u_CoverTree_tree_stats, NULL, __pyx_mstate_global->__pyx_n_u_cover_tree, __pyx_mstate_global->__pyx_d, ((PyObject *)__pyx_mstate_global->__pyx_codeobj_tab[16])); if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 1187, __pyx_L1_error)
+  __pyx_t_4 = __Pyx_CyFunction_New(&__pyx_mdef_11_cover_tree_9CoverTree_33tree_stats, __Pyx_CYFUNCTION_CCLASS, __pyx_mstate_global->__pyx_n_u_CoverTree_tree_stats, NULL, __pyx_mstate_global->__pyx_n_u_cover_tree, __pyx_mstate_global->__pyx_d, ((PyObject *)__pyx_mstate_global->__pyx_codeobj_tab[16])); if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 1163, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_4);
   #if CYTHON_COMPILING_IN_CPYTHON && PY_VERSION_HEX >= 0x030E0000
   PyUnstable_Object_EnableDeferredRefcount(__pyx_t_4);
   #endif
-  if (__Pyx_SetItemOnTypeDict(__pyx_mstate_global->__pyx_ptype_11_cover_tree_CoverTree, __pyx_mstate_global->__pyx_n_u_tree_stats, __pyx_t_4) < (0)) __PYX_ERR(0, 1187, __pyx_L1_error)
+  if (__Pyx_SetItemOnTypeDict(__pyx_mstate_global->__pyx_ptype_11_cover_tree_CoverTree, __pyx_mstate_global->__pyx_n_u_tree_stats, __pyx_t_4) < (0)) __PYX_ERR(0, 1163, __pyx_L1_error)
   __Pyx_DECREF(__pyx_t_4); __pyx_t_4 = 0;
 
-  /* "_cover_tree.pyx":1220
+  /* "_cover_tree.pyx":1196
  *     #  build  (class method)
  *     # ==================================================================
  *     @classmethod             # <<<<<<<<<<<<<<
  *     def build(cls, np.ndarray data not None, str metric="euclidean",
  *               double base=2.0, bint use_nearest_ancestor=True,
 */
-  __pyx_t_4 = __Pyx_CyFunction_New(&__pyx_mdef_11_cover_tree_9CoverTree_35build, __Pyx_CYFUNCTION_CLASSMETHOD | __Pyx_CYFUNCTION_CCLASS, __pyx_mstate_global->__pyx_n_u_CoverTree_build, NULL, __pyx_mstate_global->__pyx_n_u_cover_tree, __pyx_mstate_global->__pyx_d, ((PyObject *)__pyx_mstate_global->__pyx_codeobj_tab[17])); if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 1220, __pyx_L1_error)
+  __pyx_t_4 = __Pyx_CyFunction_New(&__pyx_mdef_11_cover_tree_9CoverTree_35build, __Pyx_CYFUNCTION_CLASSMETHOD | __Pyx_CYFUNCTION_CCLASS, __pyx_mstate_global->__pyx_n_u_CoverTree_build, NULL, __pyx_mstate_global->__pyx_n_u_cover_tree, __pyx_mstate_global->__pyx_d, ((PyObject *)__pyx_mstate_global->__pyx_codeobj_tab[17])); if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 1196, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_4);
   #if CYTHON_COMPILING_IN_CPYTHON && PY_VERSION_HEX >= 0x030E0000
   PyUnstable_Object_EnableDeferredRefcount(__pyx_t_4);
   #endif
   __Pyx_CyFunction_SetDefaultsTuple(__pyx_t_4, __pyx_mstate_global->__pyx_tuple[6]);
-  if (__Pyx_SetItemOnTypeDict(__pyx_mstate_global->__pyx_ptype_11_cover_tree_CoverTree, __pyx_mstate_global->__pyx_n_u_build, __pyx_t_4) < (0)) __PYX_ERR(0, 1220, __pyx_L1_error)
+  if (__Pyx_SetItemOnTypeDict(__pyx_mstate_global->__pyx_ptype_11_cover_tree_CoverTree, __pyx_mstate_global->__pyx_n_u_build, __pyx_t_4) < (0)) __PYX_ERR(0, 1196, __pyx_L1_error)
   __Pyx_DECREF(__pyx_t_4); __pyx_t_4 = 0;
-  __Pyx_GetNameInClass(__pyx_t_4, (PyObject*)__pyx_mstate_global->__pyx_ptype_11_cover_tree_CoverTree, __pyx_mstate_global->__pyx_n_u_build); if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 1220, __pyx_L1_error)
+  __Pyx_GetNameInClass(__pyx_t_4, (PyObject*)__pyx_mstate_global->__pyx_ptype_11_cover_tree_CoverTree, __pyx_mstate_global->__pyx_n_u_build); if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 1196, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_4);
-  __pyx_t_5 = __Pyx_Method_ClassMethod(__pyx_t_4); if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 1220, __pyx_L1_error)
+  __pyx_t_5 = __Pyx_Method_ClassMethod(__pyx_t_4); if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 1196, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_5);
   __Pyx_DECREF(__pyx_t_4); __pyx_t_4 = 0;
-  if (__Pyx_SetItemOnTypeDict(__pyx_mstate_global->__pyx_ptype_11_cover_tree_CoverTree, __pyx_mstate_global->__pyx_n_u_build, __pyx_t_5) < (0)) __PYX_ERR(0, 1220, __pyx_L1_error)
+  if (__Pyx_SetItemOnTypeDict(__pyx_mstate_global->__pyx_ptype_11_cover_tree_CoverTree, __pyx_mstate_global->__pyx_n_u_build, __pyx_t_5) < (0)) __PYX_ERR(0, 1196, __pyx_L1_error)
   __Pyx_DECREF(__pyx_t_5); __pyx_t_5 = 0;
 
-  /* "_cover_tree.pyx":1272
+  /* "_cover_tree.pyx":1248
  *                 f"nodes={self.n_nodes}, depth={self.tree_depth})")
  * 
  *     def print_tree(self, int max_depth=-1):             # <<<<<<<<<<<<<<
  *         """Print a visual representation (for debugging)."""
  *         if self.root is None:
 */
-  __pyx_t_5 = __Pyx_CyFunction_New(&__pyx_mdef_11_cover_tree_9CoverTree_39print_tree, __Pyx_CYFUNCTION_CCLASS, __pyx_mstate_global->__pyx_n_u_CoverTree_print_tree, NULL, __pyx_mstate_global->__pyx_n_u_cover_tree, __pyx_mstate_global->__pyx_d, ((PyObject *)__pyx_mstate_global->__pyx_codeobj_tab[18])); if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 1272, __pyx_L1_error)
+  __pyx_t_5 = __Pyx_CyFunction_New(&__pyx_mdef_11_cover_tree_9CoverTree_39print_tree, __Pyx_CYFUNCTION_CCLASS, __pyx_mstate_global->__pyx_n_u_CoverTree_print_tree, NULL, __pyx_mstate_global->__pyx_n_u_cover_tree, __pyx_mstate_global->__pyx_d, ((PyObject *)__pyx_mstate_global->__pyx_codeobj_tab[18])); if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 1248, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_5);
   #if CYTHON_COMPILING_IN_CPYTHON && PY_VERSION_HEX >= 0x030E0000
   PyUnstable_Object_EnableDeferredRefcount(__pyx_t_5);
   #endif
   __Pyx_CyFunction_SetDefaultsTuple(__pyx_t_5, __pyx_mstate_global->__pyx_tuple[0]);
-  if (__Pyx_SetItemOnTypeDict(__pyx_mstate_global->__pyx_ptype_11_cover_tree_CoverTree, __pyx_mstate_global->__pyx_n_u_print_tree, __pyx_t_5) < (0)) __PYX_ERR(0, 1272, __pyx_L1_error)
+  if (__Pyx_SetItemOnTypeDict(__pyx_mstate_global->__pyx_ptype_11_cover_tree_CoverTree, __pyx_mstate_global->__pyx_n_u_print_tree, __pyx_t_5) < (0)) __PYX_ERR(0, 1248, __pyx_L1_error)
   __Pyx_DECREF(__pyx_t_5); __pyx_t_5 = 0;
 
   /* "(tree fragment)":1
@@ -40652,18 +40410,18 @@ __Pyx_RefNannySetupContext("PyInit__cover_tree", 0);
   if (PyDict_SetItem(__pyx_mstate_global->__pyx_d, __pyx_mstate_global->__pyx_n_u_setstate_cython, __pyx_t_5) < (0)) __PYX_ERR(1, 3, __pyx_L1_error)
   __Pyx_DECREF(__pyx_t_5); __pyx_t_5 = 0;
 
-  /* "_cover_tree.pyx":1293
+  /* "_cover_tree.pyx":1269
  * # Helper used as sort key  (module-level so it's picklable)
  * # ===================================================================
  * def _pdist_key(CoverTreeNode nd):             # <<<<<<<<<<<<<<
  *     return nd.parent_dist
 */
-  __pyx_t_5 = __Pyx_CyFunction_New(&__pyx_mdef_11_cover_tree_1_pdist_key, 0, __pyx_mstate_global->__pyx_n_u_pdist_key, NULL, __pyx_mstate_global->__pyx_n_u_cover_tree, __pyx_mstate_global->__pyx_d, ((PyObject *)__pyx_mstate_global->__pyx_codeobj_tab[21])); if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 1293, __pyx_L1_error)
+  __pyx_t_5 = __Pyx_CyFunction_New(&__pyx_mdef_11_cover_tree_1_pdist_key, 0, __pyx_mstate_global->__pyx_n_u_pdist_key, NULL, __pyx_mstate_global->__pyx_n_u_cover_tree, __pyx_mstate_global->__pyx_d, ((PyObject *)__pyx_mstate_global->__pyx_codeobj_tab[21])); if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 1269, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_5);
   #if CYTHON_COMPILING_IN_CPYTHON && PY_VERSION_HEX >= 0x030E0000
   PyUnstable_Object_EnableDeferredRefcount(__pyx_t_5);
   #endif
-  if (PyDict_SetItem(__pyx_mstate_global->__pyx_d, __pyx_mstate_global->__pyx_n_u_pdist_key, __pyx_t_5) < (0)) __PYX_ERR(0, 1293, __pyx_L1_error)
+  if (PyDict_SetItem(__pyx_mstate_global->__pyx_d, __pyx_mstate_global->__pyx_n_u_pdist_key, __pyx_t_5) < (0)) __PYX_ERR(0, 1269, __pyx_L1_error)
   __Pyx_DECREF(__pyx_t_5); __pyx_t_5 = 0;
 
   /* "(tree fragment)":4
@@ -40728,7 +40486,7 @@ __Pyx_RefNannySetupContext("PyInit__cover_tree", 0);
 
 static int __Pyx_InitCachedBuiltins(__pyx_mstatetype *__pyx_mstate) {
   CYTHON_UNUSED_VAR(__pyx_mstate);
-  __pyx_builtin_print = __Pyx_GetBuiltinName(__pyx_mstate->__pyx_n_u_print); if (!__pyx_builtin_print) __PYX_ERR(0, 1275, __pyx_L1_error)
+  __pyx_builtin_print = __Pyx_GetBuiltinName(__pyx_mstate->__pyx_n_u_print); if (!__pyx_builtin_print) __PYX_ERR(0, 1251, __pyx_L1_error)
   __pyx_builtin___import__ = __Pyx_GetBuiltinName(__pyx_mstate->__pyx_n_u_import); if (!__pyx_builtin___import__) __PYX_ERR(1, 109, __pyx_L1_error)
   __pyx_builtin_enumerate = __Pyx_GetBuiltinName(__pyx_mstate->__pyx_n_u_enumerate); if (!__pyx_builtin_enumerate) __PYX_ERR(1, 165, __pyx_L1_error)
   __pyx_builtin_Ellipsis = __Pyx_GetBuiltinName(__pyx_mstate->__pyx_n_u_Ellipsis); if (!__pyx_builtin_Ellipsis) __PYX_ERR(1, 418, __pyx_L1_error)
@@ -40779,69 +40537,69 @@ static int __Pyx_InitCachedConstants(__pyx_mstatetype *__pyx_mstate) {
   __Pyx_GOTREF(__pyx_mstate_global->__pyx_slice[0]);
   __Pyx_GIVEREF(__pyx_mstate_global->__pyx_slice[0]);
 
-  /* "_cover_tree.pyx":200
+  /* "_cover_tree.pyx":185
  *         cdef np.ndarray[double, ndim=2] arr
  *         if data.ndim == 1:
  *             arr = np.ascontiguousarray(data.reshape(1, -1), dtype=np.float64)             # <<<<<<<<<<<<<<
  *         else:
  *             arr = np.ascontiguousarray(data, dtype=np.float64)
 */
-  __pyx_mstate_global->__pyx_tuple[1] = PyTuple_Pack(2, __pyx_mstate_global->__pyx_int_1, __pyx_mstate_global->__pyx_int_neg_1); if (unlikely(!__pyx_mstate_global->__pyx_tuple[1])) __PYX_ERR(0, 200, __pyx_L1_error)
+  __pyx_mstate_global->__pyx_tuple[1] = PyTuple_Pack(2, __pyx_mstate_global->__pyx_int_1, __pyx_mstate_global->__pyx_int_neg_1); if (unlikely(!__pyx_mstate_global->__pyx_tuple[1])) __PYX_ERR(0, 185, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_mstate_global->__pyx_tuple[1]);
   __Pyx_GIVEREF(__pyx_mstate_global->__pyx_tuple[1]);
 
-  /* "_cover_tree.pyx":643
+  /* "_cover_tree.pyx":628
  *         elif algorithm == "dual_tree":
  *             knn_i, knn_d = self.find_all_k_nearest_neighbors(1, algorithm="dual_tree")
  *             return knn_i[:, 0], knn_d[:, 0]             # <<<<<<<<<<<<<<
  *         else:
  *             raise ValueError(f"Unknown algorithm: {algorithm}")
 */
-  __pyx_mstate_global->__pyx_tuple[2] = PyTuple_Pack(2, __pyx_mstate_global->__pyx_slice[0], __pyx_mstate_global->__pyx_int_0); if (unlikely(!__pyx_mstate_global->__pyx_tuple[2])) __PYX_ERR(0, 643, __pyx_L1_error)
+  __pyx_mstate_global->__pyx_tuple[2] = PyTuple_Pack(2, __pyx_mstate_global->__pyx_slice[0], __pyx_mstate_global->__pyx_int_0); if (unlikely(!__pyx_mstate_global->__pyx_tuple[2])) __PYX_ERR(0, 628, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_mstate_global->__pyx_tuple[2]);
   __Pyx_GIVEREF(__pyx_mstate_global->__pyx_tuple[2]);
 
-  /* "_cover_tree.pyx":466
+  /* "_cover_tree.pyx":451
  *     #  k-NN (single query)
  *     # ==================================================================
  *     def find_k_nearest_neighbors(self,             # <<<<<<<<<<<<<<
  *                                  np.ndarray[double, ndim=1] query not None,
  *                                  Py_ssize_t k=1):
 */
-  __pyx_mstate_global->__pyx_tuple[3] = PyTuple_Pack(1, __pyx_mstate_global->__pyx_int_1); if (unlikely(!__pyx_mstate_global->__pyx_tuple[3])) __PYX_ERR(0, 466, __pyx_L1_error)
+  __pyx_mstate_global->__pyx_tuple[3] = PyTuple_Pack(1, __pyx_mstate_global->__pyx_int_1); if (unlikely(!__pyx_mstate_global->__pyx_tuple[3])) __PYX_ERR(0, 451, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_mstate_global->__pyx_tuple[3]);
   __Pyx_GIVEREF(__pyx_mstate_global->__pyx_tuple[3]);
 
-  /* "_cover_tree.pyx":623
+  /* "_cover_tree.pyx":608
  *     #  All-NN  (batch: one NN per dataset point, excluding self)
  *     # ==================================================================
  *     def find_all_nearest_neighbors(self, str algorithm="single_tree"):             # <<<<<<<<<<<<<<
  *         """Return ``(indices, distances)`` arrays of shape ``(n,)``."""
  *         cdef Py_ssize_t n = self.n_samples
 */
-  __pyx_mstate_global->__pyx_tuple[4] = PyTuple_Pack(1, __pyx_mstate_global->__pyx_n_u_single_tree); if (unlikely(!__pyx_mstate_global->__pyx_tuple[4])) __PYX_ERR(0, 623, __pyx_L1_error)
+  __pyx_mstate_global->__pyx_tuple[4] = PyTuple_Pack(1, __pyx_mstate_global->__pyx_n_u_single_tree); if (unlikely(!__pyx_mstate_global->__pyx_tuple[4])) __PYX_ERR(0, 608, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_mstate_global->__pyx_tuple[4]);
   __Pyx_GIVEREF(__pyx_mstate_global->__pyx_tuple[4]);
 
-  /* "_cover_tree.pyx":690
+  /* "_cover_tree.pyx":675
  *     #  All-kNN  (batch)
  *     # ==================================================================
  *     def find_all_k_nearest_neighbors(self, Py_ssize_t k=1, str algorithm="single_tree"):             # <<<<<<<<<<<<<<
  *         """Return ``(indices, distances)`` arrays of shape ``(n, k)``."""
  *         cdef Py_ssize_t n = self.n_samples
 */
-  __pyx_mstate_global->__pyx_tuple[5] = PyTuple_Pack(2, __pyx_mstate_global->__pyx_int_1, __pyx_mstate_global->__pyx_n_u_single_tree); if (unlikely(!__pyx_mstate_global->__pyx_tuple[5])) __PYX_ERR(0, 690, __pyx_L1_error)
+  __pyx_mstate_global->__pyx_tuple[5] = PyTuple_Pack(2, __pyx_mstate_global->__pyx_int_1, __pyx_mstate_global->__pyx_n_u_single_tree); if (unlikely(!__pyx_mstate_global->__pyx_tuple[5])) __PYX_ERR(0, 675, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_mstate_global->__pyx_tuple[5]);
   __Pyx_GIVEREF(__pyx_mstate_global->__pyx_tuple[5]);
 
-  /* "_cover_tree.pyx":1220
+  /* "_cover_tree.pyx":1196
  *     #  build  (class method)
  *     # ==================================================================
  *     @classmethod             # <<<<<<<<<<<<<<
  *     def build(cls, np.ndarray data not None, str metric="euclidean",
  *               double base=2.0, bint use_nearest_ancestor=True,
 */
-  __pyx_mstate_global->__pyx_tuple[6] = PyTuple_Pack(5, __pyx_mstate_global->__pyx_n_u_euclidean, __pyx_mstate_global->__pyx_float_2_0, Py_True, Py_True, __pyx_mstate_global->__pyx_int_42); if (unlikely(!__pyx_mstate_global->__pyx_tuple[6])) __PYX_ERR(0, 1220, __pyx_L1_error)
+  __pyx_mstate_global->__pyx_tuple[6] = PyTuple_Pack(5, __pyx_mstate_global->__pyx_n_u_euclidean, __pyx_mstate_global->__pyx_float_2_0, Py_True, Py_True, __pyx_mstate_global->__pyx_int_42); if (unlikely(!__pyx_mstate_global->__pyx_tuple[6])) __PYX_ERR(0, 1196, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_mstate_global->__pyx_tuple[6]);
   __Pyx_GIVEREF(__pyx_mstate_global->__pyx_tuple[6]);
   #if CYTHON_IMMORTAL_CONSTANTS
@@ -40901,31 +40659,31 @@ static int __Pyx_InitCachedConstants(__pyx_mstatetype *__pyx_mstate) {
 static int __Pyx_InitConstants(__pyx_mstatetype *__pyx_mstate) {
   CYTHON_UNUSED_VAR(__pyx_mstate);
   {
-    const struct { const unsigned int length: 10; } index[] = {{2},{3},{3},{35},{54},{37},{60},{24},{52},{18},{12},{26},{34},{33},{45},{22},{2},{15},{4},{179},{37},{32},{19},{17},{20},{1},{1},{1},{1},{2},{6},{0},{1},{8},{5},{6},{7},{15},{23},{25},{15},{4},{8},{6},{7},{7},{6},{2},{6},{35},{6},{9},{30},{8},{11},{4},{10},{13},{9},{50},{9},{39},{34},{8},{66},{20},{32},{22},{14},{30},{37},{5},{9},{13},{31},{33},{27},{29},{21},{23},{15},{21},{38},{36},{31},{34},{31},{27},{31},{16},{20},{16},{23},{26},{20},{8},{1},{20},{11},{8},{15},{1},{3},{11},{9},{9},{6},{6},{15},{12},{6},{6},{7},{5},{7},{17},{6},{18},{12},{4},{2},{6},{8},{2},{13},{5},{1},{9},{9},{17},{18},{5},{3},{11},{5},{11},{2},{2},{4},{3},{5},{11},{5},{8},{5},{21},{5},{15},{9},{5},{6},{9},{5},{9},{28},{26},{21},{24},{21},{17},{5},{7},{6},{7},{4},{8},{21},{12},{2},{2},{1},{2},{10},{5},{6},{4},{13},{5},{8},{1},{2},{1},{3},{5},{5},{5},{1},{8},{9},{9},{13},{9},{6},{7},{6},{9},{6},{4},{10},{1},{10},{8},{7},{4},{8},{2},{4},{7},{4},{2},{5},{3},{2},{2},{5},{5},{5},{4},{10},{11},{9},{11},{3},{7},{5},{10},{3},{14},{12},{11},{10},{28},{19},{14},{1},{2},{12},{5},{6},{6},{12},{2},{10},{17},{13},{8},{6},{7},{7},{2},{3},{10},{2},{4},{4},{12},{10},{12},{19},{5},{7},{2},{11},{4},{4},{13},{5},{5},{5},{4},{4},{6},{2},{8},{5},{2},{16},{6},{4},{10},{10},{6},{6},{20},{12},{5},{6},{2},{9},{1},{11},{9},{41},{215},{976},{2},{222},{309},{89},{55},{65},{133},{202},{209},{275},{24},{24},{9},{121},{56},{1}};
-    #if (CYTHON_COMPRESS_STRINGS) == 2 /* compression: bz2 (3363 bytes) */
-const char* const cstring = "BZh91AY&SY\230\213\0160\000\002\232\177\377\377\377\377\377\377\377\377\377\377\357\377\377\277\377\377\366@@DD@@@@@@@@P\000@\000`\r_\017T\347\253\335\327g\243\2473\036\275\332\320\302\242\205V\225\254\265\031\312(\000<\364\022\232DS*z\021\223\324\306\246zSd\321?T\336\223OL\232\014\003H\010\231\006\365#\320i\251\246F@mF\231\224db6\243\322\002Q\000 \004L\247\204!\223$6\224\323\324\332\217D\300\000A\247\244\304d\003\020\003\320zH\332\032h\000\006\251\343D \244hhh\000\006\2004\032\000\000\000\r\000\000\000\000\000\000h\000\221\021&%6\025\r=\225\033\324=I\34514\320\320\036\246\236\243jh4\036\240\000\000\320\0004\303Pi\240\0314\004\030\000&\000\0020\000\010\300\001\03214\300\023\000\000L#\010\300L\230\214@\300\221  \232\021O\312<\223*~\247\222e\036\247\2124\000\r\036\243@\000\000\000\000\000\000\032h\331CB\375L\325\200\334\032\376\270\177\217A\036\214!\177\224\274h\364Ty)D\317#\002\324\211N-\014\202em\023\235gi\005\253A\026\244\213/\370\007\247\351\303X#\002\242\271\267\004\250PT0\377\313#z\261k\004\352U\031\346\330\3206\232m\2156\r\215\266\233\033C\033\032m6\003vUU\305#a\2153\211lJkqj\013\233\030&\323\030\r\266\201\261\r\213Q\234\002\310.\324\212OW*\277f\014\263\310\306c\033\006\3133\020\3050\023\242\003%`[\326\027)K\"\251\214q\206bGD\331\226\277\355T\026\227g\001`\270\025F\n\301\211\250\261\200\322\333us1h\n\326\260\300m\227\014\202\342\270e\205l6;\n\310\260X\353\n\203\034\225\315[\3116\0132d\010R\260\214R'\327@iP0x\360\207\030\330>\003\032Y\014\355I4\271\322zF\3316\004\0366Dh4,\215\376\327[\265\356\r\355\374|\277\244\353\367*\223;{\305\365\333\352\262\264o\214N\2278`\327\222@\234V\022\332\313~\3275\313e,\246$\334Q\236\032\366\024R\304_3\347\351E\337\007\303_\352\271\362\213;W\017\270t\357\264m\314d\313\344\365\260\203\325O\231,\262\251Q\256R\r\353=\251\365\256-[B-\004\346\310\254\305*@\222Y9\274iO\017z\\NSkq\361\362Z\2131F\014\331T\324d\213\224\340\360\221\332Q7@\211\"*\274X\242\232,w&g{\004\221\234\226s\230x\017\021\341\311LL\353\357}\236\035}\314\302\376o-\035\245T""\267\221\357\340\3333,\223\360\264\224\265\233K\354\252\246\214U\226\217o\236f\341\357\263sU\265s\254D\024\234\2543\272\320\035\377\021\312v|\2777WY\262&'\303\215\332\334\013\231),A\222p\252\331\303\001\202I\014\226\244\222\311A\004\241\256\004\352\004L\016\000\245.\210!\\8\277\207\251/\337X%.\022\242\256\275@\350\020\006\020 r4h4\301\036\326\363\344~.\377r3\3128\300q\3722\366\373\316\2441H\327\350c\257\261>\231\370\024\306~\217\257\370\365K\233\371W\213\275^'\265\360\367]\225\302\263\305\370\016G\"\314\265\316\\J\327H\315\246\332\032\345\n\353\223\254RjVf\020\3725Q\0323\201H8\344\251\244\010\220$r\345wzw\335^\262?F\265a\245|\0261\25463\260\347EW\207#!222\313\253~\264\224\201!\017\311e\326H$\204\253\255'c\334\216A\306\250\217H\220\243Z\215\215\377\346\227\346e'>FN\277\205\250\367t5;\373c\241\n\326\277^\337\232\236\262\320\340\323\027\253\204\221\013p\265\204\363\224\316\303\2120\245e9\305\372xP\242\001\3455r\377\271\231u.\260D\252\205\335\236h\202B\001\001-\016\206l\026\250\221\022\005Ym\265^\203m\272N\013\t\345\303\017\177\265\033\235\0303u\314q\361j\020\274\313\246\324\032\336 zH\031\367(\367\353f%\373O\007\006\263\240\256V\032\227H\260\316\325*~\022\331\347\206-L\210\254\265j\002\204\tp\211A\302@\365<\305\270NEW\301\332\206\223\014\002\223\254\001\314\031\266\205eW%'\256t\324\334\351\203\210\213\014d\235hx\354\306\350\005\023+L\nT\363\354\"\241(F\021y#\007>I\022+\272\256\321KQ\251\344\327_\311\321\334&c[(\227\261\203\354\303\345{.;-}9\217/\351\031|\336\215\205\333G\340#s\260y\034e\332\230\320\325\325\303\032P\016\233\214\024K\241\034U%\326\205\020l\257Q\n\257\314U\210\274\206\223N\200\223\246\312\317\315Z;\001h\203\025.\024r\342*\021\322F\327\243m\341\317f\240\314\334\366(\205J\203\324\210\342*\020\221B.\374\t\3649\2069\030\3621\016g\031\010\201\234\010l\213\r\255\322\332em\351\220`tw\253\336]Fv\327\212c\233\214\346G@\254+y\242\217\257J(Q>\271\323\333\324-\236\035\230-\331\311g\034\313,\225\330L\022Z\n\351\215\2062&.\034\0102\2504~\210\274\233\200\330?;\016\2572v""\335~\206!\245F\254\253\345\342\320\332\255\326\211X,\253W.~m&B\311\315T\223\331bl\233\007\024\206\230\323L\341#\027\213\333\252-laL\236\201.\314\313E\340W\276\240\354\001\244\322\215\351\213'\365\204\227\273\311/\025\033\342J\321ZN|\257\004@\320\265X\234\356\270\004\361\254\013v\025\300d\031:\363\024\226s\224\311\325\266\307x\275\262&[0\303]\220j\275\n\341\205\2073\310\304\333+RR\313\024\311\231\021\025\252\020d\312V*\316\374\214\313\223\262\007\267fe\2400Z\317\3565c\275\252\212{(H\303\353K\227\301>K\205-\206\250b\207\355<3f\261\t\262\335\211\313\nc\023\273\302\245\033\317\265\004b\032E\314\245\256\317J?<\253\225\242\200\306\262\312\367\005\026\227\243Z\250>9\242\313\020v\304K\324\267ywU{\212\376\211\306\203\367\023\310\367\353\3643PSR\030\005\313>;W2\252\305X\270\342\016\233\350\225rfm\260\215S\3048x\\\233`\304.\212b \3472\211Q\316w\026,\200x\207\031n\010\031\220R\033@e\252\273\303\037\255\240\324@x\254tNL\351\263\246F\007R\217BDP\330\341\034\234\272\314\217I\2667}\300j5\260\313\253tP\320Q\262\271R\267(J\034\362@\375\200\220`(a\023\014[ks\352\352o\204\314p\212\330\220\333e)}b-\230`f\260\261^\374\241\034_6\026\317}-\356\005UI\270\232\346\n\236\0023\r\247r'%\336\307Q%\352\017\027\034\267\010\206n\250s\213\206\264k9\343~\334\013\023\263\303|\352\2633M\231\231\343\234\3228\036|+&U\004\220\347D(\302\206\010\372.\306+'\031\017\214\027C\245k\236\272f\352\201P\336\2500\221\307KJ\270h\202\353d\032\361N\027>\310\363\t\350\3640\206\333\2257\316SS\352p\211\275\016U\262e\016xEt=*\032Wm\334\352\3639\342\000x\202m\034\375\350\013Q[9\315\006\214\010\031B\023C\315\303\324UK\211XK\246\362ObcmE\014W\013\213\023@\305\345Y\245@d\373\017;\363\353,wI\241j\211<\257K\362jw|\n\212\273f\034\367h\232N\340lM\014\030\265\220\336(\240K)\374\362B\260\256`k\304\267\2267\325{\227\227B\244\311\013\003\235521\330\221\3062\275\025ET~v%\354\315Uuj\013pR\337\000A 2\241\337M\230\273*k\321\257\2415\335{\345\003\271y_\226e\256^4 |\222\306\327;z\023\323J\246,\236)`\224\261\262\203\3558L\354\310\021\276""\\tl\323\212\351\263\203n\325\r\225\301\305\233\207\\y\362@Bm\tGe\355\337\033\017)\221S\212[\342x.'A\3328\010\240{\223\306\001\223\006\304\300\225\271\263\351\014\364A]Rr\225\320M\364(\360\325M\310\324\327\326\267\rl88R\222Sj\320\210m\r\266\023t\"Z\337\243>\204\270\201\322\273GA\315\231\31438\214\372\336\372VJmmN'ZNR\223\334\347\277\223\031'A\263b\3441\257\025\276=\223\323l\313\rZP\330\260\202jz\\\375\366J\224\014\035\276\212\234\373\262\223\257,\271E\206\203\2206\003\243\360\334\321\246\306T\2553\215~rc\225/\241[\256\276\232\265\263B4(3ga\244cd\3432\322\226\272\356\350&X\343\202\314\216\227\025\264r[\212op\021\023X\003(\352a/\343R^[\343a\336\300y\020\251\224j/V6\".\240\305\035f\273V\232\245\276H\261\257\235\267\2715\032\210\315b\020fZ\237@n%\325\026\013\206\206\343\204.D02\254\331~\021\"\303=\276T\201\311b\227}\343\246\314\262\262\033\221:\345:\250\307u\034\245\333\\@\342\216\3328\016\016\005\321N\352\261\202[\203\034\232\316#\345]\n\217\346nQxY\247R\207\023!s\364\014\350\007\016\353\307!\226\\\357M\305\273\2546\2336j)\220\245\"\304\025\004Ei\230v\351\300\225\3533wv\242\033\345\310]\277\277r\005d\301\227\215\3162\223\234<K\266\212\325\305\021Dl\310\341\2435\270\356\2702\3322\307\232&5M\271\221\252_\216\314\224E\031f\373\267\273X\n+e\245\213\026u\2235\026\337G\205\312?\317:\273\234G5>\327Nz\370\272\033\211|\3156\r$!\274(n\241\371pM\027;\343\035\020d\332\306\333Z\364\220\200\315\211\254\230\304\035\223r\230\203L\215\300^G\351\036X\220o\203o\324;\376\251\233!\226\372\212\361k\256Z]\327\010gE\212\237\307H\364\371F\377\3504\246\321\300\035\213\362\025h\257*2\265\375\240\177\241\014\331A\016\253\305\272\014|\262T\246]\262\217:\357;;\t2L\240\262\377\343w\317M\230Hy\nf\202&\226\022\324\302\217w()\300r\232\0332\243\210\276\210\266\275PJ\303\356\033K{\242\317\242a\350\204\031\335\305>A\342N%\024\273\216}\337\274;\355hE\242\374\013\026\222e\220\372\023)\205\233\235.\237=\233F\245\\m\"\006KD\341\235\252\304\006\306\307\205o\201\033G\230\226\321,\244\222\225\315Z\365\341\3755""\224\222\201\001Fp\362\025\374\025\374\266\"z\334\375\013f\375\353\323\310\222\316\203<\027\311o\370\376\301_;M\003jcOOM\347\304\236\232ro\0224\211\274o\245\245\3514\310\2217Q\005\0010\350\302rb\354\314\375[Gq\026]\354\246r\254[t\271,<7+\247=\005\263\375>\336\277]\030T\213\363\323VF\032\261vS\267v\345\375\2164\350\222_\036\004\036N\300\362\"$\370@\224\354<\t\233yvM3\210v\\\324 \345\355$\305\323\262]\202<\256A4\305\371a\234\367\366\242\017\332\274\323iB\355\346\341&\212\010\314h\333,\332\036\017q4A\n\002\217U\255\3330\033\033\005\213\231Vm\300;d:\310\360\212\346\205\254\rj\315\261H\255\241\325\\\025\363\213\005vB\254f\231\336M\017\031\022\025\314\303;\177=\235f\363\3755\217\214[cUg|\263r\251U\321b\0251EO=5PPj\244\030\252\252\355f\031b\246r\223z\004s\262\322\312N#.\206m-J\\Z<\032F\371?R\361F\366,I6\021\314>r\345\034\302\363\267YM\361LR\023R\347sxgs\227{\324\212?OGt\276_9\310.\364\375\374\223k#\371\026N5\017^65\230ch\256\025\204\214\375\023<1\271\025\215R\265Z\317\2216\014?\0077c\245\263\336\257\237b\205\025\370`8\345\033t\013\030]\245\257\303\241\r\\\030\274\331x\273\335-\355m\223\270t\370\235\216\245\367Q\3419\311\344\343\316\355\310\342r\364\276\206EwQ\021\014b\021k\016\341\212HC4\241\230\260%\034\240h@\250\352\310\251\017\006\0208\005\031\302\324J\247\222\003\243\272\263\314H;!/\005\254\313O\346\310w.\345r\256\344\003 \270\311\037\002PV\225\234Nb\240\030h\003\265t\202\340\213D\325\n\303\377f\343+&\264\302*\217\367j+\266qd\314\004\247\374]\311\024\341BBb,8\300";
-    PyObject *data = __Pyx_DecompressString(cstring, 3363, 2);
+    const struct { const unsigned int length: 10; } index[] = {{2},{3},{3},{35},{54},{37},{60},{24},{52},{18},{12},{26},{34},{33},{45},{22},{2},{15},{4},{179},{37},{32},{19},{17},{20},{1},{1},{1},{1},{2},{6},{0},{1},{8},{5},{6},{7},{15},{23},{25},{15},{4},{8},{6},{7},{7},{6},{2},{6},{35},{6},{9},{30},{8},{11},{4},{10},{13},{9},{50},{9},{39},{34},{8},{66},{20},{32},{22},{14},{30},{37},{5},{9},{13},{31},{33},{27},{29},{21},{23},{15},{21},{38},{36},{31},{34},{31},{27},{31},{16},{20},{16},{23},{26},{20},{8},{1},{20},{11},{8},{15},{1},{3},{11},{9},{9},{6},{6},{15},{12},{6},{6},{7},{5},{7},{17},{6},{18},{12},{4},{2},{6},{8},{2},{13},{5},{1},{9},{9},{17},{18},{5},{3},{11},{5},{11},{2},{2},{4},{3},{5},{11},{5},{8},{5},{21},{5},{15},{9},{5},{6},{9},{5},{9},{14},{28},{26},{21},{24},{21},{17},{5},{7},{6},{7},{4},{8},{21},{12},{2},{2},{1},{2},{10},{5},{6},{4},{13},{5},{8},{1},{1},{3},{5},{5},{5},{1},{8},{9},{9},{13},{9},{6},{7},{6},{9},{6},{4},{10},{1},{10},{8},{7},{4},{8},{2},{4},{7},{4},{2},{5},{3},{2},{2},{5},{5},{5},{4},{10},{11},{9},{11},{3},{7},{5},{10},{3},{14},{12},{11},{10},{28},{19},{14},{1},{2},{12},{5},{6},{6},{12},{2},{10},{17},{13},{8},{6},{7},{7},{2},{3},{10},{4},{4},{12},{10},{12},{19},{5},{7},{2},{11},{4},{4},{13},{5},{5},{5},{4},{4},{6},{8},{5},{16},{6},{4},{10},{10},{6},{6},{20},{12},{5},{6},{2},{9},{1},{11},{9},{41},{215},{777},{2},{222},{309},{89},{55},{65},{133},{202},{209},{275},{24},{24},{9},{121},{56},{1}};
+    #if (CYTHON_COMPRESS_STRINGS) == 2 /* compression: bz2 (3332 bytes) */
+const char* const cstring = "BZh91AY&SY\215\037\223\214\000\002x\377\377\377\377\377\377\377\377\377\377\377\357\377\377\277\377\377\367@@DD@@@@@@@@P\000@\000`\014\375\364T\035\240t\006\250\351\263me\032Im\243\t6\rv\200\000{<\022\232HQ\241 \3202\r<)\352~\232\023\324\361Lm\004\315\t\t\350\206\324\364\324\3625\036S\324\332G\250\321\246G\246\214\221\352=\r#\020\022\211\220@\023\"d\321\242\017A\032\233)=L\324\323 \320\032\r\000\0004\000\000h\332\203\324\32024\000\252\236&\243\t\243\001\030L\004\323\021\220d\323\023\023\000\320\230\214 a\030M\030&\230\000\203F\236\240\323\004\210\204\023P\312\217LL\215OMM\032hh\001\240\320\000\320\320\000\000\000\000\320\000\032h\364@\020i\211\200L\0010F\232`\000L\000\232\032\030\230\000\000\000\004a\030\004i\211\220\300\022\232A\241\nj\236\241\344i7\252z\230\200\001\220\001\240\000\000\000\000\000\003C@\r\001\241\220\277u\232X7\032\221\353\007\357\314G6\020\277\204s\224\234\325<\371\252\347\300\330\027V&\217\016\207$V+IN\212\221 \210\2434\021WnP\034\276[\246\273\027.5\346\214\022\251P\251\201\377-eb\326\014\254X2\311\261\240m4\333\032l\033\033m66\20664\330\330\330\233\271Y[\021\032\014k\224KbS\\\013\320`\330\3016\230\300m\264\r\210lm\021\270\020\301d\322)=9\246\266\365\314\263\310\304\304$\t\020\214\006\020\306!\214\007D\006z\300\266\330`\245,\365\324q\232bJ\305S\321o\366\254\345\213\346\341b\305X\250\\\320\251a3l\303d\033\003\025\255D\002H\200\300@`\322\365\201!C\020\304\004\034!\253&\261\246\353]\305r\345J\342\304CA\221\312\240LE\n\006\2179\2474\233\265\034\216n(\321\235\211T\255\tX\207l\253\252\307\033\262\374>\222\\\217\323\217\343\236W\353\235\237\221\337\277\333\237\331\226\024\277:\332\372P\221-\210B\362$Gq\036\024\264\226\217\225\362\277&\324/*V[5\3024e\340\177=<O\361\365\355\371\230F\223\207\223\0028\017V7\215\204!Q\215\"\267\022\212\251\354\255\226$\352k\240\343\350\232\344\371\270\333(\310q\201}\362\342f\2151\335\027V\232su\371\271\326\325\341.N\306\357\rq\000\352\r\356\211\325\330\261\223\300\354h4`#D\177\013:\036XQ\"\024:.\262\211D\032\347\2721\023""\301\357\216\273\021\304S\177W\332\333\277\242\320\246y\326\373\025K\372\343\035\373\252\364\2152\322\225xdW\036#\220\321}\3271\005Zl\365w\232\271\374\335]\305k;\267!\002.\323\024\351T\003\301\357\314\315\275\317\r\333\314`\342/\017\025\0255\010q\243%i\264\211\01073\310af\363`\224\307\035\336\271\024B\"P\370\345U])\022\266]>\247\322\247\330\264\022\274\002\302\317\233`<\211\004\t\022; \220\320\221f\356\320\363|\376\t\327\234\362\221\362s\365|\036drJ\355\371|\237{\273:\221M\034\231\335m\271}\333\374L\365>\232\237\034\025\014,i\303I\241\331&\232O^>Y8\203c\260sp\235\312\2428\344y\206\336<H\3020B5\262\2421\r\353':\354bD\311\024\365\263\303\333\036o\213\317H\353\342X\033\027\336B\r\003\216\037\245\336j\274\331\231\211\221\226^,8\222s\020\224\274\353o\266\201D)\301mWE\335\0076\314\212L\225l\310\323\307\362W\216\230WUT\353h[\353\262E\371\366\277\341\313Z\026\255\277v\177\236=\223\202\300\276\265\273\205\220\202j\023\000\034\327s\306\n\312\321P\214\230\214b\324\355p\272!^\337[\363L\317\333\341x\211u\376>\330\202F!\020\2709\364\342\265\316bH2\317u\353\024\030\277\n8\\T\231\363K\370y'\203\316P\344x9\374\266\210bg\330\3103t\007\215\303\242.\261\341\205\237\343\205\251\341\360\326\3755\316\307Hq\242\323YP\367\236W\364\246x\245\3241\203\032\204\014zE\242\353G\035\225U\274\313\217\027\023Q\026\251\352\240\301\007\177\020D\251M\021$\322VF\\\0367*\274jXB.\030\311v\251\275s\033\250\025L\265p+c\277\270E\202a\030E\362\212\225\237'\034\226\251\254\341\031\305Q\354U\342\376\335\356\002\243+aZc\010\021\273G\261\030`x\3325\360\304\307\300g\354\335\363\3570\334K@\215\252\004JR\236J\206\r\276-\031WX\035\216hQ0\224\362T\247\271\225h51Q\0131\322Y\220\275f\303f\260\243\325\013ON\324}\002\303\016\233P\211\256dLF\364\215\2123q\262\2736\261\216\241\216\215\270k\210\357\304\230\344\035[\302\360\266\255\334\307lw\342\322skB`j\002\\s\201\270m\215^w\341\232&Yw\271n\345]\247\003]\232g\253\244\341\236\301T#Y\271\327Z$\034t]J\377^\342\215\336\224\357\344g\267jh\226J\332\230$\274\025\346.\006\302J\013gd""\2035A\243\347x\222N\034\300\273{\360z\t\306\325\231\215\342\035F\\~\213nX\323|\315\220+p\024\326\327\007\027+\245\356\221j>\215\277\273\223(\351\220\23127$aal\350\361\030v\231;\301\230\226\312@JR\340\326\211\334;\210r\027\343\355X2\352\305\226\367U\352d\335\027n\035\016\350\201\241k\2619\313t\2466\201o\260\266\003 \314\355\264Vr\244\320\245\233HV{FD\310\314/\252\0304\265\n\336\360)\234\2242H\255IK,3(f\"-d \314\312\332,\316\246L\213\312\\\201\350\317\221t\006\013P\346\n\223;\367E\037\030\214U\3526~\007\312\201\031\325t\024H/\235\326\352` \212\244\365\273U\032\340\364Z\244EV\3368\023\230l\027J\227\276\252\353\216\252[K\305\002\r\013\255\326\030\361\316\246Z+v\255\321\244\212p\022\316\315>\211\355\267\373:\361N\231\025\326]\367\341\227\221\253X\246\3244\006\nUwLWJ\252\315`\271d\017\030\326\226u\351k\345;*\3109\271\274\270\247$\340\2064L\304\035\341bZw_\2478H=\023\274a\222\006\244\024\227 \020\275W\264B<l\014\210\021\026\0173+c\217m\212\216\352C\371\261\010\230\254\020\313<\013\017\341$%m\24045 \313\205\272 \336\030\225\265&\316h-^|\260S[\t(\002\206\211\2322k\333V\3373\266\016WT%1\205UR1\246\002\023\264*-J\246K\300\320Cj\361U;x#?t$\221\243\007N \220\266\006'<:\331:\253\270\223n\235\326\373-\241\207\021\265P\3266\346\2465\032\337of\344\023\205}\271\325\2633d\214\314\361\234\331\215\303\275v\206FUk\022\234\006$`\331jao\335=\342\305\"\253\255\351{\305vT\366\002\241\313`T\306\333\346\322\252\364\n&00\255\026\t\273\030s\275\353yT\025UZ<\016\316\217\334X \353y\232b\344M\320BW\236\314G\276Z(\264\205\231\255\334\005`d\230\327\3238E\0323\234\3306\020\016\"\203\262a\344\341\351\026S\262Z\022\334\276S\316\230\333QS\025\277\274X\232a\213\315j$\210(\372\326\332n\300\231\322:\027\250\225g\212c\233'\225\275QWuA\335}u%X\004\240\3368\3532\273\246\020\022\312~q!\240k\0275`\216\000\227\006\326-.u\"\343\tQ\270\025\034\205x\2429\2251EQU#\252\t\2144\331m\233B\375\n_\350\010$\210X?\265vO\235|Z\360\344EN\205\340h\013B\215L\334\235\nB\362\002\344\325\316\206\373\307\276\371\"\211b\326\2116D""\301G\027\277\322\2479\0019|\244=\007\360+\3629W+\333+s8\323\200\357\266\246]\004\004&\320\224l=\032\321\234\325dX\331KZ)\202\3316\316\001\277\021P\355\315\340\014\314\033\023\002n\332\313p2\323Am)s7\240\243\333Q\325YQ\311\245\322p\357\315[\034L\311I)\265xD6&\333\t\302\021-n#g\203\262-\243\200m\233Y\033C2\210\313\243z\325\264\2525\241,\036Qvf]J\374\031V\311\316\325\031\214\321\025\276\003\323e\324-6\354C\215e$\333\024\276=\250R\272\303\027\355\"\244\367i\261\326y\266bWx\254\n\240,W\256\205j\212\306X\265r\215N\3451\3151\241\\0\306\232\325\267\005.\014\033\032\3548C\033'P\321J^\353\276\240\231g\034Fgt\300\212\336:+\364\347\027\001\0215\2004\016\246F8s\222\331\303\366+\010\005\220\355\222\314\265\020\220\303\3039\2068F\250\255.n\006Bf\034\212\253\251\025FD\207\020\204\241\236\335v\003dcix\271C-\021\301\020\320i\260\343\303\031\223\201f:X\025\222\264O)k\277\013,\232\n\254J\306\212B\275QVm\351\2646\241\275\r\346\375\353\256\276\375\244\004\277\030:m:\017aMj\221\341\325Z\363Cf\325\016\210K\010\353!\316\034\334\221\035\014\363\356\375\027/\344\201\270\343\343\332W\230\245s\202\n\202\"\261\244~Cz[\304i\352\275\020\275\013\371yo@\260\240C\001\264\220\252\250\3727\361\216^\204\230\246dp\321\257w\n\375E\242\361\226{\0211\256r\246F\251\216\245\263\321\007R\\\275\225o\001\322\214\250\227\337\302\230\354tp\364\374\235>\221\377>T|}J\321?R\277\354N\327\177y\233\361L\220$\220\206\356\241\276|%\373=g7\006:`\311\273\332\"3\374d\310\226\257%\352\260d&n\"Wx\317\270\037\333\036'\315BW\027\227\274D}\355-\324\274\352%\273\362,d\266\334\035\034\010h\274\237\271\251\3220\373f#$\306(\244o\020\321\304\330\004b#\215\034\\ \373\020\353E\021\316cN:\224\213\023\037\312\355;;\t$\240\250\377\306\377\023Rf\022\0362\221*.\311\t*_E\267\226\024\2409I\024\3528\213\310\211\252\006\212\260\373>\0377M\236\261\203X \356\342\234\243\010\213\362AH\216\337\016\376\343\026K\326\213\031\343H\227~\020D\233\337\307\036\352&9\021\247\231\207 \354C\006\023F\356\022\313j\326\024Y\344qDB\"S\243,\260\362\327I(\020\024W""\343\307.\344\276*\325\317G\236\325\253\3422I\320g\202\200ulp\377`\2465\332\006\305\262\355\333\257:tm~\233\365E\255\333\267.#y\027P\311\0229@,Z\265\245\263UU\256V\010\034Q\267\202\315\364;\231\362\247,\036\223sWU\022ds\346\234\237\001\353\332\220\372\265-\\\372}\273\370\210\322Qk\017z\"s\300\214\220\326r\021\027\033\314\272\346\201\327G@\366\\\340\320S\035\202h#\201\310&\275\033\346\275\335\210\207\327\232\345\350[\233\220\242A\025\302\267\226\315\261\340\366\323D\320\024]\\\343OV\335\275B\032\310\261n\215\234\010\003\333G\350\257[\227>\020Vl\021\253(x\336\237\372\032\225\363J\245Z\306i\2307\202]\342\004+\232^\212\322\220Y\231\224|n\307xj\216\374\337\tL\261\317\245\312\025\034\344\324\324\032\234\030\246\251\354\345\322\\\343\341M\304#*\211\315N\225\037~\246OK\243\222\275\314\217S%\324\356\205\302}\316\\Dz\310\325-dR&\354\020l\255G\273\307\224]l\274\251\371\007\260m\030\373\234h\241\331\241\324\3374\014\243L&&2g\317\332\370\374\202\310\306\303\304\364\342\342\355C\026\272\365\254\244a\327:\201\211\314\252h\225s*\276>\224\270?\205\r\177\233\354\373\254\327\307\370(.\346\251\312(g\026\371\200jF`P\014!\020n\203\333Z:\303\362\2167h'\202\031\216x\207\003\010\206\240`@\201!\036\341C\000B\220\024\220\202\210\367\323X-kM-g\030\326\244\321\334Zf\353L\322JU\271el\310u\211p\355[R\316*\024t\251\n\264\207\313\261WZ\304\326\362\342\262\374\323\010/\275\2218!N\305\0243\212\245O\006\324-[M\3471\320y\250)+Z\263\24132\316\247\022\207\377T\315u\226s\273\226\304\217\373\340\264\351j\345j\225\277\376.\344\212p\241!\032?'\030";
+    PyObject *data = __Pyx_DecompressString(cstring, 3332, 2);
     if (unlikely(!data)) __PYX_ERR(0, 1, __pyx_L1_error)
     const char* const bytes = __Pyx_PyBytes_AsString(data);
     #if !CYTHON_ASSUME_SAFE_MACROS
     if (likely(bytes)); else { Py_DECREF(data); __PYX_ERR(0, 1, __pyx_L1_error) }
     #endif
-    #elif (CYTHON_COMPRESS_STRINGS) != 0 /* compression: zlib (3307 bytes) */
-const char* const cstring = "x\332\315WKs\023W\026F\304\016\"\010\260l\201y\230\244\r86\003Q\2201`\010&\221\037\200+\204 ?pf\310\244\253\325}%5\226\272\245~\310V*S\305R\313^d\321\213Y\364\262\227\275\324RK/\265\324R\225_\300O\230\357\334\226d\371\0013\313)\312\255\356\3738\367\234\357|\347;\227\307B\362^.9\227[\264s9f\010U\225\355\010\212\316LA\323-\201\355\226u\223\t\246e\250\n3\227$M\320\265bM\220\r&YL\220\204l\270\311*H\226\240\232\202\254k\226\232\267u\333\024TM(\261\222n\324\222\330E\246$\323T\363\232`\351\0026+\337p;\341\n:\262\273\250kx\307P-)[d\335\005\241S9C/}j\257\252)lW\330Q\255\202`\325\312L\230\356\216[\206\244\231<\214\375-\3412\354P\r&[\202\242\226\230f\252\272f.\351Ufl\030\214\275\322\0256\243*\273\013\375\221\031ma\271\267N\230R(^2\037\232X)\225\255\232`\026$\034l\331e\270\236\323\rA\256Y\005]KJ\206!\325V\217\036\306\367\233v\271\254\033\026SV\265\252TT\025\241\204\223\357\020\362X\314\024aZ\236\026`j\032\366(\222\351;B\036\273z\213\303\023\001\266\264\013\177\336\276|\362\023\217\361\r\305\250\347\204W\272\206H\200(\317\320\022w\207\034WXQ\3152\003X\003I\312.\216\342i\324\204\327+\257\277\231\233\237\023$M\001\332\357\340\204\t\037\263r\021\t\004+`4k\253E\013G\022\312fRX\315\t5\335\0264\006g\221\3352\326\rn\260\nL\023Lf\321\2130\315S\"Y\210^\304vU\313Ow\001T\253\214v?\223\212&K\376l[\374 \335\326\024\034\251\365x&\3112\203\365\031\036\354\246\306)\202M\240\035r\004\006X\254D\337z\226\334\336\324\2665}\007\310\024\363:\370T(=\026\216\014mj}\370\301\016\302\341\261\220|:}K\020\376\372\363\337\177\375\371\376{IQD\215\000$8\004`xw\367\216\220\225L\266 \353\305\"\371\215<&\245\254\374d\200\373\2646\214\352\351\341\341\036\345\236\2122\361J\264@\254d\271\006\243\312\002\376X\331*,\340\307\224\027\024\325\244\370f\0301\353\026\343\301\346ea\206\262\237\347\274#H\200 \250b1\315\342%\327\347\226\360O\201\310\253\232\341F\205\2401\325\337\231\360dA\270{\204\233w\204\"\253\262\"<(I\273\"N\266\026\204\0229\024b\262\000\322i\242\\P\213\212\301\264\005\372\340.j:\\\315Iv\321\022D\321`\212-3""Q\024\024\233'E\323\265o\260\271\252JE\314\312\252\246Z\242H\206@osA\263K\345Z\022 \030,Y\202\001\225\373!\344$\265\030\322H-QZ\006\227\331%\t5{xE7\331OMV\314%EE\262$\261l!\272\260\366\263\254G\216p\217$\274\016k \334\305\201(\253\362v\0218>\tUN9\220\276\243cT\214\375,\036\230?8\252\345M\3356d\366\324\356\363T*\026u\231\013'\017\226\234M\0363\033\3264Y\354\352n2\275\276\264\272\332\027\242\003\032u\340#\331OC\230]Q<<\215B4Q\177\307,\370\304\336O\357\223\024\275l\211<\255\373\203Y\022j\253 \346T\303\264\006\206!\035\312\376'\347\373\34159\340(\002\014q[\324\230d0\023\306\231\232/du\303<f\325\377\262\206\324^\325D\310g\236\035\232\376\357\207\034\236?4}\274\355<\263\370\311e]\325,\221\230!\017\302\243j&8\271\377]6h\2315\230\334\244\001%\257\016|\233`{\277\010\367\207\241.\005\324\277\330\253\334\201\031<D\312\232\271R,\252eS5_\210\342\353\332.\376\226!\370\342+\010\307\032\313\255\201izi\235\262\273\316*6\323dF\355#\271\337ID\350\333@\226\373\352I\001\026\230T6\351\305P\370S\355\321X\0145[\024\273\222\017i\220\312e\246)\022\207J2\362\024\020\257\004\311\354\376\354\213ew\200Z\214d\3264Y\325\223\020\001\335F\337\201\003\325|\037\010\322\342\254\222\245\004\205O\310^V=@?N:Y.\260l\315,\260*\304\210Z\223(\366^\220+\222G\372\204u$\013\211\220d\226\225\344m\271\210{\203\\4\007\304^FS\262\006\324[\271\253\314R%\203\313\234\316\003\234V\010N\021Y\001\330\341\017%H\322\250\306\364R\331\016\033\241\251P\224\374!\252\246\030*\223bKEn\236\313?r\002\340\031\324\220\367lf\030\020D\033\356*L\322>U/\037\257\222ck\343c\025ql\035\034a\177\256(\345\315\\Q\227\254\007s\020V\310u\367\316\222\263q\216\230\2635Y\024\217-\014>\034\352\213XP\n\252\252*\242\030\352\273(\362{]X0\330R&\214\372T\010\333Z\267\267\275{\367n{\233\325\2665\264'z\250\274\251!\257%\t.\342\251\341\022\004\370y\245P\226z%#\032\272n\321G\270\201^\252\270+\322E1l\200%\354\017\347\350\245J74\330\323\025\273\210_:I\303\365I\223\212\264J\2522S\013\013E\223J4\037>\025\204\n_4\224\023\036\273\226V\346\315\r\351\326\025]\325""\r\205QL\242B\017\265\014\356\211e\356\033\"*3\243\324%K\0276e\267\217\037]\321q\205\301\2253gq\031\331\327\222\262\005dq\271@\2610y\333\264K\341\027\262\210\216\033\276wA\247WN@\376fk\274'\262\203\335\343\320\334\212\326\263W\345wuQ\254T\312x\200\270a\304\340\276Q3$E\265M\203KL\370\014\2174\224\375\033\303\221\306\323\037`\273\364\232\007\014\240<\227C\370N\335\321@2\0140B5\264<%/\314\216\251\320-\000W\036\2057\254.\362x\353\336R\006\332\230xLK\343\226\315\002d\253\310 \226\350\340\210\212p$r\221X\035P`\354\005\246\020\260\320\n\\,\233\226\216?\303\226-\013\036\320\030\236\005C\337\201\276\034RiK'Kd\234\2534\247\343\276^\003d\030\267\313\320\025f\233\254_z$\0358\304\240\261\236\373\370\177\200\035>\314\035\374\023\365\034\020\260v\337G\332C\267\375\224\377,\230\244\3273\365\331z\24654\343G:\3213\365\271z\325Yw#\355X\334\211;\223\355\330\331v4V_v\"N\302\331r\227\334Jk\350aP\351D'\334e/\322\216\336\rN\006_7\"\215\261\306\263\346\365f:\034\230\n*\215\317\032\251\366\243\357\033F3\376!v\342t\254\37684:\342\014;\233\356\244\233j\217\\p2\216\342~\355E\2741/\335\036\271\350\310\356\005W\242\361\rw\034\243\to\323O6\"\355\221\204\363\334M\341\270S\236\345\337\363\225`2\230\303\001\230\030u&\235\373\356\220\273\350J\256\r\033g\307\035\323\205\313c\316\274;\327\372\352I#\335Xo~\261\307Gh\335\2627\354m\370\361Nl\324\371\233\233n]\233\205\251T'z\276n9\251\326\320|k~u/~ \262\251\300@d+\315x\373\361\017\315\223\315\311\301\321\345f\244\033`;z\005\247F\277t\245\017\347N\234\236\361*\037>?q\372\252{\313{\340\307\375\353\376\242/\321d\311\177\020\304\203\353\301b }\210\2368=\345\245\t\355\307=\254/s$F\275Y/C\237\327\334\234\227\366\326<\303\217\177\n4\332w\023\321\357\002\232\224\377\"X\0020\247\032\225cA|\341\246\335\ro\334\037\362\227|+H\005\351\016\006\323N\246=2\346\314r7\022\027(\r\222c\271s\256\001_R\207>i\303\n%\3115\275\311v\342\262;\312\3632\014?+~\204\006\342\355\304\025\367\206\273\206\365\t>\372\231?\353\257\003\263\311\366%\200\344> 3\336\022\302J\370k~%\370<\310r\362,6""\244\366%\000\330N\320\201U\370I\353\236\371\223\355\356\221\314\273\347ugMw\n\346\343\336M/\353G\3741\177%\030\245h\010\246\210s\001\350\000\250N\217\n\227\334\363^\325\317\370Y\356\303\001\234\273\340\016b=\no3\007\360FH\356uw\325\313\360\303\302\371\356\340\013\276\251\342\237D\216\323\003\203\275\327\347\000\014\326\023\316\233.J\277\201\267v\003\216\236\253\347y\032ow\017M\321\221g\372\034\177\030L7\306\233C\315\037\367*\255\327k\255\265\365\326\372Vk\353\227\326/\177\357\014\272\226pV\335\214\233\005W\217I\340#\356\334\256o\0208\007\007wB0\376\257\223\331\031H\346}o\010~g\006\207\000\330\301\022\216\325\323\365M\347&\014V\332a=\277O\277O\267\347\037\265\257<j\304\333W\277k\244>\\'\031\032P\267\321\326\330\024\362\252\3703\\Q\254\306\203\346h\223\247\254;\223\203@^\007\261\240\010\213\234\"\231v\224\264r\335\211\220\242\334\343\230\316S\225wP\3372\217\242\340\347\002^\330\334\305\353P\256'\034\316X\302Yr\376\000\014\213^\236\3231\322\301\320\242\223G\ne\357\"Q\221T\343l}\005!R\024\210\366\224Sq\2071/!\276V\354\232\233!%~ERs\276\016\031N\207\322:\201\264-\271\226w\337\037\206a\250c;z\365\360\320Q\301\351\361h\316\255\014\nl\005\352\200\256\020\334\013\244\366\204\320\035X\t\276lT\300\307g{\223{\367\3660q\223\222\351\317\371\325 \203u\275R;\206\325\307\262\177\304\371\202\037\274\003\350\247\203q\350\225\325\234\337\233o\255\277m\275\375\265\365\353o\255\337\304\226(\267d\245\245\260\256T\273\031Jq\010\215\025f\237\224\377$\257\345\213]\257)U\037\233 \221\337u*\357\323\007:\334\230\223BV\300\030\001\253/x\222\207\327\033\336\234g\243\236\243\327\270XF\300\355\315 \t\255\037\350\202\313^\024\023W\270\352\300\360\357n\374\250\3416\377\266\235\237\270Pcd\316\371\227\227\016\311\371\304\255\200\323\317\375\324\221m\263\034\256%\267J\365\326\216^r\371\271\253\034\327i/N\333\r\347\022\344e*\\\362>M\251\215}\314\004\325\377E\336\2149\267\017\004:\356\324\250\315]v\023\356\026\270\275\341_\3605\244\007\307=\007,\313\356)\020h\016\026\320*\366\217\275\211:X\004\311\263A""\024\245\236h\274i\31663\207\242H8?BRn!\377\350\2137]\326\2721\027,7\206\033\240\357Dk\342\216\377\262\021\351p0\207\321\243&\250\335\221\365q$m\222\244s\224\362{\374\310e\372\236p\321\270H]F\256@d_\242\266\242\247\333\261q\360\342>\342\211Q\343\203\252\363\223\321\300b$c\341\203\300\214Q\247\216M@\233\037\370\023\001\216\246,\003\220vl\212n\006\207\"\031q\242\356Y\010\301v\200\355g;\250\2539\300J\337\211`\2631I)\276\357|\206\\\367&k\234/\2310'\367\235\223\316d\007\307\016\361V\221!\337\376AbG\301\3548Y\214\257\340\003\325\367\022Y\211S\014`\210\3676\340\030\276\344\315\033\233\022\255\3044\232\302\375\326\3354\317!\237#\225\306X\320\255d\321K\207\336FH%\317A\323-\357\241\177;\240\324$\277\335\217i\330]\367Nz7\310\354'\211\322\031$\312\225O\334d:\321\323\365\313\\wwqd\312{\201\273E%8E\027\304c\210\265\202\033\345MH\336\006E\346I$x\327\250\270\217\271F\336\013f\2037\215Tc\251Qm\2565+\373\345_\t/\246S\216\301\351\210\034{+$6>?\241\337\005:\334\344Lc\262\301\331k\343\242\263\211\242\251x\221\375\034o\271=\324\340j\346\3108\311\357\220\233\246\033\362\027\365\333N\346}\004y\035>W\337p\256r\005\030\362\177\014\254\326w?\355m\2642]\305j\017\205\325\363\314\275\003N\r\235z_\255o\241\343%(D(\023\025\035<#\256>\366\266\3401VP\277j\235O\362k\355\303\306\355\346\326\036\211\325\340\010\016\356\014}\205\213\267p78\323\370\256\271\335\312\254\265\207\306\234\005\256Bq2\362\207\363\220\332\302\267~\245u\367\207\3469h4.\365\251\237\377\003\365y/\242";
-    PyObject *data = __Pyx_DecompressString(cstring, 3307, 1);
+    #elif (CYTHON_COMPRESS_STRINGS) != 0 /* compression: zlib (3279 bytes) */
+const char* const cstring = "x\332\245WMw\323f\026\306i2\230\022 \001C\n\r\255L\223&\024\352\342\020 \245\204\326\371\000rJ)&\t\351\014\235\352\310\322k[\215-\331\372p\342\236\316\234,\275\324\242\013-f\241\245\226Zj\351e\226^z\351\323_\300O\230\347\276\262\035\347\003:\347\314\341D\226\336\217\373\336\373\334\347>\367\345\241\220\272\233O\315\347\227\354|\236\031BMe;\202\2423S\320tK`\273\025\335d\202i\031\252\302\314eI\023t\255T\027d\203I\026\023$!\027m\262\212\222%\250\246 \353\232\245\026l\3356\005U\023\312\254\254\033\365\024v\221)\3114\325\202&X\272\200\315\312\227\334N\264\202\216\354.\352\032\3361TK\312\225XwA\344T\336\320\313\357\333\253j\n\333\025vT\253(X\365\n\023f\272\343\226!i&\017\343`K\264\014;T\203\311\226\240\250e\246\231\252\256\231\313z\215\031\033\006c/t\205\315\252\312\356b\177dV[\\\351\255\023\246\025\212\227\314G&V\313\025\253.\230E\t\007[v\005\256\347uC\220\353VQ\327R\222aH\365\265\343\207\361\375\246]\251\350\206\305\2245\255&\225TE(\343\344\333\204<\0263E\230\221g\004\230\232\201=\212d\346\266P\300\256\336\342\350D\200-\355\302\2377\317\037\375\300c|M1\352y\341\205\256!\022 \3123\264\314\335!\307\025VRs\314\000\326@\222\262\213\243x\0325\341\345\352\313/\347\027\346\005IS\200\366\257p\302\204\2179\271\204\004\202\0250\232\263\325\222\205#\te3%\254\345\205\272n\013\032\203\263\310n\005\353\0067XE\246\t&\263\350E\230\341)\221,D/b\273\252\025f\272\000\2525F\273\237H%\223\245~\264-~\220nk\n\216\324z<\223d\231\301\372,\017vS\343\024\301&\320\0169\002\003,V\246o=Gnoj\333\232\276\003dJ\005\035|*\226\037\n\307\2066\265>\374`\007\341\360PH=\236\271)\010\177\376\361\237?\377\330\373VR\024Q#\000\t\016\001\030\336\331\275-\344$\223-\312z\251D~#\217))'?\032\340>\255\215\242z|t\270G\271\307\242L\274\022-\020+U\251\303\250\262\210?V\261\212\213\3701\345EE5)\276YF\314\272\311x\260\005Y\230\245\354\0278\357\010\022 \010\252XL\263x\311\365\271%\374S \362\252f\264Q!hL\3657&<Z\024\356\034\343\346m\241\304j\254\004\017\312\322\256\210\223\255E\241L\016E\230,\202t\232(\027\325\222b0m\221>""\270\213\232\016W\363\222]\262\004Q4\230b\313L\024\005\305\346I\321t\355Kl\256\251R\t\263\262\252\251\226(\222!\320\333\\\324\354r\245\236\002\010\006K\225a@\345~\010yI-E4R\313\224\226\301evYB\315\036]\321M\366c\223\225\362)Q\221,I\254X\210.\252\375\034\353\221#\332#\t/\243\032\210vq *\252\274]\002\216\217\"\225S\016\245\357\370\030\025c?\213\207\346\017\217j\005S\267\r\231=\266\373<\225J%]\346\302\311\203%gS'\314F5M\026\273\272\233\312\254/\257\255\365\205\350\220F\035\372H\365\323\020eW\024\217N\243\020M\324\337\t\013\336\263\367\375\373$E\257X\"O\353\301`\216\204\332*\212y\3250\255\201aH\207r\360\311\371~tM\0368\212\000C\334\0265&\031\314\204q\246\026\2129\3350OX\365\277\254!\265W5\021\362Y`G\246\377\372\220\243\363G\246O\266]`\026?\271\242\253\232%\0223\344AxT\315\004'\017\276+\006-\263\006\223\2332\240\344\265\201o\023l\357\027\341\3010\324\245\210\372\027{\225;0\203\207HY3WK%\265b\252\3463Q|Y\337\305\337\n\004_|\001\341x\305\362\257\3004\275\274N\331]gU\233i2\243\366\221:\350$\"\364m \313}\365\244\000\213L\252\230\364b(\374\251\366h,F\232-\212]\311\2074H\225\n\323\024\211C%\031\005\n\210W\202dv\177\016\304\262;@-F2\353\232\254\352)\210\200n\243\357\300\201Z\241\017\004iqN\311Q\202\242'd/\247\036\242\037'\235,\027Y\256n\026Y\rbD\255I\024{/\310\025\311#}\302:\222\205DH2\313I\362\266\\\302\275A.\231\003b/\243)Y\003\352\255\334Q\346\250\222\301eN\347\001N+\004\247\210\254\000\354\350\207\022$iTcz\271bG\215\320T(J\376\020US\214\224I\261\245\0227\317\345\0379\001\360\014j\310{63\014\010\242\rw\025&i`!\326rv\020\344\357\251\236w\327\314\211\225\362\256\3728\261*\216\325B\276$\025\314|I\227\254\373\363\220Y\210w\367\006\223\267q\216\230\2675Y\024O,\023>\034\251\215XT\212\252\252*\242\030\251\275(\362[^T>\330R!\304\372\304\210\232\\\267\323\375\272\275\315\352\333\032Z\025=T\336\340\220\343\262\004\007\361\324p!B*x\325P\306z\345#\032\272n\321G\264\201^j\2707\322\2451j\206e\354\217\346\350\245F\2675\330\323\025\273\204_:I\303U\n\031\241UR\215\231ZT4\232T\246\371\350""\251 P\370\242\241\264\360\330\265\264\notH\275\256\350\252n(\214\"\022\025z\250\025\360P\254p\337\020Q\205\031\345.q\272\240)\273}\364\350\272\216\353\014\256\237y\213K\312\201\256T,\340\212\213\006\n\207\311\333\246]\216\276\220Ct\337\350\275\0139\275r2\3627[\343\375\221\035\356$G\346V\265\236\275\032\277\267\213b\265Z\301\003$\216\"F\035\030uCRT\3334\270\334D\317\350HC9\270=\034kB\375\001\266K\257\005\300\000\372si\204\357\324)\r$\303\000\037TC+P\362\242\354\320}\000\227\037\205\267\256.\356x\353\336W\006\032\232xBs\343v\315\"\252\251\304 \233\350\345\210\211P$bQ\245\035\322b\354\005\242\220\262\310\n\034\254\230\226\216?\303\246\302\247\021<\213\206\276sT\253-\235\254\220a\256\325\234\210\007\252\rxa\330\256@]\230m\262~\311\221\200\340\000\203\306z\256\343\177\003v\3640w\360O\324\363\210\336\332\335\213\265\207o\371i\377I\220\244\327\263\215\271F\2665<\353\307:\361\263\215\371F\315Ywc\355\321qg\334I\266G\317\265\343\243\215\025'\346$\234-w\331\255\266\206\037\004\325N|\322]\361b\355\370\235`(\370<\214\205\227\302'\315\033\315L40\035T\303\017\302t\373\353oC\2439\376v\364\324\231\321\306\303\310\350\2303\342l\272I7\335\036\273\354d\035\305\375\334\213y\227\274L{\354\212#\273\227]\211\3067\334\t\214&\274M?\025\306\332c\t\347\251\233\306q\247=\313\277\353+A2\230\307\001\230\270\350$\235{\356\260\273\344J\256\r\033\347&\034\323\205\313\227\234\005w\276\365\351\2430\023\2567?\334\347#\264n\305\033\3616\374\361\316\350E\347\0137\323\272>\007S\351N\374B\303r\322\255\341\205\326\302\332\376\370\241\310\246\003\003\221\2556\307\333\017\277k\0165\223\203\243+\315X7\300v\374\032N\215\177\342Jo\317\237:3\353U\337\376\355\324\231/\374\311\340u\230\016\227\302\\\023\270Ny\031\002\367a\017\332\253<\360\213\336\234\227\245\317\353n\336\313x\257<\303\037\177\037F\264o\n\301\356\002\211\264\377,X\006\016\247\303\352\211\230=s3\356\2067\341\017\373\313\276\025\244\203L\007\203\031'\333\036\273\344\314q7\022\227i\335*\241\356V\333\211\033^\022\356l\3727\374\214\237\355}n\371K\276""\344W;c\037\271\261\326\325\233\376\247\341P\230\354t\2671\357\256'\265\023W\034\t\270O\273\377\366\263~.\210\035\037@D1\3472\002AL\235^\222>r/x5\276`(H\036\206\244\213\303 ,\027\375985\010\315Uw\334\275\341\256yY/\347\307\272\363\335\301g|S\325\037\242X\006\006{\257O\275t\007\326\023\316k\316\253\021\357\0270\312\0163\355\321\363\215\002G\374V\367\3204\035y\266\317\276\007\301L8\321\034n~\277_m\275|\325z\265\336Z\337jm\375\324\372\351\357\235A\327\022\316\232\233us`\321_a}\023\211Y\n\362 \352\000\342kA6\310\205#a6\224\376/\334;\003\270\337\363\206\001J6\032\002\266\207+`\264\221id\333Q!\354e\3662\355\205\257\333\327\276\016\307\333\037\177\023\246\337\336\240\372\035\220\205\213\255K\323\200]\361gy)Z\341\375\346\305&G\264;\223\207\262\334\010 \006\223(M\312 l\223\310\254;1*\305\273p\323r\027\274\373(ET\215\354\215{S^\321\317\007\274D\322\344\334\r\224\374#d\020\353\023\316\262\363\273\227\366\226\274B/\254\204\263\344\024\200\260\354]!\246P\271\235k\254\"R\311\251R\302N;Uw\004\363\022\"k\215^w\263$a/\250F/4\240_\231H\223&\221\326e\327\362\356\371#0\014Yi\307?>:\3646~\352\314\364\241\322\355\245y\036i\034P\246*\352\014r\032\334\r\244\366\244\320\035X\r>\t\253\240\313\223\375\344\376\335}LLyO\374\244?\357\327\220a\251/W'\220\356Dr\2169\037\362\203w\000\375L0\201\312\267\232\013\373\013\255\3657\2557?\267~\376\245\365\213\330\022\345\226\254\264\024\326\32587K\311\215\240\261\\\016-I\346\020/\265+]\257)U\357\232 u\334u\252{\231C\255\341\222\223FV\252\355\270\200\325\227=\311\303\353g\336\274g\243\334\342\327\271\354\304\374\204\277\031\244 \222\003\355c\305\213c\342\032\251\021\345\3427w\374\270\3416\377\266\235\037\270\344ad\336\371\227\227\211\310\371\310\255\202\307O\375\364\261ms\034\256e\267F\205\337\216\243j\350\3345\216\353\2147N\333\r\347#T\377t\264d/C\251\035}\227\211]\337\010\256\360.\306\271}(\320\t\247N\375\341\252\233p\267\300\355\r\377\262\257!=8\356)`YqO\203@\363\260\000\321=8v\nu\260\004\222\347\2028\272e\"|\335\234kf\217D\221p\276wM\357&\362\217\2062""\345\262\326g\363\301\n\351\000\n\2515y\333\177\036\306:\034\314\021\250\375$5\016\262>\201\244%I\331.R~O\036\271J\337\223.Z\300'\324a\257A\003\237\243\266\342g\332\243\023\340\305=\3043J-\004\302\300O\366\260\357*}\361\007\2019J-nt\022\322y\037\215\rGS\226\001H{t\232Z\352\221H\306\234\270{\016B\260\035`\373\271\016\352j\036\260\322w\"\330\014\223\224\342{\316\007\310uo\262\316\371\222\215rr\317\031r\222\035\034;\314\225<K\276\375\3035\220E\004\263\343\3440\276\212\017T\337sde\234b\000C\2747\001\307\3609o\203\330\224h%f\240\331\367Zw2<\207|n\004\311\305X\320\255d\321\313D\336r\261<\017q\266\274\007\376\255\200R\223\372\352 \246\021w\335\033\362>#\263\357%Jg\220(\327\334\233\244qhB\350\241t?(\373\367\203qT\325R\000e:\323\270\352L\241,wqd\332{\206.]\rN\323\315\352\004b\255\342*6\005\311\333\240\310<\211\004\357:\025\367\t\367\257\273\301\034\277w,\207\265\346\253f\365\240\374\253\321\215n\33218\035\221co\225\304\306\347'd\032\233\334\033l \223\263a2\344\354\265qe\330D\321T\275\330A\216\267\334\036jp5{l\234\344w\330\315\320\325\362\303\306-'\273\027C^G\31676\234\217\271\002\014\373\337\007V\353\233\037\3667Z\331\256b\265\207\243\352y\342\336\006\247\206O\357\325\032[hu\t\n\021\312DE\007\317\210\253\017\321 3\264\002\000_h]H\361\373\340\203\360Vsk\237\304jp\004\007w\206?\305\215U\270\023\234\r\277in\267\262\257\332\303\227\234E\256B\343d\344w\347\001\265\205\257\374j\353\316w\315\363\320h\334\206\323?\376\027\225C\341q";
+    PyObject *data = __Pyx_DecompressString(cstring, 3279, 1);
     if (unlikely(!data)) __PYX_ERR(0, 1, __pyx_L1_error)
     const char* const bytes = __Pyx_PyBytes_AsString(data);
     #if !CYTHON_ASSUME_SAFE_MACROS
     if (likely(bytes)); else { Py_DECREF(data); __PYX_ERR(0, 1, __pyx_L1_error) }
     #endif
-    #else /* compression: none (6591 bytes) */
-const char* const bytes = ": .3f.4fBuffer view does not expose stridesCan only create a buffer that is contiguous in memory.Cannot assign to read-only memoryviewCannot create writable memory view from read-only memoryviewCannot index with type 'Cannot transpose memoryview with indirect dimensionsCoverTreeNode(idx=CoverTree(n=Dimension %d is not directEmpty shape tuple for cython.arrayIndirect dimensions not supportedInvalid mode, expected 'c' or 'fortran', got Invalid shape in axis [L<MemoryView of NoneNote that Cython is deliberately stricter than PEP-484 and rejects subclasses of builtin types. If you need to pass subclasses then set the 'annotation_typing' directive to False.Out of bounds on buffer access (axis Unable to convert item to objectUnknown algorithm: Unknown algorithmUnsupported metric: .>')  \342\224\234\342\224\200?add_note and  at 0x, base=collections.abc<contiguous and direct><contiguous and indirect>_cover_tree.pyx, d=, depth= desc=disable(empty)enablegc (got got differing extents in dimension ] idx=isenableditemsize <= 0 for cython.array, level=, max_dist= md=, metric=', n_children=, n_desc=no default __reduce__ due to non-trivial __cinit__', nodes=numpy._core.multiarray failed to importnumpy._core.umath failed to import object>self._data_ptr cannot be converted to a Python object for pickling<strided and direct><strided and direct or indirect><strided and indirect><stringsource>unable to allocate array data.unable to allocate shape and strides.ASCIICoverTreeCoverTreeNodeCoverTreeNode.__reduce_cython__CoverTreeNode.__setstate_cython__CoverTree.__reduce_cython__CoverTree.__setstate_cython__CoverTree.adopt_nodesCoverTree.breadth_firstCoverTree.buildCoverTree.depth_firstCoverTree.find_all_k_nearest_neighborsCoverTree.find_all_nearest_neighborsCoverTree.find_all_within_rangeCoverTree.find_k_nearest_neighborsCoverTree.find_nearest_neighborCoverTree.find_within_rangeCoverTree.get_all_point_indicesCoverTree.insertCoverTree.print_treeCoverTree.removeCoverTree.sort_childrenCoverTre""e.tighten_max_distCoverTree.tree_statsEllipsisH__Pyx_PyDict_NextRefRandomStateSequenceView.MemoryView_abcadopt_nodesalgorithmall_heapsall_rdall_riallocate_buffer__annotate__appendarangeargsortarrayasarrayascontiguousarrayastypeasyncio.coroutinesavg_childrenbasebdbest_dbest_idxbibreadth_firstbuildcchebyshev__class____class_getitem__cline_in_tracebackcloseclscollectionscount_cover_treed0d2datadepdepthdepth_firstdeque__dict___dictdistance_computationsdtypedtype_is_objectdual_treeemptyencodeenumerateerroreuclideanfind_all_k_nearest_neighborsfind_all_nearest_neighborsfind_all_within_rangefind_k_nearest_neighborsfind_nearest_neighborfind_within_rangeflagsfloat64formatfortranfull__func__get_all_point_indices__getstate__hdhiiid__import__indexinsertintp_is_coroutineitemsitemsizejjjkkeyknn_dknn_ilevelm__main__manhattanmax_depthmax_dist_rootmax_levelmax_lvmemviewmetricmin_levelmin_lvmode__module__nn_internaln_leavesn_nodesname__name__ndndim__new__nextnpnumpyobjodoiorderout_dout_ipack_pdist_keypermutationpoint_idxpoint_indexpoppopleftprintprint_treepts__pyx_checksum__pyx_result__pyx_state__pyx_type__pyx_unpickle_CoverTreeNode__pyx_unpickle_Enum__pyx_vtable__qqp__qualname__queryradiusrandomrandom_staterd__reduce____reduce_cython____reduce_ex__registerremovereshapereverserirngroot_levelsdselfsend__set_name__setdefault__setstate____setstate_cython__shapeshufflesisingle_treesizesortsort_childrenstackstartstatestepstopstructtd__test__throwtitighten_max_disttot_chtreetree_depthtree_statsunpackupdateuse_nearest_ancestoruse_setstatevaluevalueswsws_offsetx\200\001\330\004+\2501\250F\260!\200\001\330\004\013\2102\210Q\320\004(\250\001\340\010\013\2104\210v\220S\230\001\330\014\021\220\021\220!\330\014\r\330\010\014\210D\220\001\220\024\220W\230C\230q\320\0047\260q\340\010\034\230D\240\001\330\0100\260\002\260&\270\001\270\023\270F\300\"\300A\330\0100\260\002\260%\260q\270\003\2701\3309?\270r\300\021\360\014\000\t\014\210:\220S\230\001\330\014\020\220\005\220U\230!\2301\330\020\025\220Q""\220d\230&\240\001\240\023\240A\330\020\026\220c\230\025\230a\330\020\025\220T\230\027\240\001\240\024\240U\250.\270\001\330\020\024\220G\2301\230D\240\007\240t\2503\250d\260!\2604\260q\270\001\330\020\022\220!\2205\230\004\230B\230a\230u\240A\330\r\027\220s\230!\330\014\023\2208\2304\320\037<\270A\270S\300\n\310!\330\014\023\2205\230\004\230D\240\005\240T\250\021\340\014\022\220*\230A\320\0352\260!\2601\340\010\017\210t\2201\320\0048\3208I\310\021\340\010\034\230D\240\001\330\0100\260\002\260%\260r\270\023\270E\300\021\330:@\300\002\300!\330\0100\260\002\260%\260r\270\023\270D\300\001\3309?\270r\300\021\330\010\032\230!\330\010\036\230a\360\016\000\t(\240q\360\006\000\t\033\230)\2406\250\021\250\"\250B\250a\330\010\036\230m\2506\260\021\260\"\260B\260a\360\010\000\t%\240A\340\010\013\210:\220S\230\001\330\014\021\220\031\230&\240\001\240\022\2402\240Q\330\014\021\220\035\230f\240A\240R\240r\250\021\330\014\020\220\005\220U\230!\2301\330\020\025\220Q\220d\230&\240\001\240\023\240A\330\020\021\220\031\230$\230a\230x\240t\2501\250H\260C\260q\270\007\270q\330\020\025\220T\230\027\240\001\240\024\240U\250.\270\001\330\020\024\220H\230A\230T\240\027\250\004\250C\250t\2601\260A\340\020\024\220A\220Q\330\020\023\2202\220S\230\001\330\024\025\330\020\026\220a\220t\2304\230r\240\022\2401\330\020\026\220a\220t\2304\230r\240\022\2401\340\020\024\220E\230\025\230a\230s\240!\330\024\031\230\022\2301\230D\240\005\240R\240q\250\001\330\024\031\230\021\330\024\032\230#\230R\230r\240\024\240R\240q\250\003\2502\250S\260\002\260!\330\030\032\230!\2306\240\022\2401\240C\240r\250\024\250R\250q\260\006\260b\270\001\270\023\270B\270a\330\030\036\230a\330\024\026\220a\220v\230T\240\022\2401\240F\250!\330\020\024\220E\230\025\230e\2403\240a\330\024\026\220a\220s\230%\230r\240\021\240$\240b\250\001\250\023\250E\260\022\2601\260A\330\014\020\220\001\220\025\220d\230!\2301\340\r\027\220s\230!\330\014\030\230\017\240v\250Q\250b\260\002\260!\330\014\021\220\031\230&\240\001\240\022\2402\240R""\240r\250\021\330\014\021\220\035\230f\240A\240R\240r\250\022\2502\250Q\330\014\020\220\005\220U\230!\2301\330\020\031\230\021\230\"\230I\240Q\240b\250\001\250\022\2502\250Q\330\020\031\230\021\230\"\230H\240A\240R\240q\250\002\250\"\250A\330\020\031\230\021\230\"\230H\240A\330\020\031\230\021\230\"\230G\2401\340\014\021\220\024\220V\2301\230D\240\005\240^\2604\260u\270A\330\014\016\210g\220Q\220d\230+\240R\240r\250\022\2501\330\014\020\220\013\2301\230D\240\007\240t\2507\260'\270\027\300\004\300K\310q\320PR\320RS\320SW\320WX\320XY\340\014\020\220\005\220U\230!\2301\330\020\024\220I\230Q\230b\240\001\330\020\023\2202\220S\230\001\330\024\025\330\020\026\220a\220t\2309\240A\240R\240x\250r\260\022\2601\330\020\026\220a\220t\2309\240A\240R\240w\250b\260\002\260!\340\020\024\220E\230\025\230a\230s\240!\330\024\031\230\022\2301\230D\240\005\240R\240q\250\001\330\024\031\230\021\330\024\032\230#\230R\230r\240\024\240R\240q\250\003\2502\250S\260\002\260!\330\030\032\230!\2306\240\022\2401\240C\240r\250\024\250R\250q\260\006\260b\270\001\270\023\270B\270a\330\030\036\230a\330\024\026\220a\220v\230T\240\022\2401\240F\250!\330\020\024\220E\230\025\230e\2403\240a\330\024\026\220a\220s\230%\230r\240\021\240$\240b\250\001\250\023\250E\260\022\2601\260A\340\014\020\220\001\220\025\220d\230!\2305\240\004\240A\240Q\340\014\020\220\001\220\025\220d\230!\2301\330\014\022\220*\230A\320\0352\260!\2601\340\010\014\210A\210U\220$\220a\220q\330\010\017\210t\2201\200A\200A\33089\330\0329\270\021\330\033;\2701\360\"\000\t\014\2104\210v\220S\230\001\330\014\021\220\022\320\023%\240Q\240d\250(\260!\2604\260t\2706\300\022\3001\340\014\021\220\022\320\023%\240Q\240f\250F\260\"\260A\330\010\034\230B\230f\240A\240Q\330\010\013\2102\210S\220\001\330\014\023\2203\220a\220t\2308\2406\250\021\340\010\036\230c\240\021\240$\240h\250f\260A\340\010\013\2101\330\014\022\220\"\220G\230<\240q\250\001\330\014\024\220C\220|\2401\240B\240g\250Q\250b\260\001\340\014\024\220B\220g\230Q\230c\240\026\240r\250\021""\360\006\000\t\r\210E\220\025\220a\220q\330\014\020\220\007\220q\230\005\230Q\230a\340\010\014\320\014\035\230Q\330\010\014\210N\230!\330\010\017\210q\320\004A\300\021\360\014\000\t\034\2301\230C\230t\2405\250\005\250Q\250d\260!\330\010\033\2301\230C\230t\2405\250\005\250Q\250d\260!\360\010\000\t%\240A\340\010\013\210:\220S\230\001\330\014\020\220\005\220U\230!\2304\230q\330\020\024\220G\2301\230D\240\007\240q\250\004\250F\260!\2603\260a\330\034 \240\007\240q\250\004\250E\260\036\270q\300\004\300F\310!\3103\310a\330\034$\240F\250!\2504\250v\260Q\260a\330\r\027\220s\230!\330\014\016\210g\220Q\220d\230+\240R\240r\250\022\2501\330\014\021\220\024\220V\2301\230D\240\005\240^\2604\260u\270A\330\014\020\220\n\230!\2304\230w\240d\250'\260\027\270\007\270t\3008\3108\320S[\320[\\\320\\^\320^_\320_c\320cd\320de\340\014\022\220*\230A\230Q\340\010\014\210E\220\025\220a\220t\2301\330\014\022\220!\2205\230\002\230&\240\001\240\026\240q\250\004\250F\260\"\260A\330\014\022\220!\2205\230\002\230&\240\001\240\026\240q\250\004\250F\260\"\260A\340\010\017\210x\220q\200A\340\010\013\2104\210v\220S\230\001\330\014\023\2201\220C\220q\330\010 \240\001\240\025\240a\240q\330\010#\2404\240u\250A\330\010\035\230T\240\027\250\001\250\024\250U\260.\300\001\330\010\014\210D\220\001\220\024\220W\230D\240\010\250\001\250\032\2601\260A\330\010\017\210z\230\021\200A\340\010\013\2104\210v\220S\230\001\330\014\023\2201\330\010\013\2104\210u\220M\240\023\240A\330\014\023\2204\220}\240A\330\010\017\210t\220<\230q\240\004\240G\2501\200A\340\010\013\2104\210v\220S\230\001\330\014\023\2202\220V\2301\230C\230v\240R\240q\330\010\030\230\001\330\010\014\210I\220Q\220d\230'\240\021\330\010\017\210r\220\030\230\021\230%\230v\240R\240q\200A\360\010\000\t\014\2104\210v\220S\230\001\330\014\023\2202\220V\2301\230C\230v\240R\240x\250r\260\026\260q\270\003\2706\300\022\3001\330\010 \240\001\240\025\240a\240q\330\010\027\220y\240\001\330\010\031\230\024\230W\240A\240T\250\025\250n\270A\330\010\014\210G\2201\220D\230""\007\230t\2404\240x\250t\2601\330\010\017\210r\220\030\230\021\230$\230f\240B\240h\250b\260\010\270\001\270\024\270V\3002\300Q\200A\340\010\013\2104\210v\220S\230\001\330\014\024\220K\230s\240)\2501\330\010\032\230$\230e\320#4\260D\270\005\270Q\330\010\034\320\034,\250L\270\001\340\010\014\210D\220\005\220T\230\034\240Q\330\014\017\210r\220\027\230\002\230!\330\020\031\230\022\2301\330\014\017\210r\220\027\230\002\230!\330\020\031\230\022\2301\330\014\017\210r\220\031\230!\330\020\034\230A\340\020\036\230a\330\020\032\230\"\230L\250\001\330\010\t\330\014\027\220t\2305\240\001\330\014\025\220T\230\021\330\014\032\230$\230e\2401\330\014\031\230\021\330\014\031\230\021\330\014\030\230\001\330\014\032\230!\330\014\034\230G\2406\250\034\260Q\330\014\035\230T\240\025\240a\330\014%\240T\250\021\200A\340\010\013\2104\210v\220S\230\001\330\014\020\220\010\230\r\240Q\240k\260\021\330\014\r\340\010\033\2304\230v\240Q\240k\260\024\260U\270!\330\010\013\2105\220\003\2201\330\014\r\340\010\033\2304\230y\250\001\250\024\250Q\360\010\000\t\014\2105\220\002\220!\340\014\030\230\004\230H\240A\240Q\330\014\025\220Z\230r\240\021\330\014\017\210w\220b\230\004\230E\240\021\330\020\024\220L\240\001\240\021\330\014\027\220}\240A\240[\260\001\330\014\024\220L\240\001\240\024\240Q\330\014\024\320\024'\240t\2505\3200A\300\022\3001\330\014\024\220L\240\005\240R\240t\2505\260\001\330\014\020\220\005\220_\240A\330\014\020\220\010\230\001\340\014\020\220\016\230a\230t\2407\250+\260Q\200A\340./\340\010\013\2104\210v\220S\230\005\230S\240\002\240#\240Q\330\014\023\2202\220V\2301\230C\230v\240R\240x\250r\260\026\260q\270\003\2706\300\022\3001\340\010 \240\001\240\025\240a\240q\330\010\032\230)\2406\250\021\250\"\250B\250a\330\010\036\230m\2506\260\021\260\"\260B\260a\340\010\t\210\031\220$\220a\220x\230t\2401\240H\250C\250q\260\007\260q\340\010\031\230\024\230W\240A\240T\250\025\250n\270A\330\010\014\210E\220\021\220$\220g\230T\240\024\240Q\240a\360\006\000\t\035\230A\230Q\330\0100\260\002\260&\270""\001\270\023\270F\300\"\300A\330\0103\2602\260V\2701\270C\270v\300R\300q\340\010\014\210E\220\025\220a\220q\330\014\021\220\021\220%\220r\230\021\230$\230e\2401\240E\250\022\2501\250A\330\010\014\210A\210U\220$\220a\220q\340\0100\260\002\260(\270!\2701\330\010\017\210u\220A\220U\230%\230q\240\001\200A\340\010\013\2104\210v\220W\230A\330\014\020\220\010\230\001\230\024\230Q\200A\340\010\013\2104\210v\220W\230A\330\014\020\220\007\220q\230\004\230A\200\001\330\004\n\210+\220Q\200\001\360\010\000\005\016\210T\220\033\230D\240\010\250\004\250K\260t\320;M\310T\320Q_\320_c\320cd\330\004\014\210G\2201\220F\230,\240a\330\004\007\200v\210W\220E\230\024\230Q\330\010\022\220!\330\010\027\220q\340\010\027\220t\230:\240W\250A\330\004\007\200q\330\010\017\320\017.\250d\260!\2607\270+\300W\310A\340\010\017\320\017.\250d\260!\2607\270+\300Q\200\001\340\004\037\230q\320 0\260\013\270;\300k\320QR\330\004\023\220=\240\010\250\001\250\021\330\004\007\200|\2207\230!\330\010/\250q\3200@\300\016\310a\330\004\013\2101O";
+    #else /* compression: none (6398 bytes) */
+const char* const bytes = ": .3f.4fBuffer view does not expose stridesCan only create a buffer that is contiguous in memory.Cannot assign to read-only memoryviewCannot create writable memory view from read-only memoryviewCannot index with type 'Cannot transpose memoryview with indirect dimensionsCoverTreeNode(idx=CoverTree(n=Dimension %d is not directEmpty shape tuple for cython.arrayIndirect dimensions not supportedInvalid mode, expected 'c' or 'fortran', got Invalid shape in axis [L<MemoryView of NoneNote that Cython is deliberately stricter than PEP-484 and rejects subclasses of builtin types. If you need to pass subclasses then set the 'annotation_typing' directive to False.Out of bounds on buffer access (axis Unable to convert item to objectUnknown algorithm: Unknown algorithmUnsupported metric: .>')  \342\224\234\342\224\200?add_note and  at 0x, base=collections.abc<contiguous and direct><contiguous and indirect>_cover_tree.pyx, d=, depth= desc=disable(empty)enablegc (got got differing extents in dimension ] idx=isenableditemsize <= 0 for cython.array, level=, max_dist= md=, metric=', n_children=, n_desc=no default __reduce__ due to non-trivial __cinit__', nodes=numpy._core.multiarray failed to importnumpy._core.umath failed to import object>self._data_ptr cannot be converted to a Python object for pickling<strided and direct><strided and direct or indirect><strided and indirect><stringsource>unable to allocate array data.unable to allocate shape and strides.ASCIICoverTreeCoverTreeNodeCoverTreeNode.__reduce_cython__CoverTreeNode.__setstate_cython__CoverTree.__reduce_cython__CoverTree.__setstate_cython__CoverTree.adopt_nodesCoverTree.breadth_firstCoverTree.buildCoverTree.depth_firstCoverTree.find_all_k_nearest_neighborsCoverTree.find_all_nearest_neighborsCoverTree.find_all_within_rangeCoverTree.find_k_nearest_neighborsCoverTree.find_nearest_neighborCoverTree.find_within_rangeCoverTree.get_all_point_indicesCoverTree.insertCoverTree.print_treeCoverTree.removeCoverTree.sort_childrenCoverTre""e.tighten_max_distCoverTree.tree_statsEllipsisH__Pyx_PyDict_NextRefRandomStateSequenceView.MemoryView_abcadopt_nodesalgorithmall_heapsall_rdall_riallocate_buffer__annotate__appendarangeargsortarrayasarrayascontiguousarrayastypeasyncio.coroutinesavg_childrenbasebdbest_dbest_idxbibreadth_firstbuildcchebyshev__class____class_getitem__cline_in_tracebackcloseclscollectionscount_cover_treed0d2datadepdepthdepth_firstdeque__dict___dictdistance_computationsdtypedtype_is_objectdual_treeemptyencodeenumerateerroreuclideanfinal_sort_buffind_all_k_nearest_neighborsfind_all_nearest_neighborsfind_all_within_rangefind_k_nearest_neighborsfind_nearest_neighborfind_within_rangeflagsfloat64formatfortranfull__func__get_all_point_indices__getstate__hdhiiid__import__indexinsertintp_is_coroutineitemsitemsizejkkeyknn_dknn_ilevelm__main__manhattanmax_depthmax_dist_rootmax_levelmax_lvmemviewmetricmin_levelmin_lvmode__module__nn_internaln_leavesn_nodesname__name__ndndim__new__nextnpnumpyobjodoiorderout_dout_ipack_pdist_keypermutationpoint_idxpoint_indexpoppopleftprintprint_treepts__pyx_checksum__pyx_result__pyx_state__pyx_type__pyx_unpickle_CoverTreeNode__pyx_unpickle_Enum__pyx_vtable__qqp__qualname__queryradiusrandomrandom_staterd__reduce____reduce_cython____reduce_ex__registerremovereshapereverserirngroot_levelselfsend__set_name__setdefault__setstate____setstate_cython__shapeshufflesisingle_treesizesortsort_childrenstackstartstatestepstopstruct__test__throwtighten_max_disttot_chtreetree_depthtree_statsunpackupdateuse_nearest_ancestoruse_setstatevaluevalueswsws_offsetx\200\001\330\004+\2501\250F\260!\200\001\330\004\013\2102\210Q\320\004(\250\001\340\010\013\2104\210v\220S\230\001\330\014\021\220\021\220!\330\014\r\330\010\014\210D\220\001\220\024\220W\230C\230q\320\0047\260q\340\010\034\230D\240\001\330\0100\260\002\260&\270\001\270\023\270F\300\"\300A\330\0100\260\002\260%\260q\270\003\2701\3309?\270r\300\021\360\014\000\t\014\210:\220S\230\001\330\014\020\220\005\220U\230!\2301\330\020\025""\220Q\220d\230&\240\001\240\023\240A\330\020\026\220c\230\025\230a\330\020\025\220T\230\027\240\001\240\024\240U\250.\270\001\330\020\024\220G\2301\230D\240\007\240t\2503\250d\260!\2604\260q\270\001\330\020\022\220!\2205\230\004\230B\230a\230u\240A\330\r\027\220s\230!\330\014\023\2208\2304\320\037<\270A\270S\300\n\310!\330\014\023\2205\230\004\230D\240\005\240T\250\021\340\014\022\220*\230A\320\0352\260!\2601\340\010\017\210t\2201\320\0048\3208I\310\021\340\010\034\230D\240\001\330\0100\260\002\260%\260r\270\023\270E\300\021\330:@\300\002\300!\330\0100\260\002\260%\260r\270\023\270D\300\001\3309?\270r\300\021\330\010\032\230!\330\010\036\230a\360\016\000\t(\240q\360\006\000\t*\250\034\260V\2701\270B\270b\300\001\340\010$\240A\340\010\013\210:\220S\230\001\330\014\021\220\031\230&\240\001\240\022\2402\240Q\330\014\021\220\035\230f\240A\240R\240r\250\021\330\014\020\220\005\220U\230!\2301\330\020\025\220Q\220d\230&\240\001\240\023\240A\330\020\021\220\031\230$\230a\230x\240t\2501\250H\260C\260q\270\007\270q\330\020\025\220T\230\027\240\001\240\024\240U\250.\270\001\330\020\024\220H\230A\230T\240\027\250\004\250C\250t\2601\260A\340\020\024\220A\220Q\330\020\023\2202\220S\230\001\330\024\025\330\020\024\220E\230\025\230a\230q\330\024\"\240!\2402\240U\250\"\250A\250Q\330\024\"\240!\2402\240W\250B\250a\250q\340\020\030\230\001\320\031)\250\037\270\002\270!\340\020\024\220E\230\025\230e\2403\240a\330\024\026\220a\220s\230%\230~\250Q\250b\260\001\330\024\026\220a\220s\230%\230~\250Q\250b\260\001\330\014\020\220\001\220\025\220d\230!\2301\340\r\027\220s\230!\330\014\030\230\017\240v\250Q\250b\260\002\260!\330\014\021\220\031\230&\240\001\240\022\2402\240R\240r\250\021\330\014\021\220\035\230f\240A\240R\240r\250\022\2502\250Q\330\014\020\220\005\220U\230!\2301\330\020\031\230\021\230\"\230I\240Q\240b\250\001\250\022\2502\250Q\330\020\031\230\021\230\"\230H\240A\240R\240q\250\002\250\"\250A\330\020\031\230\021\230\"\230H\240A\330\020\031\230\021\230\"\230G\2401\340\014\021""\220\024\220V\2301\230D\240\005\240^\2604\260u\270A\330\014\016\210g\220Q\220d\230+\240R\240r\250\022\2501\330\014\020\220\013\2301\230D\240\007\240t\2507\260'\270\027\300\004\300K\310q\320PR\320RS\320SW\320WX\320XY\340\014\020\220\005\220U\230!\2301\330\020\024\220I\230Q\230b\240\001\330\020\023\2202\220S\230\001\330\024\025\330\020\024\220E\230\025\230a\230q\330\024\"\240!\2402\240U\250)\2601\260B\260f\270A\270Q\330\024\"\240!\2402\240W\250I\260Q\260b\270\005\270Q\270a\340\020\030\230\001\320\031)\250\037\270\002\270!\340\020\024\220E\230\025\230e\2403\240a\330\024\026\220a\220s\230%\230~\250Q\250b\260\001\330\024\026\220a\220s\230%\230~\250Q\250b\260\001\340\014\020\220\001\220\025\220d\230!\2305\240\004\240A\240Q\340\014\020\220\001\220\021\330\014\022\220*\230A\320\0352\260!\2601\340\010\014\210A\210Q\330\010\017\210t\2201\200A\200A\33089\330\0329\270\021\330\033;\2701\360\"\000\t\014\2104\210v\220S\230\001\330\014\021\220\022\320\023%\240Q\240d\250(\260!\2604\260t\2706\300\022\3001\340\014\021\220\022\320\023%\240Q\240f\250F\260\"\260A\330\010\034\230B\230f\240A\240Q\330\010\013\2102\210S\220\001\330\014\023\2203\220a\220t\2308\2406\250\021\340\010\036\230c\240\021\240$\240h\250f\260A\340\010\013\2101\330\014\022\220\"\220G\230<\240q\250\001\330\014\024\220C\220|\2401\240B\240g\250Q\250b\260\001\340\014\024\220B\220g\230Q\230c\240\026\240r\250\021\360\006\000\t\r\210E\220\025\220a\220q\330\014\020\220\007\220q\230\005\230Q\230a\340\010\014\320\014\035\230Q\330\010\014\210N\230!\330\010\017\210q\320\004A\300\021\360\014\000\t\034\2301\230C\230t\2405\250\005\250Q\250d\260!\330\010\033\2301\230C\230t\2405\250\005\250Q\250d\260!\360\010\000\t%\240A\340\010\013\210:\220S\230\001\330\014\020\220\005\220U\230!\2304\230q\330\020\024\220G\2301\230D\240\007\240q\250\004\250F\260!\2603\260a\330\034 \240\007\240q\250\004\250E\260\036\270q\300\004\300F\310!\3103\310a\330\034$\240F\250!\2504\250v\260Q\260a\330\r\027\220s\230!\330\014\016\210g\220Q\220d\230+\240R\240r\250""\022\2501\330\014\021\220\024\220V\2301\230D\240\005\240^\2604\260u\270A\330\014\020\220\n\230!\2304\230w\240d\250'\260\027\270\007\270t\3008\3108\320S[\320[\\\320\\^\320^_\320_c\320cd\320de\340\014\022\220*\230A\230Q\340\010\014\210E\220\025\220a\220t\2301\330\014\022\220!\2205\230\002\230&\240\001\240\026\240q\250\004\250F\260\"\260A\330\014\022\220!\2205\230\002\230&\240\001\240\026\240q\250\004\250F\260\"\260A\340\010\017\210x\220q\200A\340\010\013\2104\210v\220S\230\001\330\014\023\2201\220C\220q\330\010 \240\001\240\025\240a\240q\330\010#\2404\240u\250A\330\010\035\230T\240\027\250\001\250\024\250U\260.\300\001\330\010\014\210D\220\001\220\024\220W\230D\240\010\250\001\250\032\2601\260A\330\010\017\210z\230\021\200A\340\010\013\2104\210v\220S\230\001\330\014\023\2201\330\010\013\2104\210u\220M\240\023\240A\330\014\023\2204\220}\240A\330\010\017\210t\220<\230q\240\004\240G\2501\200A\340\010\013\2104\210v\220S\230\001\330\014\023\2202\220V\2301\230C\230v\240R\240q\330\010\030\230\001\330\010\014\210I\220Q\220d\230'\240\021\330\010\017\210r\220\030\230\021\230%\230v\240R\240q\200A\360\010\000\t\014\2104\210v\220S\230\001\330\014\023\2202\220V\2301\230C\230v\240R\240x\250r\260\026\260q\270\003\2706\300\022\3001\330\010 \240\001\240\025\240a\240q\330\010\027\220y\240\001\330\010\031\230\024\230W\240A\240T\250\025\250n\270A\330\010\014\210G\2201\220D\230\007\230t\2404\240x\250t\2601\330\010\017\210r\220\030\230\021\230$\230f\240B\240h\250b\260\010\270\001\270\024\270V\3002\300Q\200A\340\010\013\2104\210v\220S\230\001\330\014\024\220K\230s\240)\2501\330\010\032\230$\230e\320#4\260D\270\005\270Q\330\010\034\320\034,\250L\270\001\340\010\014\210D\220\005\220T\230\034\240Q\330\014\017\210r\220\027\230\002\230!\330\020\031\230\022\2301\330\014\017\210r\220\027\230\002\230!\330\020\031\230\022\2301\330\014\017\210r\220\031\230!\330\020\034\230A\340\020\036\230a\330\020\032\230\"\230L\250\001\330\010\t\330\014\027\220t\2305\240\001\330\014\025\220T\230\021\330\014\032\230$""\230e\2401\330\014\031\230\021\330\014\031\230\021\330\014\030\230\001\330\014\032\230!\330\014\034\230G\2406\250\034\260Q\330\014\035\230T\240\025\240a\330\014%\240T\250\021\200A\340\010\013\2104\210v\220S\230\001\330\014\020\220\010\230\r\240Q\240k\260\021\330\014\r\340\010\033\2304\230v\240Q\240k\260\024\260U\270!\330\010\013\2105\220\003\2201\330\014\r\340\010\033\2304\230y\250\001\250\024\250Q\360\010\000\t\014\2105\220\002\220!\340\014\030\230\004\230H\240A\240Q\330\014\025\220Z\230r\240\021\330\014\017\210w\220b\230\004\230E\240\021\330\020\024\220L\240\001\240\021\330\014\027\220}\240A\240[\260\001\330\014\024\220L\240\001\240\024\240Q\330\014\024\320\024'\240t\2505\3200A\300\022\3001\330\014\024\220L\240\005\240R\240t\2505\260\001\330\014\020\220\005\220_\240A\330\014\020\220\010\230\001\340\014\020\220\016\230a\230t\2407\250+\260Q\200A\340./\340\010\013\2104\210v\220S\230\005\230S\240\002\240#\240Q\330\014\023\2202\220V\2301\230C\230v\240R\240x\250r\260\026\260q\270\003\2706\300\022\3001\340\010 \240\001\240\025\240a\240q\330\010\032\230)\2406\250\021\250\"\250B\250a\330\010\036\230m\2506\260\021\260\"\260B\260a\340\010\t\210\031\220$\220a\220x\230t\2401\240H\250C\250q\260\007\260q\340\010\031\230\024\230W\240A\240T\250\025\250n\270A\330\010\014\210E\220\021\220$\220g\230T\240\024\240Q\240a\360\006\000\t\035\230A\230Q\330\0100\260\002\260&\270\001\270\023\270F\300\"\300A\330\0103\2602\260V\2701\270C\270v\300R\300q\340\010\014\210E\220\025\220a\220q\330\014\021\220\021\220%\220r\230\021\230$\230e\2401\240E\250\022\2501\250A\330\010\014\210A\210U\220$\220a\220q\340\0100\260\002\260(\270!\2701\330\010\017\210u\220A\220U\230%\230q\240\001\200A\340\010\013\2104\210v\220W\230A\330\014\020\220\010\230\001\230\024\230Q\200A\340\010\013\2104\210v\220W\230A\330\014\020\220\007\220q\230\004\230A\200\001\330\004\n\210+\220Q\200\001\360\010\000\005\016\210T\220\033\230D\240\010\250\004\250K\260t\320;M\310T\320Q_\320_c\320cd\330\004\014\210G\2201\220F\230,\240a\330\004""\007\200v\210W\220E\230\024\230Q\330\010\022\220!\330\010\027\220q\340\010\027\220t\230:\240W\250A\330\004\007\200q\330\010\017\320\017.\250d\260!\2607\270+\300W\310A\340\010\017\320\017.\250d\260!\2607\270+\300Q\200\001\340\004\037\230q\320 0\260\013\270;\300k\320QR\330\004\023\220=\240\010\250\001\250\021\330\004\007\200|\2207\230!\330\010/\250q\3200@\300\016\310a\330\004\013\2101O";
     PyObject *data = NULL;
     CYTHON_UNUSED_VAR(__Pyx_DecompressString);
     #endif
     PyObject **stringtab = __pyx_mstate->__pyx_string_tab;
     Py_ssize_t pos = 0;
-    for (int i = 0; i < 290; i++) {
+    for (int i = 0; i < 287; i++) {
       Py_ssize_t bytes_length = index[i].length;
       PyObject *string = PyUnicode_DecodeUTF8(bytes + pos, bytes_length, NULL);
       if (likely(string) && i >= 71) PyUnicode_InternInPlace(&string);
@@ -40936,7 +40694,7 @@ const char* const bytes = ": .3f.4fBuffer view does not expose stridesCan only c
       stringtab[i] = string;
       pos += bytes_length;
     }
-    for (int i = 290; i < 311; i++) {
+    for (int i = 287; i < 308; i++) {
       Py_ssize_t bytes_length = index[i].length;
       PyObject *string = PyBytes_FromStringAndSize(bytes + pos, bytes_length);
       stringtab[i] = string;
@@ -40947,14 +40705,14 @@ const char* const bytes = ": .3f.4fBuffer view does not expose stridesCan only c
       }
     }
     Py_XDECREF(data);
-    for (Py_ssize_t i = 0; i < 311; i++) {
+    for (Py_ssize_t i = 0; i < 308; i++) {
       if (unlikely(PyObject_Hash(stringtab[i]) == -1)) {
         __PYX_ERR(0, 1, __pyx_L1_error)
       }
     }
     #if CYTHON_IMMORTAL_CONSTANTS
     {
-      PyObject **table = stringtab + 290;
+      PyObject **table = stringtab + 287;
       for (Py_ssize_t i=0; i<21; ++i) {
         #if PY_VERSION_HEX >= 0x030F0000
         PyUnstable_SetImmortal(table[i]);
@@ -41044,12 +40802,12 @@ static int __Pyx_CreateCodeObjects(__pyx_mstatetype *__pyx_mstate) {
   PyObject* tuple_dedup_map = PyDict_New();
   if (unlikely(!tuple_dedup_map)) return -1;
   {
-    const __Pyx_PyCode_New_function_description descr = {1, 0, 0, 5, (unsigned int)(CO_OPTIMIZED|CO_NEWLOCALS|CO_GENERATOR), 1124};
+    const __Pyx_PyCode_New_function_description descr = {1, 0, 0, 5, (unsigned int)(CO_OPTIMIZED|CO_NEWLOCALS|CO_GENERATOR), 1100};
     PyObject* const varnames[] = {__pyx_mstate->__pyx_n_u_self, __pyx_mstate->__pyx_n_u_stack, __pyx_mstate->__pyx_n_u_nd, __pyx_mstate->__pyx_n_u_dep, __pyx_mstate->__pyx_n_u_i};
     __pyx_mstate_global->__pyx_codeobj_tab[0] = __Pyx_PyCode_New(descr, varnames, __pyx_mstate->__pyx_kp_u_cover_tree_pyx, __pyx_mstate->__pyx_n_u_depth_first, __pyx_mstate->__pyx_kp_b_iso88591_A, tuple_dedup_map); if (unlikely(!__pyx_mstate_global->__pyx_codeobj_tab[0])) goto bad;
   }
   {
-    const __Pyx_PyCode_New_function_description descr = {1, 0, 0, 6, (unsigned int)(CO_OPTIMIZED|CO_NEWLOCALS|CO_GENERATOR), 1139};
+    const __Pyx_PyCode_New_function_description descr = {1, 0, 0, 6, (unsigned int)(CO_OPTIMIZED|CO_NEWLOCALS|CO_GENERATOR), 1115};
     PyObject* const varnames[] = {__pyx_mstate->__pyx_n_u_self, __pyx_mstate->__pyx_n_u_deque, __pyx_mstate->__pyx_n_u_q, __pyx_mstate->__pyx_n_u_nd, __pyx_mstate->__pyx_n_u_dep, __pyx_mstate->__pyx_n_u_i};
     __pyx_mstate_global->__pyx_codeobj_tab[1] = __Pyx_PyCode_New(descr, varnames, __pyx_mstate->__pyx_kp_u_cover_tree_pyx, __pyx_mstate->__pyx_n_u_breadth_first, __pyx_mstate->__pyx_kp_b_iso88591_A, tuple_dedup_map); if (unlikely(!__pyx_mstate_global->__pyx_codeobj_tab[1])) goto bad;
   }
@@ -41064,77 +40822,77 @@ static int __Pyx_CreateCodeObjects(__pyx_mstatetype *__pyx_mstate) {
     __pyx_mstate_global->__pyx_codeobj_tab[3] = __Pyx_PyCode_New(descr, varnames, __pyx_mstate->__pyx_kp_u_stringsource, __pyx_mstate->__pyx_n_u_setstate_cython, __pyx_mstate->__pyx_kp_b_iso88591_1F, tuple_dedup_map); if (unlikely(!__pyx_mstate_global->__pyx_codeobj_tab[3])) goto bad;
   }
   {
-    const __Pyx_PyCode_New_function_description descr = {2, 0, 0, 2, (unsigned int)(CO_OPTIMIZED|CO_NEWLOCALS), 332};
+    const __Pyx_PyCode_New_function_description descr = {2, 0, 0, 2, (unsigned int)(CO_OPTIMIZED|CO_NEWLOCALS), 317};
     PyObject* const varnames[] = {__pyx_mstate->__pyx_n_u_self, __pyx_mstate->__pyx_n_u_point_idx};
     __pyx_mstate_global->__pyx_codeobj_tab[4] = __Pyx_PyCode_New(descr, varnames, __pyx_mstate->__pyx_kp_u_cover_tree_pyx, __pyx_mstate->__pyx_n_u_insert, __pyx_mstate->__pyx_kp_b_iso88591_A_4vS_Qk_4vQk_U_5_1_4y_Q_5_HAQ_Z, tuple_dedup_map); if (unlikely(!__pyx_mstate_global->__pyx_codeobj_tab[4])) goto bad;
   }
   {
-    const __Pyx_PyCode_New_function_description descr = {2, 0, 0, 5, (unsigned int)(CO_OPTIMIZED|CO_NEWLOCALS), 411};
+    const __Pyx_PyCode_New_function_description descr = {2, 0, 0, 5, (unsigned int)(CO_OPTIMIZED|CO_NEWLOCALS), 396};
     PyObject* const varnames[] = {__pyx_mstate->__pyx_n_u_self, __pyx_mstate->__pyx_n_u_query, __pyx_mstate->__pyx_n_u_qp, __pyx_mstate->__pyx_n_u_best_idx, __pyx_mstate->__pyx_n_u_best_d};
     __pyx_mstate_global->__pyx_codeobj_tab[5] = __Pyx_PyCode_New(descr, varnames, __pyx_mstate->__pyx_kp_u_cover_tree_pyx, __pyx_mstate->__pyx_n_u_find_nearest_neighbor, __pyx_mstate->__pyx_kp_b_iso88591_A_4vS_1Cq_aq_4uA_T_U_D_WD_1A_z, tuple_dedup_map); if (unlikely(!__pyx_mstate_global->__pyx_codeobj_tab[5])) goto bad;
   }
   {
-    const __Pyx_PyCode_New_function_description descr = {3, 0, 0, 13, (unsigned int)(CO_OPTIMIZED|CO_NEWLOCALS), 466};
+    const __Pyx_PyCode_New_function_description descr = {3, 0, 0, 13, (unsigned int)(CO_OPTIMIZED|CO_NEWLOCALS), 451};
     PyObject* const varnames[] = {__pyx_mstate->__pyx_n_u_self, __pyx_mstate->__pyx_n_u_query, __pyx_mstate->__pyx_n_u_k, __pyx_mstate->__pyx_n_u_qp, __pyx_mstate->__pyx_n_u_hd, __pyx_mstate->__pyx_n_u_hi, __pyx_mstate->__pyx_n_u_H, __pyx_mstate->__pyx_n_u_d0, __pyx_mstate->__pyx_n_u_m, __pyx_mstate->__pyx_n_u_out_d, __pyx_mstate->__pyx_n_u_out_i, __pyx_mstate->__pyx_n_u_j, __pyx_mstate->__pyx_n_u_si};
     __pyx_mstate_global->__pyx_codeobj_tab[6] = __Pyx_PyCode_New(descr, varnames, __pyx_mstate->__pyx_kp_u_cover_tree_pyx, __pyx_mstate->__pyx_n_u_find_k_nearest_neighbors, __pyx_mstate->__pyx_kp_b_iso88591_A_4vS_S_Q_2V1CvRxr_q_6_1_aq_6_Ba, tuple_dedup_map); if (unlikely(!__pyx_mstate_global->__pyx_codeobj_tab[6])) goto bad;
   }
   {
-    const __Pyx_PyCode_New_function_description descr = {3, 0, 0, 7, (unsigned int)(CO_OPTIMIZED|CO_NEWLOCALS), 533};
+    const __Pyx_PyCode_New_function_description descr = {3, 0, 0, 7, (unsigned int)(CO_OPTIMIZED|CO_NEWLOCALS), 518};
     PyObject* const varnames[] = {__pyx_mstate->__pyx_n_u_self, __pyx_mstate->__pyx_n_u_query, __pyx_mstate->__pyx_n_u_radius, __pyx_mstate->__pyx_n_u_qp, __pyx_mstate->__pyx_n_u_ri, __pyx_mstate->__pyx_n_u_rd, __pyx_mstate->__pyx_n_u_d0};
     __pyx_mstate_global->__pyx_codeobj_tab[7] = __Pyx_PyCode_New(descr, varnames, __pyx_mstate->__pyx_kp_u_cover_tree_pyx, __pyx_mstate->__pyx_n_u_find_within_range, __pyx_mstate->__pyx_kp_b_iso88591_A_4vS_2V1CvRxr_q_6_1_aq_y_WAT_nA, tuple_dedup_map); if (unlikely(!__pyx_mstate_global->__pyx_codeobj_tab[7])) goto bad;
   }
   {
-    const __Pyx_PyCode_New_function_description descr = {2, 0, 0, 2, (unsigned int)(CO_OPTIMIZED|CO_NEWLOCALS), 563};
+    const __Pyx_PyCode_New_function_description descr = {2, 0, 0, 2, (unsigned int)(CO_OPTIMIZED|CO_NEWLOCALS), 548};
     PyObject* const varnames[] = {__pyx_mstate->__pyx_n_u_self, __pyx_mstate->__pyx_n_u_point_idx};
     __pyx_mstate_global->__pyx_codeobj_tab[8] = __Pyx_PyCode_New(descr, varnames, __pyx_mstate->__pyx_kp_u_cover_tree_pyx, __pyx_mstate->__pyx_n_u_remove, __pyx_mstate->__pyx_kp_b_iso88591_A_4vS_1_4uM_A_4_A_t_q_G1, tuple_dedup_map); if (unlikely(!__pyx_mstate_global->__pyx_codeobj_tab[8])) goto bad;
   }
   {
-    const __Pyx_PyCode_New_function_description descr = {2, 0, 0, 12, (unsigned int)(CO_OPTIMIZED|CO_NEWLOCALS), 623};
+    const __Pyx_PyCode_New_function_description descr = {2, 0, 0, 12, (unsigned int)(CO_OPTIMIZED|CO_NEWLOCALS), 608};
     PyObject* const varnames[] = {__pyx_mstate->__pyx_n_u_self, __pyx_mstate->__pyx_n_u_algorithm, __pyx_mstate->__pyx_n_u_n, __pyx_mstate->__pyx_n_u_oi, __pyx_mstate->__pyx_n_u_od, __pyx_mstate->__pyx_n_u_i, __pyx_mstate->__pyx_n_u_bi, __pyx_mstate->__pyx_n_u_bd, __pyx_mstate->__pyx_n_u_d0, __pyx_mstate->__pyx_n_u_qp, __pyx_mstate->__pyx_n_u_knn_i, __pyx_mstate->__pyx_n_u_knn_d};
     __pyx_mstate_global->__pyx_codeobj_tab[9] = __Pyx_PyCode_New(descr, varnames, __pyx_mstate->__pyx_kp_u_cover_tree_pyx, __pyx_mstate->__pyx_n_u_find_all_nearest_neighbors, __pyx_mstate->__pyx_kp_b_iso88591_7q_D_0_F_A_0_q_19_r_S_U_1_Qd_A, tuple_dedup_map); if (unlikely(!__pyx_mstate_global->__pyx_codeobj_tab[9])) goto bad;
   }
   {
-    const __Pyx_PyCode_New_function_description descr = {3, 0, 0, 22, (unsigned int)(CO_OPTIMIZED|CO_NEWLOCALS), 690};
-    PyObject* const varnames[] = {__pyx_mstate->__pyx_n_u_self, __pyx_mstate->__pyx_n_u_k, __pyx_mstate->__pyx_n_u_algorithm, __pyx_mstate->__pyx_n_u_n, __pyx_mstate->__pyx_n_u_oi, __pyx_mstate->__pyx_n_u_od, __pyx_mstate->__pyx_n_u_hd, __pyx_mstate->__pyx_n_u_hi, __pyx_mstate->__pyx_n_u_H, __pyx_mstate->__pyx_n_u_i, __pyx_mstate->__pyx_n_u_j, __pyx_mstate->__pyx_n_u_m, __pyx_mstate->__pyx_n_u_qp, __pyx_mstate->__pyx_n_u_d0, __pyx_mstate->__pyx_n_u_all_heaps, __pyx_mstate->__pyx_n_u_sd, __pyx_mstate->__pyx_n_u_si, __pyx_mstate->__pyx_n_u_td, __pyx_mstate->__pyx_n_u_ti, __pyx_mstate->__pyx_n_u_ws, __pyx_mstate->__pyx_n_u_ws_offset, __pyx_mstate->__pyx_n_u_jj};
-    __pyx_mstate_global->__pyx_codeobj_tab[10] = __Pyx_PyCode_New(descr, varnames, __pyx_mstate->__pyx_kp_u_cover_tree_pyx, __pyx_mstate->__pyx_n_u_find_all_k_nearest_neighbors, __pyx_mstate->__pyx_kp_b_iso88591_88I_D_0_r_E_0_r_D_9_r_a_q_6_Ba, tuple_dedup_map); if (unlikely(!__pyx_mstate_global->__pyx_codeobj_tab[10])) goto bad;
+    const __Pyx_PyCode_New_function_description descr = {3, 0, 0, 18, (unsigned int)(CO_OPTIMIZED|CO_NEWLOCALS), 675};
+    PyObject* const varnames[] = {__pyx_mstate->__pyx_n_u_self, __pyx_mstate->__pyx_n_u_k, __pyx_mstate->__pyx_n_u_algorithm, __pyx_mstate->__pyx_n_u_n, __pyx_mstate->__pyx_n_u_oi, __pyx_mstate->__pyx_n_u_od, __pyx_mstate->__pyx_n_u_hd, __pyx_mstate->__pyx_n_u_hi, __pyx_mstate->__pyx_n_u_H, __pyx_mstate->__pyx_n_u_i, __pyx_mstate->__pyx_n_u_j, __pyx_mstate->__pyx_n_u_m, __pyx_mstate->__pyx_n_u_qp, __pyx_mstate->__pyx_n_u_d0, __pyx_mstate->__pyx_n_u_all_heaps, __pyx_mstate->__pyx_n_u_final_sort_buf, __pyx_mstate->__pyx_n_u_ws, __pyx_mstate->__pyx_n_u_ws_offset};
+    __pyx_mstate_global->__pyx_codeobj_tab[10] = __Pyx_PyCode_New(descr, varnames, __pyx_mstate->__pyx_kp_u_cover_tree_pyx, __pyx_mstate->__pyx_n_u_find_all_k_nearest_neighbors, __pyx_mstate->__pyx_kp_b_iso88591_88I_D_0_r_E_0_r_D_9_r_a_q_V1Bb, tuple_dedup_map); if (unlikely(!__pyx_mstate_global->__pyx_codeobj_tab[10])) goto bad;
   }
   {
-    const __Pyx_PyCode_New_function_description descr = {3, 0, 0, 11, (unsigned int)(CO_OPTIMIZED|CO_NEWLOCALS), 904};
+    const __Pyx_PyCode_New_function_description descr = {3, 0, 0, 11, (unsigned int)(CO_OPTIMIZED|CO_NEWLOCALS), 880};
     PyObject* const varnames[] = {__pyx_mstate->__pyx_n_u_self, __pyx_mstate->__pyx_n_u_radius, __pyx_mstate->__pyx_n_u_algorithm, __pyx_mstate->__pyx_n_u_all_ri, __pyx_mstate->__pyx_n_u_all_rd, __pyx_mstate->__pyx_n_u_i, __pyx_mstate->__pyx_n_u_d0, __pyx_mstate->__pyx_n_u_ws, __pyx_mstate->__pyx_n_u_ws_offset, __pyx_mstate->__pyx_n_u__10, __pyx_mstate->__pyx_n_u__10};
     __pyx_mstate_global->__pyx_codeobj_tab[11] = __Pyx_PyCode_New(descr, varnames, __pyx_mstate->__pyx_kp_u_cover_tree_pyx, __pyx_mstate->__pyx_n_u_find_all_within_range, __pyx_mstate->__pyx_kp_b_iso88591_A_1Ct5_Qd_1Ct5_Qd_A_S_U_4q_G1D, tuple_dedup_map); if (unlikely(!__pyx_mstate_global->__pyx_codeobj_tab[11])) goto bad;
   }
   {
-    const __Pyx_PyCode_New_function_description descr = {1, 0, 0, 1, (unsigned int)(CO_OPTIMIZED|CO_NEWLOCALS), 1007};
+    const __Pyx_PyCode_New_function_description descr = {1, 0, 0, 1, (unsigned int)(CO_OPTIMIZED|CO_NEWLOCALS), 983};
     PyObject* const varnames[] = {__pyx_mstate->__pyx_n_u_self};
     __pyx_mstate_global->__pyx_codeobj_tab[12] = __Pyx_PyCode_New(descr, varnames, __pyx_mstate->__pyx_kp_u_cover_tree_pyx, __pyx_mstate->__pyx_n_u_tighten_max_dist, __pyx_mstate->__pyx_kp_b_iso88591_A_4vWA_q_A, tuple_dedup_map); if (unlikely(!__pyx_mstate_global->__pyx_codeobj_tab[12])) goto bad;
   }
   {
-    const __Pyx_PyCode_New_function_description descr = {1, 0, 0, 1, (unsigned int)(CO_OPTIMIZED|CO_NEWLOCALS), 1030};
+    const __Pyx_PyCode_New_function_description descr = {1, 0, 0, 1, (unsigned int)(CO_OPTIMIZED|CO_NEWLOCALS), 1006};
     PyObject* const varnames[] = {__pyx_mstate->__pyx_n_u_self};
     __pyx_mstate_global->__pyx_codeobj_tab[13] = __Pyx_PyCode_New(descr, varnames, __pyx_mstate->__pyx_kp_u_cover_tree_pyx, __pyx_mstate->__pyx_n_u_sort_children, __pyx_mstate->__pyx_kp_b_iso88591_A_4vWA_Q, tuple_dedup_map); if (unlikely(!__pyx_mstate_global->__pyx_codeobj_tab[13])) goto bad;
   }
   {
-    const __Pyx_PyCode_New_function_description descr = {1, 0, 0, 1, (unsigned int)(CO_OPTIMIZED|CO_NEWLOCALS), 1047};
+    const __Pyx_PyCode_New_function_description descr = {1, 0, 0, 1, (unsigned int)(CO_OPTIMIZED|CO_NEWLOCALS), 1023};
     PyObject* const varnames[] = {__pyx_mstate->__pyx_n_u_self};
     __pyx_mstate_global->__pyx_codeobj_tab[14] = __Pyx_PyCode_New(descr, varnames, __pyx_mstate->__pyx_kp_u_cover_tree_pyx, __pyx_mstate->__pyx_n_u_adopt_nodes, __pyx_mstate->__pyx_kp_b_iso88591_A_4vWA_q_A, tuple_dedup_map); if (unlikely(!__pyx_mstate_global->__pyx_codeobj_tab[14])) goto bad;
   }
   {
-    const __Pyx_PyCode_New_function_description descr = {1, 0, 0, 2, (unsigned int)(CO_OPTIMIZED|CO_NEWLOCALS), 1155};
+    const __Pyx_PyCode_New_function_description descr = {1, 0, 0, 2, (unsigned int)(CO_OPTIMIZED|CO_NEWLOCALS), 1131};
     PyObject* const varnames[] = {__pyx_mstate->__pyx_n_u_self, __pyx_mstate->__pyx_n_u_pts};
     __pyx_mstate_global->__pyx_codeobj_tab[15] = __Pyx_PyCode_New(descr, varnames, __pyx_mstate->__pyx_kp_u_cover_tree_pyx, __pyx_mstate->__pyx_n_u_get_all_point_indices, __pyx_mstate->__pyx_kp_b_iso88591_A_4vS_2V1CvRq_IQd_r_vRq, tuple_dedup_map); if (unlikely(!__pyx_mstate_global->__pyx_codeobj_tab[15])) goto bad;
   }
   {
-    const __Pyx_PyCode_New_function_description descr = {1, 0, 0, 8, (unsigned int)(CO_OPTIMIZED|CO_NEWLOCALS), 1187};
+    const __Pyx_PyCode_New_function_description descr = {1, 0, 0, 8, (unsigned int)(CO_OPTIMIZED|CO_NEWLOCALS), 1163};
     PyObject* const varnames[] = {__pyx_mstate->__pyx_n_u_self, __pyx_mstate->__pyx_n_u_min_lv, __pyx_mstate->__pyx_n_u_max_lv, __pyx_mstate->__pyx_n_u_n_leaves, __pyx_mstate->__pyx_n_u_n_internal, __pyx_mstate->__pyx_n_u_tot_ch, __pyx_mstate->__pyx_n_u_nd, __pyx_mstate->__pyx_n_u__10};
     __pyx_mstate_global->__pyx_codeobj_tab[16] = __Pyx_PyCode_New(descr, varnames, __pyx_mstate->__pyx_kp_u_cover_tree_pyx, __pyx_mstate->__pyx_n_u_tree_stats, __pyx_mstate->__pyx_kp_b_iso88591_A_4vS_Ks_1_e_4D_Q_L_D_T_Q_r_1_r, tuple_dedup_map); if (unlikely(!__pyx_mstate_global->__pyx_codeobj_tab[16])) goto bad;
   }
   {
-    const __Pyx_PyCode_New_function_description descr = {7, 0, 0, 13, (unsigned int)(CO_OPTIMIZED|CO_NEWLOCALS), 1220};
+    const __Pyx_PyCode_New_function_description descr = {7, 0, 0, 13, (unsigned int)(CO_OPTIMIZED|CO_NEWLOCALS), 1196};
     PyObject* const varnames[] = {__pyx_mstate->__pyx_n_u_cls, __pyx_mstate->__pyx_n_u_data, __pyx_mstate->__pyx_n_u_metric, __pyx_mstate->__pyx_n_u_base, __pyx_mstate->__pyx_n_u_use_nearest_ancestor, __pyx_mstate->__pyx_n_u_shuffle, __pyx_mstate->__pyx_n_u_random_state, __pyx_mstate->__pyx_n_u_d2, __pyx_mstate->__pyx_n_u_n, __pyx_mstate->__pyx_n_u_tree, __pyx_mstate->__pyx_n_u_order, __pyx_mstate->__pyx_n_u_rng, __pyx_mstate->__pyx_n_u_i};
     __pyx_mstate_global->__pyx_codeobj_tab[17] = __Pyx_PyCode_New(descr, varnames, __pyx_mstate->__pyx_kp_u_cover_tree_pyx, __pyx_mstate->__pyx_n_u_build, __pyx_mstate->__pyx_kp_b_iso88591_A89_9_1_4vS_Qd_4t6_1_QfF_A_BfAQ, tuple_dedup_map); if (unlikely(!__pyx_mstate_global->__pyx_codeobj_tab[17])) goto bad;
   }
   {
-    const __Pyx_PyCode_New_function_description descr = {2, 0, 0, 2, (unsigned int)(CO_OPTIMIZED|CO_NEWLOCALS), 1272};
+    const __Pyx_PyCode_New_function_description descr = {2, 0, 0, 2, (unsigned int)(CO_OPTIMIZED|CO_NEWLOCALS), 1248};
     PyObject* const varnames[] = {__pyx_mstate->__pyx_n_u_self, __pyx_mstate->__pyx_n_u_max_depth};
     __pyx_mstate_global->__pyx_codeobj_tab[18] = __Pyx_PyCode_New(descr, varnames, __pyx_mstate->__pyx_kp_u_cover_tree_pyx, __pyx_mstate->__pyx_n_u_print_tree, __pyx_mstate->__pyx_kp_b_iso88591_4vS_D_WCq, tuple_dedup_map); if (unlikely(!__pyx_mstate_global->__pyx_codeobj_tab[18])) goto bad;
   }
@@ -41149,7 +40907,7 @@ static int __Pyx_CreateCodeObjects(__pyx_mstatetype *__pyx_mstate) {
     __pyx_mstate_global->__pyx_codeobj_tab[20] = __Pyx_PyCode_New(descr, varnames, __pyx_mstate->__pyx_kp_u_stringsource, __pyx_mstate->__pyx_n_u_setstate_cython, __pyx_mstate->__pyx_kp_b_iso88591_Q, tuple_dedup_map); if (unlikely(!__pyx_mstate_global->__pyx_codeobj_tab[20])) goto bad;
   }
   {
-    const __Pyx_PyCode_New_function_description descr = {1, 0, 0, 1, (unsigned int)(CO_OPTIMIZED|CO_NEWLOCALS), 1293};
+    const __Pyx_PyCode_New_function_description descr = {1, 0, 0, 1, (unsigned int)(CO_OPTIMIZED|CO_NEWLOCALS), 1269};
     PyObject* const varnames[] = {__pyx_mstate->__pyx_n_u_nd};
     __pyx_mstate_global->__pyx_codeobj_tab[21] = __Pyx_PyCode_New(descr, varnames, __pyx_mstate->__pyx_kp_u_cover_tree_pyx, __pyx_mstate->__pyx_n_u_pdist_key, __pyx_mstate->__pyx_kp_b_iso88591_2Q, tuple_dedup_map); if (unlikely(!__pyx_mstate_global->__pyx_codeobj_tab[21])) goto bad;
   }
@@ -44755,105 +44513,6 @@ static const char* __Pyx_BufFmt_CheckString(__Pyx_BufFmt_Context* ctx, const cha
           obj = __pyx_mstate_global->__pyx_kp_u_None;
       return __Pyx_NewRef(obj);
   }
-  
-/* PyLongBinop */
-  #if !CYTHON_COMPILING_IN_PYPY
-  static PyObject* __Pyx_Fallback___Pyx_PyLong_SubtractObjC(PyObject *op1, PyObject *op2, int inplace) {
-      return (inplace ? PyNumber_InPlaceSubtract : PyNumber_Subtract)(op1, op2);
-  }
-  #if CYTHON_USE_PYLONG_INTERNALS
-  static PyObject* __Pyx_Unpacked___Pyx_PyLong_SubtractObjC(PyObject *op1, PyObject *op2, long intval, int inplace, int zerodivision_check) {
-      CYTHON_MAYBE_UNUSED_VAR(inplace);
-      CYTHON_UNUSED_VAR(zerodivision_check);
-      const long b = intval;
-      long a;
-      const PY_LONG_LONG llb = intval;
-      PY_LONG_LONG lla;
-      if (unlikely(__Pyx_PyLong_IsZero(op1))) {
-          return PyLong_FromLong(-intval);
-      }
-      const int is_positive = __Pyx_PyLong_IsPos(op1);
-      const digit* digits = __Pyx_PyLong_Digits(op1);
-      const Py_ssize_t size = __Pyx_PyLong_DigitCount(op1);
-      if (likely(size == 1)) {
-          a = (long) digits[0];
-          if (!is_positive) a *= -1;
-      } else {
-          switch (size) {
-              case 2:
-                  if (8 * sizeof(long) - 1 > 2 * PyLong_SHIFT) {
-                      a = (long) (((((unsigned long)digits[1]) << PyLong_SHIFT) | (unsigned long)digits[0]));
-                      if (!is_positive) a *= -1;
-                      goto calculate_long;
-                  } else if (8 * sizeof(PY_LONG_LONG) - 1 > 2 * PyLong_SHIFT) {
-                      lla = (PY_LONG_LONG) (((((unsigned PY_LONG_LONG)digits[1]) << PyLong_SHIFT) | (unsigned PY_LONG_LONG)digits[0]));
-                      if (!is_positive) lla *= -1;
-                      goto calculate_long_long;
-                  }
-                  break;
-              case 3:
-                  if (8 * sizeof(long) - 1 > 3 * PyLong_SHIFT) {
-                      a = (long) (((((((unsigned long)digits[2]) << PyLong_SHIFT) | (unsigned long)digits[1]) << PyLong_SHIFT) | (unsigned long)digits[0]));
-                      if (!is_positive) a *= -1;
-                      goto calculate_long;
-                  } else if (8 * sizeof(PY_LONG_LONG) - 1 > 3 * PyLong_SHIFT) {
-                      lla = (PY_LONG_LONG) (((((((unsigned PY_LONG_LONG)digits[2]) << PyLong_SHIFT) | (unsigned PY_LONG_LONG)digits[1]) << PyLong_SHIFT) | (unsigned PY_LONG_LONG)digits[0]));
-                      if (!is_positive) lla *= -1;
-                      goto calculate_long_long;
-                  }
-                  break;
-              case 4:
-                  if (8 * sizeof(long) - 1 > 4 * PyLong_SHIFT) {
-                      a = (long) (((((((((unsigned long)digits[3]) << PyLong_SHIFT) | (unsigned long)digits[2]) << PyLong_SHIFT) | (unsigned long)digits[1]) << PyLong_SHIFT) | (unsigned long)digits[0]));
-                      if (!is_positive) a *= -1;
-                      goto calculate_long;
-                  } else if (8 * sizeof(PY_LONG_LONG) - 1 > 4 * PyLong_SHIFT) {
-                      lla = (PY_LONG_LONG) (((((((((unsigned PY_LONG_LONG)digits[3]) << PyLong_SHIFT) | (unsigned PY_LONG_LONG)digits[2]) << PyLong_SHIFT) | (unsigned PY_LONG_LONG)digits[1]) << PyLong_SHIFT) | (unsigned PY_LONG_LONG)digits[0]));
-                      if (!is_positive) lla *= -1;
-                      goto calculate_long_long;
-                  }
-                  break;
-          }
-          return PyLong_Type.tp_as_number->nb_subtract(op1, op2);
-      }
-      calculate_long:
-          {
-              long x;
-              x = a - b;
-              return PyLong_FromLong(x);
-          }
-      calculate_long_long:
-          {
-              PY_LONG_LONG llx;
-              llx = lla - llb;
-              return PyLong_FromLongLong(llx);
-          }
-      
-  }
-  #endif
-  static PyObject* __Pyx_Float___Pyx_PyLong_SubtractObjC(PyObject *float_val, long intval, int zerodivision_check) {
-      CYTHON_UNUSED_VAR(zerodivision_check);
-      const long b = intval;
-      double a = __Pyx_PyFloat_AS_DOUBLE(float_val);
-          double result;
-          
-          result = ((double)a) - (double)b;
-          return PyFloat_FromDouble(result);
-  }
-  static CYTHON_INLINE PyObject* __Pyx_PyLong_SubtractObjC(PyObject *op1, PyObject *op2, long intval, int inplace, int zerodivision_check) {
-      CYTHON_MAYBE_UNUSED_VAR(intval);
-      CYTHON_UNUSED_VAR(zerodivision_check);
-      #if CYTHON_USE_PYLONG_INTERNALS
-      if (likely(PyLong_CheckExact(op1))) {
-          return __Pyx_Unpacked___Pyx_PyLong_SubtractObjC(op1, op2, intval, inplace, zerodivision_check);
-      }
-      #endif
-      if (PyFloat_CheckExact(op1)) {
-          return __Pyx_Float___Pyx_PyLong_SubtractObjC(op1, intval, zerodivision_check);
-      }
-      return __Pyx_Fallback___Pyx_PyLong_SubtractObjC(op1, op2, inplace);
-  }
-  #endif
   
 /* WriteUnraisableException */
   static void __Pyx_WriteUnraisable(const char *name, int clineno,

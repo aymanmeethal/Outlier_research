@@ -28,12 +28,12 @@ import hdbscan
 from math import sqrt
 
 from NaN_CoverTreeAlgorithms import (
-    nan_early_term_count_MLPACK,
-    nan_early_term_count_Py,
-    nan_paper_algo1_plateau_start_MLPACK,
-    nan_paper_algo1_plateau_start_Py,
-    nan_paper_algo2_final_allr_MLPACK,
-    nan_paper_algo2_final_allr_Py,
+    # nan_early_term_count_MLPACK,
+    # nan_early_term_count_Py,
+    # nan_paper_algo1_plateau_start_MLPACK,
+    # nan_paper_algo1_plateau_start_Py,
+    # nan_paper_algo2_final_allr_MLPACK,
+    # nan_paper_algo2_final_allr_Py,
     nan_reverse_plateau_start_MLPACK,
     nan_reverse_plateau_start_Py,
 )
@@ -136,12 +136,12 @@ def main():
     results = []
     
     algorithms = {
-        'SimpleTermination_MLPACK': nan_early_term_count_MLPACK,
-        'SimpleTermination_Py': nan_early_term_count_Py,
-        'Paper1_Plateau_MLPACK': nan_paper_algo1_plateau_start_MLPACK,
-        'Paper1_Plateau_Py': nan_paper_algo1_plateau_start_Py,
-        'Paper2_Final_AllR_MLPACK': nan_paper_algo2_final_allr_MLPACK,
-        'Paper2_Final_AllR_Py': nan_paper_algo2_final_allr_Py,
+        # 'SimpleTermination_MLPACK': nan_early_term_count_MLPACK,
+        # 'SimpleTermination_Py': nan_early_term_count_Py,
+        # 'Paper1_Plateau_MLPACK': nan_paper_algo1_plateau_start_MLPACK,
+        # 'Paper1_Plateau_Py': nan_paper_algo1_plateau_start_Py,
+        # 'Paper2_Final_AllR_MLPACK': nan_paper_algo2_final_allr_MLPACK,
+        # 'Paper2_Final_AllR_Py': nan_paper_algo2_final_allr_Py,
         'Nan1_reverse_Plateau_Start_MLPACK': nan_reverse_plateau_start_MLPACK,
         'Nan1_reverse_Plateau_Start_Py': nan_reverse_plateau_start_Py,
     }
@@ -166,7 +166,7 @@ def main():
             for alg_name, alg_func in algorithms.items():
                 start_time = time.time()
                 # 1. Compute NNE
-                nne = alg_func(X)
+                nne = alg_func(X,algorithm='dual_tree')
                 
                 nne_time  = time.time() - start_time
                 

@@ -31,32 +31,17 @@ DEF STACK_BUF = 64        # stack-allocated buffer for child sorting/distances
 # ---------------------------------------------------------------------------
 cdef inline double _euclidean_c(const double* a, const double* b,
                                 Py_ssize_t dim) noexcept nogil:
-    cdef double s = 0.0, diff
-    cdef Py_ssize_t i
-    for i in range(dim):
-        diff = a[i] - b[i]
-        s += diff * diff
-    return sqrt(s)
+    return euclidean_avx2(a, b, dim)
 
 
 cdef inline double _manhattan_c(const double* a, const double* b,
                                 Py_ssize_t dim) noexcept nogil:
-    cdef double s = 0.0
-    cdef Py_ssize_t i
-    for i in range(dim):
-        s += fabs(a[i] - b[i])
-    return s
+    return manhattan_avx2(a, b, dim)
 
 
 cdef inline double _chebyshev_c(const double* a, const double* b,
                                 Py_ssize_t dim) noexcept nogil:
-    cdef double s = 0.0, diff
-    cdef Py_ssize_t i
-    for i in range(dim):
-        diff = fabs(a[i] - b[i])
-        if diff > s:
-            s = diff
-    return s
+    return chebyshev_avx2(a, b, dim)
 
 
 # ---------------------------------------------------------------------------
@@ -705,10 +690,7 @@ cdef class CoverTree:
         cdef NeighborHeap* all_heaps = NULL
 
         # small scratch for final sort
-        cdef double* sd = <double*>malloc(k * sizeof(double))
-        cdef Py_ssize_t* si = <Py_ssize_t*>malloc(k * sizeof(Py_ssize_t))
-        cdef double td
-        cdef Py_ssize_t ti
+        cdef ChildData* final_sort_buf = <ChildData*>malloc(k * sizeof(ChildData))
         cdef vector[ChildData] ws
         cdef Py_ssize_t ws_offset = 0
 
@@ -724,18 +706,15 @@ cdef class CoverTree:
                 m = H.size
                 if m == 0:
                     continue
-                memcpy(sd, hd, m * sizeof(double))
-                memcpy(si, hi, m * sizeof(Py_ssize_t))
-                # insertion sort
-                for j in range(1, m):
-                    td = sd[j]; ti = si[j]
-                    jj = j
-                    while jj > 0 and sd[jj - 1] > td:
-                        sd[jj] = sd[jj - 1]; si[jj] = si[jj - 1]
-                        jj -= 1
-                    sd[jj] = td; si[jj] = ti
+                for j in range(m):
+                    final_sort_buf[j].d = hd[j]
+                    final_sort_buf[j].idx = hi[j]
+                
+                std_sort(final_sort_buf, final_sort_buf + m)
+                
                 for j in range(min(k, m)):
-                    od[i, j] = sd[j]; oi[i, j] = si[j]
+                    od[i, j] = final_sort_buf[j].d
+                    oi[i, j] = final_sort_buf[j].idx
             free(hd); free(hi)
 
         elif algorithm == "dual_tree":
@@ -756,25 +735,22 @@ cdef class CoverTree:
                 m = all_heaps[i].size
                 if m == 0:
                     continue
-                memcpy(sd, all_heaps[i].dists, m * sizeof(double))
-                memcpy(si, all_heaps[i].idxs, m * sizeof(Py_ssize_t))
-                # insertion sort
-                for j in range(1, m):
-                    td = sd[j]; ti = si[j]
-                    jj = j
-                    while jj > 0 and sd[jj - 1] > td:
-                        sd[jj] = sd[jj - 1]; si[jj] = si[jj - 1]
-                        jj -= 1
-                    sd[jj] = td; si[jj] = ti
+                for j in range(m):
+                    final_sort_buf[j].d = all_heaps[i].dists[j]
+                    final_sort_buf[j].idx = all_heaps[i].idxs[j]
+                
+                std_sort(final_sort_buf, final_sort_buf + m)
+                
                 for j in range(min(k, m)):
-                    od[i, j] = sd[j]; oi[i, j] = si[j]
+                    od[i, j] = final_sort_buf[j].d
+                    oi[i, j] = final_sort_buf[j].idx
                     
             free(hd); free(hi); free(all_heaps)
         else:
-            free(sd); free(si)
+            free(final_sort_buf)
             raise ValueError(f"Unknown algorithm: {algorithm}")
 
-        free(sd); free(si)
+        free(final_sort_buf)
         return oi, od
 
     cdef void _knn_ex(self, CoverTreeNode node, const double* q,

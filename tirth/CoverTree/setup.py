@@ -15,9 +15,9 @@ except ImportError:
     USE_CYTHON = False
 
 if sys.platform == "win32":
-    extra_compile_args = ['/O2', '/fp:fast']
+    extra_compile_args = ['/O2', '/fp:fast', '/arch:AVX2']
 else:
-    extra_compile_args = ['-O3', '-ffast-math', '-march=native']
+    extra_compile_args = ['-O3', '-ffast-math', '-march=native', '-mavx2']
 
 if USE_CYTHON:
     extensions = [
