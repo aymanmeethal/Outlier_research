@@ -4,7 +4,7 @@ from sklearn.neighbors import KDTree
 from hdbscan._hdbscan_boruvka import KDTreeBoruvkaAlgorithm
 from hdbscan._hdbscan_linkage import label
 from hdbscan._hdbscan_tree import condense_tree
-from nne import kdtree_neighbors, reverse_plateau_lambda, nne_cap
+from nne import kdtree_neighbors, reverse_plateau_lambda_adaptive
 from glosh_corrected import glosh_from_condensed
 
 
@@ -17,8 +17,9 @@ class SharedKDTreeAutoGlosh:
         n = len(X)
         t0 = time.perf_counter()
         tree = KDTree(X, leaf_size=self.leaf_size)
-        neighbors = kdtree_neighbors(X, nne_cap(n), tree=tree)
-        lam = max(2, reverse_plateau_lambda(neighbors))
+        lam, _, _ = reverse_plateau_lambda_adaptive(
+            lambda K: (kdtree_neighbors(X, K, tree=tree), None), n)
+        lam = max(2, lam)
         mpts = int(min(lam, n - 1))
         alg = KDTreeBoruvkaAlgorithm(tree, min_samples=mpts, metric='euclidean',
                                      leaf_size=self.leaf_size, alpha=1.0)

@@ -9,12 +9,18 @@ cdef double INF = float("inf")
 
 
 cdef inline double _eucl(const double* a, const double* b, Py_ssize_t d) noexcept nogil:
-    cdef double s = 0.0, t
-    cdef Py_ssize_t i
-    for i in range(d):
-        t = a[i] - b[i]
-        s = s + t * t
-    return sqrt(s)
+    cdef double s0 = 0.0, s1 = 0.0, s2 = 0.0, s3 = 0.0, t
+    cdef Py_ssize_t i = 0, m = (d // 4) * 4
+    while i < m:
+        t = a[i] - b[i]; s0 = s0 + t * t
+        t = a[i + 1] - b[i + 1]; s1 = s1 + t * t
+        t = a[i + 2] - b[i + 2]; s2 = s2 + t * t
+        t = a[i + 3] - b[i + 3]; s3 = s3 + t * t
+        i = i + 4
+    while i < d:
+        t = a[i] - b[i]; s0 = s0 + t * t
+        i = i + 1
+    return sqrt(s0 + s1 + s2 + s3)
 
 
 cdef inline void _sift_up(double* hd, Py_ssize_t* hi, Py_ssize_t pos) noexcept nogil:

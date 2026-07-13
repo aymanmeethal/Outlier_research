@@ -4,21 +4,19 @@
 {
     "distutils": {
         "depends": [
-            "/usr/local/lib/python3.10/dist-packages/numpy/_core/include/numpy/arrayobject.h",
-            "/usr/local/lib/python3.10/dist-packages/numpy/_core/include/numpy/arrayscalars.h",
-            "/usr/local/lib/python3.10/dist-packages/numpy/_core/include/numpy/ndarrayobject.h",
-            "/usr/local/lib/python3.10/dist-packages/numpy/_core/include/numpy/ndarraytypes.h",
-            "/usr/local/lib/python3.10/dist-packages/numpy/_core/include/numpy/ufuncobject.h"
+            "C:\\Users\\ASUS\\AppData\\Local\\Programs\\Python\\Python310\\lib\\site-packages\\numpy\\core\\include\\numpy\\arrayobject.h",
+            "C:\\Users\\ASUS\\AppData\\Local\\Programs\\Python\\Python310\\lib\\site-packages\\numpy\\core\\include\\numpy\\arrayscalars.h",
+            "C:\\Users\\ASUS\\AppData\\Local\\Programs\\Python\\Python310\\lib\\site-packages\\numpy\\core\\include\\numpy\\ndarrayobject.h",
+            "C:\\Users\\ASUS\\AppData\\Local\\Programs\\Python\\Python310\\lib\\site-packages\\numpy\\core\\include\\numpy\\ndarraytypes.h",
+            "C:\\Users\\ASUS\\AppData\\Local\\Programs\\Python\\Python310\\lib\\site-packages\\numpy\\core\\include\\numpy\\ufuncobject.h"
         ],
         "extra_compile_args": [
-            "-O3",
-            "-fopenmp"
-        ],
-        "extra_link_args": [
-            "-fopenmp"
+            "/O2",
+            "/arch:AVX2",
+            "/openmp"
         ],
         "include_dirs": [
-            "/usr/local/lib/python3.10/dist-packages/numpy/_core/include"
+            "C:\\Users\\ASUS\\AppData\\Local\\Programs\\Python\\Python310\\lib\\site-packages\\numpy\\core\\include"
         ],
         "name": "covertree_knn",
         "sources": [
@@ -1397,7 +1395,7 @@ static const char *__pyx_filename;
 
 static const char* const __pyx_f[] = {
   "covertree_knn.pyx",
-  "../../../../../../usr/local/lib/python3.10/dist-packages/numpy/__init__.cython-30.pxd",
+  "../../../../AppData/Local/Programs/Python/Python310/lib/site-packages/numpy/__init__.cython-30.pxd",
   "cpython/type.pxd",
 };
 /* #### Code section: utility_code_proto_before_types ### */
@@ -1614,7 +1612,7 @@ typedef struct {
 
 /* #### Code section: numeric_typedefs ### */
 
-/* "../../../../../../usr/local/lib/python3.10/dist-packages/numpy/__init__.cython-30.pxd":787
+/* "../../../../AppData/Local/Programs/Python/Python310/lib/site-packages/numpy/__init__.cython-30.pxd":730
  * # in Cython to enable them only on the right systems.
  * 
  * ctypedef npy_int8       int8_t             # <<<<<<<<<<<<<<
@@ -1623,7 +1621,7 @@ typedef struct {
 */
 typedef npy_int8 __pyx_t_5numpy_int8_t;
 
-/* "../../../../../../usr/local/lib/python3.10/dist-packages/numpy/__init__.cython-30.pxd":788
+/* "../../../../AppData/Local/Programs/Python/Python310/lib/site-packages/numpy/__init__.cython-30.pxd":731
  * 
  * ctypedef npy_int8       int8_t
  * ctypedef npy_int16      int16_t             # <<<<<<<<<<<<<<
@@ -1632,7 +1630,7 @@ typedef npy_int8 __pyx_t_5numpy_int8_t;
 */
 typedef npy_int16 __pyx_t_5numpy_int16_t;
 
-/* "../../../../../../usr/local/lib/python3.10/dist-packages/numpy/__init__.cython-30.pxd":789
+/* "../../../../AppData/Local/Programs/Python/Python310/lib/site-packages/numpy/__init__.cython-30.pxd":732
  * ctypedef npy_int8       int8_t
  * ctypedef npy_int16      int16_t
  * ctypedef npy_int32      int32_t             # <<<<<<<<<<<<<<
@@ -1641,7 +1639,7 @@ typedef npy_int16 __pyx_t_5numpy_int16_t;
 */
 typedef npy_int32 __pyx_t_5numpy_int32_t;
 
-/* "../../../../../../usr/local/lib/python3.10/dist-packages/numpy/__init__.cython-30.pxd":790
+/* "../../../../AppData/Local/Programs/Python/Python310/lib/site-packages/numpy/__init__.cython-30.pxd":733
  * ctypedef npy_int16      int16_t
  * ctypedef npy_int32      int32_t
  * ctypedef npy_int64      int64_t             # <<<<<<<<<<<<<<
@@ -1650,7 +1648,7 @@ typedef npy_int32 __pyx_t_5numpy_int32_t;
 */
 typedef npy_int64 __pyx_t_5numpy_int64_t;
 
-/* "../../../../../../usr/local/lib/python3.10/dist-packages/numpy/__init__.cython-30.pxd":794
+/* "../../../../AppData/Local/Programs/Python/Python310/lib/site-packages/numpy/__init__.cython-30.pxd":737
  * #ctypedef npy_int128     int128_t
  * 
  * ctypedef npy_uint8      uint8_t             # <<<<<<<<<<<<<<
@@ -1659,7 +1657,7 @@ typedef npy_int64 __pyx_t_5numpy_int64_t;
 */
 typedef npy_uint8 __pyx_t_5numpy_uint8_t;
 
-/* "../../../../../../usr/local/lib/python3.10/dist-packages/numpy/__init__.cython-30.pxd":795
+/* "../../../../AppData/Local/Programs/Python/Python310/lib/site-packages/numpy/__init__.cython-30.pxd":738
  * 
  * ctypedef npy_uint8      uint8_t
  * ctypedef npy_uint16     uint16_t             # <<<<<<<<<<<<<<
@@ -1668,7 +1666,7 @@ typedef npy_uint8 __pyx_t_5numpy_uint8_t;
 */
 typedef npy_uint16 __pyx_t_5numpy_uint16_t;
 
-/* "../../../../../../usr/local/lib/python3.10/dist-packages/numpy/__init__.cython-30.pxd":796
+/* "../../../../AppData/Local/Programs/Python/Python310/lib/site-packages/numpy/__init__.cython-30.pxd":739
  * ctypedef npy_uint8      uint8_t
  * ctypedef npy_uint16     uint16_t
  * ctypedef npy_uint32     uint32_t             # <<<<<<<<<<<<<<
@@ -1677,7 +1675,7 @@ typedef npy_uint16 __pyx_t_5numpy_uint16_t;
 */
 typedef npy_uint32 __pyx_t_5numpy_uint32_t;
 
-/* "../../../../../../usr/local/lib/python3.10/dist-packages/numpy/__init__.cython-30.pxd":797
+/* "../../../../AppData/Local/Programs/Python/Python310/lib/site-packages/numpy/__init__.cython-30.pxd":740
  * ctypedef npy_uint16     uint16_t
  * ctypedef npy_uint32     uint32_t
  * ctypedef npy_uint64     uint64_t             # <<<<<<<<<<<<<<
@@ -1686,7 +1684,7 @@ typedef npy_uint32 __pyx_t_5numpy_uint32_t;
 */
 typedef npy_uint64 __pyx_t_5numpy_uint64_t;
 
-/* "../../../../../../usr/local/lib/python3.10/dist-packages/numpy/__init__.cython-30.pxd":801
+/* "../../../../AppData/Local/Programs/Python/Python310/lib/site-packages/numpy/__init__.cython-30.pxd":744
  * #ctypedef npy_uint128    uint128_t
  * 
  * ctypedef npy_float32    float32_t             # <<<<<<<<<<<<<<
@@ -1695,7 +1693,7 @@ typedef npy_uint64 __pyx_t_5numpy_uint64_t;
 */
 typedef npy_float32 __pyx_t_5numpy_float32_t;
 
-/* "../../../../../../usr/local/lib/python3.10/dist-packages/numpy/__init__.cython-30.pxd":802
+/* "../../../../AppData/Local/Programs/Python/Python310/lib/site-packages/numpy/__init__.cython-30.pxd":745
  * 
  * ctypedef npy_float32    float32_t
  * ctypedef npy_float64    float64_t             # <<<<<<<<<<<<<<
@@ -1704,25 +1702,43 @@ typedef npy_float32 __pyx_t_5numpy_float32_t;
 */
 typedef npy_float64 __pyx_t_5numpy_float64_t;
 
-/* "../../../../../../usr/local/lib/python3.10/dist-packages/numpy/__init__.cython-30.pxd":809
- * ctypedef double complex complex128_t
+/* "../../../../AppData/Local/Programs/Python/Python310/lib/site-packages/numpy/__init__.cython-30.pxd":754
+ * # The int types are mapped a bit surprising --
+ * # numpy.int corresponds to 'l' and numpy.long to 'q'
+ * ctypedef npy_long       int_t             # <<<<<<<<<<<<<<
+ * ctypedef npy_longlong   longlong_t
  * 
+*/
+typedef npy_long __pyx_t_5numpy_int_t;
+
+/* "../../../../AppData/Local/Programs/Python/Python310/lib/site-packages/numpy/__init__.cython-30.pxd":755
+ * # numpy.int corresponds to 'l' and numpy.long to 'q'
+ * ctypedef npy_long       int_t
  * ctypedef npy_longlong   longlong_t             # <<<<<<<<<<<<<<
- * ctypedef npy_ulonglong  ulonglong_t
  * 
+ * ctypedef npy_ulong      uint_t
 */
 typedef npy_longlong __pyx_t_5numpy_longlong_t;
 
-/* "../../../../../../usr/local/lib/python3.10/dist-packages/numpy/__init__.cython-30.pxd":810
- * 
+/* "../../../../AppData/Local/Programs/Python/Python310/lib/site-packages/numpy/__init__.cython-30.pxd":757
  * ctypedef npy_longlong   longlong_t
+ * 
+ * ctypedef npy_ulong      uint_t             # <<<<<<<<<<<<<<
+ * ctypedef npy_ulonglong  ulonglong_t
+ * 
+*/
+typedef npy_ulong __pyx_t_5numpy_uint_t;
+
+/* "../../../../AppData/Local/Programs/Python/Python310/lib/site-packages/numpy/__init__.cython-30.pxd":758
+ * 
+ * ctypedef npy_ulong      uint_t
  * ctypedef npy_ulonglong  ulonglong_t             # <<<<<<<<<<<<<<
  * 
  * ctypedef npy_intp       intp_t
 */
 typedef npy_ulonglong __pyx_t_5numpy_ulonglong_t;
 
-/* "../../../../../../usr/local/lib/python3.10/dist-packages/numpy/__init__.cython-30.pxd":812
+/* "../../../../AppData/Local/Programs/Python/Python310/lib/site-packages/numpy/__init__.cython-30.pxd":760
  * ctypedef npy_ulonglong  ulonglong_t
  * 
  * ctypedef npy_intp       intp_t             # <<<<<<<<<<<<<<
@@ -1731,7 +1747,7 @@ typedef npy_ulonglong __pyx_t_5numpy_ulonglong_t;
 */
 typedef npy_intp __pyx_t_5numpy_intp_t;
 
-/* "../../../../../../usr/local/lib/python3.10/dist-packages/numpy/__init__.cython-30.pxd":813
+/* "../../../../AppData/Local/Programs/Python/Python310/lib/site-packages/numpy/__init__.cython-30.pxd":761
  * 
  * ctypedef npy_intp       intp_t
  * ctypedef npy_uintp      uintp_t             # <<<<<<<<<<<<<<
@@ -1740,7 +1756,7 @@ typedef npy_intp __pyx_t_5numpy_intp_t;
 */
 typedef npy_uintp __pyx_t_5numpy_uintp_t;
 
-/* "../../../../../../usr/local/lib/python3.10/dist-packages/numpy/__init__.cython-30.pxd":815
+/* "../../../../AppData/Local/Programs/Python/Python310/lib/site-packages/numpy/__init__.cython-30.pxd":763
  * ctypedef npy_uintp      uintp_t
  * 
  * ctypedef npy_double     float_t             # <<<<<<<<<<<<<<
@@ -1749,7 +1765,7 @@ typedef npy_uintp __pyx_t_5numpy_uintp_t;
 */
 typedef npy_double __pyx_t_5numpy_float_t;
 
-/* "../../../../../../usr/local/lib/python3.10/dist-packages/numpy/__init__.cython-30.pxd":816
+/* "../../../../AppData/Local/Programs/Python/Python310/lib/site-packages/numpy/__init__.cython-30.pxd":764
  * 
  * ctypedef npy_double     float_t
  * ctypedef npy_double     double_t             # <<<<<<<<<<<<<<
@@ -1758,12 +1774,12 @@ typedef npy_double __pyx_t_5numpy_float_t;
 */
 typedef npy_double __pyx_t_5numpy_double_t;
 
-/* "../../../../../../usr/local/lib/python3.10/dist-packages/numpy/__init__.cython-30.pxd":817
+/* "../../../../AppData/Local/Programs/Python/Python310/lib/site-packages/numpy/__init__.cython-30.pxd":765
  * ctypedef npy_double     float_t
  * ctypedef npy_double     double_t
  * ctypedef npy_longdouble longdouble_t             # <<<<<<<<<<<<<<
  * 
- * ctypedef float complex       cfloat_t
+ * ctypedef npy_cfloat      cfloat_t
 */
 typedef npy_longdouble __pyx_t_5numpy_longdouble_t;
 /* #### Code section: complex_type_declarations ### */
@@ -1791,21 +1807,45 @@ static CYTHON_INLINE __pyx_t_float_complex __pyx_t_float_complex_from_parts(floa
 #endif
 static CYTHON_INLINE __pyx_t_double_complex __pyx_t_double_complex_from_parts(double, double);
 
-/* Declarations.proto */
-#if CYTHON_CCOMPLEX && (1) && (!0 || __cplusplus)
-  #ifdef __cplusplus
-    typedef ::std::complex< long double > __pyx_t_long_double_complex;
-  #else
-    typedef long double _Complex __pyx_t_long_double_complex;
-  #endif
-#else
-    typedef struct { long double real, imag; } __pyx_t_long_double_complex;
-#endif
-static CYTHON_INLINE __pyx_t_long_double_complex __pyx_t_long_double_complex_from_parts(long double, long double);
-
 /* #### Code section: type_declarations ### */
 
 /*--- Type declarations ---*/
+
+/* "../../../../AppData/Local/Programs/Python/Python310/lib/site-packages/numpy/__init__.cython-30.pxd":767
+ * ctypedef npy_longdouble longdouble_t
+ * 
+ * ctypedef npy_cfloat      cfloat_t             # <<<<<<<<<<<<<<
+ * ctypedef npy_cdouble     cdouble_t
+ * ctypedef npy_clongdouble clongdouble_t
+*/
+typedef npy_cfloat __pyx_t_5numpy_cfloat_t;
+
+/* "../../../../AppData/Local/Programs/Python/Python310/lib/site-packages/numpy/__init__.cython-30.pxd":768
+ * 
+ * ctypedef npy_cfloat      cfloat_t
+ * ctypedef npy_cdouble     cdouble_t             # <<<<<<<<<<<<<<
+ * ctypedef npy_clongdouble clongdouble_t
+ * 
+*/
+typedef npy_cdouble __pyx_t_5numpy_cdouble_t;
+
+/* "../../../../AppData/Local/Programs/Python/Python310/lib/site-packages/numpy/__init__.cython-30.pxd":769
+ * ctypedef npy_cfloat      cfloat_t
+ * ctypedef npy_cdouble     cdouble_t
+ * ctypedef npy_clongdouble clongdouble_t             # <<<<<<<<<<<<<<
+ * 
+ * ctypedef npy_cdouble     complex_t
+*/
+typedef npy_clongdouble __pyx_t_5numpy_clongdouble_t;
+
+/* "../../../../AppData/Local/Programs/Python/Python310/lib/site-packages/numpy/__init__.cython-30.pxd":771
+ * ctypedef npy_clongdouble clongdouble_t
+ * 
+ * ctypedef npy_cdouble     complex_t             # <<<<<<<<<<<<<<
+ * 
+ * cdef inline object PyArray_MultiIterNew1(a):
+*/
+typedef npy_cdouble __pyx_t_5numpy_complex_t;
 /* #### Code section: utility_code_proto ### */
 
 /* --- Runtime support code (head) --- */
@@ -2810,46 +2850,8 @@ typedef struct {
     #endif
 #endif
 
-/* Arithmetic.proto */
-#if CYTHON_CCOMPLEX && (1) && (!0 || __cplusplus)
-    #define __Pyx_c_eq_long__double(a, b)   ((a)==(b))
-    #define __Pyx_c_sum_long__double(a, b)  ((a)+(b))
-    #define __Pyx_c_diff_long__double(a, b) ((a)-(b))
-    #define __Pyx_c_prod_long__double(a, b) ((a)*(b))
-    #define __Pyx_c_quot_long__double(a, b) ((a)/(b))
-    #define __Pyx_c_neg_long__double(a)     (-(a))
-  #ifdef __cplusplus
-    #define __Pyx_c_is_zero_long__double(z) ((z)==(long double)0)
-    #define __Pyx_c_conj_long__double(z)    (::std::conj(z))
-    #if 1
-        #define __Pyx_c_abs_long__double(z)     (::std::abs(z))
-        #define __Pyx_c_pow_long__double(a, b)  (::std::pow(a, b))
-    #endif
-  #else
-    #define __Pyx_c_is_zero_long__double(z) ((z)==0)
-    #define __Pyx_c_conj_long__double(z)    (conjl(z))
-    #if 1
-        #define __Pyx_c_abs_long__double(z)     (cabsl(z))
-        #define __Pyx_c_pow_long__double(a, b)  (cpowl(a, b))
-    #endif
- #endif
-#else
-    static CYTHON_INLINE int __Pyx_c_eq_long__double(__pyx_t_long_double_complex, __pyx_t_long_double_complex);
-    static CYTHON_INLINE __pyx_t_long_double_complex __Pyx_c_sum_long__double(__pyx_t_long_double_complex, __pyx_t_long_double_complex);
-    static CYTHON_INLINE __pyx_t_long_double_complex __Pyx_c_diff_long__double(__pyx_t_long_double_complex, __pyx_t_long_double_complex);
-    static CYTHON_INLINE __pyx_t_long_double_complex __Pyx_c_prod_long__double(__pyx_t_long_double_complex, __pyx_t_long_double_complex);
-    static CYTHON_INLINE __pyx_t_long_double_complex __Pyx_c_quot_long__double(__pyx_t_long_double_complex, __pyx_t_long_double_complex);
-    static CYTHON_INLINE __pyx_t_long_double_complex __Pyx_c_neg_long__double(__pyx_t_long_double_complex);
-    static CYTHON_INLINE int __Pyx_c_is_zero_long__double(__pyx_t_long_double_complex);
-    static CYTHON_INLINE __pyx_t_long_double_complex __Pyx_c_conj_long__double(__pyx_t_long_double_complex);
-    #if 1
-        static CYTHON_INLINE long double __Pyx_c_abs_long__double(__pyx_t_long_double_complex);
-        static CYTHON_INLINE __pyx_t_long_double_complex __Pyx_c_pow_long__double(__pyx_t_long_double_complex, __pyx_t_long_double_complex);
-    #endif
-#endif
-
 /* CIntFromPy.proto */
-static CYTHON_INLINE npy_intp __Pyx_PyLong_As_npy_intp(PyObject *);
+static CYTHON_INLINE Py_intptr_t __Pyx_PyLong_As_Py_intptr_t(PyObject *);
 
 /* FormatTypeName.proto */
 #if CYTHON_COMPILING_IN_LIMITED_API
@@ -2963,18 +2965,6 @@ static int __Pyx_State_RemoveModule(void*);
 #define __PYX_ABI_MODULE_NAME "_cython_" CYTHON_ABI
 #define __PYX_TYPE_MODULE_PREFIX __PYX_ABI_MODULE_NAME "."
 
-static CYTHON_INLINE npy_intp __pyx_f_5numpy_5dtype_8itemsize_itemsize(PyArray_Descr *__pyx_v_self); /* proto*/
-static CYTHON_INLINE npy_intp __pyx_f_5numpy_5dtype_9alignment_alignment(PyArray_Descr *__pyx_v_self); /* proto*/
-static CYTHON_INLINE PyObject *__pyx_f_5numpy_5dtype_6fields_fields(PyArray_Descr *__pyx_v_self); /* proto*/
-static CYTHON_INLINE PyObject *__pyx_f_5numpy_5dtype_5names_names(PyArray_Descr *__pyx_v_self); /* proto*/
-static CYTHON_INLINE PyArray_ArrayDescr *__pyx_f_5numpy_5dtype_8subarray_subarray(PyArray_Descr *__pyx_v_self); /* proto*/
-static CYTHON_INLINE npy_uint64 __pyx_f_5numpy_5dtype_5flags_flags(PyArray_Descr *__pyx_v_self); /* proto*/
-static CYTHON_INLINE int __pyx_f_5numpy_9broadcast_7numiter_numiter(PyArrayMultiIterObject *__pyx_v_self); /* proto*/
-static CYTHON_INLINE npy_intp __pyx_f_5numpy_9broadcast_4size_size(PyArrayMultiIterObject *__pyx_v_self); /* proto*/
-static CYTHON_INLINE npy_intp __pyx_f_5numpy_9broadcast_5index_index(PyArrayMultiIterObject *__pyx_v_self); /* proto*/
-static CYTHON_INLINE int __pyx_f_5numpy_9broadcast_2nd_nd(PyArrayMultiIterObject *__pyx_v_self); /* proto*/
-static CYTHON_INLINE npy_intp *__pyx_f_5numpy_9broadcast_10dimensions_dimensions(PyArrayMultiIterObject *__pyx_v_self); /* proto*/
-static CYTHON_INLINE void **__pyx_f_5numpy_9broadcast_5iters_iters(PyArrayMultiIterObject *__pyx_v_self); /* proto*/
 static CYTHON_INLINE PyObject *__pyx_f_5numpy_7ndarray_4base_base(PyArrayObject *__pyx_v_self); /* proto*/
 static CYTHON_INLINE PyArray_Descr *__pyx_f_5numpy_7ndarray_5descr_descr(PyArrayObject *__pyx_v_self); /* proto*/
 static CYTHON_INLINE int __pyx_f_5numpy_7ndarray_4ndim_ndim(PyArrayObject *__pyx_v_self); /* proto*/
@@ -3113,8 +3103,8 @@ static __pyx_mstatetype * const __pyx_mstate_global = &__pyx_mstate_global_stati
 /* #### Code section: constant_name_defines ### */
 #define __pyx_kp_u_ __pyx_string_tab[0]
 #define __pyx_kp_u_covertree_knn_pyx __pyx_string_tab[1]
-#define __pyx_kp_u_numpy__core_multiarray_failed_to __pyx_string_tab[2]
-#define __pyx_kp_u_numpy__core_umath_failed_to_impo __pyx_string_tab[3]
+#define __pyx_kp_u_numpy_core_multiarray_failed_to __pyx_string_tab[2]
+#define __pyx_kp_u_numpy_core_umath_failed_to_impor __pyx_string_tab[3]
 #define __pyx_n_u_Pyx_PyDict_NextRef __pyx_string_tab[4]
 #define __pyx_n_u_all_knn_parallel __pyx_string_tab[5]
 #define __pyx_n_u_annotate __pyx_string_tab[6]
@@ -3275,442 +3265,18 @@ return 0;
 #endif
 /* #### Code section: module_code ### */
 
-/* "../../../../../../usr/local/lib/python3.10/dist-packages/numpy/__init__.cython-30.pxd":286
- *         cdef int type_num
- * 
- *         @property             # <<<<<<<<<<<<<<
- *         cdef inline npy_intp itemsize(self) noexcept nogil:
- *             return PyDataType_ELSIZE(self)
-*/
-
-static CYTHON_INLINE npy_intp __pyx_f_5numpy_5dtype_8itemsize_itemsize(PyArray_Descr *__pyx_v_self) {
-  npy_intp __pyx_r;
-
-  /* "../../../../../../usr/local/lib/python3.10/dist-packages/numpy/__init__.cython-30.pxd":288
- *         @property
- *         cdef inline npy_intp itemsize(self) noexcept nogil:
- *             return PyDataType_ELSIZE(self)             # <<<<<<<<<<<<<<
- * 
- *         @property
-*/
-  __pyx_r = PyDataType_ELSIZE(__pyx_v_self);
-  goto __pyx_L0;
-
-  /* "../../../../../../usr/local/lib/python3.10/dist-packages/numpy/__init__.cython-30.pxd":286
- *         cdef int type_num
- * 
- *         @property             # <<<<<<<<<<<<<<
- *         cdef inline npy_intp itemsize(self) noexcept nogil:
- *             return PyDataType_ELSIZE(self)
-*/
-
-  /* function exit code */
-  __pyx_L0:;
-  return __pyx_r;
-}
-
-/* "../../../../../../usr/local/lib/python3.10/dist-packages/numpy/__init__.cython-30.pxd":290
- *             return PyDataType_ELSIZE(self)
- * 
- *         @property             # <<<<<<<<<<<<<<
- *         cdef inline npy_intp alignment(self) noexcept nogil:
- *             return PyDataType_ALIGNMENT(self)
-*/
-
-static CYTHON_INLINE npy_intp __pyx_f_5numpy_5dtype_9alignment_alignment(PyArray_Descr *__pyx_v_self) {
-  npy_intp __pyx_r;
-
-  /* "../../../../../../usr/local/lib/python3.10/dist-packages/numpy/__init__.cython-30.pxd":292
- *         @property
- *         cdef inline npy_intp alignment(self) noexcept nogil:
- *             return PyDataType_ALIGNMENT(self)             # <<<<<<<<<<<<<<
- * 
- *         # Use fields/names with care as they may be NULL.  You must check
-*/
-  __pyx_r = PyDataType_ALIGNMENT(__pyx_v_self);
-  goto __pyx_L0;
-
-  /* "../../../../../../usr/local/lib/python3.10/dist-packages/numpy/__init__.cython-30.pxd":290
- *             return PyDataType_ELSIZE(self)
- * 
- *         @property             # <<<<<<<<<<<<<<
- *         cdef inline npy_intp alignment(self) noexcept nogil:
- *             return PyDataType_ALIGNMENT(self)
-*/
-
-  /* function exit code */
-  __pyx_L0:;
-  return __pyx_r;
-}
-
-/* "../../../../../../usr/local/lib/python3.10/dist-packages/numpy/__init__.cython-30.pxd":296
- *         # Use fields/names with care as they may be NULL.  You must check
- *         # for this using PyDataType_HASFIELDS.
- *         @property             # <<<<<<<<<<<<<<
- *         cdef inline object fields(self):
- *             return <object>PyDataType_FIELDS(self)
-*/
-
-static CYTHON_INLINE PyObject *__pyx_f_5numpy_5dtype_6fields_fields(PyArray_Descr *__pyx_v_self) {
-  PyObject *__pyx_r = NULL;
-  __Pyx_RefNannyDeclarations
-  PyObject *__pyx_t_1;
-  __Pyx_RefNannySetupContext("fields", 0);
-
-  /* "../../../../../../usr/local/lib/python3.10/dist-packages/numpy/__init__.cython-30.pxd":298
- *         @property
- *         cdef inline object fields(self):
- *             return <object>PyDataType_FIELDS(self)             # <<<<<<<<<<<<<<
- * 
- *         @property
-*/
-  __Pyx_XDECREF(__pyx_r);
-  __pyx_t_1 = PyDataType_FIELDS(__pyx_v_self);
-  __Pyx_INCREF(((PyObject *)__pyx_t_1));
-  __pyx_r = ((PyObject *)__pyx_t_1);
-  goto __pyx_L0;
-
-  /* "../../../../../../usr/local/lib/python3.10/dist-packages/numpy/__init__.cython-30.pxd":296
- *         # Use fields/names with care as they may be NULL.  You must check
- *         # for this using PyDataType_HASFIELDS.
- *         @property             # <<<<<<<<<<<<<<
- *         cdef inline object fields(self):
- *             return <object>PyDataType_FIELDS(self)
-*/
-
-  /* function exit code */
-  __pyx_L0:;
-  __Pyx_XGIVEREF(__pyx_r);
-  __Pyx_RefNannyFinishContext();
-  return __pyx_r;
-}
-
-/* "../../../../../../usr/local/lib/python3.10/dist-packages/numpy/__init__.cython-30.pxd":300
- *             return <object>PyDataType_FIELDS(self)
- * 
- *         @property             # <<<<<<<<<<<<<<
- *         cdef inline tuple names(self):
- *             return <tuple>PyDataType_NAMES(self)
-*/
-
-static CYTHON_INLINE PyObject *__pyx_f_5numpy_5dtype_5names_names(PyArray_Descr *__pyx_v_self) {
-  PyObject *__pyx_r = NULL;
-  __Pyx_RefNannyDeclarations
-  PyObject *__pyx_t_1;
-  __Pyx_RefNannySetupContext("names", 0);
-
-  /* "../../../../../../usr/local/lib/python3.10/dist-packages/numpy/__init__.cython-30.pxd":302
- *         @property
- *         cdef inline tuple names(self):
- *             return <tuple>PyDataType_NAMES(self)             # <<<<<<<<<<<<<<
- * 
- *         # Use PyDataType_HASSUBARRAY to test whether this field is
-*/
-  __Pyx_XDECREF(__pyx_r);
-  __pyx_t_1 = PyDataType_NAMES(__pyx_v_self);
-  __Pyx_INCREF(((PyObject*)__pyx_t_1));
-  __pyx_r = ((PyObject*)__pyx_t_1);
-  goto __pyx_L0;
-
-  /* "../../../../../../usr/local/lib/python3.10/dist-packages/numpy/__init__.cython-30.pxd":300
- *             return <object>PyDataType_FIELDS(self)
- * 
- *         @property             # <<<<<<<<<<<<<<
- *         cdef inline tuple names(self):
- *             return <tuple>PyDataType_NAMES(self)
-*/
-
-  /* function exit code */
-  __pyx_L0:;
-  __Pyx_XGIVEREF(__pyx_r);
-  __Pyx_RefNannyFinishContext();
-  return __pyx_r;
-}
-
-/* "../../../../../../usr/local/lib/python3.10/dist-packages/numpy/__init__.cython-30.pxd":307
- *         # valid (the pointer can be NULL). Most users should access
- *         # this field via the inline helper method PyDataType_SHAPE.
- *         @property             # <<<<<<<<<<<<<<
- *         cdef inline PyArray_ArrayDescr* subarray(self) noexcept nogil:
- *             return PyDataType_SUBARRAY(self)
-*/
-
-static CYTHON_INLINE PyArray_ArrayDescr *__pyx_f_5numpy_5dtype_8subarray_subarray(PyArray_Descr *__pyx_v_self) {
-  PyArray_ArrayDescr *__pyx_r;
-
-  /* "../../../../../../usr/local/lib/python3.10/dist-packages/numpy/__init__.cython-30.pxd":309
- *         @property
- *         cdef inline PyArray_ArrayDescr* subarray(self) noexcept nogil:
- *             return PyDataType_SUBARRAY(self)             # <<<<<<<<<<<<<<
- * 
- *         @property
-*/
-  __pyx_r = PyDataType_SUBARRAY(__pyx_v_self);
-  goto __pyx_L0;
-
-  /* "../../../../../../usr/local/lib/python3.10/dist-packages/numpy/__init__.cython-30.pxd":307
- *         # valid (the pointer can be NULL). Most users should access
- *         # this field via the inline helper method PyDataType_SHAPE.
- *         @property             # <<<<<<<<<<<<<<
- *         cdef inline PyArray_ArrayDescr* subarray(self) noexcept nogil:
- *             return PyDataType_SUBARRAY(self)
-*/
-
-  /* function exit code */
-  __pyx_L0:;
-  return __pyx_r;
-}
-
-/* "../../../../../../usr/local/lib/python3.10/dist-packages/numpy/__init__.cython-30.pxd":311
- *             return PyDataType_SUBARRAY(self)
- * 
- *         @property             # <<<<<<<<<<<<<<
- *         cdef inline npy_uint64 flags(self) noexcept nogil:
- *             """The data types flags."""
-*/
-
-static CYTHON_INLINE npy_uint64 __pyx_f_5numpy_5dtype_5flags_flags(PyArray_Descr *__pyx_v_self) {
-  npy_uint64 __pyx_r;
-
-  /* "../../../../../../usr/local/lib/python3.10/dist-packages/numpy/__init__.cython-30.pxd":314
- *         cdef inline npy_uint64 flags(self) noexcept nogil:
- *             """The data types flags."""
- *             return PyDataType_FLAGS(self)             # <<<<<<<<<<<<<<
- * 
- * 
-*/
-  __pyx_r = PyDataType_FLAGS(__pyx_v_self);
-  goto __pyx_L0;
-
-  /* "../../../../../../usr/local/lib/python3.10/dist-packages/numpy/__init__.cython-30.pxd":311
- *             return PyDataType_SUBARRAY(self)
- * 
- *         @property             # <<<<<<<<<<<<<<
- *         cdef inline npy_uint64 flags(self) noexcept nogil:
- *             """The data types flags."""
-*/
-
-  /* function exit code */
-  __pyx_L0:;
-  return __pyx_r;
-}
-
-/* "../../../../../../usr/local/lib/python3.10/dist-packages/numpy/__init__.cython-30.pxd":323
- *     ctypedef class numpy.broadcast [object PyArrayMultiIterObject, check_size ignore]:
- * 
- *         @property             # <<<<<<<<<<<<<<
- *         cdef inline int numiter(self) noexcept nogil:
- *             """The number of arrays that need to be broadcast to the same shape."""
-*/
-
-static CYTHON_INLINE int __pyx_f_5numpy_9broadcast_7numiter_numiter(PyArrayMultiIterObject *__pyx_v_self) {
-  int __pyx_r;
-
-  /* "../../../../../../usr/local/lib/python3.10/dist-packages/numpy/__init__.cython-30.pxd":326
- *         cdef inline int numiter(self) noexcept nogil:
- *             """The number of arrays that need to be broadcast to the same shape."""
- *             return PyArray_MultiIter_NUMITER(self)             # <<<<<<<<<<<<<<
- * 
- *         @property
-*/
-  __pyx_r = PyArray_MultiIter_NUMITER(__pyx_v_self);
-  goto __pyx_L0;
-
-  /* "../../../../../../usr/local/lib/python3.10/dist-packages/numpy/__init__.cython-30.pxd":323
- *     ctypedef class numpy.broadcast [object PyArrayMultiIterObject, check_size ignore]:
- * 
- *         @property             # <<<<<<<<<<<<<<
- *         cdef inline int numiter(self) noexcept nogil:
- *             """The number of arrays that need to be broadcast to the same shape."""
-*/
-
-  /* function exit code */
-  __pyx_L0:;
-  return __pyx_r;
-}
-
-/* "../../../../../../usr/local/lib/python3.10/dist-packages/numpy/__init__.cython-30.pxd":328
- *             return PyArray_MultiIter_NUMITER(self)
- * 
- *         @property             # <<<<<<<<<<<<<<
- *         cdef inline npy_intp size(self) noexcept nogil:
- *             """The total broadcasted size."""
-*/
-
-static CYTHON_INLINE npy_intp __pyx_f_5numpy_9broadcast_4size_size(PyArrayMultiIterObject *__pyx_v_self) {
-  npy_intp __pyx_r;
-
-  /* "../../../../../../usr/local/lib/python3.10/dist-packages/numpy/__init__.cython-30.pxd":331
- *         cdef inline npy_intp size(self) noexcept nogil:
- *             """The total broadcasted size."""
- *             return PyArray_MultiIter_SIZE(self)             # <<<<<<<<<<<<<<
- * 
- *         @property
-*/
-  __pyx_r = PyArray_MultiIter_SIZE(__pyx_v_self);
-  goto __pyx_L0;
-
-  /* "../../../../../../usr/local/lib/python3.10/dist-packages/numpy/__init__.cython-30.pxd":328
- *             return PyArray_MultiIter_NUMITER(self)
- * 
- *         @property             # <<<<<<<<<<<<<<
- *         cdef inline npy_intp size(self) noexcept nogil:
- *             """The total broadcasted size."""
-*/
-
-  /* function exit code */
-  __pyx_L0:;
-  return __pyx_r;
-}
-
-/* "../../../../../../usr/local/lib/python3.10/dist-packages/numpy/__init__.cython-30.pxd":333
- *             return PyArray_MultiIter_SIZE(self)
- * 
- *         @property             # <<<<<<<<<<<<<<
- *         cdef inline npy_intp index(self) noexcept nogil:
- *             """The current (1-d) index into the broadcasted result."""
-*/
-
-static CYTHON_INLINE npy_intp __pyx_f_5numpy_9broadcast_5index_index(PyArrayMultiIterObject *__pyx_v_self) {
-  npy_intp __pyx_r;
-
-  /* "../../../../../../usr/local/lib/python3.10/dist-packages/numpy/__init__.cython-30.pxd":336
- *         cdef inline npy_intp index(self) noexcept nogil:
- *             """The current (1-d) index into the broadcasted result."""
- *             return PyArray_MultiIter_INDEX(self)             # <<<<<<<<<<<<<<
- * 
- *         @property
-*/
-  __pyx_r = PyArray_MultiIter_INDEX(__pyx_v_self);
-  goto __pyx_L0;
-
-  /* "../../../../../../usr/local/lib/python3.10/dist-packages/numpy/__init__.cython-30.pxd":333
- *             return PyArray_MultiIter_SIZE(self)
- * 
- *         @property             # <<<<<<<<<<<<<<
- *         cdef inline npy_intp index(self) noexcept nogil:
- *             """The current (1-d) index into the broadcasted result."""
-*/
-
-  /* function exit code */
-  __pyx_L0:;
-  return __pyx_r;
-}
-
-/* "../../../../../../usr/local/lib/python3.10/dist-packages/numpy/__init__.cython-30.pxd":338
- *             return PyArray_MultiIter_INDEX(self)
- * 
- *         @property             # <<<<<<<<<<<<<<
- *         cdef inline int nd(self) noexcept nogil:
- *             """The number of dimensions in the broadcasted result."""
-*/
-
-static CYTHON_INLINE int __pyx_f_5numpy_9broadcast_2nd_nd(PyArrayMultiIterObject *__pyx_v_self) {
-  int __pyx_r;
-
-  /* "../../../../../../usr/local/lib/python3.10/dist-packages/numpy/__init__.cython-30.pxd":341
- *         cdef inline int nd(self) noexcept nogil:
- *             """The number of dimensions in the broadcasted result."""
- *             return PyArray_MultiIter_NDIM(self)             # <<<<<<<<<<<<<<
- * 
- *         @property
-*/
-  __pyx_r = PyArray_MultiIter_NDIM(__pyx_v_self);
-  goto __pyx_L0;
-
-  /* "../../../../../../usr/local/lib/python3.10/dist-packages/numpy/__init__.cython-30.pxd":338
- *             return PyArray_MultiIter_INDEX(self)
- * 
- *         @property             # <<<<<<<<<<<<<<
- *         cdef inline int nd(self) noexcept nogil:
- *             """The number of dimensions in the broadcasted result."""
-*/
-
-  /* function exit code */
-  __pyx_L0:;
-  return __pyx_r;
-}
-
-/* "../../../../../../usr/local/lib/python3.10/dist-packages/numpy/__init__.cython-30.pxd":343
- *             return PyArray_MultiIter_NDIM(self)
- * 
- *         @property             # <<<<<<<<<<<<<<
- *         cdef inline npy_intp* dimensions(self) noexcept nogil:
- *             """The shape of the broadcasted result."""
-*/
-
-static CYTHON_INLINE npy_intp *__pyx_f_5numpy_9broadcast_10dimensions_dimensions(PyArrayMultiIterObject *__pyx_v_self) {
-  npy_intp *__pyx_r;
-
-  /* "../../../../../../usr/local/lib/python3.10/dist-packages/numpy/__init__.cython-30.pxd":346
- *         cdef inline npy_intp* dimensions(self) noexcept nogil:
- *             """The shape of the broadcasted result."""
- *             return PyArray_MultiIter_DIMS(self)             # <<<<<<<<<<<<<<
- * 
- *         @property
-*/
-  __pyx_r = PyArray_MultiIter_DIMS(__pyx_v_self);
-  goto __pyx_L0;
-
-  /* "../../../../../../usr/local/lib/python3.10/dist-packages/numpy/__init__.cython-30.pxd":343
- *             return PyArray_MultiIter_NDIM(self)
- * 
- *         @property             # <<<<<<<<<<<<<<
- *         cdef inline npy_intp* dimensions(self) noexcept nogil:
- *             """The shape of the broadcasted result."""
-*/
-
-  /* function exit code */
-  __pyx_L0:;
-  return __pyx_r;
-}
-
-/* "../../../../../../usr/local/lib/python3.10/dist-packages/numpy/__init__.cython-30.pxd":348
- *             return PyArray_MultiIter_DIMS(self)
- * 
- *         @property             # <<<<<<<<<<<<<<
- *         cdef inline void** iters(self) noexcept nogil:
- *             """An array of iterator objects that holds the iterators for the arrays to be broadcast together.
-*/
-
-static CYTHON_INLINE void **__pyx_f_5numpy_9broadcast_5iters_iters(PyArrayMultiIterObject *__pyx_v_self) {
-  void **__pyx_r;
-
-  /* "../../../../../../usr/local/lib/python3.10/dist-packages/numpy/__init__.cython-30.pxd":352
- *             """An array of iterator objects that holds the iterators for the arrays to be broadcast together.
- *             On return, the iterators are adjusted for broadcasting."""
- *             return PyArray_MultiIter_ITERS(self)             # <<<<<<<<<<<<<<
- * 
- * 
-*/
-  __pyx_r = PyArray_MultiIter_ITERS(__pyx_v_self);
-  goto __pyx_L0;
-
-  /* "../../../../../../usr/local/lib/python3.10/dist-packages/numpy/__init__.cython-30.pxd":348
- *             return PyArray_MultiIter_DIMS(self)
- * 
- *         @property             # <<<<<<<<<<<<<<
- *         cdef inline void** iters(self) noexcept nogil:
- *             """An array of iterator objects that holds the iterators for the arrays to be broadcast together.
-*/
-
-  /* function exit code */
-  __pyx_L0:;
-  return __pyx_r;
-}
-
-/* "../../../../../../usr/local/lib/python3.10/dist-packages/numpy/__init__.cython-30.pxd":366
+/* "../../../../AppData/Local/Programs/Python/Python310/lib/site-packages/numpy/__init__.cython-30.pxd":244
  *         # Instead, we use properties that map to the corresponding C-API functions.
  * 
  *         @property             # <<<<<<<<<<<<<<
- *         cdef inline PyObject* base(self) noexcept nogil:
+ *         cdef inline PyObject* base(self) nogil:
  *             """Returns a borrowed reference to the object owning the data/memory.
 */
 
 static CYTHON_INLINE PyObject *__pyx_f_5numpy_7ndarray_4base_base(PyArrayObject *__pyx_v_self) {
   PyObject *__pyx_r;
 
-  /* "../../../../../../usr/local/lib/python3.10/dist-packages/numpy/__init__.cython-30.pxd":370
+  /* "../../../../AppData/Local/Programs/Python/Python310/lib/site-packages/numpy/__init__.cython-30.pxd":248
  *             """Returns a borrowed reference to the object owning the data/memory.
  *             """
  *             return PyArray_BASE(self)             # <<<<<<<<<<<<<<
@@ -3720,11 +3286,11 @@ static CYTHON_INLINE PyObject *__pyx_f_5numpy_7ndarray_4base_base(PyArrayObject 
   __pyx_r = PyArray_BASE(__pyx_v_self);
   goto __pyx_L0;
 
-  /* "../../../../../../usr/local/lib/python3.10/dist-packages/numpy/__init__.cython-30.pxd":366
+  /* "../../../../AppData/Local/Programs/Python/Python310/lib/site-packages/numpy/__init__.cython-30.pxd":244
  *         # Instead, we use properties that map to the corresponding C-API functions.
  * 
  *         @property             # <<<<<<<<<<<<<<
- *         cdef inline PyObject* base(self) noexcept nogil:
+ *         cdef inline PyObject* base(self) nogil:
  *             """Returns a borrowed reference to the object owning the data/memory.
 */
 
@@ -3733,7 +3299,7 @@ static CYTHON_INLINE PyObject *__pyx_f_5numpy_7ndarray_4base_base(PyArrayObject 
   return __pyx_r;
 }
 
-/* "../../../../../../usr/local/lib/python3.10/dist-packages/numpy/__init__.cython-30.pxd":372
+/* "../../../../AppData/Local/Programs/Python/Python310/lib/site-packages/numpy/__init__.cython-30.pxd":250
  *             return PyArray_BASE(self)
  * 
  *         @property             # <<<<<<<<<<<<<<
@@ -3747,7 +3313,7 @@ static CYTHON_INLINE PyArray_Descr *__pyx_f_5numpy_7ndarray_5descr_descr(PyArray
   PyArray_Descr *__pyx_t_1;
   __Pyx_RefNannySetupContext("descr", 0);
 
-  /* "../../../../../../usr/local/lib/python3.10/dist-packages/numpy/__init__.cython-30.pxd":376
+  /* "../../../../AppData/Local/Programs/Python/Python310/lib/site-packages/numpy/__init__.cython-30.pxd":254
  *             """Returns an owned reference to the dtype of the array.
  *             """
  *             return <dtype>PyArray_DESCR(self)             # <<<<<<<<<<<<<<
@@ -3760,7 +3326,7 @@ static CYTHON_INLINE PyArray_Descr *__pyx_f_5numpy_7ndarray_5descr_descr(PyArray
   __pyx_r = ((PyArray_Descr *)__pyx_t_1);
   goto __pyx_L0;
 
-  /* "../../../../../../usr/local/lib/python3.10/dist-packages/numpy/__init__.cython-30.pxd":372
+  /* "../../../../AppData/Local/Programs/Python/Python310/lib/site-packages/numpy/__init__.cython-30.pxd":250
  *             return PyArray_BASE(self)
  * 
  *         @property             # <<<<<<<<<<<<<<
@@ -3775,18 +3341,18 @@ static CYTHON_INLINE PyArray_Descr *__pyx_f_5numpy_7ndarray_5descr_descr(PyArray
   return __pyx_r;
 }
 
-/* "../../../../../../usr/local/lib/python3.10/dist-packages/numpy/__init__.cython-30.pxd":378
+/* "../../../../AppData/Local/Programs/Python/Python310/lib/site-packages/numpy/__init__.cython-30.pxd":256
  *             return <dtype>PyArray_DESCR(self)
  * 
  *         @property             # <<<<<<<<<<<<<<
- *         cdef inline int ndim(self) noexcept nogil:
+ *         cdef inline int ndim(self) nogil:
  *             """Returns the number of dimensions in the array.
 */
 
 static CYTHON_INLINE int __pyx_f_5numpy_7ndarray_4ndim_ndim(PyArrayObject *__pyx_v_self) {
   int __pyx_r;
 
-  /* "../../../../../../usr/local/lib/python3.10/dist-packages/numpy/__init__.cython-30.pxd":382
+  /* "../../../../AppData/Local/Programs/Python/Python310/lib/site-packages/numpy/__init__.cython-30.pxd":260
  *             """Returns the number of dimensions in the array.
  *             """
  *             return PyArray_NDIM(self)             # <<<<<<<<<<<<<<
@@ -3796,11 +3362,11 @@ static CYTHON_INLINE int __pyx_f_5numpy_7ndarray_4ndim_ndim(PyArrayObject *__pyx
   __pyx_r = PyArray_NDIM(__pyx_v_self);
   goto __pyx_L0;
 
-  /* "../../../../../../usr/local/lib/python3.10/dist-packages/numpy/__init__.cython-30.pxd":378
+  /* "../../../../AppData/Local/Programs/Python/Python310/lib/site-packages/numpy/__init__.cython-30.pxd":256
  *             return <dtype>PyArray_DESCR(self)
  * 
  *         @property             # <<<<<<<<<<<<<<
- *         cdef inline int ndim(self) noexcept nogil:
+ *         cdef inline int ndim(self) nogil:
  *             """Returns the number of dimensions in the array.
 */
 
@@ -3809,18 +3375,18 @@ static CYTHON_INLINE int __pyx_f_5numpy_7ndarray_4ndim_ndim(PyArrayObject *__pyx
   return __pyx_r;
 }
 
-/* "../../../../../../usr/local/lib/python3.10/dist-packages/numpy/__init__.cython-30.pxd":384
+/* "../../../../AppData/Local/Programs/Python/Python310/lib/site-packages/numpy/__init__.cython-30.pxd":262
  *             return PyArray_NDIM(self)
  * 
  *         @property             # <<<<<<<<<<<<<<
- *         cdef inline npy_intp *shape(self) noexcept nogil:
+ *         cdef inline npy_intp *shape(self) nogil:
  *             """Returns a pointer to the dimensions/shape of the array.
 */
 
 static CYTHON_INLINE npy_intp *__pyx_f_5numpy_7ndarray_5shape_shape(PyArrayObject *__pyx_v_self) {
   npy_intp *__pyx_r;
 
-  /* "../../../../../../usr/local/lib/python3.10/dist-packages/numpy/__init__.cython-30.pxd":390
+  /* "../../../../AppData/Local/Programs/Python/Python310/lib/site-packages/numpy/__init__.cython-30.pxd":268
  *             Can return NULL for 0-dimensional arrays.
  *             """
  *             return PyArray_DIMS(self)             # <<<<<<<<<<<<<<
@@ -3830,11 +3396,11 @@ static CYTHON_INLINE npy_intp *__pyx_f_5numpy_7ndarray_5shape_shape(PyArrayObjec
   __pyx_r = PyArray_DIMS(__pyx_v_self);
   goto __pyx_L0;
 
-  /* "../../../../../../usr/local/lib/python3.10/dist-packages/numpy/__init__.cython-30.pxd":384
+  /* "../../../../AppData/Local/Programs/Python/Python310/lib/site-packages/numpy/__init__.cython-30.pxd":262
  *             return PyArray_NDIM(self)
  * 
  *         @property             # <<<<<<<<<<<<<<
- *         cdef inline npy_intp *shape(self) noexcept nogil:
+ *         cdef inline npy_intp *shape(self) nogil:
  *             """Returns a pointer to the dimensions/shape of the array.
 */
 
@@ -3843,18 +3409,18 @@ static CYTHON_INLINE npy_intp *__pyx_f_5numpy_7ndarray_5shape_shape(PyArrayObjec
   return __pyx_r;
 }
 
-/* "../../../../../../usr/local/lib/python3.10/dist-packages/numpy/__init__.cython-30.pxd":392
+/* "../../../../AppData/Local/Programs/Python/Python310/lib/site-packages/numpy/__init__.cython-30.pxd":270
  *             return PyArray_DIMS(self)
  * 
  *         @property             # <<<<<<<<<<<<<<
- *         cdef inline npy_intp *strides(self) noexcept nogil:
+ *         cdef inline npy_intp *strides(self) nogil:
  *             """Returns a pointer to the strides of the array.
 */
 
 static CYTHON_INLINE npy_intp *__pyx_f_5numpy_7ndarray_7strides_strides(PyArrayObject *__pyx_v_self) {
   npy_intp *__pyx_r;
 
-  /* "../../../../../../usr/local/lib/python3.10/dist-packages/numpy/__init__.cython-30.pxd":397
+  /* "../../../../AppData/Local/Programs/Python/Python310/lib/site-packages/numpy/__init__.cython-30.pxd":275
  *             The number of elements matches the number of dimensions of the array (ndim).
  *             """
  *             return PyArray_STRIDES(self)             # <<<<<<<<<<<<<<
@@ -3864,11 +3430,11 @@ static CYTHON_INLINE npy_intp *__pyx_f_5numpy_7ndarray_7strides_strides(PyArrayO
   __pyx_r = PyArray_STRIDES(__pyx_v_self);
   goto __pyx_L0;
 
-  /* "../../../../../../usr/local/lib/python3.10/dist-packages/numpy/__init__.cython-30.pxd":392
+  /* "../../../../AppData/Local/Programs/Python/Python310/lib/site-packages/numpy/__init__.cython-30.pxd":270
  *             return PyArray_DIMS(self)
  * 
  *         @property             # <<<<<<<<<<<<<<
- *         cdef inline npy_intp *strides(self) noexcept nogil:
+ *         cdef inline npy_intp *strides(self) nogil:
  *             """Returns a pointer to the strides of the array.
 */
 
@@ -3877,18 +3443,18 @@ static CYTHON_INLINE npy_intp *__pyx_f_5numpy_7ndarray_7strides_strides(PyArrayO
   return __pyx_r;
 }
 
-/* "../../../../../../usr/local/lib/python3.10/dist-packages/numpy/__init__.cython-30.pxd":399
+/* "../../../../AppData/Local/Programs/Python/Python310/lib/site-packages/numpy/__init__.cython-30.pxd":277
  *             return PyArray_STRIDES(self)
  * 
  *         @property             # <<<<<<<<<<<<<<
- *         cdef inline npy_intp size(self) noexcept nogil:
+ *         cdef inline npy_intp size(self) nogil:
  *             """Returns the total size (in number of elements) of the array.
 */
 
 static CYTHON_INLINE npy_intp __pyx_f_5numpy_7ndarray_4size_size(PyArrayObject *__pyx_v_self) {
   npy_intp __pyx_r;
 
-  /* "../../../../../../usr/local/lib/python3.10/dist-packages/numpy/__init__.cython-30.pxd":403
+  /* "../../../../AppData/Local/Programs/Python/Python310/lib/site-packages/numpy/__init__.cython-30.pxd":281
  *             """Returns the total size (in number of elements) of the array.
  *             """
  *             return PyArray_SIZE(self)             # <<<<<<<<<<<<<<
@@ -3898,11 +3464,11 @@ static CYTHON_INLINE npy_intp __pyx_f_5numpy_7ndarray_4size_size(PyArrayObject *
   __pyx_r = PyArray_SIZE(__pyx_v_self);
   goto __pyx_L0;
 
-  /* "../../../../../../usr/local/lib/python3.10/dist-packages/numpy/__init__.cython-30.pxd":399
+  /* "../../../../AppData/Local/Programs/Python/Python310/lib/site-packages/numpy/__init__.cython-30.pxd":277
  *             return PyArray_STRIDES(self)
  * 
  *         @property             # <<<<<<<<<<<<<<
- *         cdef inline npy_intp size(self) noexcept nogil:
+ *         cdef inline npy_intp size(self) nogil:
  *             """Returns the total size (in number of elements) of the array.
 */
 
@@ -3911,32 +3477,32 @@ static CYTHON_INLINE npy_intp __pyx_f_5numpy_7ndarray_4size_size(PyArrayObject *
   return __pyx_r;
 }
 
-/* "../../../../../../usr/local/lib/python3.10/dist-packages/numpy/__init__.cython-30.pxd":405
+/* "../../../../AppData/Local/Programs/Python/Python310/lib/site-packages/numpy/__init__.cython-30.pxd":283
  *             return PyArray_SIZE(self)
  * 
  *         @property             # <<<<<<<<<<<<<<
- *         cdef inline char* data(self) noexcept nogil:
+ *         cdef inline char* data(self) nogil:
  *             """The pointer to the data buffer as a char*.
 */
 
 static CYTHON_INLINE char *__pyx_f_5numpy_7ndarray_4data_data(PyArrayObject *__pyx_v_self) {
   char *__pyx_r;
 
-  /* "../../../../../../usr/local/lib/python3.10/dist-packages/numpy/__init__.cython-30.pxd":412
+  /* "../../../../AppData/Local/Programs/Python/Python310/lib/site-packages/numpy/__init__.cython-30.pxd":290
  *             of `PyArray_DATA()` instead, which returns a 'void*'.
  *             """
  *             return PyArray_BYTES(self)             # <<<<<<<<<<<<<<
  * 
- * 
+ *     ctypedef unsigned char      npy_bool
 */
   __pyx_r = PyArray_BYTES(__pyx_v_self);
   goto __pyx_L0;
 
-  /* "../../../../../../usr/local/lib/python3.10/dist-packages/numpy/__init__.cython-30.pxd":405
+  /* "../../../../AppData/Local/Programs/Python/Python310/lib/site-packages/numpy/__init__.cython-30.pxd":283
  *             return PyArray_SIZE(self)
  * 
  *         @property             # <<<<<<<<<<<<<<
- *         cdef inline char* data(self) noexcept nogil:
+ *         cdef inline char* data(self) nogil:
  *             """The pointer to the data buffer as a char*.
 */
 
@@ -3945,8 +3511,8 @@ static CYTHON_INLINE char *__pyx_f_5numpy_7ndarray_4data_data(PyArrayObject *__p
   return __pyx_r;
 }
 
-/* "../../../../../../usr/local/lib/python3.10/dist-packages/numpy/__init__.cython-30.pxd":824
- * ctypedef long double complex clongdouble_t
+/* "../../../../AppData/Local/Programs/Python/Python310/lib/site-packages/numpy/__init__.cython-30.pxd":773
+ * ctypedef npy_cdouble     complex_t
  * 
  * cdef inline object PyArray_MultiIterNew1(a):             # <<<<<<<<<<<<<<
  *     return PyArray_MultiIterNew(1, <void*>a)
@@ -3962,7 +3528,7 @@ static CYTHON_INLINE PyObject *__pyx_f_5numpy_PyArray_MultiIterNew1(PyObject *__
   int __pyx_clineno = 0;
   __Pyx_RefNannySetupContext("PyArray_MultiIterNew1", 0);
 
-  /* "../../../../../../usr/local/lib/python3.10/dist-packages/numpy/__init__.cython-30.pxd":825
+  /* "../../../../AppData/Local/Programs/Python/Python310/lib/site-packages/numpy/__init__.cython-30.pxd":774
  * 
  * cdef inline object PyArray_MultiIterNew1(a):
  *     return PyArray_MultiIterNew(1, <void*>a)             # <<<<<<<<<<<<<<
@@ -3970,14 +3536,14 @@ static CYTHON_INLINE PyObject *__pyx_f_5numpy_PyArray_MultiIterNew1(PyObject *__
  * cdef inline object PyArray_MultiIterNew2(a, b):
 */
   __Pyx_XDECREF(__pyx_r);
-  __pyx_t_1 = PyArray_MultiIterNew(1, ((void *)__pyx_v_a)); if (unlikely(!__pyx_t_1)) __PYX_ERR(1, 825, __pyx_L1_error)
+  __pyx_t_1 = PyArray_MultiIterNew(1, ((void *)__pyx_v_a)); if (unlikely(!__pyx_t_1)) __PYX_ERR(1, 774, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_1);
   __pyx_r = __pyx_t_1;
   __pyx_t_1 = 0;
   goto __pyx_L0;
 
-  /* "../../../../../../usr/local/lib/python3.10/dist-packages/numpy/__init__.cython-30.pxd":824
- * ctypedef long double complex clongdouble_t
+  /* "../../../../AppData/Local/Programs/Python/Python310/lib/site-packages/numpy/__init__.cython-30.pxd":773
+ * ctypedef npy_cdouble     complex_t
  * 
  * cdef inline object PyArray_MultiIterNew1(a):             # <<<<<<<<<<<<<<
  *     return PyArray_MultiIterNew(1, <void*>a)
@@ -3995,7 +3561,7 @@ static CYTHON_INLINE PyObject *__pyx_f_5numpy_PyArray_MultiIterNew1(PyObject *__
   return __pyx_r;
 }
 
-/* "../../../../../../usr/local/lib/python3.10/dist-packages/numpy/__init__.cython-30.pxd":827
+/* "../../../../AppData/Local/Programs/Python/Python310/lib/site-packages/numpy/__init__.cython-30.pxd":776
  *     return PyArray_MultiIterNew(1, <void*>a)
  * 
  * cdef inline object PyArray_MultiIterNew2(a, b):             # <<<<<<<<<<<<<<
@@ -4012,7 +3578,7 @@ static CYTHON_INLINE PyObject *__pyx_f_5numpy_PyArray_MultiIterNew2(PyObject *__
   int __pyx_clineno = 0;
   __Pyx_RefNannySetupContext("PyArray_MultiIterNew2", 0);
 
-  /* "../../../../../../usr/local/lib/python3.10/dist-packages/numpy/__init__.cython-30.pxd":828
+  /* "../../../../AppData/Local/Programs/Python/Python310/lib/site-packages/numpy/__init__.cython-30.pxd":777
  * 
  * cdef inline object PyArray_MultiIterNew2(a, b):
  *     return PyArray_MultiIterNew(2, <void*>a, <void*>b)             # <<<<<<<<<<<<<<
@@ -4020,13 +3586,13 @@ static CYTHON_INLINE PyObject *__pyx_f_5numpy_PyArray_MultiIterNew2(PyObject *__
  * cdef inline object PyArray_MultiIterNew3(a, b, c):
 */
   __Pyx_XDECREF(__pyx_r);
-  __pyx_t_1 = PyArray_MultiIterNew(2, ((void *)__pyx_v_a), ((void *)__pyx_v_b)); if (unlikely(!__pyx_t_1)) __PYX_ERR(1, 828, __pyx_L1_error)
+  __pyx_t_1 = PyArray_MultiIterNew(2, ((void *)__pyx_v_a), ((void *)__pyx_v_b)); if (unlikely(!__pyx_t_1)) __PYX_ERR(1, 777, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_1);
   __pyx_r = __pyx_t_1;
   __pyx_t_1 = 0;
   goto __pyx_L0;
 
-  /* "../../../../../../usr/local/lib/python3.10/dist-packages/numpy/__init__.cython-30.pxd":827
+  /* "../../../../AppData/Local/Programs/Python/Python310/lib/site-packages/numpy/__init__.cython-30.pxd":776
  *     return PyArray_MultiIterNew(1, <void*>a)
  * 
  * cdef inline object PyArray_MultiIterNew2(a, b):             # <<<<<<<<<<<<<<
@@ -4045,7 +3611,7 @@ static CYTHON_INLINE PyObject *__pyx_f_5numpy_PyArray_MultiIterNew2(PyObject *__
   return __pyx_r;
 }
 
-/* "../../../../../../usr/local/lib/python3.10/dist-packages/numpy/__init__.cython-30.pxd":830
+/* "../../../../AppData/Local/Programs/Python/Python310/lib/site-packages/numpy/__init__.cython-30.pxd":779
  *     return PyArray_MultiIterNew(2, <void*>a, <void*>b)
  * 
  * cdef inline object PyArray_MultiIterNew3(a, b, c):             # <<<<<<<<<<<<<<
@@ -4062,7 +3628,7 @@ static CYTHON_INLINE PyObject *__pyx_f_5numpy_PyArray_MultiIterNew3(PyObject *__
   int __pyx_clineno = 0;
   __Pyx_RefNannySetupContext("PyArray_MultiIterNew3", 0);
 
-  /* "../../../../../../usr/local/lib/python3.10/dist-packages/numpy/__init__.cython-30.pxd":831
+  /* "../../../../AppData/Local/Programs/Python/Python310/lib/site-packages/numpy/__init__.cython-30.pxd":780
  * 
  * cdef inline object PyArray_MultiIterNew3(a, b, c):
  *     return PyArray_MultiIterNew(3, <void*>a, <void*>b, <void*> c)             # <<<<<<<<<<<<<<
@@ -4070,13 +3636,13 @@ static CYTHON_INLINE PyObject *__pyx_f_5numpy_PyArray_MultiIterNew3(PyObject *__
  * cdef inline object PyArray_MultiIterNew4(a, b, c, d):
 */
   __Pyx_XDECREF(__pyx_r);
-  __pyx_t_1 = PyArray_MultiIterNew(3, ((void *)__pyx_v_a), ((void *)__pyx_v_b), ((void *)__pyx_v_c)); if (unlikely(!__pyx_t_1)) __PYX_ERR(1, 831, __pyx_L1_error)
+  __pyx_t_1 = PyArray_MultiIterNew(3, ((void *)__pyx_v_a), ((void *)__pyx_v_b), ((void *)__pyx_v_c)); if (unlikely(!__pyx_t_1)) __PYX_ERR(1, 780, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_1);
   __pyx_r = __pyx_t_1;
   __pyx_t_1 = 0;
   goto __pyx_L0;
 
-  /* "../../../../../../usr/local/lib/python3.10/dist-packages/numpy/__init__.cython-30.pxd":830
+  /* "../../../../AppData/Local/Programs/Python/Python310/lib/site-packages/numpy/__init__.cython-30.pxd":779
  *     return PyArray_MultiIterNew(2, <void*>a, <void*>b)
  * 
  * cdef inline object PyArray_MultiIterNew3(a, b, c):             # <<<<<<<<<<<<<<
@@ -4095,7 +3661,7 @@ static CYTHON_INLINE PyObject *__pyx_f_5numpy_PyArray_MultiIterNew3(PyObject *__
   return __pyx_r;
 }
 
-/* "../../../../../../usr/local/lib/python3.10/dist-packages/numpy/__init__.cython-30.pxd":833
+/* "../../../../AppData/Local/Programs/Python/Python310/lib/site-packages/numpy/__init__.cython-30.pxd":782
  *     return PyArray_MultiIterNew(3, <void*>a, <void*>b, <void*> c)
  * 
  * cdef inline object PyArray_MultiIterNew4(a, b, c, d):             # <<<<<<<<<<<<<<
@@ -4112,7 +3678,7 @@ static CYTHON_INLINE PyObject *__pyx_f_5numpy_PyArray_MultiIterNew4(PyObject *__
   int __pyx_clineno = 0;
   __Pyx_RefNannySetupContext("PyArray_MultiIterNew4", 0);
 
-  /* "../../../../../../usr/local/lib/python3.10/dist-packages/numpy/__init__.cython-30.pxd":834
+  /* "../../../../AppData/Local/Programs/Python/Python310/lib/site-packages/numpy/__init__.cython-30.pxd":783
  * 
  * cdef inline object PyArray_MultiIterNew4(a, b, c, d):
  *     return PyArray_MultiIterNew(4, <void*>a, <void*>b, <void*>c, <void*> d)             # <<<<<<<<<<<<<<
@@ -4120,13 +3686,13 @@ static CYTHON_INLINE PyObject *__pyx_f_5numpy_PyArray_MultiIterNew4(PyObject *__
  * cdef inline object PyArray_MultiIterNew5(a, b, c, d, e):
 */
   __Pyx_XDECREF(__pyx_r);
-  __pyx_t_1 = PyArray_MultiIterNew(4, ((void *)__pyx_v_a), ((void *)__pyx_v_b), ((void *)__pyx_v_c), ((void *)__pyx_v_d)); if (unlikely(!__pyx_t_1)) __PYX_ERR(1, 834, __pyx_L1_error)
+  __pyx_t_1 = PyArray_MultiIterNew(4, ((void *)__pyx_v_a), ((void *)__pyx_v_b), ((void *)__pyx_v_c), ((void *)__pyx_v_d)); if (unlikely(!__pyx_t_1)) __PYX_ERR(1, 783, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_1);
   __pyx_r = __pyx_t_1;
   __pyx_t_1 = 0;
   goto __pyx_L0;
 
-  /* "../../../../../../usr/local/lib/python3.10/dist-packages/numpy/__init__.cython-30.pxd":833
+  /* "../../../../AppData/Local/Programs/Python/Python310/lib/site-packages/numpy/__init__.cython-30.pxd":782
  *     return PyArray_MultiIterNew(3, <void*>a, <void*>b, <void*> c)
  * 
  * cdef inline object PyArray_MultiIterNew4(a, b, c, d):             # <<<<<<<<<<<<<<
@@ -4145,7 +3711,7 @@ static CYTHON_INLINE PyObject *__pyx_f_5numpy_PyArray_MultiIterNew4(PyObject *__
   return __pyx_r;
 }
 
-/* "../../../../../../usr/local/lib/python3.10/dist-packages/numpy/__init__.cython-30.pxd":836
+/* "../../../../AppData/Local/Programs/Python/Python310/lib/site-packages/numpy/__init__.cython-30.pxd":785
  *     return PyArray_MultiIterNew(4, <void*>a, <void*>b, <void*>c, <void*> d)
  * 
  * cdef inline object PyArray_MultiIterNew5(a, b, c, d, e):             # <<<<<<<<<<<<<<
@@ -4162,7 +3728,7 @@ static CYTHON_INLINE PyObject *__pyx_f_5numpy_PyArray_MultiIterNew5(PyObject *__
   int __pyx_clineno = 0;
   __Pyx_RefNannySetupContext("PyArray_MultiIterNew5", 0);
 
-  /* "../../../../../../usr/local/lib/python3.10/dist-packages/numpy/__init__.cython-30.pxd":837
+  /* "../../../../AppData/Local/Programs/Python/Python310/lib/site-packages/numpy/__init__.cython-30.pxd":786
  * 
  * cdef inline object PyArray_MultiIterNew5(a, b, c, d, e):
  *     return PyArray_MultiIterNew(5, <void*>a, <void*>b, <void*>c, <void*> d, <void*> e)             # <<<<<<<<<<<<<<
@@ -4170,13 +3736,13 @@ static CYTHON_INLINE PyObject *__pyx_f_5numpy_PyArray_MultiIterNew5(PyObject *__
  * cdef inline tuple PyDataType_SHAPE(dtype d):
 */
   __Pyx_XDECREF(__pyx_r);
-  __pyx_t_1 = PyArray_MultiIterNew(5, ((void *)__pyx_v_a), ((void *)__pyx_v_b), ((void *)__pyx_v_c), ((void *)__pyx_v_d), ((void *)__pyx_v_e)); if (unlikely(!__pyx_t_1)) __PYX_ERR(1, 837, __pyx_L1_error)
+  __pyx_t_1 = PyArray_MultiIterNew(5, ((void *)__pyx_v_a), ((void *)__pyx_v_b), ((void *)__pyx_v_c), ((void *)__pyx_v_d), ((void *)__pyx_v_e)); if (unlikely(!__pyx_t_1)) __PYX_ERR(1, 786, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_1);
   __pyx_r = __pyx_t_1;
   __pyx_t_1 = 0;
   goto __pyx_L0;
 
-  /* "../../../../../../usr/local/lib/python3.10/dist-packages/numpy/__init__.cython-30.pxd":836
+  /* "../../../../AppData/Local/Programs/Python/Python310/lib/site-packages/numpy/__init__.cython-30.pxd":785
  *     return PyArray_MultiIterNew(4, <void*>a, <void*>b, <void*>c, <void*> d)
  * 
  * cdef inline object PyArray_MultiIterNew5(a, b, c, d, e):             # <<<<<<<<<<<<<<
@@ -4195,7 +3761,7 @@ static CYTHON_INLINE PyObject *__pyx_f_5numpy_PyArray_MultiIterNew5(PyObject *__
   return __pyx_r;
 }
 
-/* "../../../../../../usr/local/lib/python3.10/dist-packages/numpy/__init__.cython-30.pxd":839
+/* "../../../../AppData/Local/Programs/Python/Python310/lib/site-packages/numpy/__init__.cython-30.pxd":788
  *     return PyArray_MultiIterNew(5, <void*>a, <void*>b, <void*>c, <void*> d, <void*> e)
  * 
  * cdef inline tuple PyDataType_SHAPE(dtype d):             # <<<<<<<<<<<<<<
@@ -4207,10 +3773,9 @@ static CYTHON_INLINE PyObject *__pyx_f_5numpy_PyDataType_SHAPE(PyArray_Descr *__
   PyObject *__pyx_r = NULL;
   __Pyx_RefNannyDeclarations
   int __pyx_t_1;
-  PyObject *__pyx_t_2;
   __Pyx_RefNannySetupContext("PyDataType_SHAPE", 0);
 
-  /* "../../../../../../usr/local/lib/python3.10/dist-packages/numpy/__init__.cython-30.pxd":840
+  /* "../../../../AppData/Local/Programs/Python/Python310/lib/site-packages/numpy/__init__.cython-30.pxd":789
  * 
  * cdef inline tuple PyDataType_SHAPE(dtype d):
  *     if PyDataType_HASSUBARRAY(d):             # <<<<<<<<<<<<<<
@@ -4220,7 +3785,7 @@ static CYTHON_INLINE PyObject *__pyx_f_5numpy_PyDataType_SHAPE(PyArray_Descr *__
   __pyx_t_1 = PyDataType_HASSUBARRAY(__pyx_v_d);
   if (__pyx_t_1) {
 
-    /* "../../../../../../usr/local/lib/python3.10/dist-packages/numpy/__init__.cython-30.pxd":841
+    /* "../../../../AppData/Local/Programs/Python/Python310/lib/site-packages/numpy/__init__.cython-30.pxd":790
  * cdef inline tuple PyDataType_SHAPE(dtype d):
  *     if PyDataType_HASSUBARRAY(d):
  *         return <tuple>d.subarray.shape             # <<<<<<<<<<<<<<
@@ -4228,12 +3793,11 @@ static CYTHON_INLINE PyObject *__pyx_f_5numpy_PyDataType_SHAPE(PyArray_Descr *__
  *         return ()
 */
     __Pyx_XDECREF(__pyx_r);
-    __pyx_t_2 = __pyx_f_5numpy_5dtype_8subarray_subarray(__pyx_v_d)->shape;
-    __Pyx_INCREF(((PyObject*)__pyx_t_2));
-    __pyx_r = ((PyObject*)__pyx_t_2);
+    __Pyx_INCREF(((PyObject*)__pyx_v_d->subarray->shape));
+    __pyx_r = ((PyObject*)__pyx_v_d->subarray->shape);
     goto __pyx_L0;
 
-    /* "../../../../../../usr/local/lib/python3.10/dist-packages/numpy/__init__.cython-30.pxd":840
+    /* "../../../../AppData/Local/Programs/Python/Python310/lib/site-packages/numpy/__init__.cython-30.pxd":789
  * 
  * cdef inline tuple PyDataType_SHAPE(dtype d):
  *     if PyDataType_HASSUBARRAY(d):             # <<<<<<<<<<<<<<
@@ -4242,7 +3806,7 @@ static CYTHON_INLINE PyObject *__pyx_f_5numpy_PyDataType_SHAPE(PyArray_Descr *__
 */
   }
 
-  /* "../../../../../../usr/local/lib/python3.10/dist-packages/numpy/__init__.cython-30.pxd":843
+  /* "../../../../AppData/Local/Programs/Python/Python310/lib/site-packages/numpy/__init__.cython-30.pxd":792
  *         return <tuple>d.subarray.shape
  *     else:
  *         return ()             # <<<<<<<<<<<<<<
@@ -4256,7 +3820,7 @@ static CYTHON_INLINE PyObject *__pyx_f_5numpy_PyDataType_SHAPE(PyArray_Descr *__
     goto __pyx_L0;
   }
 
-  /* "../../../../../../usr/local/lib/python3.10/dist-packages/numpy/__init__.cython-30.pxd":839
+  /* "../../../../AppData/Local/Programs/Python/Python310/lib/site-packages/numpy/__init__.cython-30.pxd":788
  *     return PyArray_MultiIterNew(5, <void*>a, <void*>b, <void*>c, <void*> d, <void*> e)
  * 
  * cdef inline tuple PyDataType_SHAPE(dtype d):             # <<<<<<<<<<<<<<
@@ -4271,10 +3835,10 @@ static CYTHON_INLINE PyObject *__pyx_f_5numpy_PyDataType_SHAPE(PyArray_Descr *__
   return __pyx_r;
 }
 
-/* "../../../../../../usr/local/lib/python3.10/dist-packages/numpy/__init__.cython-30.pxd":1035
+/* "../../../../AppData/Local/Programs/Python/Python310/lib/site-packages/numpy/__init__.cython-30.pxd":968
  *     int _import_umath() except -1
  * 
- * cdef inline void set_array_base(ndarray arr, object base) except *:             # <<<<<<<<<<<<<<
+ * cdef inline void set_array_base(ndarray arr, object base):             # <<<<<<<<<<<<<<
  *     Py_INCREF(base) # important to do this before stealing the reference below!
  *     PyArray_SetBaseObject(arr, base)
 */
@@ -4285,28 +3849,28 @@ static CYTHON_INLINE void __pyx_f_5numpy_set_array_base(PyArrayObject *__pyx_v_a
   const char *__pyx_filename = NULL;
   int __pyx_clineno = 0;
 
-  /* "../../../../../../usr/local/lib/python3.10/dist-packages/numpy/__init__.cython-30.pxd":1036
+  /* "../../../../AppData/Local/Programs/Python/Python310/lib/site-packages/numpy/__init__.cython-30.pxd":969
  * 
- * cdef inline void set_array_base(ndarray arr, object base) except *:
+ * cdef inline void set_array_base(ndarray arr, object base):
  *     Py_INCREF(base) # important to do this before stealing the reference below!             # <<<<<<<<<<<<<<
  *     PyArray_SetBaseObject(arr, base)
  * 
 */
   Py_INCREF(__pyx_v_base);
 
-  /* "../../../../../../usr/local/lib/python3.10/dist-packages/numpy/__init__.cython-30.pxd":1037
- * cdef inline void set_array_base(ndarray arr, object base) except *:
+  /* "../../../../AppData/Local/Programs/Python/Python310/lib/site-packages/numpy/__init__.cython-30.pxd":970
+ * cdef inline void set_array_base(ndarray arr, object base):
  *     Py_INCREF(base) # important to do this before stealing the reference below!
  *     PyArray_SetBaseObject(arr, base)             # <<<<<<<<<<<<<<
  * 
  * cdef inline object get_array_base(ndarray arr):
 */
-  __pyx_t_1 = PyArray_SetBaseObject(__pyx_v_arr, __pyx_v_base); if (unlikely(__pyx_t_1 == ((int)-1))) __PYX_ERR(1, 1037, __pyx_L1_error)
+  __pyx_t_1 = PyArray_SetBaseObject(__pyx_v_arr, __pyx_v_base); if (unlikely(__pyx_t_1 == ((int)-1))) __PYX_ERR(1, 970, __pyx_L1_error)
 
-  /* "../../../../../../usr/local/lib/python3.10/dist-packages/numpy/__init__.cython-30.pxd":1035
+  /* "../../../../AppData/Local/Programs/Python/Python310/lib/site-packages/numpy/__init__.cython-30.pxd":968
  *     int _import_umath() except -1
  * 
- * cdef inline void set_array_base(ndarray arr, object base) except *:             # <<<<<<<<<<<<<<
+ * cdef inline void set_array_base(ndarray arr, object base):             # <<<<<<<<<<<<<<
  *     Py_INCREF(base) # important to do this before stealing the reference below!
  *     PyArray_SetBaseObject(arr, base)
 */
@@ -4318,7 +3882,7 @@ static CYTHON_INLINE void __pyx_f_5numpy_set_array_base(PyArrayObject *__pyx_v_a
   __pyx_L0:;
 }
 
-/* "../../../../../../usr/local/lib/python3.10/dist-packages/numpy/__init__.cython-30.pxd":1039
+/* "../../../../AppData/Local/Programs/Python/Python310/lib/site-packages/numpy/__init__.cython-30.pxd":972
  *     PyArray_SetBaseObject(arr, base)
  * 
  * cdef inline object get_array_base(ndarray arr):             # <<<<<<<<<<<<<<
@@ -4333,7 +3897,7 @@ static CYTHON_INLINE PyObject *__pyx_f_5numpy_get_array_base(PyArrayObject *__py
   int __pyx_t_1;
   __Pyx_RefNannySetupContext("get_array_base", 0);
 
-  /* "../../../../../../usr/local/lib/python3.10/dist-packages/numpy/__init__.cython-30.pxd":1040
+  /* "../../../../AppData/Local/Programs/Python/Python310/lib/site-packages/numpy/__init__.cython-30.pxd":973
  * 
  * cdef inline object get_array_base(ndarray arr):
  *     base = PyArray_BASE(arr)             # <<<<<<<<<<<<<<
@@ -4342,7 +3906,7 @@ static CYTHON_INLINE PyObject *__pyx_f_5numpy_get_array_base(PyArrayObject *__py
 */
   __pyx_v_base = PyArray_BASE(__pyx_v_arr);
 
-  /* "../../../../../../usr/local/lib/python3.10/dist-packages/numpy/__init__.cython-30.pxd":1041
+  /* "../../../../AppData/Local/Programs/Python/Python310/lib/site-packages/numpy/__init__.cython-30.pxd":974
  * cdef inline object get_array_base(ndarray arr):
  *     base = PyArray_BASE(arr)
  *     if base is NULL:             # <<<<<<<<<<<<<<
@@ -4352,7 +3916,7 @@ static CYTHON_INLINE PyObject *__pyx_f_5numpy_get_array_base(PyArrayObject *__py
   __pyx_t_1 = (__pyx_v_base == NULL);
   if (__pyx_t_1) {
 
-    /* "../../../../../../usr/local/lib/python3.10/dist-packages/numpy/__init__.cython-30.pxd":1042
+    /* "../../../../AppData/Local/Programs/Python/Python310/lib/site-packages/numpy/__init__.cython-30.pxd":975
  *     base = PyArray_BASE(arr)
  *     if base is NULL:
  *         return None             # <<<<<<<<<<<<<<
@@ -4363,7 +3927,7 @@ static CYTHON_INLINE PyObject *__pyx_f_5numpy_get_array_base(PyArrayObject *__py
     __pyx_r = Py_None; __Pyx_INCREF(Py_None);
     goto __pyx_L0;
 
-    /* "../../../../../../usr/local/lib/python3.10/dist-packages/numpy/__init__.cython-30.pxd":1041
+    /* "../../../../AppData/Local/Programs/Python/Python310/lib/site-packages/numpy/__init__.cython-30.pxd":974
  * cdef inline object get_array_base(ndarray arr):
  *     base = PyArray_BASE(arr)
  *     if base is NULL:             # <<<<<<<<<<<<<<
@@ -4372,7 +3936,7 @@ static CYTHON_INLINE PyObject *__pyx_f_5numpy_get_array_base(PyArrayObject *__py
 */
   }
 
-  /* "../../../../../../usr/local/lib/python3.10/dist-packages/numpy/__init__.cython-30.pxd":1043
+  /* "../../../../AppData/Local/Programs/Python/Python310/lib/site-packages/numpy/__init__.cython-30.pxd":976
  *     if base is NULL:
  *         return None
  *     return <object>base             # <<<<<<<<<<<<<<
@@ -4384,7 +3948,7 @@ static CYTHON_INLINE PyObject *__pyx_f_5numpy_get_array_base(PyArrayObject *__py
   __pyx_r = ((PyObject *)__pyx_v_base);
   goto __pyx_L0;
 
-  /* "../../../../../../usr/local/lib/python3.10/dist-packages/numpy/__init__.cython-30.pxd":1039
+  /* "../../../../AppData/Local/Programs/Python/Python310/lib/site-packages/numpy/__init__.cython-30.pxd":972
  *     PyArray_SetBaseObject(arr, base)
  * 
  * cdef inline object get_array_base(ndarray arr):             # <<<<<<<<<<<<<<
@@ -4399,7 +3963,7 @@ static CYTHON_INLINE PyObject *__pyx_f_5numpy_get_array_base(PyArrayObject *__py
   return __pyx_r;
 }
 
-/* "../../../../../../usr/local/lib/python3.10/dist-packages/numpy/__init__.cython-30.pxd":1047
+/* "../../../../AppData/Local/Programs/Python/Python310/lib/site-packages/numpy/__init__.cython-30.pxd":980
  * # Versions of the import_* functions which are more suitable for
  * # Cython code.
  * cdef inline int import_array() except -1:             # <<<<<<<<<<<<<<
@@ -4425,7 +3989,7 @@ static CYTHON_INLINE int __pyx_f_5numpy_import_array(void) {
   int __pyx_clineno = 0;
   __Pyx_RefNannySetupContext("import_array", 0);
 
-  /* "../../../../../../usr/local/lib/python3.10/dist-packages/numpy/__init__.cython-30.pxd":1048
+  /* "../../../../AppData/Local/Programs/Python/Python310/lib/site-packages/numpy/__init__.cython-30.pxd":981
  * # Cython code.
  * cdef inline int import_array() except -1:
  *     try:             # <<<<<<<<<<<<<<
@@ -4441,16 +4005,16 @@ static CYTHON_INLINE int __pyx_f_5numpy_import_array(void) {
     __Pyx_XGOTREF(__pyx_t_3);
     /*try:*/ {
 
-      /* "../../../../../../usr/local/lib/python3.10/dist-packages/numpy/__init__.cython-30.pxd":1049
+      /* "../../../../AppData/Local/Programs/Python/Python310/lib/site-packages/numpy/__init__.cython-30.pxd":982
  * cdef inline int import_array() except -1:
  *     try:
  *         __pyx_import_array()             # <<<<<<<<<<<<<<
  *     except Exception:
- *         raise ImportError("numpy._core.multiarray failed to import")
+ *         raise ImportError("numpy.core.multiarray failed to import")
 */
-      __pyx_t_4 = _import_array(); if (unlikely(__pyx_t_4 == ((int)-1))) __PYX_ERR(1, 1049, __pyx_L3_error)
+      __pyx_t_4 = _import_array(); if (unlikely(__pyx_t_4 == ((int)-1))) __PYX_ERR(1, 982, __pyx_L3_error)
 
-      /* "../../../../../../usr/local/lib/python3.10/dist-packages/numpy/__init__.cython-30.pxd":1048
+      /* "../../../../AppData/Local/Programs/Python/Python310/lib/site-packages/numpy/__init__.cython-30.pxd":981
  * # Cython code.
  * cdef inline int import_array() except -1:
  *     try:             # <<<<<<<<<<<<<<
@@ -4464,44 +4028,44 @@ static CYTHON_INLINE int __pyx_f_5numpy_import_array(void) {
     goto __pyx_L8_try_end;
     __pyx_L3_error:;
 
-    /* "../../../../../../usr/local/lib/python3.10/dist-packages/numpy/__init__.cython-30.pxd":1050
+    /* "../../../../AppData/Local/Programs/Python/Python310/lib/site-packages/numpy/__init__.cython-30.pxd":983
  *     try:
  *         __pyx_import_array()
  *     except Exception:             # <<<<<<<<<<<<<<
- *         raise ImportError("numpy._core.multiarray failed to import")
+ *         raise ImportError("numpy.core.multiarray failed to import")
  * 
 */
     __pyx_t_4 = __Pyx_PyErr_ExceptionMatches(((PyObject *)(((PyTypeObject*)PyExc_Exception))));
     if (__pyx_t_4) {
       __Pyx_AddTraceback("numpy.import_array", __pyx_clineno, __pyx_lineno, __pyx_filename);
-      if (__Pyx_GetException(&__pyx_t_5, &__pyx_t_6, &__pyx_t_7) < 0) __PYX_ERR(1, 1050, __pyx_L5_except_error)
+      if (__Pyx_GetException(&__pyx_t_5, &__pyx_t_6, &__pyx_t_7) < 0) __PYX_ERR(1, 983, __pyx_L5_except_error)
       __Pyx_XGOTREF(__pyx_t_5);
       __Pyx_XGOTREF(__pyx_t_6);
       __Pyx_XGOTREF(__pyx_t_7);
 
-      /* "../../../../../../usr/local/lib/python3.10/dist-packages/numpy/__init__.cython-30.pxd":1051
+      /* "../../../../AppData/Local/Programs/Python/Python310/lib/site-packages/numpy/__init__.cython-30.pxd":984
  *         __pyx_import_array()
  *     except Exception:
- *         raise ImportError("numpy._core.multiarray failed to import")             # <<<<<<<<<<<<<<
+ *         raise ImportError("numpy.core.multiarray failed to import")             # <<<<<<<<<<<<<<
  * 
  * cdef inline int import_umath() except -1:
 */
       __pyx_t_9 = NULL;
       __pyx_t_10 = 1;
       {
-        PyObject *__pyx_callargs[2] = {__pyx_t_9, __pyx_mstate_global->__pyx_kp_u_numpy__core_multiarray_failed_to};
+        PyObject *__pyx_callargs[2] = {__pyx_t_9, __pyx_mstate_global->__pyx_kp_u_numpy_core_multiarray_failed_to};
         __pyx_t_8 = __Pyx_PyObject_FastCall((PyObject*)(((PyTypeObject*)PyExc_ImportError)), __pyx_callargs+__pyx_t_10, (2-__pyx_t_10) | (__pyx_t_10*__Pyx_PY_VECTORCALL_ARGUMENTS_OFFSET));
         __Pyx_XDECREF(__pyx_t_9); __pyx_t_9 = 0;
-        if (unlikely(!__pyx_t_8)) __PYX_ERR(1, 1051, __pyx_L5_except_error)
+        if (unlikely(!__pyx_t_8)) __PYX_ERR(1, 984, __pyx_L5_except_error)
         __Pyx_GOTREF(__pyx_t_8);
       }
       __Pyx_Raise(__pyx_t_8, 0, 0, 0);
       __Pyx_DECREF(__pyx_t_8); __pyx_t_8 = 0;
-      __PYX_ERR(1, 1051, __pyx_L5_except_error)
+      __PYX_ERR(1, 984, __pyx_L5_except_error)
     }
     goto __pyx_L5_except_error;
 
-    /* "../../../../../../usr/local/lib/python3.10/dist-packages/numpy/__init__.cython-30.pxd":1048
+    /* "../../../../AppData/Local/Programs/Python/Python310/lib/site-packages/numpy/__init__.cython-30.pxd":981
  * # Cython code.
  * cdef inline int import_array() except -1:
  *     try:             # <<<<<<<<<<<<<<
@@ -4517,7 +4081,7 @@ static CYTHON_INLINE int __pyx_f_5numpy_import_array(void) {
     __pyx_L8_try_end:;
   }
 
-  /* "../../../../../../usr/local/lib/python3.10/dist-packages/numpy/__init__.cython-30.pxd":1047
+  /* "../../../../AppData/Local/Programs/Python/Python310/lib/site-packages/numpy/__init__.cython-30.pxd":980
  * # Versions of the import_* functions which are more suitable for
  * # Cython code.
  * cdef inline int import_array() except -1:             # <<<<<<<<<<<<<<
@@ -4541,8 +4105,8 @@ static CYTHON_INLINE int __pyx_f_5numpy_import_array(void) {
   return __pyx_r;
 }
 
-/* "../../../../../../usr/local/lib/python3.10/dist-packages/numpy/__init__.cython-30.pxd":1053
- *         raise ImportError("numpy._core.multiarray failed to import")
+/* "../../../../AppData/Local/Programs/Python/Python310/lib/site-packages/numpy/__init__.cython-30.pxd":986
+ *         raise ImportError("numpy.core.multiarray failed to import")
  * 
  * cdef inline int import_umath() except -1:             # <<<<<<<<<<<<<<
  *     try:
@@ -4567,7 +4131,7 @@ static CYTHON_INLINE int __pyx_f_5numpy_import_umath(void) {
   int __pyx_clineno = 0;
   __Pyx_RefNannySetupContext("import_umath", 0);
 
-  /* "../../../../../../usr/local/lib/python3.10/dist-packages/numpy/__init__.cython-30.pxd":1054
+  /* "../../../../AppData/Local/Programs/Python/Python310/lib/site-packages/numpy/__init__.cython-30.pxd":987
  * 
  * cdef inline int import_umath() except -1:
  *     try:             # <<<<<<<<<<<<<<
@@ -4583,16 +4147,16 @@ static CYTHON_INLINE int __pyx_f_5numpy_import_umath(void) {
     __Pyx_XGOTREF(__pyx_t_3);
     /*try:*/ {
 
-      /* "../../../../../../usr/local/lib/python3.10/dist-packages/numpy/__init__.cython-30.pxd":1055
+      /* "../../../../AppData/Local/Programs/Python/Python310/lib/site-packages/numpy/__init__.cython-30.pxd":988
  * cdef inline int import_umath() except -1:
  *     try:
  *         _import_umath()             # <<<<<<<<<<<<<<
  *     except Exception:
- *         raise ImportError("numpy._core.umath failed to import")
+ *         raise ImportError("numpy.core.umath failed to import")
 */
-      __pyx_t_4 = _import_umath(); if (unlikely(__pyx_t_4 == ((int)-1))) __PYX_ERR(1, 1055, __pyx_L3_error)
+      __pyx_t_4 = _import_umath(); if (unlikely(__pyx_t_4 == ((int)-1))) __PYX_ERR(1, 988, __pyx_L3_error)
 
-      /* "../../../../../../usr/local/lib/python3.10/dist-packages/numpy/__init__.cython-30.pxd":1054
+      /* "../../../../AppData/Local/Programs/Python/Python310/lib/site-packages/numpy/__init__.cython-30.pxd":987
  * 
  * cdef inline int import_umath() except -1:
  *     try:             # <<<<<<<<<<<<<<
@@ -4606,44 +4170,44 @@ static CYTHON_INLINE int __pyx_f_5numpy_import_umath(void) {
     goto __pyx_L8_try_end;
     __pyx_L3_error:;
 
-    /* "../../../../../../usr/local/lib/python3.10/dist-packages/numpy/__init__.cython-30.pxd":1056
+    /* "../../../../AppData/Local/Programs/Python/Python310/lib/site-packages/numpy/__init__.cython-30.pxd":989
  *     try:
  *         _import_umath()
  *     except Exception:             # <<<<<<<<<<<<<<
- *         raise ImportError("numpy._core.umath failed to import")
+ *         raise ImportError("numpy.core.umath failed to import")
  * 
 */
     __pyx_t_4 = __Pyx_PyErr_ExceptionMatches(((PyObject *)(((PyTypeObject*)PyExc_Exception))));
     if (__pyx_t_4) {
       __Pyx_AddTraceback("numpy.import_umath", __pyx_clineno, __pyx_lineno, __pyx_filename);
-      if (__Pyx_GetException(&__pyx_t_5, &__pyx_t_6, &__pyx_t_7) < 0) __PYX_ERR(1, 1056, __pyx_L5_except_error)
+      if (__Pyx_GetException(&__pyx_t_5, &__pyx_t_6, &__pyx_t_7) < 0) __PYX_ERR(1, 989, __pyx_L5_except_error)
       __Pyx_XGOTREF(__pyx_t_5);
       __Pyx_XGOTREF(__pyx_t_6);
       __Pyx_XGOTREF(__pyx_t_7);
 
-      /* "../../../../../../usr/local/lib/python3.10/dist-packages/numpy/__init__.cython-30.pxd":1057
+      /* "../../../../AppData/Local/Programs/Python/Python310/lib/site-packages/numpy/__init__.cython-30.pxd":990
  *         _import_umath()
  *     except Exception:
- *         raise ImportError("numpy._core.umath failed to import")             # <<<<<<<<<<<<<<
+ *         raise ImportError("numpy.core.umath failed to import")             # <<<<<<<<<<<<<<
  * 
  * cdef inline int import_ufunc() except -1:
 */
       __pyx_t_9 = NULL;
       __pyx_t_10 = 1;
       {
-        PyObject *__pyx_callargs[2] = {__pyx_t_9, __pyx_mstate_global->__pyx_kp_u_numpy__core_umath_failed_to_impo};
+        PyObject *__pyx_callargs[2] = {__pyx_t_9, __pyx_mstate_global->__pyx_kp_u_numpy_core_umath_failed_to_impor};
         __pyx_t_8 = __Pyx_PyObject_FastCall((PyObject*)(((PyTypeObject*)PyExc_ImportError)), __pyx_callargs+__pyx_t_10, (2-__pyx_t_10) | (__pyx_t_10*__Pyx_PY_VECTORCALL_ARGUMENTS_OFFSET));
         __Pyx_XDECREF(__pyx_t_9); __pyx_t_9 = 0;
-        if (unlikely(!__pyx_t_8)) __PYX_ERR(1, 1057, __pyx_L5_except_error)
+        if (unlikely(!__pyx_t_8)) __PYX_ERR(1, 990, __pyx_L5_except_error)
         __Pyx_GOTREF(__pyx_t_8);
       }
       __Pyx_Raise(__pyx_t_8, 0, 0, 0);
       __Pyx_DECREF(__pyx_t_8); __pyx_t_8 = 0;
-      __PYX_ERR(1, 1057, __pyx_L5_except_error)
+      __PYX_ERR(1, 990, __pyx_L5_except_error)
     }
     goto __pyx_L5_except_error;
 
-    /* "../../../../../../usr/local/lib/python3.10/dist-packages/numpy/__init__.cython-30.pxd":1054
+    /* "../../../../AppData/Local/Programs/Python/Python310/lib/site-packages/numpy/__init__.cython-30.pxd":987
  * 
  * cdef inline int import_umath() except -1:
  *     try:             # <<<<<<<<<<<<<<
@@ -4659,8 +4223,8 @@ static CYTHON_INLINE int __pyx_f_5numpy_import_umath(void) {
     __pyx_L8_try_end:;
   }
 
-  /* "../../../../../../usr/local/lib/python3.10/dist-packages/numpy/__init__.cython-30.pxd":1053
- *         raise ImportError("numpy._core.multiarray failed to import")
+  /* "../../../../AppData/Local/Programs/Python/Python310/lib/site-packages/numpy/__init__.cython-30.pxd":986
+ *         raise ImportError("numpy.core.multiarray failed to import")
  * 
  * cdef inline int import_umath() except -1:             # <<<<<<<<<<<<<<
  *     try:
@@ -4683,8 +4247,8 @@ static CYTHON_INLINE int __pyx_f_5numpy_import_umath(void) {
   return __pyx_r;
 }
 
-/* "../../../../../../usr/local/lib/python3.10/dist-packages/numpy/__init__.cython-30.pxd":1059
- *         raise ImportError("numpy._core.umath failed to import")
+/* "../../../../AppData/Local/Programs/Python/Python310/lib/site-packages/numpy/__init__.cython-30.pxd":992
+ *         raise ImportError("numpy.core.umath failed to import")
  * 
  * cdef inline int import_ufunc() except -1:             # <<<<<<<<<<<<<<
  *     try:
@@ -4709,7 +4273,7 @@ static CYTHON_INLINE int __pyx_f_5numpy_import_ufunc(void) {
   int __pyx_clineno = 0;
   __Pyx_RefNannySetupContext("import_ufunc", 0);
 
-  /* "../../../../../../usr/local/lib/python3.10/dist-packages/numpy/__init__.cython-30.pxd":1060
+  /* "../../../../AppData/Local/Programs/Python/Python310/lib/site-packages/numpy/__init__.cython-30.pxd":993
  * 
  * cdef inline int import_ufunc() except -1:
  *     try:             # <<<<<<<<<<<<<<
@@ -4725,16 +4289,16 @@ static CYTHON_INLINE int __pyx_f_5numpy_import_ufunc(void) {
     __Pyx_XGOTREF(__pyx_t_3);
     /*try:*/ {
 
-      /* "../../../../../../usr/local/lib/python3.10/dist-packages/numpy/__init__.cython-30.pxd":1061
+      /* "../../../../AppData/Local/Programs/Python/Python310/lib/site-packages/numpy/__init__.cython-30.pxd":994
  * cdef inline int import_ufunc() except -1:
  *     try:
  *         _import_umath()             # <<<<<<<<<<<<<<
  *     except Exception:
- *         raise ImportError("numpy._core.umath failed to import")
+ *         raise ImportError("numpy.core.umath failed to import")
 */
-      __pyx_t_4 = _import_umath(); if (unlikely(__pyx_t_4 == ((int)-1))) __PYX_ERR(1, 1061, __pyx_L3_error)
+      __pyx_t_4 = _import_umath(); if (unlikely(__pyx_t_4 == ((int)-1))) __PYX_ERR(1, 994, __pyx_L3_error)
 
-      /* "../../../../../../usr/local/lib/python3.10/dist-packages/numpy/__init__.cython-30.pxd":1060
+      /* "../../../../AppData/Local/Programs/Python/Python310/lib/site-packages/numpy/__init__.cython-30.pxd":993
  * 
  * cdef inline int import_ufunc() except -1:
  *     try:             # <<<<<<<<<<<<<<
@@ -4748,44 +4312,44 @@ static CYTHON_INLINE int __pyx_f_5numpy_import_ufunc(void) {
     goto __pyx_L8_try_end;
     __pyx_L3_error:;
 
-    /* "../../../../../../usr/local/lib/python3.10/dist-packages/numpy/__init__.cython-30.pxd":1062
+    /* "../../../../AppData/Local/Programs/Python/Python310/lib/site-packages/numpy/__init__.cython-30.pxd":995
  *     try:
  *         _import_umath()
  *     except Exception:             # <<<<<<<<<<<<<<
- *         raise ImportError("numpy._core.umath failed to import")
+ *         raise ImportError("numpy.core.umath failed to import")
  * 
 */
     __pyx_t_4 = __Pyx_PyErr_ExceptionMatches(((PyObject *)(((PyTypeObject*)PyExc_Exception))));
     if (__pyx_t_4) {
       __Pyx_AddTraceback("numpy.import_ufunc", __pyx_clineno, __pyx_lineno, __pyx_filename);
-      if (__Pyx_GetException(&__pyx_t_5, &__pyx_t_6, &__pyx_t_7) < 0) __PYX_ERR(1, 1062, __pyx_L5_except_error)
+      if (__Pyx_GetException(&__pyx_t_5, &__pyx_t_6, &__pyx_t_7) < 0) __PYX_ERR(1, 995, __pyx_L5_except_error)
       __Pyx_XGOTREF(__pyx_t_5);
       __Pyx_XGOTREF(__pyx_t_6);
       __Pyx_XGOTREF(__pyx_t_7);
 
-      /* "../../../../../../usr/local/lib/python3.10/dist-packages/numpy/__init__.cython-30.pxd":1063
+      /* "../../../../AppData/Local/Programs/Python/Python310/lib/site-packages/numpy/__init__.cython-30.pxd":996
  *         _import_umath()
  *     except Exception:
- *         raise ImportError("numpy._core.umath failed to import")             # <<<<<<<<<<<<<<
+ *         raise ImportError("numpy.core.umath failed to import")             # <<<<<<<<<<<<<<
  * 
  * 
 */
       __pyx_t_9 = NULL;
       __pyx_t_10 = 1;
       {
-        PyObject *__pyx_callargs[2] = {__pyx_t_9, __pyx_mstate_global->__pyx_kp_u_numpy__core_umath_failed_to_impo};
+        PyObject *__pyx_callargs[2] = {__pyx_t_9, __pyx_mstate_global->__pyx_kp_u_numpy_core_umath_failed_to_impor};
         __pyx_t_8 = __Pyx_PyObject_FastCall((PyObject*)(((PyTypeObject*)PyExc_ImportError)), __pyx_callargs+__pyx_t_10, (2-__pyx_t_10) | (__pyx_t_10*__Pyx_PY_VECTORCALL_ARGUMENTS_OFFSET));
         __Pyx_XDECREF(__pyx_t_9); __pyx_t_9 = 0;
-        if (unlikely(!__pyx_t_8)) __PYX_ERR(1, 1063, __pyx_L5_except_error)
+        if (unlikely(!__pyx_t_8)) __PYX_ERR(1, 996, __pyx_L5_except_error)
         __Pyx_GOTREF(__pyx_t_8);
       }
       __Pyx_Raise(__pyx_t_8, 0, 0, 0);
       __Pyx_DECREF(__pyx_t_8); __pyx_t_8 = 0;
-      __PYX_ERR(1, 1063, __pyx_L5_except_error)
+      __PYX_ERR(1, 996, __pyx_L5_except_error)
     }
     goto __pyx_L5_except_error;
 
-    /* "../../../../../../usr/local/lib/python3.10/dist-packages/numpy/__init__.cython-30.pxd":1060
+    /* "../../../../AppData/Local/Programs/Python/Python310/lib/site-packages/numpy/__init__.cython-30.pxd":993
  * 
  * cdef inline int import_ufunc() except -1:
  *     try:             # <<<<<<<<<<<<<<
@@ -4801,8 +4365,8 @@ static CYTHON_INLINE int __pyx_f_5numpy_import_ufunc(void) {
     __pyx_L8_try_end:;
   }
 
-  /* "../../../../../../usr/local/lib/python3.10/dist-packages/numpy/__init__.cython-30.pxd":1059
- *         raise ImportError("numpy._core.umath failed to import")
+  /* "../../../../AppData/Local/Programs/Python/Python310/lib/site-packages/numpy/__init__.cython-30.pxd":992
+ *         raise ImportError("numpy.core.umath failed to import")
  * 
  * cdef inline int import_ufunc() except -1:             # <<<<<<<<<<<<<<
  *     try:
@@ -4825,10 +4389,10 @@ static CYTHON_INLINE int __pyx_f_5numpy_import_ufunc(void) {
   return __pyx_r;
 }
 
-/* "../../../../../../usr/local/lib/python3.10/dist-packages/numpy/__init__.cython-30.pxd":1066
+/* "../../../../AppData/Local/Programs/Python/Python310/lib/site-packages/numpy/__init__.cython-30.pxd":999
  * 
  * 
- * cdef inline bint is_timedelta64_object(object obj) noexcept:             # <<<<<<<<<<<<<<
+ * cdef inline bint is_timedelta64_object(object obj):             # <<<<<<<<<<<<<<
  *     """
  *     Cython equivalent of `isinstance(obj, np.timedelta64)`
 */
@@ -4836,7 +4400,7 @@ static CYTHON_INLINE int __pyx_f_5numpy_import_ufunc(void) {
 static CYTHON_INLINE int __pyx_f_5numpy_is_timedelta64_object(PyObject *__pyx_v_obj) {
   int __pyx_r;
 
-  /* "../../../../../../usr/local/lib/python3.10/dist-packages/numpy/__init__.cython-30.pxd":1078
+  /* "../../../../AppData/Local/Programs/Python/Python310/lib/site-packages/numpy/__init__.cython-30.pxd":1011
  *     bool
  *     """
  *     return PyObject_TypeCheck(obj, &PyTimedeltaArrType_Type)             # <<<<<<<<<<<<<<
@@ -4846,10 +4410,10 @@ static CYTHON_INLINE int __pyx_f_5numpy_is_timedelta64_object(PyObject *__pyx_v_
   __pyx_r = PyObject_TypeCheck(__pyx_v_obj, (&PyTimedeltaArrType_Type));
   goto __pyx_L0;
 
-  /* "../../../../../../usr/local/lib/python3.10/dist-packages/numpy/__init__.cython-30.pxd":1066
+  /* "../../../../AppData/Local/Programs/Python/Python310/lib/site-packages/numpy/__init__.cython-30.pxd":999
  * 
  * 
- * cdef inline bint is_timedelta64_object(object obj) noexcept:             # <<<<<<<<<<<<<<
+ * cdef inline bint is_timedelta64_object(object obj):             # <<<<<<<<<<<<<<
  *     """
  *     Cython equivalent of `isinstance(obj, np.timedelta64)`
 */
@@ -4859,10 +4423,10 @@ static CYTHON_INLINE int __pyx_f_5numpy_is_timedelta64_object(PyObject *__pyx_v_
   return __pyx_r;
 }
 
-/* "../../../../../../usr/local/lib/python3.10/dist-packages/numpy/__init__.cython-30.pxd":1081
+/* "../../../../AppData/Local/Programs/Python/Python310/lib/site-packages/numpy/__init__.cython-30.pxd":1014
  * 
  * 
- * cdef inline bint is_datetime64_object(object obj) noexcept:             # <<<<<<<<<<<<<<
+ * cdef inline bint is_datetime64_object(object obj):             # <<<<<<<<<<<<<<
  *     """
  *     Cython equivalent of `isinstance(obj, np.datetime64)`
 */
@@ -4870,7 +4434,7 @@ static CYTHON_INLINE int __pyx_f_5numpy_is_timedelta64_object(PyObject *__pyx_v_
 static CYTHON_INLINE int __pyx_f_5numpy_is_datetime64_object(PyObject *__pyx_v_obj) {
   int __pyx_r;
 
-  /* "../../../../../../usr/local/lib/python3.10/dist-packages/numpy/__init__.cython-30.pxd":1093
+  /* "../../../../AppData/Local/Programs/Python/Python310/lib/site-packages/numpy/__init__.cython-30.pxd":1026
  *     bool
  *     """
  *     return PyObject_TypeCheck(obj, &PyDatetimeArrType_Type)             # <<<<<<<<<<<<<<
@@ -4880,10 +4444,10 @@ static CYTHON_INLINE int __pyx_f_5numpy_is_datetime64_object(PyObject *__pyx_v_o
   __pyx_r = PyObject_TypeCheck(__pyx_v_obj, (&PyDatetimeArrType_Type));
   goto __pyx_L0;
 
-  /* "../../../../../../usr/local/lib/python3.10/dist-packages/numpy/__init__.cython-30.pxd":1081
+  /* "../../../../AppData/Local/Programs/Python/Python310/lib/site-packages/numpy/__init__.cython-30.pxd":1014
  * 
  * 
- * cdef inline bint is_datetime64_object(object obj) noexcept:             # <<<<<<<<<<<<<<
+ * cdef inline bint is_datetime64_object(object obj):             # <<<<<<<<<<<<<<
  *     """
  *     Cython equivalent of `isinstance(obj, np.datetime64)`
 */
@@ -4893,10 +4457,10 @@ static CYTHON_INLINE int __pyx_f_5numpy_is_datetime64_object(PyObject *__pyx_v_o
   return __pyx_r;
 }
 
-/* "../../../../../../usr/local/lib/python3.10/dist-packages/numpy/__init__.cython-30.pxd":1096
+/* "../../../../AppData/Local/Programs/Python/Python310/lib/site-packages/numpy/__init__.cython-30.pxd":1029
  * 
  * 
- * cdef inline npy_datetime get_datetime64_value(object obj) noexcept nogil:             # <<<<<<<<<<<<<<
+ * cdef inline npy_datetime get_datetime64_value(object obj) nogil:             # <<<<<<<<<<<<<<
  *     """
  *     returns the int64 value underlying scalar numpy datetime64 object
 */
@@ -4904,7 +4468,7 @@ static CYTHON_INLINE int __pyx_f_5numpy_is_datetime64_object(PyObject *__pyx_v_o
 static CYTHON_INLINE npy_datetime __pyx_f_5numpy_get_datetime64_value(PyObject *__pyx_v_obj) {
   npy_datetime __pyx_r;
 
-  /* "../../../../../../usr/local/lib/python3.10/dist-packages/numpy/__init__.cython-30.pxd":1103
+  /* "../../../../AppData/Local/Programs/Python/Python310/lib/site-packages/numpy/__init__.cython-30.pxd":1036
  *     also needed.  That can be found using `get_datetime64_unit`.
  *     """
  *     return (<PyDatetimeScalarObject*>obj).obval             # <<<<<<<<<<<<<<
@@ -4914,10 +4478,10 @@ static CYTHON_INLINE npy_datetime __pyx_f_5numpy_get_datetime64_value(PyObject *
   __pyx_r = ((PyDatetimeScalarObject *)__pyx_v_obj)->obval;
   goto __pyx_L0;
 
-  /* "../../../../../../usr/local/lib/python3.10/dist-packages/numpy/__init__.cython-30.pxd":1096
+  /* "../../../../AppData/Local/Programs/Python/Python310/lib/site-packages/numpy/__init__.cython-30.pxd":1029
  * 
  * 
- * cdef inline npy_datetime get_datetime64_value(object obj) noexcept nogil:             # <<<<<<<<<<<<<<
+ * cdef inline npy_datetime get_datetime64_value(object obj) nogil:             # <<<<<<<<<<<<<<
  *     """
  *     returns the int64 value underlying scalar numpy datetime64 object
 */
@@ -4927,10 +4491,10 @@ static CYTHON_INLINE npy_datetime __pyx_f_5numpy_get_datetime64_value(PyObject *
   return __pyx_r;
 }
 
-/* "../../../../../../usr/local/lib/python3.10/dist-packages/numpy/__init__.cython-30.pxd":1106
+/* "../../../../AppData/Local/Programs/Python/Python310/lib/site-packages/numpy/__init__.cython-30.pxd":1039
  * 
  * 
- * cdef inline npy_timedelta get_timedelta64_value(object obj) noexcept nogil:             # <<<<<<<<<<<<<<
+ * cdef inline npy_timedelta get_timedelta64_value(object obj) nogil:             # <<<<<<<<<<<<<<
  *     """
  *     returns the int64 value underlying scalar numpy timedelta64 object
 */
@@ -4938,7 +4502,7 @@ static CYTHON_INLINE npy_datetime __pyx_f_5numpy_get_datetime64_value(PyObject *
 static CYTHON_INLINE npy_timedelta __pyx_f_5numpy_get_timedelta64_value(PyObject *__pyx_v_obj) {
   npy_timedelta __pyx_r;
 
-  /* "../../../../../../usr/local/lib/python3.10/dist-packages/numpy/__init__.cython-30.pxd":1110
+  /* "../../../../AppData/Local/Programs/Python/Python310/lib/site-packages/numpy/__init__.cython-30.pxd":1043
  *     returns the int64 value underlying scalar numpy timedelta64 object
  *     """
  *     return (<PyTimedeltaScalarObject*>obj).obval             # <<<<<<<<<<<<<<
@@ -4948,10 +4512,10 @@ static CYTHON_INLINE npy_timedelta __pyx_f_5numpy_get_timedelta64_value(PyObject
   __pyx_r = ((PyTimedeltaScalarObject *)__pyx_v_obj)->obval;
   goto __pyx_L0;
 
-  /* "../../../../../../usr/local/lib/python3.10/dist-packages/numpy/__init__.cython-30.pxd":1106
+  /* "../../../../AppData/Local/Programs/Python/Python310/lib/site-packages/numpy/__init__.cython-30.pxd":1039
  * 
  * 
- * cdef inline npy_timedelta get_timedelta64_value(object obj) noexcept nogil:             # <<<<<<<<<<<<<<
+ * cdef inline npy_timedelta get_timedelta64_value(object obj) nogil:             # <<<<<<<<<<<<<<
  *     """
  *     returns the int64 value underlying scalar numpy timedelta64 object
 */
@@ -4961,10 +4525,10 @@ static CYTHON_INLINE npy_timedelta __pyx_f_5numpy_get_timedelta64_value(PyObject
   return __pyx_r;
 }
 
-/* "../../../../../../usr/local/lib/python3.10/dist-packages/numpy/__init__.cython-30.pxd":1113
+/* "../../../../AppData/Local/Programs/Python/Python310/lib/site-packages/numpy/__init__.cython-30.pxd":1046
  * 
  * 
- * cdef inline NPY_DATETIMEUNIT get_datetime64_unit(object obj) noexcept nogil:             # <<<<<<<<<<<<<<
+ * cdef inline NPY_DATETIMEUNIT get_datetime64_unit(object obj) nogil:             # <<<<<<<<<<<<<<
  *     """
  *     returns the unit part of the dtype for a numpy datetime64 object.
 */
@@ -4972,20 +4536,18 @@ static CYTHON_INLINE npy_timedelta __pyx_f_5numpy_get_timedelta64_value(PyObject
 static CYTHON_INLINE NPY_DATETIMEUNIT __pyx_f_5numpy_get_datetime64_unit(PyObject *__pyx_v_obj) {
   NPY_DATETIMEUNIT __pyx_r;
 
-  /* "../../../../../../usr/local/lib/python3.10/dist-packages/numpy/__init__.cython-30.pxd":1117
+  /* "../../../../AppData/Local/Programs/Python/Python310/lib/site-packages/numpy/__init__.cython-30.pxd":1050
  *     returns the unit part of the dtype for a numpy datetime64 object.
  *     """
  *     return <NPY_DATETIMEUNIT>(<PyDatetimeScalarObject*>obj).obmeta.base             # <<<<<<<<<<<<<<
- * 
- * 
 */
   __pyx_r = ((NPY_DATETIMEUNIT)((PyDatetimeScalarObject *)__pyx_v_obj)->obmeta.base);
   goto __pyx_L0;
 
-  /* "../../../../../../usr/local/lib/python3.10/dist-packages/numpy/__init__.cython-30.pxd":1113
+  /* "../../../../AppData/Local/Programs/Python/Python310/lib/site-packages/numpy/__init__.cython-30.pxd":1046
  * 
  * 
- * cdef inline NPY_DATETIMEUNIT get_datetime64_unit(object obj) noexcept nogil:             # <<<<<<<<<<<<<<
+ * cdef inline NPY_DATETIMEUNIT get_datetime64_unit(object obj) nogil:             # <<<<<<<<<<<<<<
  *     """
  *     returns the unit part of the dtype for a numpy datetime64 object.
 */
@@ -4999,75 +4561,151 @@ static CYTHON_INLINE NPY_DATETIMEUNIT __pyx_f_5numpy_get_datetime64_unit(PyObjec
  * 
  * 
  * cdef inline double _eucl(const double* a, const double* b, Py_ssize_t d) noexcept nogil:             # <<<<<<<<<<<<<<
- *     cdef double s = 0.0, t
- *     cdef Py_ssize_t i
+ *     cdef double s0 = 0.0, s1 = 0.0, s2 = 0.0, s3 = 0.0, t
+ *     cdef Py_ssize_t i = 0, m = (d // 4) * 4
 */
 
 static CYTHON_INLINE double __pyx_f_13covertree_knn__eucl(double const *__pyx_v_a, double const *__pyx_v_b, Py_ssize_t __pyx_v_d) {
-  double __pyx_v_s;
+  double __pyx_v_s0;
+  double __pyx_v_s1;
+  double __pyx_v_s2;
+  double __pyx_v_s3;
   double __pyx_v_t;
   Py_ssize_t __pyx_v_i;
+  Py_ssize_t __pyx_v_m;
   double __pyx_r;
-  Py_ssize_t __pyx_t_1;
-  Py_ssize_t __pyx_t_2;
-  Py_ssize_t __pyx_t_3;
+  int __pyx_t_1;
 
   /* "covertree_knn.pyx":12
  * 
  * cdef inline double _eucl(const double* a, const double* b, Py_ssize_t d) noexcept nogil:
- *     cdef double s = 0.0, t             # <<<<<<<<<<<<<<
- *     cdef Py_ssize_t i
- *     for i in range(d):
+ *     cdef double s0 = 0.0, s1 = 0.0, s2 = 0.0, s3 = 0.0, t             # <<<<<<<<<<<<<<
+ *     cdef Py_ssize_t i = 0, m = (d // 4) * 4
+ *     while i < m:
 */
-  __pyx_v_s = 0.0;
+  __pyx_v_s0 = 0.0;
+  __pyx_v_s1 = 0.0;
+  __pyx_v_s2 = 0.0;
+  __pyx_v_s3 = 0.0;
+
+  /* "covertree_knn.pyx":13
+ * cdef inline double _eucl(const double* a, const double* b, Py_ssize_t d) noexcept nogil:
+ *     cdef double s0 = 0.0, s1 = 0.0, s2 = 0.0, s3 = 0.0, t
+ *     cdef Py_ssize_t i = 0, m = (d // 4) * 4             # <<<<<<<<<<<<<<
+ *     while i < m:
+ *         t = a[i] - b[i]; s0 = s0 + t * t
+*/
+  __pyx_v_i = 0;
+  __pyx_v_m = ((__pyx_v_d / 4) * 4);
 
   /* "covertree_knn.pyx":14
- *     cdef double s = 0.0, t
- *     cdef Py_ssize_t i
- *     for i in range(d):             # <<<<<<<<<<<<<<
- *         t = a[i] - b[i]
- *         s = s + t * t
+ *     cdef double s0 = 0.0, s1 = 0.0, s2 = 0.0, s3 = 0.0, t
+ *     cdef Py_ssize_t i = 0, m = (d // 4) * 4
+ *     while i < m:             # <<<<<<<<<<<<<<
+ *         t = a[i] - b[i]; s0 = s0 + t * t
+ *         t = a[i + 1] - b[i + 1]; s1 = s1 + t * t
 */
-  __pyx_t_1 = __pyx_v_d;
-  __pyx_t_2 = __pyx_t_1;
-  for (__pyx_t_3 = 0; __pyx_t_3 < __pyx_t_2; __pyx_t_3+=1) {
-    __pyx_v_i = __pyx_t_3;
+  while (1) {
+    __pyx_t_1 = (__pyx_v_i < __pyx_v_m);
+    if (!__pyx_t_1) break;
 
     /* "covertree_knn.pyx":15
- *     cdef Py_ssize_t i
- *     for i in range(d):
- *         t = a[i] - b[i]             # <<<<<<<<<<<<<<
- *         s = s + t * t
- *     return sqrt(s)
+ *     cdef Py_ssize_t i = 0, m = (d // 4) * 4
+ *     while i < m:
+ *         t = a[i] - b[i]; s0 = s0 + t * t             # <<<<<<<<<<<<<<
+ *         t = a[i + 1] - b[i + 1]; s1 = s1 + t * t
+ *         t = a[i + 2] - b[i + 2]; s2 = s2 + t * t
 */
     __pyx_v_t = ((__pyx_v_a[__pyx_v_i]) - (__pyx_v_b[__pyx_v_i]));
+    __pyx_v_s0 = (__pyx_v_s0 + (__pyx_v_t * __pyx_v_t));
 
     /* "covertree_knn.pyx":16
- *     for i in range(d):
- *         t = a[i] - b[i]
- *         s = s + t * t             # <<<<<<<<<<<<<<
- *     return sqrt(s)
- * 
+ *     while i < m:
+ *         t = a[i] - b[i]; s0 = s0 + t * t
+ *         t = a[i + 1] - b[i + 1]; s1 = s1 + t * t             # <<<<<<<<<<<<<<
+ *         t = a[i + 2] - b[i + 2]; s2 = s2 + t * t
+ *         t = a[i + 3] - b[i + 3]; s3 = s3 + t * t
 */
-    __pyx_v_s = (__pyx_v_s + (__pyx_v_t * __pyx_v_t));
+    __pyx_v_t = ((__pyx_v_a[(__pyx_v_i + 1)]) - (__pyx_v_b[(__pyx_v_i + 1)]));
+    __pyx_v_s1 = (__pyx_v_s1 + (__pyx_v_t * __pyx_v_t));
+
+    /* "covertree_knn.pyx":17
+ *         t = a[i] - b[i]; s0 = s0 + t * t
+ *         t = a[i + 1] - b[i + 1]; s1 = s1 + t * t
+ *         t = a[i + 2] - b[i + 2]; s2 = s2 + t * t             # <<<<<<<<<<<<<<
+ *         t = a[i + 3] - b[i + 3]; s3 = s3 + t * t
+ *         i = i + 4
+*/
+    __pyx_v_t = ((__pyx_v_a[(__pyx_v_i + 2)]) - (__pyx_v_b[(__pyx_v_i + 2)]));
+    __pyx_v_s2 = (__pyx_v_s2 + (__pyx_v_t * __pyx_v_t));
+
+    /* "covertree_knn.pyx":18
+ *         t = a[i + 1] - b[i + 1]; s1 = s1 + t * t
+ *         t = a[i + 2] - b[i + 2]; s2 = s2 + t * t
+ *         t = a[i + 3] - b[i + 3]; s3 = s3 + t * t             # <<<<<<<<<<<<<<
+ *         i = i + 4
+ *     while i < d:
+*/
+    __pyx_v_t = ((__pyx_v_a[(__pyx_v_i + 3)]) - (__pyx_v_b[(__pyx_v_i + 3)]));
+    __pyx_v_s3 = (__pyx_v_s3 + (__pyx_v_t * __pyx_v_t));
+
+    /* "covertree_knn.pyx":19
+ *         t = a[i + 2] - b[i + 2]; s2 = s2 + t * t
+ *         t = a[i + 3] - b[i + 3]; s3 = s3 + t * t
+ *         i = i + 4             # <<<<<<<<<<<<<<
+ *     while i < d:
+ *         t = a[i] - b[i]; s0 = s0 + t * t
+*/
+    __pyx_v_i = (__pyx_v_i + 4);
   }
 
-  /* "covertree_knn.pyx":17
- *         t = a[i] - b[i]
- *         s = s + t * t
- *     return sqrt(s)             # <<<<<<<<<<<<<<
+  /* "covertree_knn.pyx":20
+ *         t = a[i + 3] - b[i + 3]; s3 = s3 + t * t
+ *         i = i + 4
+ *     while i < d:             # <<<<<<<<<<<<<<
+ *         t = a[i] - b[i]; s0 = s0 + t * t
+ *         i = i + 1
+*/
+  while (1) {
+    __pyx_t_1 = (__pyx_v_i < __pyx_v_d);
+    if (!__pyx_t_1) break;
+
+    /* "covertree_knn.pyx":21
+ *         i = i + 4
+ *     while i < d:
+ *         t = a[i] - b[i]; s0 = s0 + t * t             # <<<<<<<<<<<<<<
+ *         i = i + 1
+ *     return sqrt(s0 + s1 + s2 + s3)
+*/
+    __pyx_v_t = ((__pyx_v_a[__pyx_v_i]) - (__pyx_v_b[__pyx_v_i]));
+    __pyx_v_s0 = (__pyx_v_s0 + (__pyx_v_t * __pyx_v_t));
+
+    /* "covertree_knn.pyx":22
+ *     while i < d:
+ *         t = a[i] - b[i]; s0 = s0 + t * t
+ *         i = i + 1             # <<<<<<<<<<<<<<
+ *     return sqrt(s0 + s1 + s2 + s3)
+ * 
+*/
+    __pyx_v_i = (__pyx_v_i + 1);
+  }
+
+  /* "covertree_knn.pyx":23
+ *         t = a[i] - b[i]; s0 = s0 + t * t
+ *         i = i + 1
+ *     return sqrt(s0 + s1 + s2 + s3)             # <<<<<<<<<<<<<<
  * 
  * 
 */
-  __pyx_r = sqrt(__pyx_v_s);
+  __pyx_r = sqrt((((__pyx_v_s0 + __pyx_v_s1) + __pyx_v_s2) + __pyx_v_s3));
   goto __pyx_L0;
 
   /* "covertree_knn.pyx":11
  * 
  * 
  * cdef inline double _eucl(const double* a, const double* b, Py_ssize_t d) noexcept nogil:             # <<<<<<<<<<<<<<
- *     cdef double s = 0.0, t
- *     cdef Py_ssize_t i
+ *     cdef double s0 = 0.0, s1 = 0.0, s2 = 0.0, s3 = 0.0, t
+ *     cdef Py_ssize_t i = 0, m = (d // 4) * 4
 */
 
   /* function exit code */
@@ -5075,7 +4713,7 @@ static CYTHON_INLINE double __pyx_f_13covertree_knn__eucl(double const *__pyx_v_
   return __pyx_r;
 }
 
-/* "covertree_knn.pyx":20
+/* "covertree_knn.pyx":26
  * 
  * 
  * cdef inline void _sift_up(double* hd, Py_ssize_t* hi, Py_ssize_t pos) noexcept nogil:             # <<<<<<<<<<<<<<
@@ -5089,7 +4727,7 @@ static CYTHON_INLINE void __pyx_f_13covertree_knn__sift_up(double *__pyx_v_hd, P
   double __pyx_v_td;
   int __pyx_t_1;
 
-  /* "covertree_knn.pyx":23
+  /* "covertree_knn.pyx":29
  *     cdef Py_ssize_t parent, ti
  *     cdef double td
  *     while pos > 0:             # <<<<<<<<<<<<<<
@@ -5100,7 +4738,7 @@ static CYTHON_INLINE void __pyx_f_13covertree_knn__sift_up(double *__pyx_v_hd, P
     __pyx_t_1 = (__pyx_v_pos > 0);
     if (!__pyx_t_1) break;
 
-    /* "covertree_knn.pyx":24
+    /* "covertree_knn.pyx":30
  *     cdef double td
  *     while pos > 0:
  *         parent = (pos - 1) >> 1             # <<<<<<<<<<<<<<
@@ -5109,7 +4747,7 @@ static CYTHON_INLINE void __pyx_f_13covertree_knn__sift_up(double *__pyx_v_hd, P
 */
     __pyx_v_parent = ((__pyx_v_pos - 1) >> 1);
 
-    /* "covertree_knn.pyx":25
+    /* "covertree_knn.pyx":31
  *     while pos > 0:
  *         parent = (pos - 1) >> 1
  *         if hd[pos] > hd[parent]:             # <<<<<<<<<<<<<<
@@ -5119,7 +4757,7 @@ static CYTHON_INLINE void __pyx_f_13covertree_knn__sift_up(double *__pyx_v_hd, P
     __pyx_t_1 = ((__pyx_v_hd[__pyx_v_pos]) > (__pyx_v_hd[__pyx_v_parent]));
     if (__pyx_t_1) {
 
-      /* "covertree_knn.pyx":26
+      /* "covertree_knn.pyx":32
  *         parent = (pos - 1) >> 1
  *         if hd[pos] > hd[parent]:
  *             td = hd[pos]; hd[pos] = hd[parent]; hd[parent] = td             # <<<<<<<<<<<<<<
@@ -5130,7 +4768,7 @@ static CYTHON_INLINE void __pyx_f_13covertree_knn__sift_up(double *__pyx_v_hd, P
       (__pyx_v_hd[__pyx_v_pos]) = (__pyx_v_hd[__pyx_v_parent]);
       (__pyx_v_hd[__pyx_v_parent]) = __pyx_v_td;
 
-      /* "covertree_knn.pyx":27
+      /* "covertree_knn.pyx":33
  *         if hd[pos] > hd[parent]:
  *             td = hd[pos]; hd[pos] = hd[parent]; hd[parent] = td
  *             ti = hi[pos]; hi[pos] = hi[parent]; hi[parent] = ti             # <<<<<<<<<<<<<<
@@ -5141,7 +4779,7 @@ static CYTHON_INLINE void __pyx_f_13covertree_knn__sift_up(double *__pyx_v_hd, P
       (__pyx_v_hi[__pyx_v_pos]) = (__pyx_v_hi[__pyx_v_parent]);
       (__pyx_v_hi[__pyx_v_parent]) = __pyx_v_ti;
 
-      /* "covertree_knn.pyx":28
+      /* "covertree_knn.pyx":34
  *             td = hd[pos]; hd[pos] = hd[parent]; hd[parent] = td
  *             ti = hi[pos]; hi[pos] = hi[parent]; hi[parent] = ti
  *             pos = parent             # <<<<<<<<<<<<<<
@@ -5150,7 +4788,7 @@ static CYTHON_INLINE void __pyx_f_13covertree_knn__sift_up(double *__pyx_v_hd, P
 */
       __pyx_v_pos = __pyx_v_parent;
 
-      /* "covertree_knn.pyx":25
+      /* "covertree_knn.pyx":31
  *     while pos > 0:
  *         parent = (pos - 1) >> 1
  *         if hd[pos] > hd[parent]:             # <<<<<<<<<<<<<<
@@ -5160,7 +4798,7 @@ static CYTHON_INLINE void __pyx_f_13covertree_knn__sift_up(double *__pyx_v_hd, P
       goto __pyx_L5;
     }
 
-    /* "covertree_knn.pyx":30
+    /* "covertree_knn.pyx":36
  *             pos = parent
  *         else:
  *             break             # <<<<<<<<<<<<<<
@@ -5174,7 +4812,7 @@ static CYTHON_INLINE void __pyx_f_13covertree_knn__sift_up(double *__pyx_v_hd, P
   }
   __pyx_L4_break:;
 
-  /* "covertree_knn.pyx":20
+  /* "covertree_knn.pyx":26
  * 
  * 
  * cdef inline void _sift_up(double* hd, Py_ssize_t* hi, Py_ssize_t pos) noexcept nogil:             # <<<<<<<<<<<<<<
@@ -5185,7 +4823,7 @@ static CYTHON_INLINE void __pyx_f_13covertree_knn__sift_up(double *__pyx_v_hd, P
   /* function exit code */
 }
 
-/* "covertree_knn.pyx":33
+/* "covertree_knn.pyx":39
  * 
  * 
  * cdef inline void _sift_down(double* hd, Py_ssize_t* hi, Py_ssize_t size, Py_ssize_t pos) noexcept nogil:             # <<<<<<<<<<<<<<
@@ -5201,7 +4839,7 @@ static CYTHON_INLINE void __pyx_f_13covertree_knn__sift_down(double *__pyx_v_hd,
   int __pyx_t_1;
   int __pyx_t_2;
 
-  /* "covertree_knn.pyx":36
+  /* "covertree_knn.pyx":42
  *     cdef Py_ssize_t child, rc, ti
  *     cdef double td
  *     while True:             # <<<<<<<<<<<<<<
@@ -5210,7 +4848,7 @@ static CYTHON_INLINE void __pyx_f_13covertree_knn__sift_down(double *__pyx_v_hd,
 */
   while (1) {
 
-    /* "covertree_knn.pyx":37
+    /* "covertree_knn.pyx":43
  *     cdef double td
  *     while True:
  *         child = 2 * pos + 1             # <<<<<<<<<<<<<<
@@ -5219,7 +4857,7 @@ static CYTHON_INLINE void __pyx_f_13covertree_knn__sift_down(double *__pyx_v_hd,
 */
     __pyx_v_child = ((2 * __pyx_v_pos) + 1);
 
-    /* "covertree_knn.pyx":38
+    /* "covertree_knn.pyx":44
  *     while True:
  *         child = 2 * pos + 1
  *         if child >= size:             # <<<<<<<<<<<<<<
@@ -5229,7 +4867,7 @@ static CYTHON_INLINE void __pyx_f_13covertree_knn__sift_down(double *__pyx_v_hd,
     __pyx_t_1 = (__pyx_v_child >= __pyx_v_size);
     if (__pyx_t_1) {
 
-      /* "covertree_knn.pyx":39
+      /* "covertree_knn.pyx":45
  *         child = 2 * pos + 1
  *         if child >= size:
  *             break             # <<<<<<<<<<<<<<
@@ -5238,7 +4876,7 @@ static CYTHON_INLINE void __pyx_f_13covertree_knn__sift_down(double *__pyx_v_hd,
 */
       goto __pyx_L4_break;
 
-      /* "covertree_knn.pyx":38
+      /* "covertree_knn.pyx":44
  *     while True:
  *         child = 2 * pos + 1
  *         if child >= size:             # <<<<<<<<<<<<<<
@@ -5247,7 +4885,7 @@ static CYTHON_INLINE void __pyx_f_13covertree_knn__sift_down(double *__pyx_v_hd,
 */
     }
 
-    /* "covertree_knn.pyx":40
+    /* "covertree_knn.pyx":46
  *         if child >= size:
  *             break
  *         rc = child + 1             # <<<<<<<<<<<<<<
@@ -5256,7 +4894,7 @@ static CYTHON_INLINE void __pyx_f_13covertree_knn__sift_down(double *__pyx_v_hd,
 */
     __pyx_v_rc = (__pyx_v_child + 1);
 
-    /* "covertree_knn.pyx":41
+    /* "covertree_knn.pyx":47
  *             break
  *         rc = child + 1
  *         if rc < size and hd[rc] > hd[child]:             # <<<<<<<<<<<<<<
@@ -5274,7 +4912,7 @@ static CYTHON_INLINE void __pyx_f_13covertree_knn__sift_down(double *__pyx_v_hd,
     __pyx_L7_bool_binop_done:;
     if (__pyx_t_1) {
 
-      /* "covertree_knn.pyx":42
+      /* "covertree_knn.pyx":48
  *         rc = child + 1
  *         if rc < size and hd[rc] > hd[child]:
  *             child = rc             # <<<<<<<<<<<<<<
@@ -5283,7 +4921,7 @@ static CYTHON_INLINE void __pyx_f_13covertree_knn__sift_down(double *__pyx_v_hd,
 */
       __pyx_v_child = __pyx_v_rc;
 
-      /* "covertree_knn.pyx":41
+      /* "covertree_knn.pyx":47
  *             break
  *         rc = child + 1
  *         if rc < size and hd[rc] > hd[child]:             # <<<<<<<<<<<<<<
@@ -5292,7 +4930,7 @@ static CYTHON_INLINE void __pyx_f_13covertree_knn__sift_down(double *__pyx_v_hd,
 */
     }
 
-    /* "covertree_knn.pyx":43
+    /* "covertree_knn.pyx":49
  *         if rc < size and hd[rc] > hd[child]:
  *             child = rc
  *         if hd[child] > hd[pos]:             # <<<<<<<<<<<<<<
@@ -5302,7 +4940,7 @@ static CYTHON_INLINE void __pyx_f_13covertree_knn__sift_down(double *__pyx_v_hd,
     __pyx_t_1 = ((__pyx_v_hd[__pyx_v_child]) > (__pyx_v_hd[__pyx_v_pos]));
     if (__pyx_t_1) {
 
-      /* "covertree_knn.pyx":44
+      /* "covertree_knn.pyx":50
  *             child = rc
  *         if hd[child] > hd[pos]:
  *             td = hd[pos]; hd[pos] = hd[child]; hd[child] = td             # <<<<<<<<<<<<<<
@@ -5313,7 +4951,7 @@ static CYTHON_INLINE void __pyx_f_13covertree_knn__sift_down(double *__pyx_v_hd,
       (__pyx_v_hd[__pyx_v_pos]) = (__pyx_v_hd[__pyx_v_child]);
       (__pyx_v_hd[__pyx_v_child]) = __pyx_v_td;
 
-      /* "covertree_knn.pyx":45
+      /* "covertree_knn.pyx":51
  *         if hd[child] > hd[pos]:
  *             td = hd[pos]; hd[pos] = hd[child]; hd[child] = td
  *             ti = hi[pos]; hi[pos] = hi[child]; hi[child] = ti             # <<<<<<<<<<<<<<
@@ -5324,7 +4962,7 @@ static CYTHON_INLINE void __pyx_f_13covertree_knn__sift_down(double *__pyx_v_hd,
       (__pyx_v_hi[__pyx_v_pos]) = (__pyx_v_hi[__pyx_v_child]);
       (__pyx_v_hi[__pyx_v_child]) = __pyx_v_ti;
 
-      /* "covertree_knn.pyx":46
+      /* "covertree_knn.pyx":52
  *             td = hd[pos]; hd[pos] = hd[child]; hd[child] = td
  *             ti = hi[pos]; hi[pos] = hi[child]; hi[child] = ti
  *             pos = child             # <<<<<<<<<<<<<<
@@ -5333,7 +4971,7 @@ static CYTHON_INLINE void __pyx_f_13covertree_knn__sift_down(double *__pyx_v_hd,
 */
       __pyx_v_pos = __pyx_v_child;
 
-      /* "covertree_knn.pyx":43
+      /* "covertree_knn.pyx":49
  *         if rc < size and hd[rc] > hd[child]:
  *             child = rc
  *         if hd[child] > hd[pos]:             # <<<<<<<<<<<<<<
@@ -5343,7 +4981,7 @@ static CYTHON_INLINE void __pyx_f_13covertree_knn__sift_down(double *__pyx_v_hd,
       goto __pyx_L9;
     }
 
-    /* "covertree_knn.pyx":48
+    /* "covertree_knn.pyx":54
  *             pos = child
  *         else:
  *             break             # <<<<<<<<<<<<<<
@@ -5357,7 +4995,7 @@ static CYTHON_INLINE void __pyx_f_13covertree_knn__sift_down(double *__pyx_v_hd,
   }
   __pyx_L4_break:;
 
-  /* "covertree_knn.pyx":33
+  /* "covertree_knn.pyx":39
  * 
  * 
  * cdef inline void _sift_down(double* hd, Py_ssize_t* hi, Py_ssize_t size, Py_ssize_t pos) noexcept nogil:             # <<<<<<<<<<<<<<
@@ -5368,7 +5006,7 @@ static CYTHON_INLINE void __pyx_f_13covertree_knn__sift_down(double *__pyx_v_hd,
   /* function exit code */
 }
 
-/* "covertree_knn.pyx":51
+/* "covertree_knn.pyx":57
  * 
  * 
  * cdef inline void _push(double* hd, Py_ssize_t* hi, Py_ssize_t* size, Py_ssize_t k, double d, Py_ssize_t idx) noexcept nogil:             # <<<<<<<<<<<<<<
@@ -5380,7 +5018,7 @@ static CYTHON_INLINE void __pyx_f_13covertree_knn__push(double *__pyx_v_hd, Py_s
   int __pyx_t_1;
   long __pyx_t_2;
 
-  /* "covertree_knn.pyx":52
+  /* "covertree_knn.pyx":58
  * 
  * cdef inline void _push(double* hd, Py_ssize_t* hi, Py_ssize_t* size, Py_ssize_t k, double d, Py_ssize_t idx) noexcept nogil:
  *     if size[0] < k:             # <<<<<<<<<<<<<<
@@ -5390,7 +5028,7 @@ static CYTHON_INLINE void __pyx_f_13covertree_knn__push(double *__pyx_v_hd, Py_s
   __pyx_t_1 = ((__pyx_v_size[0]) < __pyx_v_k);
   if (__pyx_t_1) {
 
-    /* "covertree_knn.pyx":53
+    /* "covertree_knn.pyx":59
  * cdef inline void _push(double* hd, Py_ssize_t* hi, Py_ssize_t* size, Py_ssize_t k, double d, Py_ssize_t idx) noexcept nogil:
  *     if size[0] < k:
  *         hd[size[0]] = d; hi[size[0]] = idx; size[0] += 1             # <<<<<<<<<<<<<<
@@ -5402,7 +5040,7 @@ static CYTHON_INLINE void __pyx_f_13covertree_knn__push(double *__pyx_v_hd, Py_s
     __pyx_t_2 = 0;
     (__pyx_v_size[__pyx_t_2]) = ((__pyx_v_size[__pyx_t_2]) + 1);
 
-    /* "covertree_knn.pyx":54
+    /* "covertree_knn.pyx":60
  *     if size[0] < k:
  *         hd[size[0]] = d; hi[size[0]] = idx; size[0] += 1
  *         _sift_up(hd, hi, size[0] - 1)             # <<<<<<<<<<<<<<
@@ -5411,7 +5049,7 @@ static CYTHON_INLINE void __pyx_f_13covertree_knn__push(double *__pyx_v_hd, Py_s
 */
     __pyx_f_13covertree_knn__sift_up(__pyx_v_hd, __pyx_v_hi, ((__pyx_v_size[0]) - 1));
 
-    /* "covertree_knn.pyx":52
+    /* "covertree_knn.pyx":58
  * 
  * cdef inline void _push(double* hd, Py_ssize_t* hi, Py_ssize_t* size, Py_ssize_t k, double d, Py_ssize_t idx) noexcept nogil:
  *     if size[0] < k:             # <<<<<<<<<<<<<<
@@ -5421,7 +5059,7 @@ static CYTHON_INLINE void __pyx_f_13covertree_knn__push(double *__pyx_v_hd, Py_s
     goto __pyx_L3;
   }
 
-  /* "covertree_knn.pyx":55
+  /* "covertree_knn.pyx":61
  *         hd[size[0]] = d; hi[size[0]] = idx; size[0] += 1
  *         _sift_up(hd, hi, size[0] - 1)
  *     elif d < hd[0]:             # <<<<<<<<<<<<<<
@@ -5431,7 +5069,7 @@ static CYTHON_INLINE void __pyx_f_13covertree_knn__push(double *__pyx_v_hd, Py_s
   __pyx_t_1 = (__pyx_v_d < (__pyx_v_hd[0]));
   if (__pyx_t_1) {
 
-    /* "covertree_knn.pyx":56
+    /* "covertree_knn.pyx":62
  *         _sift_up(hd, hi, size[0] - 1)
  *     elif d < hd[0]:
  *         hd[0] = d; hi[0] = idx             # <<<<<<<<<<<<<<
@@ -5441,7 +5079,7 @@ static CYTHON_INLINE void __pyx_f_13covertree_knn__push(double *__pyx_v_hd, Py_s
     (__pyx_v_hd[0]) = __pyx_v_d;
     (__pyx_v_hi[0]) = __pyx_v_idx;
 
-    /* "covertree_knn.pyx":57
+    /* "covertree_knn.pyx":63
  *     elif d < hd[0]:
  *         hd[0] = d; hi[0] = idx
  *         _sift_down(hd, hi, size[0], 0)             # <<<<<<<<<<<<<<
@@ -5450,7 +5088,7 @@ static CYTHON_INLINE void __pyx_f_13covertree_knn__push(double *__pyx_v_hd, Py_s
 */
     __pyx_f_13covertree_knn__sift_down(__pyx_v_hd, __pyx_v_hi, (__pyx_v_size[0]), 0);
 
-    /* "covertree_knn.pyx":55
+    /* "covertree_knn.pyx":61
  *         hd[size[0]] = d; hi[size[0]] = idx; size[0] += 1
  *         _sift_up(hd, hi, size[0] - 1)
  *     elif d < hd[0]:             # <<<<<<<<<<<<<<
@@ -5460,7 +5098,7 @@ static CYTHON_INLINE void __pyx_f_13covertree_knn__push(double *__pyx_v_hd, Py_s
   }
   __pyx_L3:;
 
-  /* "covertree_knn.pyx":51
+  /* "covertree_knn.pyx":57
  * 
  * 
  * cdef inline void _push(double* hd, Py_ssize_t* hi, Py_ssize_t* size, Py_ssize_t k, double d, Py_ssize_t idx) noexcept nogil:             # <<<<<<<<<<<<<<
@@ -5471,7 +5109,7 @@ static CYTHON_INLINE void __pyx_f_13covertree_knn__push(double *__pyx_v_hd, Py_s
   /* function exit code */
 }
 
-/* "covertree_knn.pyx":60
+/* "covertree_knn.pyx":66
  * 
  * 
  * cdef inline double _hmax(double* hd, Py_ssize_t size, Py_ssize_t k) noexcept nogil:             # <<<<<<<<<<<<<<
@@ -5483,7 +5121,7 @@ static CYTHON_INLINE double __pyx_f_13covertree_knn__hmax(double *__pyx_v_hd, Py
   double __pyx_r;
   int __pyx_t_1;
 
-  /* "covertree_knn.pyx":61
+  /* "covertree_knn.pyx":67
  * 
  * cdef inline double _hmax(double* hd, Py_ssize_t size, Py_ssize_t k) noexcept nogil:
  *     if size < k:             # <<<<<<<<<<<<<<
@@ -5493,7 +5131,7 @@ static CYTHON_INLINE double __pyx_f_13covertree_knn__hmax(double *__pyx_v_hd, Py
   __pyx_t_1 = (__pyx_v_size < __pyx_v_k);
   if (__pyx_t_1) {
 
-    /* "covertree_knn.pyx":62
+    /* "covertree_knn.pyx":68
  * cdef inline double _hmax(double* hd, Py_ssize_t size, Py_ssize_t k) noexcept nogil:
  *     if size < k:
  *         return INF             # <<<<<<<<<<<<<<
@@ -5503,7 +5141,7 @@ static CYTHON_INLINE double __pyx_f_13covertree_knn__hmax(double *__pyx_v_hd, Py
     __pyx_r = __pyx_v_13covertree_knn_INF;
     goto __pyx_L0;
 
-    /* "covertree_knn.pyx":61
+    /* "covertree_knn.pyx":67
  * 
  * cdef inline double _hmax(double* hd, Py_ssize_t size, Py_ssize_t k) noexcept nogil:
  *     if size < k:             # <<<<<<<<<<<<<<
@@ -5512,7 +5150,7 @@ static CYTHON_INLINE double __pyx_f_13covertree_knn__hmax(double *__pyx_v_hd, Py
 */
   }
 
-  /* "covertree_knn.pyx":63
+  /* "covertree_knn.pyx":69
  *     if size < k:
  *         return INF
  *     return hd[0]             # <<<<<<<<<<<<<<
@@ -5522,7 +5160,7 @@ static CYTHON_INLINE double __pyx_f_13covertree_knn__hmax(double *__pyx_v_hd, Py
   __pyx_r = (__pyx_v_hd[0]);
   goto __pyx_L0;
 
-  /* "covertree_knn.pyx":60
+  /* "covertree_knn.pyx":66
  * 
  * 
  * cdef inline double _hmax(double* hd, Py_ssize_t size, Py_ssize_t k) noexcept nogil:             # <<<<<<<<<<<<<<
@@ -5535,7 +5173,7 @@ static CYTHON_INLINE double __pyx_f_13covertree_knn__hmax(double *__pyx_v_hd, Py
   return __pyx_r;
 }
 
-/* "covertree_knn.pyx":66
+/* "covertree_knn.pyx":72
  * 
  * 
  * cdef void _knn_rec(Py_ssize_t qi, Py_ssize_t node, double d_node,             # <<<<<<<<<<<<<<
@@ -5563,7 +5201,7 @@ static void __pyx_f_13covertree_knn__knn_rec(Py_ssize_t __pyx_v_qi, Py_ssize_t _
   Py_ssize_t __pyx_t_4;
   int __pyx_t_5;
 
-  /* "covertree_knn.pyx":71
+  /* "covertree_knn.pyx":77
  *                    const Py_ssize_t* cval, const double* nmaxd,
  *                    double* hd, Py_ssize_t* hi, Py_ssize_t* hsize, Py_ssize_t k) noexcept nogil:
  *     cdef Py_ssize_t pt = npi[node]             # <<<<<<<<<<<<<<
@@ -5572,7 +5210,7 @@ static void __pyx_f_13covertree_knn__knn_rec(Py_ssize_t __pyx_v_qi, Py_ssize_t _
 */
   __pyx_v_pt = (__pyx_v_npi[__pyx_v_node]);
 
-  /* "covertree_knn.pyx":72
+  /* "covertree_knn.pyx":78
  *                    double* hd, Py_ssize_t* hi, Py_ssize_t* hsize, Py_ssize_t k) noexcept nogil:
  *     cdef Py_ssize_t pt = npi[node]
  *     if pt != qi:             # <<<<<<<<<<<<<<
@@ -5582,7 +5220,7 @@ static void __pyx_f_13covertree_knn__knn_rec(Py_ssize_t __pyx_v_qi, Py_ssize_t _
   __pyx_t_1 = (__pyx_v_pt != __pyx_v_qi);
   if (__pyx_t_1) {
 
-    /* "covertree_knn.pyx":73
+    /* "covertree_knn.pyx":79
  *     cdef Py_ssize_t pt = npi[node]
  *     if pt != qi:
  *         _push(hd, hi, hsize, k, d_node, pt)             # <<<<<<<<<<<<<<
@@ -5591,7 +5229,7 @@ static void __pyx_f_13covertree_knn__knn_rec(Py_ssize_t __pyx_v_qi, Py_ssize_t _
 */
     __pyx_f_13covertree_knn__push(__pyx_v_hd, __pyx_v_hi, __pyx_v_hsize, __pyx_v_k, __pyx_v_d_node, __pyx_v_pt);
 
-    /* "covertree_knn.pyx":72
+    /* "covertree_knn.pyx":78
  *                    double* hd, Py_ssize_t* hi, Py_ssize_t* hsize, Py_ssize_t k) noexcept nogil:
  *     cdef Py_ssize_t pt = npi[node]
  *     if pt != qi:             # <<<<<<<<<<<<<<
@@ -5600,7 +5238,7 @@ static void __pyx_f_13covertree_knn__knn_rec(Py_ssize_t __pyx_v_qi, Py_ssize_t _
 */
   }
 
-  /* "covertree_knn.pyx":74
+  /* "covertree_knn.pyx":80
  *     if pt != qi:
  *         _push(hd, hi, hsize, k, d_node, pt)
  *     cdef Py_ssize_t nch = cnum[node]             # <<<<<<<<<<<<<<
@@ -5609,7 +5247,7 @@ static void __pyx_f_13covertree_knn__knn_rec(Py_ssize_t __pyx_v_qi, Py_ssize_t _
 */
   __pyx_v_nch = (__pyx_v_cnum[__pyx_v_node]);
 
-  /* "covertree_knn.pyx":75
+  /* "covertree_knn.pyx":81
  *         _push(hd, hi, hsize, k, d_node, pt)
  *     cdef Py_ssize_t nch = cnum[node]
  *     if nch == 0:             # <<<<<<<<<<<<<<
@@ -5619,7 +5257,7 @@ static void __pyx_f_13covertree_knn__knn_rec(Py_ssize_t __pyx_v_qi, Py_ssize_t _
   __pyx_t_1 = (__pyx_v_nch == 0);
   if (__pyx_t_1) {
 
-    /* "covertree_knn.pyx":76
+    /* "covertree_knn.pyx":82
  *     cdef Py_ssize_t nch = cnum[node]
  *     if nch == 0:
  *         return             # <<<<<<<<<<<<<<
@@ -5628,7 +5266,7 @@ static void __pyx_f_13covertree_knn__knn_rec(Py_ssize_t __pyx_v_qi, Py_ssize_t _
 */
     goto __pyx_L0;
 
-    /* "covertree_knn.pyx":75
+    /* "covertree_knn.pyx":81
  *         _push(hd, hi, hsize, k, d_node, pt)
  *     cdef Py_ssize_t nch = cnum[node]
  *     if nch == 0:             # <<<<<<<<<<<<<<
@@ -5637,7 +5275,7 @@ static void __pyx_f_13covertree_knn__knn_rec(Py_ssize_t __pyx_v_qi, Py_ssize_t _
 */
   }
 
-  /* "covertree_knn.pyx":77
+  /* "covertree_knn.pyx":83
  *     if nch == 0:
  *         return
  *     cdef Py_ssize_t start = cstart[node]             # <<<<<<<<<<<<<<
@@ -5646,7 +5284,7 @@ static void __pyx_f_13covertree_knn__knn_rec(Py_ssize_t __pyx_v_qi, Py_ssize_t _
 */
   __pyx_v_start = (__pyx_v_cstart[__pyx_v_node]);
 
-  /* "covertree_knn.pyx":80
+  /* "covertree_knn.pyx":86
  *     cdef double dbuf[64]
  *     cdef Py_ssize_t obuf[64]
  *     cdef double* cd = dbuf             # <<<<<<<<<<<<<<
@@ -5655,7 +5293,7 @@ static void __pyx_f_13covertree_knn__knn_rec(Py_ssize_t __pyx_v_qi, Py_ssize_t _
 */
   __pyx_v_cd = __pyx_v_dbuf;
 
-  /* "covertree_knn.pyx":81
+  /* "covertree_knn.pyx":87
  *     cdef Py_ssize_t obuf[64]
  *     cdef double* cd = dbuf
  *     cdef Py_ssize_t* co = obuf             # <<<<<<<<<<<<<<
@@ -5664,7 +5302,7 @@ static void __pyx_f_13covertree_knn__knn_rec(Py_ssize_t __pyx_v_qi, Py_ssize_t _
 */
   __pyx_v_co = __pyx_v_obuf;
 
-  /* "covertree_knn.pyx":82
+  /* "covertree_knn.pyx":88
  *     cdef double* cd = dbuf
  *     cdef Py_ssize_t* co = obuf
  *     cdef bint alloc = False             # <<<<<<<<<<<<<<
@@ -5673,7 +5311,7 @@ static void __pyx_f_13covertree_knn__knn_rec(Py_ssize_t __pyx_v_qi, Py_ssize_t _
 */
   __pyx_v_alloc = 0;
 
-  /* "covertree_knn.pyx":83
+  /* "covertree_knn.pyx":89
  *     cdef Py_ssize_t* co = obuf
  *     cdef bint alloc = False
  *     if nch > 64:             # <<<<<<<<<<<<<<
@@ -5683,7 +5321,7 @@ static void __pyx_f_13covertree_knn__knn_rec(Py_ssize_t __pyx_v_qi, Py_ssize_t _
   __pyx_t_1 = (__pyx_v_nch > 64);
   if (__pyx_t_1) {
 
-    /* "covertree_knn.pyx":84
+    /* "covertree_knn.pyx":90
  *     cdef bint alloc = False
  *     if nch > 64:
  *         cd = <double*> malloc(nch * sizeof(double))             # <<<<<<<<<<<<<<
@@ -5692,7 +5330,7 @@ static void __pyx_f_13covertree_knn__knn_rec(Py_ssize_t __pyx_v_qi, Py_ssize_t _
 */
     __pyx_v_cd = ((double *)malloc((__pyx_v_nch * (sizeof(double)))));
 
-    /* "covertree_knn.pyx":85
+    /* "covertree_knn.pyx":91
  *     if nch > 64:
  *         cd = <double*> malloc(nch * sizeof(double))
  *         co = <Py_ssize_t*> malloc(nch * sizeof(Py_ssize_t))             # <<<<<<<<<<<<<<
@@ -5701,7 +5339,7 @@ static void __pyx_f_13covertree_knn__knn_rec(Py_ssize_t __pyx_v_qi, Py_ssize_t _
 */
     __pyx_v_co = ((Py_ssize_t *)malloc((__pyx_v_nch * (sizeof(Py_ssize_t)))));
 
-    /* "covertree_knn.pyx":86
+    /* "covertree_knn.pyx":92
  *         cd = <double*> malloc(nch * sizeof(double))
  *         co = <Py_ssize_t*> malloc(nch * sizeof(Py_ssize_t))
  *         alloc = True             # <<<<<<<<<<<<<<
@@ -5710,7 +5348,7 @@ static void __pyx_f_13covertree_knn__knn_rec(Py_ssize_t __pyx_v_qi, Py_ssize_t _
 */
     __pyx_v_alloc = 1;
 
-    /* "covertree_knn.pyx":83
+    /* "covertree_knn.pyx":89
  *     cdef Py_ssize_t* co = obuf
  *     cdef bint alloc = False
  *     if nch > 64:             # <<<<<<<<<<<<<<
@@ -5719,7 +5357,7 @@ static void __pyx_f_13covertree_knn__knn_rec(Py_ssize_t __pyx_v_qi, Py_ssize_t _
 */
   }
 
-  /* "covertree_knn.pyx":87
+  /* "covertree_knn.pyx":93
  *         co = <Py_ssize_t*> malloc(nch * sizeof(Py_ssize_t))
  *         alloc = True
  *     cdef const double* qp = data + qi * nfeat             # <<<<<<<<<<<<<<
@@ -5728,7 +5366,7 @@ static void __pyx_f_13covertree_knn__knn_rec(Py_ssize_t __pyx_v_qi, Py_ssize_t _
 */
   __pyx_v_qp = (__pyx_v_data + (__pyx_v_qi * __pyx_v_nfeat));
 
-  /* "covertree_knn.pyx":89
+  /* "covertree_knn.pyx":95
  *     cdef const double* qp = data + qi * nfeat
  *     cdef Py_ssize_t i, j, ci, tmp
  *     for i in range(nch):             # <<<<<<<<<<<<<<
@@ -5740,7 +5378,7 @@ static void __pyx_f_13covertree_knn__knn_rec(Py_ssize_t __pyx_v_qi, Py_ssize_t _
   for (__pyx_t_4 = 0; __pyx_t_4 < __pyx_t_3; __pyx_t_4+=1) {
     __pyx_v_i = __pyx_t_4;
 
-    /* "covertree_knn.pyx":90
+    /* "covertree_knn.pyx":96
  *     cdef Py_ssize_t i, j, ci, tmp
  *     for i in range(nch):
  *         ci = cval[start + i]             # <<<<<<<<<<<<<<
@@ -5749,7 +5387,7 @@ static void __pyx_f_13covertree_knn__knn_rec(Py_ssize_t __pyx_v_qi, Py_ssize_t _
 */
     __pyx_v_ci = (__pyx_v_cval[(__pyx_v_start + __pyx_v_i)]);
 
-    /* "covertree_knn.pyx":91
+    /* "covertree_knn.pyx":97
  *     for i in range(nch):
  *         ci = cval[start + i]
  *         cd[i] = _eucl(qp, data + npi[ci] * nfeat, nfeat)             # <<<<<<<<<<<<<<
@@ -5758,7 +5396,7 @@ static void __pyx_f_13covertree_knn__knn_rec(Py_ssize_t __pyx_v_qi, Py_ssize_t _
 */
     (__pyx_v_cd[__pyx_v_i]) = __pyx_f_13covertree_knn__eucl(__pyx_v_qp, (__pyx_v_data + ((__pyx_v_npi[__pyx_v_ci]) * __pyx_v_nfeat)), __pyx_v_nfeat);
 
-    /* "covertree_knn.pyx":92
+    /* "covertree_knn.pyx":98
  *         ci = cval[start + i]
  *         cd[i] = _eucl(qp, data + npi[ci] * nfeat, nfeat)
  *         co[i] = i             # <<<<<<<<<<<<<<
@@ -5768,7 +5406,7 @@ static void __pyx_f_13covertree_knn__knn_rec(Py_ssize_t __pyx_v_qi, Py_ssize_t _
     (__pyx_v_co[__pyx_v_i]) = __pyx_v_i;
   }
 
-  /* "covertree_knn.pyx":93
+  /* "covertree_knn.pyx":99
  *         cd[i] = _eucl(qp, data + npi[ci] * nfeat, nfeat)
  *         co[i] = i
  *     for i in range(1, nch):             # <<<<<<<<<<<<<<
@@ -5780,7 +5418,7 @@ static void __pyx_f_13covertree_knn__knn_rec(Py_ssize_t __pyx_v_qi, Py_ssize_t _
   for (__pyx_t_4 = 1; __pyx_t_4 < __pyx_t_3; __pyx_t_4+=1) {
     __pyx_v_i = __pyx_t_4;
 
-    /* "covertree_knn.pyx":94
+    /* "covertree_knn.pyx":100
  *         co[i] = i
  *     for i in range(1, nch):
  *         j = i             # <<<<<<<<<<<<<<
@@ -5789,7 +5427,7 @@ static void __pyx_f_13covertree_knn__knn_rec(Py_ssize_t __pyx_v_qi, Py_ssize_t _
 */
     __pyx_v_j = __pyx_v_i;
 
-    /* "covertree_knn.pyx":95
+    /* "covertree_knn.pyx":101
  *     for i in range(1, nch):
  *         j = i
  *         while j > 0 and cd[co[j]] < cd[co[j - 1]]:             # <<<<<<<<<<<<<<
@@ -5808,7 +5446,7 @@ static void __pyx_f_13covertree_knn__knn_rec(Py_ssize_t __pyx_v_qi, Py_ssize_t _
       __pyx_L12_bool_binop_done:;
       if (!__pyx_t_1) break;
 
-      /* "covertree_knn.pyx":96
+      /* "covertree_knn.pyx":102
  *         j = i
  *         while j > 0 and cd[co[j]] < cd[co[j - 1]]:
  *             tmp = co[j]; co[j] = co[j - 1]; co[j - 1] = tmp             # <<<<<<<<<<<<<<
@@ -5819,7 +5457,7 @@ static void __pyx_f_13covertree_knn__knn_rec(Py_ssize_t __pyx_v_qi, Py_ssize_t _
       (__pyx_v_co[__pyx_v_j]) = (__pyx_v_co[(__pyx_v_j - 1)]);
       (__pyx_v_co[(__pyx_v_j - 1)]) = __pyx_v_tmp;
 
-      /* "covertree_knn.pyx":97
+      /* "covertree_knn.pyx":103
  *         while j > 0 and cd[co[j]] < cd[co[j - 1]]:
  *             tmp = co[j]; co[j] = co[j - 1]; co[j - 1] = tmp
  *             j -= 1             # <<<<<<<<<<<<<<
@@ -5830,7 +5468,7 @@ static void __pyx_f_13covertree_knn__knn_rec(Py_ssize_t __pyx_v_qi, Py_ssize_t _
     }
   }
 
-  /* "covertree_knn.pyx":98
+  /* "covertree_knn.pyx":104
  *             tmp = co[j]; co[j] = co[j - 1]; co[j - 1] = tmp
  *             j -= 1
  *     for i in range(nch):             # <<<<<<<<<<<<<<
@@ -5842,7 +5480,7 @@ static void __pyx_f_13covertree_knn__knn_rec(Py_ssize_t __pyx_v_qi, Py_ssize_t _
   for (__pyx_t_4 = 0; __pyx_t_4 < __pyx_t_3; __pyx_t_4+=1) {
     __pyx_v_i = __pyx_t_4;
 
-    /* "covertree_knn.pyx":99
+    /* "covertree_knn.pyx":105
  *             j -= 1
  *     for i in range(nch):
  *         ci = cval[start + co[i]]             # <<<<<<<<<<<<<<
@@ -5851,7 +5489,7 @@ static void __pyx_f_13covertree_knn__knn_rec(Py_ssize_t __pyx_v_qi, Py_ssize_t _
 */
     __pyx_v_ci = (__pyx_v_cval[(__pyx_v_start + (__pyx_v_co[__pyx_v_i]))]);
 
-    /* "covertree_knn.pyx":100
+    /* "covertree_knn.pyx":106
  *     for i in range(nch):
  *         ci = cval[start + co[i]]
  *         if _hmax(hd, hsize[0], k) > cd[co[i]] - nmaxd[ci]:             # <<<<<<<<<<<<<<
@@ -5861,7 +5499,7 @@ static void __pyx_f_13covertree_knn__knn_rec(Py_ssize_t __pyx_v_qi, Py_ssize_t _
     __pyx_t_1 = (__pyx_f_13covertree_knn__hmax(__pyx_v_hd, (__pyx_v_hsize[0]), __pyx_v_k) > ((__pyx_v_cd[(__pyx_v_co[__pyx_v_i])]) - (__pyx_v_nmaxd[__pyx_v_ci])));
     if (__pyx_t_1) {
 
-      /* "covertree_knn.pyx":101
+      /* "covertree_knn.pyx":107
  *         ci = cval[start + co[i]]
  *         if _hmax(hd, hsize[0], k) > cd[co[i]] - nmaxd[ci]:
  *             _knn_rec(qi, ci, cd[co[i]], data, nfeat, npi, cstart, cnum, cval, nmaxd, hd, hi, hsize, k)             # <<<<<<<<<<<<<<
@@ -5870,7 +5508,7 @@ static void __pyx_f_13covertree_knn__knn_rec(Py_ssize_t __pyx_v_qi, Py_ssize_t _
 */
       __pyx_f_13covertree_knn__knn_rec(__pyx_v_qi, __pyx_v_ci, (__pyx_v_cd[(__pyx_v_co[__pyx_v_i])]), __pyx_v_data, __pyx_v_nfeat, __pyx_v_npi, __pyx_v_cstart, __pyx_v_cnum, __pyx_v_cval, __pyx_v_nmaxd, __pyx_v_hd, __pyx_v_hi, __pyx_v_hsize, __pyx_v_k);
 
-      /* "covertree_knn.pyx":100
+      /* "covertree_knn.pyx":106
  *     for i in range(nch):
  *         ci = cval[start + co[i]]
  *         if _hmax(hd, hsize[0], k) > cd[co[i]] - nmaxd[ci]:             # <<<<<<<<<<<<<<
@@ -5880,7 +5518,7 @@ static void __pyx_f_13covertree_knn__knn_rec(Py_ssize_t __pyx_v_qi, Py_ssize_t _
     }
   }
 
-  /* "covertree_knn.pyx":102
+  /* "covertree_knn.pyx":108
  *         if _hmax(hd, hsize[0], k) > cd[co[i]] - nmaxd[ci]:
  *             _knn_rec(qi, ci, cd[co[i]], data, nfeat, npi, cstart, cnum, cval, nmaxd, hd, hi, hsize, k)
  *     if alloc:             # <<<<<<<<<<<<<<
@@ -5889,7 +5527,7 @@ static void __pyx_f_13covertree_knn__knn_rec(Py_ssize_t __pyx_v_qi, Py_ssize_t _
 */
   if (__pyx_v_alloc) {
 
-    /* "covertree_knn.pyx":103
+    /* "covertree_knn.pyx":109
  *             _knn_rec(qi, ci, cd[co[i]], data, nfeat, npi, cstart, cnum, cval, nmaxd, hd, hi, hsize, k)
  *     if alloc:
  *         free(cd); free(co)             # <<<<<<<<<<<<<<
@@ -5899,7 +5537,7 @@ static void __pyx_f_13covertree_knn__knn_rec(Py_ssize_t __pyx_v_qi, Py_ssize_t _
     free(__pyx_v_cd);
     free(__pyx_v_co);
 
-    /* "covertree_knn.pyx":102
+    /* "covertree_knn.pyx":108
  *         if _hmax(hd, hsize[0], k) > cd[co[i]] - nmaxd[ci]:
  *             _knn_rec(qi, ci, cd[co[i]], data, nfeat, npi, cstart, cnum, cval, nmaxd, hd, hi, hsize, k)
  *     if alloc:             # <<<<<<<<<<<<<<
@@ -5908,7 +5546,7 @@ static void __pyx_f_13covertree_knn__knn_rec(Py_ssize_t __pyx_v_qi, Py_ssize_t _
 */
   }
 
-  /* "covertree_knn.pyx":66
+  /* "covertree_knn.pyx":72
  * 
  * 
  * cdef void _knn_rec(Py_ssize_t qi, Py_ssize_t node, double d_node,             # <<<<<<<<<<<<<<
@@ -5920,7 +5558,7 @@ static void __pyx_f_13covertree_knn__knn_rec(Py_ssize_t __pyx_v_qi, Py_ssize_t _
   __pyx_L0:;
 }
 
-/* "covertree_knn.pyx":106
+/* "covertree_knn.pyx":112
  * 
  * 
  * cdef inline void _sort_write(double* hd, Py_ssize_t* hi, Py_ssize_t hs, Py_ssize_t k,             # <<<<<<<<<<<<<<
@@ -5939,7 +5577,7 @@ static CYTHON_INLINE void __pyx_f_13covertree_knn__sort_write(double *__pyx_v_hd
   int __pyx_t_4;
   int __pyx_t_5;
 
-  /* "covertree_knn.pyx":110
+  /* "covertree_knn.pyx":116
  *     cdef Py_ssize_t i, j, ti
  *     cdef double td
  *     for i in range(1, hs):             # <<<<<<<<<<<<<<
@@ -5951,7 +5589,7 @@ static CYTHON_INLINE void __pyx_f_13covertree_knn__sort_write(double *__pyx_v_hd
   for (__pyx_t_3 = 1; __pyx_t_3 < __pyx_t_2; __pyx_t_3+=1) {
     __pyx_v_i = __pyx_t_3;
 
-    /* "covertree_knn.pyx":111
+    /* "covertree_knn.pyx":117
  *     cdef double td
  *     for i in range(1, hs):
  *         td = hd[i]; ti = hi[i]; j = i             # <<<<<<<<<<<<<<
@@ -5962,7 +5600,7 @@ static CYTHON_INLINE void __pyx_f_13covertree_knn__sort_write(double *__pyx_v_hd
     __pyx_v_ti = (__pyx_v_hi[__pyx_v_i]);
     __pyx_v_j = __pyx_v_i;
 
-    /* "covertree_knn.pyx":112
+    /* "covertree_knn.pyx":118
  *     for i in range(1, hs):
  *         td = hd[i]; ti = hi[i]; j = i
  *         while j > 0 and hd[j - 1] > td:             # <<<<<<<<<<<<<<
@@ -5981,7 +5619,7 @@ static CYTHON_INLINE void __pyx_f_13covertree_knn__sort_write(double *__pyx_v_hd
       __pyx_L7_bool_binop_done:;
       if (!__pyx_t_4) break;
 
-      /* "covertree_knn.pyx":113
+      /* "covertree_knn.pyx":119
  *         td = hd[i]; ti = hi[i]; j = i
  *         while j > 0 and hd[j - 1] > td:
  *             hd[j] = hd[j - 1]; hi[j] = hi[j - 1]; j -= 1             # <<<<<<<<<<<<<<
@@ -5993,7 +5631,7 @@ static CYTHON_INLINE void __pyx_f_13covertree_knn__sort_write(double *__pyx_v_hd
       __pyx_v_j = (__pyx_v_j - 1);
     }
 
-    /* "covertree_knn.pyx":114
+    /* "covertree_knn.pyx":120
  *         while j > 0 and hd[j - 1] > td:
  *             hd[j] = hd[j - 1]; hi[j] = hi[j - 1]; j -= 1
  *         hd[j] = td; hi[j] = ti             # <<<<<<<<<<<<<<
@@ -6004,7 +5642,7 @@ static CYTHON_INLINE void __pyx_f_13covertree_knn__sort_write(double *__pyx_v_hd
     (__pyx_v_hi[__pyx_v_j]) = __pyx_v_ti;
   }
 
-  /* "covertree_knn.pyx":115
+  /* "covertree_knn.pyx":121
  *             hd[j] = hd[j - 1]; hi[j] = hi[j - 1]; j -= 1
  *         hd[j] = td; hi[j] = ti
  *     for i in range(hs):             # <<<<<<<<<<<<<<
@@ -6016,7 +5654,7 @@ static CYTHON_INLINE void __pyx_f_13covertree_knn__sort_write(double *__pyx_v_hd
   for (__pyx_t_3 = 0; __pyx_t_3 < __pyx_t_2; __pyx_t_3+=1) {
     __pyx_v_i = __pyx_t_3;
 
-    /* "covertree_knn.pyx":116
+    /* "covertree_knn.pyx":122
  *         hd[j] = td; hi[j] = ti
  *     for i in range(hs):
  *         if i < k:             # <<<<<<<<<<<<<<
@@ -6026,7 +5664,7 @@ static CYTHON_INLINE void __pyx_f_13covertree_knn__sort_write(double *__pyx_v_hd
     __pyx_t_4 = (__pyx_v_i < __pyx_v_k);
     if (__pyx_t_4) {
 
-      /* "covertree_knn.pyx":117
+      /* "covertree_knn.pyx":123
  *     for i in range(hs):
  *         if i < k:
  *             drow[i] = hd[i]; orow[i] = hi[i]             # <<<<<<<<<<<<<<
@@ -6036,7 +5674,7 @@ static CYTHON_INLINE void __pyx_f_13covertree_knn__sort_write(double *__pyx_v_hd
       (__pyx_v_drow[__pyx_v_i]) = (__pyx_v_hd[__pyx_v_i]);
       (__pyx_v_orow[__pyx_v_i]) = (__pyx_v_hi[__pyx_v_i]);
 
-      /* "covertree_knn.pyx":116
+      /* "covertree_knn.pyx":122
  *         hd[j] = td; hi[j] = ti
  *     for i in range(hs):
  *         if i < k:             # <<<<<<<<<<<<<<
@@ -6046,7 +5684,7 @@ static CYTHON_INLINE void __pyx_f_13covertree_knn__sort_write(double *__pyx_v_hd
     }
   }
 
-  /* "covertree_knn.pyx":106
+  /* "covertree_knn.pyx":112
  * 
  * 
  * cdef inline void _sort_write(double* hd, Py_ssize_t* hi, Py_ssize_t hs, Py_ssize_t k,             # <<<<<<<<<<<<<<
@@ -6057,7 +5695,7 @@ static CYTHON_INLINE void __pyx_f_13covertree_knn__sort_write(double *__pyx_v_hd
   /* function exit code */
 }
 
-/* "covertree_knn.pyx":120
+/* "covertree_knn.pyx":126
  * 
  * 
  * def all_knn_parallel(tree, Py_ssize_t k):             # <<<<<<<<<<<<<<
@@ -6105,39 +5743,39 @@ PyObject *__pyx_args, PyObject *__pyx_kwds
   {
     PyObject ** const __pyx_pyargnames[] = {&__pyx_mstate_global->__pyx_n_u_tree,&__pyx_mstate_global->__pyx_n_u_k,0};
     const Py_ssize_t __pyx_kwds_len = (__pyx_kwds) ? __Pyx_NumKwargs_FASTCALL(__pyx_kwds) : 0;
-    if (unlikely(__pyx_kwds_len < 0)) __PYX_ERR(0, 120, __pyx_L3_error)
+    if (unlikely(__pyx_kwds_len < 0)) __PYX_ERR(0, 126, __pyx_L3_error)
     if (__pyx_kwds_len > 0) {
       switch (__pyx_nargs) {
         case  2:
         values[1] = __Pyx_ArgRef_FASTCALL(__pyx_args, 1);
-        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[1])) __PYX_ERR(0, 120, __pyx_L3_error)
+        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[1])) __PYX_ERR(0, 126, __pyx_L3_error)
         CYTHON_FALLTHROUGH;
         case  1:
         values[0] = __Pyx_ArgRef_FASTCALL(__pyx_args, 0);
-        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[0])) __PYX_ERR(0, 120, __pyx_L3_error)
+        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[0])) __PYX_ERR(0, 126, __pyx_L3_error)
         CYTHON_FALLTHROUGH;
         case  0: break;
         default: goto __pyx_L5_argtuple_error;
       }
       const Py_ssize_t kwd_pos_args = __pyx_nargs;
-      if (__Pyx_ParseKeywords(__pyx_kwds, __pyx_kwvalues, __pyx_pyargnames, 0, values, kwd_pos_args, __pyx_kwds_len, "all_knn_parallel", 0) < (0)) __PYX_ERR(0, 120, __pyx_L3_error)
+      if (__Pyx_ParseKeywords(__pyx_kwds, __pyx_kwvalues, __pyx_pyargnames, 0, values, kwd_pos_args, __pyx_kwds_len, "all_knn_parallel", 0) < (0)) __PYX_ERR(0, 126, __pyx_L3_error)
       for (Py_ssize_t i = __pyx_nargs; i < 2; i++) {
-        if (unlikely(!values[i])) { __Pyx_RaiseArgtupleInvalid("all_knn_parallel", 1, 2, 2, i); __PYX_ERR(0, 120, __pyx_L3_error) }
+        if (unlikely(!values[i])) { __Pyx_RaiseArgtupleInvalid("all_knn_parallel", 1, 2, 2, i); __PYX_ERR(0, 126, __pyx_L3_error) }
       }
     } else if (unlikely(__pyx_nargs != 2)) {
       goto __pyx_L5_argtuple_error;
     } else {
       values[0] = __Pyx_ArgRef_FASTCALL(__pyx_args, 0);
-      if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[0])) __PYX_ERR(0, 120, __pyx_L3_error)
+      if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[0])) __PYX_ERR(0, 126, __pyx_L3_error)
       values[1] = __Pyx_ArgRef_FASTCALL(__pyx_args, 1);
-      if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[1])) __PYX_ERR(0, 120, __pyx_L3_error)
+      if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[1])) __PYX_ERR(0, 126, __pyx_L3_error)
     }
     __pyx_v_tree = values[0];
-    __pyx_v_k = __Pyx_PyIndex_AsSsize_t(values[1]); if (unlikely((__pyx_v_k == (Py_ssize_t)-1) && PyErr_Occurred())) __PYX_ERR(0, 120, __pyx_L3_error)
+    __pyx_v_k = __Pyx_PyIndex_AsSsize_t(values[1]); if (unlikely((__pyx_v_k == (Py_ssize_t)-1) && PyErr_Occurred())) __PYX_ERR(0, 126, __pyx_L3_error)
   }
   goto __pyx_L6_skip;
   __pyx_L5_argtuple_error:;
-  __Pyx_RaiseArgtupleInvalid("all_knn_parallel", 1, 2, 2, __pyx_nargs); __PYX_ERR(0, 120, __pyx_L3_error)
+  __Pyx_RaiseArgtupleInvalid("all_knn_parallel", 1, 2, 2, __pyx_nargs); __PYX_ERR(0, 126, __pyx_L3_error)
   __pyx_L6_skip:;
   goto __pyx_L4_argument_unpacking_done;
   __pyx_L3_error:;
@@ -6218,19 +5856,20 @@ static PyObject *__pyx_pf_13covertree_knn_all_knn_parallel(CYTHON_UNUSED PyObjec
   PyObject *__pyx_t_5 = NULL;
   PyObject *__pyx_t_6 = NULL;
   size_t __pyx_t_7;
-  PyObject *__pyx_t_8 = NULL;
-  int __pyx_t_9;
+  npy_intp *__pyx_t_8;
+  PyObject *__pyx_t_9 = NULL;
   int __pyx_t_10;
-  Py_ssize_t __pyx_t_11;
-  int __pyx_t_12;
-  PyObject *(*__pyx_t_13)(PyObject *);
-  Py_ssize_t __pyx_t_14;
+  int __pyx_t_11;
+  Py_ssize_t __pyx_t_12;
+  int __pyx_t_13;
+  PyObject *(*__pyx_t_14)(PyObject *);
   Py_ssize_t __pyx_t_15;
-  __pyx_t_5numpy_intp_t __pyx_t_16;
-  Py_ssize_t __pyx_t_17;
-  double __pyx_t_18;
-  Py_ssize_t __pyx_t_19;
+  Py_ssize_t __pyx_t_16;
+  __pyx_t_5numpy_intp_t __pyx_t_17;
+  Py_ssize_t __pyx_t_18;
+  double __pyx_t_19;
   Py_ssize_t __pyx_t_20;
+  Py_ssize_t __pyx_t_21;
   int __pyx_lineno = 0;
   const char *__pyx_filename = NULL;
   int __pyx_clineno = 0;
@@ -6268,7 +5907,7 @@ static PyObject *__pyx_pf_13covertree_knn_all_knn_parallel(CYTHON_UNUSED PyObjec
   __pyx_pybuffernd_cval.data = NULL;
   __pyx_pybuffernd_cval.rcbuffer = &__pyx_pybuffer_cval;
 
-  /* "covertree_knn.pyx":121
+  /* "covertree_knn.pyx":127
  * 
  * def all_knn_parallel(tree, Py_ssize_t k):
  *     cdef np.ndarray[double, ndim=2, mode="c"] data = np.ascontiguousarray(tree.data_arr, dtype=np.float64)             # <<<<<<<<<<<<<<
@@ -6276,16 +5915,16 @@ static PyObject *__pyx_pf_13covertree_knn_all_knn_parallel(CYTHON_UNUSED PyObjec
  *     cdef Py_ssize_t nfeat = data.shape[1]
 */
   __pyx_t_2 = NULL;
-  __Pyx_GetModuleGlobalName(__pyx_t_3, __pyx_mstate_global->__pyx_n_u_np); if (unlikely(!__pyx_t_3)) __PYX_ERR(0, 121, __pyx_L1_error)
+  __Pyx_GetModuleGlobalName(__pyx_t_3, __pyx_mstate_global->__pyx_n_u_np); if (unlikely(!__pyx_t_3)) __PYX_ERR(0, 127, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_3);
-  __pyx_t_4 = __Pyx_PyObject_GetAttrStr(__pyx_t_3, __pyx_mstate_global->__pyx_n_u_ascontiguousarray); if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 121, __pyx_L1_error)
+  __pyx_t_4 = __Pyx_PyObject_GetAttrStr(__pyx_t_3, __pyx_mstate_global->__pyx_n_u_ascontiguousarray); if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 127, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_4);
   __Pyx_DECREF(__pyx_t_3); __pyx_t_3 = 0;
-  __pyx_t_3 = __Pyx_PyObject_GetAttrStr(__pyx_v_tree, __pyx_mstate_global->__pyx_n_u_data_arr); if (unlikely(!__pyx_t_3)) __PYX_ERR(0, 121, __pyx_L1_error)
+  __pyx_t_3 = __Pyx_PyObject_GetAttrStr(__pyx_v_tree, __pyx_mstate_global->__pyx_n_u_data_arr); if (unlikely(!__pyx_t_3)) __PYX_ERR(0, 127, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_3);
-  __Pyx_GetModuleGlobalName(__pyx_t_5, __pyx_mstate_global->__pyx_n_u_np); if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 121, __pyx_L1_error)
+  __Pyx_GetModuleGlobalName(__pyx_t_5, __pyx_mstate_global->__pyx_n_u_np); if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 127, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_5);
-  __pyx_t_6 = __Pyx_PyObject_GetAttrStr(__pyx_t_5, __pyx_mstate_global->__pyx_n_u_float64); if (unlikely(!__pyx_t_6)) __PYX_ERR(0, 121, __pyx_L1_error)
+  __pyx_t_6 = __Pyx_PyObject_GetAttrStr(__pyx_t_5, __pyx_mstate_global->__pyx_n_u_float64); if (unlikely(!__pyx_t_6)) __PYX_ERR(0, 127, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_6);
   __Pyx_DECREF(__pyx_t_5); __pyx_t_5 = 0;
   __pyx_t_7 = 1;
@@ -6302,49 +5941,51 @@ static PyObject *__pyx_pf_13covertree_knn_all_knn_parallel(CYTHON_UNUSED PyObjec
   #endif
   {
     PyObject *__pyx_callargs[2 + ((CYTHON_VECTORCALL) ? 1 : 0)] = {__pyx_t_2, __pyx_t_3};
-    __pyx_t_5 = __Pyx_MakeVectorcallBuilderKwds(1); if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 121, __pyx_L1_error)
+    __pyx_t_5 = __Pyx_MakeVectorcallBuilderKwds(1); if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 127, __pyx_L1_error)
     __Pyx_GOTREF(__pyx_t_5);
-    if (__Pyx_VectorcallBuilder_AddArg(__pyx_mstate_global->__pyx_n_u_dtype, __pyx_t_6, __pyx_t_5, __pyx_callargs+2, 0) < (0)) __PYX_ERR(0, 121, __pyx_L1_error)
+    if (__Pyx_VectorcallBuilder_AddArg(__pyx_mstate_global->__pyx_n_u_dtype, __pyx_t_6, __pyx_t_5, __pyx_callargs+2, 0) < (0)) __PYX_ERR(0, 127, __pyx_L1_error)
     __pyx_t_1 = __Pyx_Object_Vectorcall_CallFromBuilder((PyObject*)__pyx_t_4, __pyx_callargs+__pyx_t_7, (2-__pyx_t_7) | (__pyx_t_7*__Pyx_PY_VECTORCALL_ARGUMENTS_OFFSET), __pyx_t_5);
     __Pyx_XDECREF(__pyx_t_2); __pyx_t_2 = 0;
     __Pyx_DECREF(__pyx_t_3); __pyx_t_3 = 0;
     __Pyx_DECREF(__pyx_t_6); __pyx_t_6 = 0;
     __Pyx_DECREF(__pyx_t_5); __pyx_t_5 = 0;
     __Pyx_DECREF(__pyx_t_4); __pyx_t_4 = 0;
-    if (unlikely(!__pyx_t_1)) __PYX_ERR(0, 121, __pyx_L1_error)
+    if (unlikely(!__pyx_t_1)) __PYX_ERR(0, 127, __pyx_L1_error)
     __Pyx_GOTREF(__pyx_t_1);
   }
-  if (!(likely(((__pyx_t_1) == Py_None) || likely(__Pyx_TypeTest(__pyx_t_1, __pyx_mstate_global->__pyx_ptype_5numpy_ndarray))))) __PYX_ERR(0, 121, __pyx_L1_error)
+  if (!(likely(((__pyx_t_1) == Py_None) || likely(__Pyx_TypeTest(__pyx_t_1, __pyx_mstate_global->__pyx_ptype_5numpy_ndarray))))) __PYX_ERR(0, 127, __pyx_L1_error)
   {
     __Pyx_BufFmt_StackElem __pyx_stack[1];
     if (unlikely(__Pyx_GetBufferAndValidate(&__pyx_pybuffernd_data.rcbuffer->pybuffer, (PyObject*)((PyArrayObject *)__pyx_t_1), &__Pyx_TypeInfo_double, PyBUF_FORMAT| PyBUF_C_CONTIGUOUS, 2, 0, __pyx_stack) == -1)) {
       __pyx_v_data = ((PyArrayObject *)Py_None); __Pyx_INCREF(Py_None); __pyx_pybuffernd_data.rcbuffer->pybuffer.buf = NULL;
-      __PYX_ERR(0, 121, __pyx_L1_error)
+      __PYX_ERR(0, 127, __pyx_L1_error)
     } else {__pyx_pybuffernd_data.diminfo[0].strides = __pyx_pybuffernd_data.rcbuffer->pybuffer.strides[0]; __pyx_pybuffernd_data.diminfo[0].shape = __pyx_pybuffernd_data.rcbuffer->pybuffer.shape[0]; __pyx_pybuffernd_data.diminfo[1].strides = __pyx_pybuffernd_data.rcbuffer->pybuffer.strides[1]; __pyx_pybuffernd_data.diminfo[1].shape = __pyx_pybuffernd_data.rcbuffer->pybuffer.shape[1];
     }
   }
   __pyx_v_data = ((PyArrayObject *)__pyx_t_1);
   __pyx_t_1 = 0;
 
-  /* "covertree_knn.pyx":122
+  /* "covertree_knn.pyx":128
  * def all_knn_parallel(tree, Py_ssize_t k):
  *     cdef np.ndarray[double, ndim=2, mode="c"] data = np.ascontiguousarray(tree.data_arr, dtype=np.float64)
  *     cdef Py_ssize_t n = data.shape[0]             # <<<<<<<<<<<<<<
  *     cdef Py_ssize_t nfeat = data.shape[1]
  *     cdef np.ndarray[np.intp_t, ndim=2] oi = np.full((n, k), -1, dtype=np.intp)
 */
-  __pyx_v_n = (__pyx_f_5numpy_7ndarray_5shape_shape(((PyArrayObject *)__pyx_v_data))[0]);
+  __pyx_t_8 = __pyx_f_5numpy_7ndarray_5shape_shape(((PyArrayObject *)__pyx_v_data)); if (unlikely(__pyx_t_8 == ((void *)NULL) && PyErr_Occurred())) __PYX_ERR(0, 128, __pyx_L1_error)
+  __pyx_v_n = (__pyx_t_8[0]);
 
-  /* "covertree_knn.pyx":123
+  /* "covertree_knn.pyx":129
  *     cdef np.ndarray[double, ndim=2, mode="c"] data = np.ascontiguousarray(tree.data_arr, dtype=np.float64)
  *     cdef Py_ssize_t n = data.shape[0]
  *     cdef Py_ssize_t nfeat = data.shape[1]             # <<<<<<<<<<<<<<
  *     cdef np.ndarray[np.intp_t, ndim=2] oi = np.full((n, k), -1, dtype=np.intp)
  *     cdef np.ndarray[double, ndim=2] od = np.full((n, k), INF, dtype=np.float64)
 */
-  __pyx_v_nfeat = (__pyx_f_5numpy_7ndarray_5shape_shape(((PyArrayObject *)__pyx_v_data))[1]);
+  __pyx_t_8 = __pyx_f_5numpy_7ndarray_5shape_shape(((PyArrayObject *)__pyx_v_data)); if (unlikely(__pyx_t_8 == ((void *)NULL) && PyErr_Occurred())) __PYX_ERR(0, 129, __pyx_L1_error)
+  __pyx_v_nfeat = (__pyx_t_8[1]);
 
-  /* "covertree_knn.pyx":124
+  /* "covertree_knn.pyx":130
  *     cdef Py_ssize_t n = data.shape[0]
  *     cdef Py_ssize_t nfeat = data.shape[1]
  *     cdef np.ndarray[np.intp_t, ndim=2] oi = np.full((n, k), -1, dtype=np.intp)             # <<<<<<<<<<<<<<
@@ -6352,26 +5993,26 @@ static PyObject *__pyx_pf_13covertree_knn_all_knn_parallel(CYTHON_UNUSED PyObjec
  *     root = tree.root
 */
   __pyx_t_4 = NULL;
-  __Pyx_GetModuleGlobalName(__pyx_t_5, __pyx_mstate_global->__pyx_n_u_np); if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 124, __pyx_L1_error)
+  __Pyx_GetModuleGlobalName(__pyx_t_5, __pyx_mstate_global->__pyx_n_u_np); if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 130, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_5);
-  __pyx_t_6 = __Pyx_PyObject_GetAttrStr(__pyx_t_5, __pyx_mstate_global->__pyx_n_u_full); if (unlikely(!__pyx_t_6)) __PYX_ERR(0, 124, __pyx_L1_error)
+  __pyx_t_6 = __Pyx_PyObject_GetAttrStr(__pyx_t_5, __pyx_mstate_global->__pyx_n_u_full); if (unlikely(!__pyx_t_6)) __PYX_ERR(0, 130, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_6);
   __Pyx_DECREF(__pyx_t_5); __pyx_t_5 = 0;
-  __pyx_t_5 = PyLong_FromSsize_t(__pyx_v_n); if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 124, __pyx_L1_error)
+  __pyx_t_5 = PyLong_FromSsize_t(__pyx_v_n); if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 130, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_5);
-  __pyx_t_3 = PyLong_FromSsize_t(__pyx_v_k); if (unlikely(!__pyx_t_3)) __PYX_ERR(0, 124, __pyx_L1_error)
+  __pyx_t_3 = PyLong_FromSsize_t(__pyx_v_k); if (unlikely(!__pyx_t_3)) __PYX_ERR(0, 130, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_3);
-  __pyx_t_2 = PyTuple_New(2); if (unlikely(!__pyx_t_2)) __PYX_ERR(0, 124, __pyx_L1_error)
+  __pyx_t_2 = PyTuple_New(2); if (unlikely(!__pyx_t_2)) __PYX_ERR(0, 130, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_2);
   __Pyx_GIVEREF(__pyx_t_5);
-  if (__Pyx_PyTuple_SET_ITEM(__pyx_t_2, 0, __pyx_t_5) != (0)) __PYX_ERR(0, 124, __pyx_L1_error);
+  if (__Pyx_PyTuple_SET_ITEM(__pyx_t_2, 0, __pyx_t_5) != (0)) __PYX_ERR(0, 130, __pyx_L1_error);
   __Pyx_GIVEREF(__pyx_t_3);
-  if (__Pyx_PyTuple_SET_ITEM(__pyx_t_2, 1, __pyx_t_3) != (0)) __PYX_ERR(0, 124, __pyx_L1_error);
+  if (__Pyx_PyTuple_SET_ITEM(__pyx_t_2, 1, __pyx_t_3) != (0)) __PYX_ERR(0, 130, __pyx_L1_error);
   __pyx_t_5 = 0;
   __pyx_t_3 = 0;
-  __Pyx_GetModuleGlobalName(__pyx_t_3, __pyx_mstate_global->__pyx_n_u_np); if (unlikely(!__pyx_t_3)) __PYX_ERR(0, 124, __pyx_L1_error)
+  __Pyx_GetModuleGlobalName(__pyx_t_3, __pyx_mstate_global->__pyx_n_u_np); if (unlikely(!__pyx_t_3)) __PYX_ERR(0, 130, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_3);
-  __pyx_t_5 = __Pyx_PyObject_GetAttrStr(__pyx_t_3, __pyx_mstate_global->__pyx_n_u_intp); if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 124, __pyx_L1_error)
+  __pyx_t_5 = __Pyx_PyObject_GetAttrStr(__pyx_t_3, __pyx_mstate_global->__pyx_n_u_intp); if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 130, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_5);
   __Pyx_DECREF(__pyx_t_3); __pyx_t_3 = 0;
   __pyx_t_7 = 1;
@@ -6388,31 +6029,31 @@ static PyObject *__pyx_pf_13covertree_knn_all_knn_parallel(CYTHON_UNUSED PyObjec
   #endif
   {
     PyObject *__pyx_callargs[3 + ((CYTHON_VECTORCALL) ? 1 : 0)] = {__pyx_t_4, __pyx_t_2, __pyx_mstate_global->__pyx_int_neg_1};
-    __pyx_t_3 = __Pyx_MakeVectorcallBuilderKwds(1); if (unlikely(!__pyx_t_3)) __PYX_ERR(0, 124, __pyx_L1_error)
+    __pyx_t_3 = __Pyx_MakeVectorcallBuilderKwds(1); if (unlikely(!__pyx_t_3)) __PYX_ERR(0, 130, __pyx_L1_error)
     __Pyx_GOTREF(__pyx_t_3);
-    if (__Pyx_VectorcallBuilder_AddArg(__pyx_mstate_global->__pyx_n_u_dtype, __pyx_t_5, __pyx_t_3, __pyx_callargs+3, 0) < (0)) __PYX_ERR(0, 124, __pyx_L1_error)
+    if (__Pyx_VectorcallBuilder_AddArg(__pyx_mstate_global->__pyx_n_u_dtype, __pyx_t_5, __pyx_t_3, __pyx_callargs+3, 0) < (0)) __PYX_ERR(0, 130, __pyx_L1_error)
     __pyx_t_1 = __Pyx_Object_Vectorcall_CallFromBuilder((PyObject*)__pyx_t_6, __pyx_callargs+__pyx_t_7, (3-__pyx_t_7) | (__pyx_t_7*__Pyx_PY_VECTORCALL_ARGUMENTS_OFFSET), __pyx_t_3);
     __Pyx_XDECREF(__pyx_t_4); __pyx_t_4 = 0;
     __Pyx_DECREF(__pyx_t_2); __pyx_t_2 = 0;
     __Pyx_DECREF(__pyx_t_5); __pyx_t_5 = 0;
     __Pyx_DECREF(__pyx_t_3); __pyx_t_3 = 0;
     __Pyx_DECREF(__pyx_t_6); __pyx_t_6 = 0;
-    if (unlikely(!__pyx_t_1)) __PYX_ERR(0, 124, __pyx_L1_error)
+    if (unlikely(!__pyx_t_1)) __PYX_ERR(0, 130, __pyx_L1_error)
     __Pyx_GOTREF(__pyx_t_1);
   }
-  if (!(likely(((__pyx_t_1) == Py_None) || likely(__Pyx_TypeTest(__pyx_t_1, __pyx_mstate_global->__pyx_ptype_5numpy_ndarray))))) __PYX_ERR(0, 124, __pyx_L1_error)
+  if (!(likely(((__pyx_t_1) == Py_None) || likely(__Pyx_TypeTest(__pyx_t_1, __pyx_mstate_global->__pyx_ptype_5numpy_ndarray))))) __PYX_ERR(0, 130, __pyx_L1_error)
   {
     __Pyx_BufFmt_StackElem __pyx_stack[1];
     if (unlikely(__Pyx_GetBufferAndValidate(&__pyx_pybuffernd_oi.rcbuffer->pybuffer, (PyObject*)((PyArrayObject *)__pyx_t_1), &__Pyx_TypeInfo_nn___pyx_t_5numpy_intp_t, PyBUF_FORMAT| PyBUF_STRIDES, 2, 0, __pyx_stack) == -1)) {
       __pyx_v_oi = ((PyArrayObject *)Py_None); __Pyx_INCREF(Py_None); __pyx_pybuffernd_oi.rcbuffer->pybuffer.buf = NULL;
-      __PYX_ERR(0, 124, __pyx_L1_error)
+      __PYX_ERR(0, 130, __pyx_L1_error)
     } else {__pyx_pybuffernd_oi.diminfo[0].strides = __pyx_pybuffernd_oi.rcbuffer->pybuffer.strides[0]; __pyx_pybuffernd_oi.diminfo[0].shape = __pyx_pybuffernd_oi.rcbuffer->pybuffer.shape[0]; __pyx_pybuffernd_oi.diminfo[1].strides = __pyx_pybuffernd_oi.rcbuffer->pybuffer.strides[1]; __pyx_pybuffernd_oi.diminfo[1].shape = __pyx_pybuffernd_oi.rcbuffer->pybuffer.shape[1];
     }
   }
   __pyx_v_oi = ((PyArrayObject *)__pyx_t_1);
   __pyx_t_1 = 0;
 
-  /* "covertree_knn.pyx":125
+  /* "covertree_knn.pyx":131
  *     cdef Py_ssize_t nfeat = data.shape[1]
  *     cdef np.ndarray[np.intp_t, ndim=2] oi = np.full((n, k), -1, dtype=np.intp)
  *     cdef np.ndarray[double, ndim=2] od = np.full((n, k), INF, dtype=np.float64)             # <<<<<<<<<<<<<<
@@ -6420,29 +6061,29 @@ static PyObject *__pyx_pf_13covertree_knn_all_knn_parallel(CYTHON_UNUSED PyObjec
  *     if root is None or n == 0:
 */
   __pyx_t_6 = NULL;
-  __Pyx_GetModuleGlobalName(__pyx_t_3, __pyx_mstate_global->__pyx_n_u_np); if (unlikely(!__pyx_t_3)) __PYX_ERR(0, 125, __pyx_L1_error)
+  __Pyx_GetModuleGlobalName(__pyx_t_3, __pyx_mstate_global->__pyx_n_u_np); if (unlikely(!__pyx_t_3)) __PYX_ERR(0, 131, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_3);
-  __pyx_t_5 = __Pyx_PyObject_GetAttrStr(__pyx_t_3, __pyx_mstate_global->__pyx_n_u_full); if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 125, __pyx_L1_error)
+  __pyx_t_5 = __Pyx_PyObject_GetAttrStr(__pyx_t_3, __pyx_mstate_global->__pyx_n_u_full); if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 131, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_5);
   __Pyx_DECREF(__pyx_t_3); __pyx_t_3 = 0;
-  __pyx_t_3 = PyLong_FromSsize_t(__pyx_v_n); if (unlikely(!__pyx_t_3)) __PYX_ERR(0, 125, __pyx_L1_error)
+  __pyx_t_3 = PyLong_FromSsize_t(__pyx_v_n); if (unlikely(!__pyx_t_3)) __PYX_ERR(0, 131, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_3);
-  __pyx_t_2 = PyLong_FromSsize_t(__pyx_v_k); if (unlikely(!__pyx_t_2)) __PYX_ERR(0, 125, __pyx_L1_error)
+  __pyx_t_2 = PyLong_FromSsize_t(__pyx_v_k); if (unlikely(!__pyx_t_2)) __PYX_ERR(0, 131, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_2);
-  __pyx_t_4 = PyTuple_New(2); if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 125, __pyx_L1_error)
+  __pyx_t_4 = PyTuple_New(2); if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 131, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_4);
   __Pyx_GIVEREF(__pyx_t_3);
-  if (__Pyx_PyTuple_SET_ITEM(__pyx_t_4, 0, __pyx_t_3) != (0)) __PYX_ERR(0, 125, __pyx_L1_error);
+  if (__Pyx_PyTuple_SET_ITEM(__pyx_t_4, 0, __pyx_t_3) != (0)) __PYX_ERR(0, 131, __pyx_L1_error);
   __Pyx_GIVEREF(__pyx_t_2);
-  if (__Pyx_PyTuple_SET_ITEM(__pyx_t_4, 1, __pyx_t_2) != (0)) __PYX_ERR(0, 125, __pyx_L1_error);
+  if (__Pyx_PyTuple_SET_ITEM(__pyx_t_4, 1, __pyx_t_2) != (0)) __PYX_ERR(0, 131, __pyx_L1_error);
   __pyx_t_3 = 0;
   __pyx_t_2 = 0;
-  __pyx_t_2 = PyFloat_FromDouble(__pyx_v_13covertree_knn_INF); if (unlikely(!__pyx_t_2)) __PYX_ERR(0, 125, __pyx_L1_error)
+  __pyx_t_2 = PyFloat_FromDouble(__pyx_v_13covertree_knn_INF); if (unlikely(!__pyx_t_2)) __PYX_ERR(0, 131, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_2);
-  __Pyx_GetModuleGlobalName(__pyx_t_3, __pyx_mstate_global->__pyx_n_u_np); if (unlikely(!__pyx_t_3)) __PYX_ERR(0, 125, __pyx_L1_error)
+  __Pyx_GetModuleGlobalName(__pyx_t_3, __pyx_mstate_global->__pyx_n_u_np); if (unlikely(!__pyx_t_3)) __PYX_ERR(0, 131, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_3);
-  __pyx_t_8 = __Pyx_PyObject_GetAttrStr(__pyx_t_3, __pyx_mstate_global->__pyx_n_u_float64); if (unlikely(!__pyx_t_8)) __PYX_ERR(0, 125, __pyx_L1_error)
-  __Pyx_GOTREF(__pyx_t_8);
+  __pyx_t_9 = __Pyx_PyObject_GetAttrStr(__pyx_t_3, __pyx_mstate_global->__pyx_n_u_float64); if (unlikely(!__pyx_t_9)) __PYX_ERR(0, 131, __pyx_L1_error)
+  __Pyx_GOTREF(__pyx_t_9);
   __Pyx_DECREF(__pyx_t_3); __pyx_t_3 = 0;
   __pyx_t_7 = 1;
   #if CYTHON_UNPACK_METHODS
@@ -6458,62 +6099,62 @@ static PyObject *__pyx_pf_13covertree_knn_all_knn_parallel(CYTHON_UNUSED PyObjec
   #endif
   {
     PyObject *__pyx_callargs[3 + ((CYTHON_VECTORCALL) ? 1 : 0)] = {__pyx_t_6, __pyx_t_4, __pyx_t_2};
-    __pyx_t_3 = __Pyx_MakeVectorcallBuilderKwds(1); if (unlikely(!__pyx_t_3)) __PYX_ERR(0, 125, __pyx_L1_error)
+    __pyx_t_3 = __Pyx_MakeVectorcallBuilderKwds(1); if (unlikely(!__pyx_t_3)) __PYX_ERR(0, 131, __pyx_L1_error)
     __Pyx_GOTREF(__pyx_t_3);
-    if (__Pyx_VectorcallBuilder_AddArg(__pyx_mstate_global->__pyx_n_u_dtype, __pyx_t_8, __pyx_t_3, __pyx_callargs+3, 0) < (0)) __PYX_ERR(0, 125, __pyx_L1_error)
+    if (__Pyx_VectorcallBuilder_AddArg(__pyx_mstate_global->__pyx_n_u_dtype, __pyx_t_9, __pyx_t_3, __pyx_callargs+3, 0) < (0)) __PYX_ERR(0, 131, __pyx_L1_error)
     __pyx_t_1 = __Pyx_Object_Vectorcall_CallFromBuilder((PyObject*)__pyx_t_5, __pyx_callargs+__pyx_t_7, (3-__pyx_t_7) | (__pyx_t_7*__Pyx_PY_VECTORCALL_ARGUMENTS_OFFSET), __pyx_t_3);
     __Pyx_XDECREF(__pyx_t_6); __pyx_t_6 = 0;
     __Pyx_DECREF(__pyx_t_4); __pyx_t_4 = 0;
     __Pyx_DECREF(__pyx_t_2); __pyx_t_2 = 0;
-    __Pyx_DECREF(__pyx_t_8); __pyx_t_8 = 0;
+    __Pyx_DECREF(__pyx_t_9); __pyx_t_9 = 0;
     __Pyx_DECREF(__pyx_t_3); __pyx_t_3 = 0;
     __Pyx_DECREF(__pyx_t_5); __pyx_t_5 = 0;
-    if (unlikely(!__pyx_t_1)) __PYX_ERR(0, 125, __pyx_L1_error)
+    if (unlikely(!__pyx_t_1)) __PYX_ERR(0, 131, __pyx_L1_error)
     __Pyx_GOTREF(__pyx_t_1);
   }
-  if (!(likely(((__pyx_t_1) == Py_None) || likely(__Pyx_TypeTest(__pyx_t_1, __pyx_mstate_global->__pyx_ptype_5numpy_ndarray))))) __PYX_ERR(0, 125, __pyx_L1_error)
+  if (!(likely(((__pyx_t_1) == Py_None) || likely(__Pyx_TypeTest(__pyx_t_1, __pyx_mstate_global->__pyx_ptype_5numpy_ndarray))))) __PYX_ERR(0, 131, __pyx_L1_error)
   {
     __Pyx_BufFmt_StackElem __pyx_stack[1];
     if (unlikely(__Pyx_GetBufferAndValidate(&__pyx_pybuffernd_od.rcbuffer->pybuffer, (PyObject*)((PyArrayObject *)__pyx_t_1), &__Pyx_TypeInfo_double, PyBUF_FORMAT| PyBUF_STRIDES, 2, 0, __pyx_stack) == -1)) {
       __pyx_v_od = ((PyArrayObject *)Py_None); __Pyx_INCREF(Py_None); __pyx_pybuffernd_od.rcbuffer->pybuffer.buf = NULL;
-      __PYX_ERR(0, 125, __pyx_L1_error)
+      __PYX_ERR(0, 131, __pyx_L1_error)
     } else {__pyx_pybuffernd_od.diminfo[0].strides = __pyx_pybuffernd_od.rcbuffer->pybuffer.strides[0]; __pyx_pybuffernd_od.diminfo[0].shape = __pyx_pybuffernd_od.rcbuffer->pybuffer.shape[0]; __pyx_pybuffernd_od.diminfo[1].strides = __pyx_pybuffernd_od.rcbuffer->pybuffer.strides[1]; __pyx_pybuffernd_od.diminfo[1].shape = __pyx_pybuffernd_od.rcbuffer->pybuffer.shape[1];
     }
   }
   __pyx_v_od = ((PyArrayObject *)__pyx_t_1);
   __pyx_t_1 = 0;
 
-  /* "covertree_knn.pyx":126
+  /* "covertree_knn.pyx":132
  *     cdef np.ndarray[np.intp_t, ndim=2] oi = np.full((n, k), -1, dtype=np.intp)
  *     cdef np.ndarray[double, ndim=2] od = np.full((n, k), INF, dtype=np.float64)
  *     root = tree.root             # <<<<<<<<<<<<<<
  *     if root is None or n == 0:
  *         return oi, od
 */
-  __pyx_t_1 = __Pyx_PyObject_GetAttrStr(__pyx_v_tree, __pyx_mstate_global->__pyx_n_u_root); if (unlikely(!__pyx_t_1)) __PYX_ERR(0, 126, __pyx_L1_error)
+  __pyx_t_1 = __Pyx_PyObject_GetAttrStr(__pyx_v_tree, __pyx_mstate_global->__pyx_n_u_root); if (unlikely(!__pyx_t_1)) __PYX_ERR(0, 132, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_1);
   __pyx_v_root = __pyx_t_1;
   __pyx_t_1 = 0;
 
-  /* "covertree_knn.pyx":127
+  /* "covertree_knn.pyx":133
  *     cdef np.ndarray[double, ndim=2] od = np.full((n, k), INF, dtype=np.float64)
  *     root = tree.root
  *     if root is None or n == 0:             # <<<<<<<<<<<<<<
  *         return oi, od
  * 
 */
-  __pyx_t_10 = (__pyx_v_root == Py_None);
-  if (!__pyx_t_10) {
+  __pyx_t_11 = (__pyx_v_root == Py_None);
+  if (!__pyx_t_11) {
   } else {
-    __pyx_t_9 = __pyx_t_10;
+    __pyx_t_10 = __pyx_t_11;
     goto __pyx_L4_bool_binop_done;
   }
-  __pyx_t_10 = (__pyx_v_n == 0);
-  __pyx_t_9 = __pyx_t_10;
+  __pyx_t_11 = (__pyx_v_n == 0);
+  __pyx_t_10 = __pyx_t_11;
   __pyx_L4_bool_binop_done:;
-  if (__pyx_t_9) {
+  if (__pyx_t_10) {
 
-    /* "covertree_knn.pyx":128
+    /* "covertree_knn.pyx":134
  *     root = tree.root
  *     if root is None or n == 0:
  *         return oi, od             # <<<<<<<<<<<<<<
@@ -6521,19 +6162,19 @@ static PyObject *__pyx_pf_13covertree_knn_all_knn_parallel(CYTHON_UNUSED PyObjec
  *     nodes = []
 */
     __Pyx_XDECREF(__pyx_r);
-    __pyx_t_1 = PyTuple_New(2); if (unlikely(!__pyx_t_1)) __PYX_ERR(0, 128, __pyx_L1_error)
+    __pyx_t_1 = PyTuple_New(2); if (unlikely(!__pyx_t_1)) __PYX_ERR(0, 134, __pyx_L1_error)
     __Pyx_GOTREF(__pyx_t_1);
     __Pyx_INCREF((PyObject *)__pyx_v_oi);
     __Pyx_GIVEREF((PyObject *)__pyx_v_oi);
-    if (__Pyx_PyTuple_SET_ITEM(__pyx_t_1, 0, ((PyObject *)__pyx_v_oi)) != (0)) __PYX_ERR(0, 128, __pyx_L1_error);
+    if (__Pyx_PyTuple_SET_ITEM(__pyx_t_1, 0, ((PyObject *)__pyx_v_oi)) != (0)) __PYX_ERR(0, 134, __pyx_L1_error);
     __Pyx_INCREF((PyObject *)__pyx_v_od);
     __Pyx_GIVEREF((PyObject *)__pyx_v_od);
-    if (__Pyx_PyTuple_SET_ITEM(__pyx_t_1, 1, ((PyObject *)__pyx_v_od)) != (0)) __PYX_ERR(0, 128, __pyx_L1_error);
+    if (__Pyx_PyTuple_SET_ITEM(__pyx_t_1, 1, ((PyObject *)__pyx_v_od)) != (0)) __PYX_ERR(0, 134, __pyx_L1_error);
     __pyx_r = __pyx_t_1;
     __pyx_t_1 = 0;
     goto __pyx_L0;
 
-    /* "covertree_knn.pyx":127
+    /* "covertree_knn.pyx":133
  *     cdef np.ndarray[double, ndim=2] od = np.full((n, k), INF, dtype=np.float64)
  *     root = tree.root
  *     if root is None or n == 0:             # <<<<<<<<<<<<<<
@@ -6542,46 +6183,46 @@ static PyObject *__pyx_pf_13covertree_knn_all_knn_parallel(CYTHON_UNUSED PyObjec
 */
   }
 
-  /* "covertree_knn.pyx":130
+  /* "covertree_knn.pyx":136
  *         return oi, od
  * 
  *     nodes = []             # <<<<<<<<<<<<<<
  *     idmap = {}
  *     stack = [root]
 */
-  __pyx_t_1 = PyList_New(0); if (unlikely(!__pyx_t_1)) __PYX_ERR(0, 130, __pyx_L1_error)
+  __pyx_t_1 = PyList_New(0); if (unlikely(!__pyx_t_1)) __PYX_ERR(0, 136, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_1);
   __pyx_v_nodes = ((PyObject*)__pyx_t_1);
   __pyx_t_1 = 0;
 
-  /* "covertree_knn.pyx":131
+  /* "covertree_knn.pyx":137
  * 
  *     nodes = []
  *     idmap = {}             # <<<<<<<<<<<<<<
  *     stack = [root]
  *     while stack:
 */
-  __pyx_t_1 = __Pyx_PyDict_NewPresized(0); if (unlikely(!__pyx_t_1)) __PYX_ERR(0, 131, __pyx_L1_error)
+  __pyx_t_1 = __Pyx_PyDict_NewPresized(0); if (unlikely(!__pyx_t_1)) __PYX_ERR(0, 137, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_1);
   __pyx_v_idmap = ((PyObject*)__pyx_t_1);
   __pyx_t_1 = 0;
 
-  /* "covertree_knn.pyx":132
+  /* "covertree_knn.pyx":138
  *     nodes = []
  *     idmap = {}
  *     stack = [root]             # <<<<<<<<<<<<<<
  *     while stack:
  *         nd = stack.pop()
 */
-  __pyx_t_1 = PyList_New(1); if (unlikely(!__pyx_t_1)) __PYX_ERR(0, 132, __pyx_L1_error)
+  __pyx_t_1 = PyList_New(1); if (unlikely(!__pyx_t_1)) __PYX_ERR(0, 138, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_1);
   __Pyx_INCREF(__pyx_v_root);
   __Pyx_GIVEREF(__pyx_v_root);
-  if (__Pyx_PyList_SET_ITEM(__pyx_t_1, 0, __pyx_v_root) != (0)) __PYX_ERR(0, 132, __pyx_L1_error);
+  if (__Pyx_PyList_SET_ITEM(__pyx_t_1, 0, __pyx_v_root) != (0)) __PYX_ERR(0, 138, __pyx_L1_error);
   __pyx_v_stack = ((PyObject*)__pyx_t_1);
   __pyx_t_1 = 0;
 
-  /* "covertree_knn.pyx":133
+  /* "covertree_knn.pyx":139
  *     idmap = {}
  *     stack = [root]
  *     while stack:             # <<<<<<<<<<<<<<
@@ -6591,33 +6232,33 @@ static PyObject *__pyx_pf_13covertree_knn_all_knn_parallel(CYTHON_UNUSED PyObjec
   while (1) {
     {
       Py_ssize_t __pyx_temp = __Pyx_PyList_GET_SIZE(__pyx_v_stack);
-      if (unlikely(((!CYTHON_ASSUME_SAFE_SIZE) && __pyx_temp < 0))) __PYX_ERR(0, 133, __pyx_L1_error)
-      __pyx_t_9 = (__pyx_temp != 0);
+      if (unlikely(((!CYTHON_ASSUME_SAFE_SIZE) && __pyx_temp < 0))) __PYX_ERR(0, 139, __pyx_L1_error)
+      __pyx_t_10 = (__pyx_temp != 0);
     }
 
-    if (!__pyx_t_9) break;
+    if (!__pyx_t_10) break;
 
-    /* "covertree_knn.pyx":134
+    /* "covertree_knn.pyx":140
  *     stack = [root]
  *     while stack:
  *         nd = stack.pop()             # <<<<<<<<<<<<<<
  *         idmap[id(nd)] = len(nodes)
  *         nodes.append(nd)
 */
-    __pyx_t_1 = __Pyx_PyList_Pop(__pyx_v_stack); if (unlikely(!__pyx_t_1)) __PYX_ERR(0, 134, __pyx_L1_error)
+    __pyx_t_1 = __Pyx_PyList_Pop(__pyx_v_stack); if (unlikely(!__pyx_t_1)) __PYX_ERR(0, 140, __pyx_L1_error)
     __Pyx_GOTREF(__pyx_t_1);
     __Pyx_XDECREF_SET(__pyx_v_nd, __pyx_t_1);
     __pyx_t_1 = 0;
 
-    /* "covertree_knn.pyx":135
+    /* "covertree_knn.pyx":141
  *     while stack:
  *         nd = stack.pop()
  *         idmap[id(nd)] = len(nodes)             # <<<<<<<<<<<<<<
  *         nodes.append(nd)
  *         for c in nd.children:
 */
-    __pyx_t_11 = __Pyx_PyList_GET_SIZE(__pyx_v_nodes); if (unlikely(__pyx_t_11 == ((Py_ssize_t)-1))) __PYX_ERR(0, 135, __pyx_L1_error)
-    __pyx_t_1 = PyLong_FromSsize_t(__pyx_t_11); if (unlikely(!__pyx_t_1)) __PYX_ERR(0, 135, __pyx_L1_error)
+    __pyx_t_12 = __Pyx_PyList_GET_SIZE(__pyx_v_nodes); if (unlikely(__pyx_t_12 == ((Py_ssize_t)-1))) __PYX_ERR(0, 141, __pyx_L1_error)
+    __pyx_t_1 = PyLong_FromSsize_t(__pyx_t_12); if (unlikely(!__pyx_t_1)) __PYX_ERR(0, 141, __pyx_L1_error)
     __Pyx_GOTREF(__pyx_t_1);
     __pyx_t_3 = NULL;
     __pyx_t_7 = 1;
@@ -6625,75 +6266,75 @@ static PyObject *__pyx_pf_13covertree_knn_all_knn_parallel(CYTHON_UNUSED PyObjec
       PyObject *__pyx_callargs[2] = {__pyx_t_3, __pyx_v_nd};
       __pyx_t_5 = __Pyx_PyObject_FastCall((PyObject*)__pyx_builtin_id, __pyx_callargs+__pyx_t_7, (2-__pyx_t_7) | (__pyx_t_7*__Pyx_PY_VECTORCALL_ARGUMENTS_OFFSET));
       __Pyx_XDECREF(__pyx_t_3); __pyx_t_3 = 0;
-      if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 135, __pyx_L1_error)
+      if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 141, __pyx_L1_error)
       __Pyx_GOTREF(__pyx_t_5);
     }
-    if (unlikely((PyDict_SetItem(__pyx_v_idmap, __pyx_t_5, __pyx_t_1) < 0))) __PYX_ERR(0, 135, __pyx_L1_error)
+    if (unlikely((PyDict_SetItem(__pyx_v_idmap, __pyx_t_5, __pyx_t_1) < 0))) __PYX_ERR(0, 141, __pyx_L1_error)
     __Pyx_DECREF(__pyx_t_5); __pyx_t_5 = 0;
     __Pyx_DECREF(__pyx_t_1); __pyx_t_1 = 0;
 
-    /* "covertree_knn.pyx":136
+    /* "covertree_knn.pyx":142
  *         nd = stack.pop()
  *         idmap[id(nd)] = len(nodes)
  *         nodes.append(nd)             # <<<<<<<<<<<<<<
  *         for c in nd.children:
  *             stack.append(c)
 */
-    __pyx_t_12 = __Pyx_PyList_Append(__pyx_v_nodes, __pyx_v_nd); if (unlikely(__pyx_t_12 == ((int)-1))) __PYX_ERR(0, 136, __pyx_L1_error)
+    __pyx_t_13 = __Pyx_PyList_Append(__pyx_v_nodes, __pyx_v_nd); if (unlikely(__pyx_t_13 == ((int)-1))) __PYX_ERR(0, 142, __pyx_L1_error)
 
-    /* "covertree_knn.pyx":137
+    /* "covertree_knn.pyx":143
  *         idmap[id(nd)] = len(nodes)
  *         nodes.append(nd)
  *         for c in nd.children:             # <<<<<<<<<<<<<<
  *             stack.append(c)
  *     cdef Py_ssize_t nn = len(nodes)
 */
-    __pyx_t_1 = __Pyx_PyObject_GetAttrStr(__pyx_v_nd, __pyx_mstate_global->__pyx_n_u_children); if (unlikely(!__pyx_t_1)) __PYX_ERR(0, 137, __pyx_L1_error)
+    __pyx_t_1 = __Pyx_PyObject_GetAttrStr(__pyx_v_nd, __pyx_mstate_global->__pyx_n_u_children); if (unlikely(!__pyx_t_1)) __PYX_ERR(0, 143, __pyx_L1_error)
     __Pyx_GOTREF(__pyx_t_1);
     if (likely(PyList_CheckExact(__pyx_t_1)) || PyTuple_CheckExact(__pyx_t_1)) {
       __pyx_t_5 = __pyx_t_1; __Pyx_INCREF(__pyx_t_5);
-      __pyx_t_11 = 0;
-      __pyx_t_13 = NULL;
+      __pyx_t_12 = 0;
+      __pyx_t_14 = NULL;
     } else {
-      __pyx_t_11 = -1; __pyx_t_5 = PyObject_GetIter(__pyx_t_1); if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 137, __pyx_L1_error)
+      __pyx_t_12 = -1; __pyx_t_5 = PyObject_GetIter(__pyx_t_1); if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 143, __pyx_L1_error)
       __Pyx_GOTREF(__pyx_t_5);
-      __pyx_t_13 = (CYTHON_COMPILING_IN_LIMITED_API) ? PyIter_Next : __Pyx_PyObject_GetIterNextFunc(__pyx_t_5); if (unlikely(!__pyx_t_13)) __PYX_ERR(0, 137, __pyx_L1_error)
+      __pyx_t_14 = (CYTHON_COMPILING_IN_LIMITED_API) ? PyIter_Next : __Pyx_PyObject_GetIterNextFunc(__pyx_t_5); if (unlikely(!__pyx_t_14)) __PYX_ERR(0, 143, __pyx_L1_error)
     }
     __Pyx_DECREF(__pyx_t_1); __pyx_t_1 = 0;
     for (;;) {
-      if (likely(!__pyx_t_13)) {
+      if (likely(!__pyx_t_14)) {
         if (likely(PyList_CheckExact(__pyx_t_5))) {
           {
             Py_ssize_t __pyx_temp = __Pyx_PyList_GET_SIZE(__pyx_t_5);
             #if !CYTHON_ASSUME_SAFE_SIZE
-            if (unlikely((__pyx_temp < 0))) __PYX_ERR(0, 137, __pyx_L1_error)
+            if (unlikely((__pyx_temp < 0))) __PYX_ERR(0, 143, __pyx_L1_error)
             #endif
-            if (__pyx_t_11 >= __pyx_temp) break;
+            if (__pyx_t_12 >= __pyx_temp) break;
           }
-          __pyx_t_1 = __Pyx_PyList_GetItemRefFast(__pyx_t_5, __pyx_t_11, __Pyx_ReferenceSharing_OwnStrongReference);
-          ++__pyx_t_11;
+          __pyx_t_1 = __Pyx_PyList_GetItemRefFast(__pyx_t_5, __pyx_t_12, __Pyx_ReferenceSharing_OwnStrongReference);
+          ++__pyx_t_12;
         } else {
           {
             Py_ssize_t __pyx_temp = __Pyx_PyTuple_GET_SIZE(__pyx_t_5);
             #if !CYTHON_ASSUME_SAFE_SIZE
-            if (unlikely((__pyx_temp < 0))) __PYX_ERR(0, 137, __pyx_L1_error)
+            if (unlikely((__pyx_temp < 0))) __PYX_ERR(0, 143, __pyx_L1_error)
             #endif
-            if (__pyx_t_11 >= __pyx_temp) break;
+            if (__pyx_t_12 >= __pyx_temp) break;
           }
           #if CYTHON_ASSUME_SAFE_MACROS && !CYTHON_AVOID_BORROWED_REFS
-          __pyx_t_1 = __Pyx_NewRef(PyTuple_GET_ITEM(__pyx_t_5, __pyx_t_11));
+          __pyx_t_1 = __Pyx_NewRef(PyTuple_GET_ITEM(__pyx_t_5, __pyx_t_12));
           #else
-          __pyx_t_1 = __Pyx_PySequence_ITEM(__pyx_t_5, __pyx_t_11);
+          __pyx_t_1 = __Pyx_PySequence_ITEM(__pyx_t_5, __pyx_t_12);
           #endif
-          ++__pyx_t_11;
+          ++__pyx_t_12;
         }
-        if (unlikely(!__pyx_t_1)) __PYX_ERR(0, 137, __pyx_L1_error)
+        if (unlikely(!__pyx_t_1)) __PYX_ERR(0, 143, __pyx_L1_error)
       } else {
-        __pyx_t_1 = __pyx_t_13(__pyx_t_5);
+        __pyx_t_1 = __pyx_t_14(__pyx_t_5);
         if (unlikely(!__pyx_t_1)) {
           PyObject* exc_type = PyErr_Occurred();
           if (exc_type) {
-            if (unlikely(!__Pyx_PyErr_GivenExceptionMatches(exc_type, PyExc_StopIteration))) __PYX_ERR(0, 137, __pyx_L1_error)
+            if (unlikely(!__Pyx_PyErr_GivenExceptionMatches(exc_type, PyExc_StopIteration))) __PYX_ERR(0, 143, __pyx_L1_error)
             PyErr_Clear();
           }
           break;
@@ -6703,16 +6344,16 @@ static PyObject *__pyx_pf_13covertree_knn_all_knn_parallel(CYTHON_UNUSED PyObjec
       __Pyx_XDECREF_SET(__pyx_v_c, __pyx_t_1);
       __pyx_t_1 = 0;
 
-      /* "covertree_knn.pyx":138
+      /* "covertree_knn.pyx":144
  *         nodes.append(nd)
  *         for c in nd.children:
  *             stack.append(c)             # <<<<<<<<<<<<<<
  *     cdef Py_ssize_t nn = len(nodes)
  *     cdef np.ndarray[np.intp_t] npi = np.empty(nn, dtype=np.intp)
 */
-      __pyx_t_12 = __Pyx_PyList_Append(__pyx_v_stack, __pyx_v_c); if (unlikely(__pyx_t_12 == ((int)-1))) __PYX_ERR(0, 138, __pyx_L1_error)
+      __pyx_t_13 = __Pyx_PyList_Append(__pyx_v_stack, __pyx_v_c); if (unlikely(__pyx_t_13 == ((int)-1))) __PYX_ERR(0, 144, __pyx_L1_error)
 
-      /* "covertree_knn.pyx":137
+      /* "covertree_knn.pyx":143
  *         idmap[id(nd)] = len(nodes)
  *         nodes.append(nd)
  *         for c in nd.children:             # <<<<<<<<<<<<<<
@@ -6723,17 +6364,17 @@ static PyObject *__pyx_pf_13covertree_knn_all_knn_parallel(CYTHON_UNUSED PyObjec
     __Pyx_DECREF(__pyx_t_5); __pyx_t_5 = 0;
   }
 
-  /* "covertree_knn.pyx":139
+  /* "covertree_knn.pyx":145
  *         for c in nd.children:
  *             stack.append(c)
  *     cdef Py_ssize_t nn = len(nodes)             # <<<<<<<<<<<<<<
  *     cdef np.ndarray[np.intp_t] npi = np.empty(nn, dtype=np.intp)
  *     cdef np.ndarray[double] nmaxd = np.empty(nn, dtype=np.float64)
 */
-  __pyx_t_11 = __Pyx_PyList_GET_SIZE(__pyx_v_nodes); if (unlikely(__pyx_t_11 == ((Py_ssize_t)-1))) __PYX_ERR(0, 139, __pyx_L1_error)
-  __pyx_v_nn = __pyx_t_11;
+  __pyx_t_12 = __Pyx_PyList_GET_SIZE(__pyx_v_nodes); if (unlikely(__pyx_t_12 == ((Py_ssize_t)-1))) __PYX_ERR(0, 145, __pyx_L1_error)
+  __pyx_v_nn = __pyx_t_12;
 
-  /* "covertree_knn.pyx":140
+  /* "covertree_knn.pyx":146
  *             stack.append(c)
  *     cdef Py_ssize_t nn = len(nodes)
  *     cdef np.ndarray[np.intp_t] npi = np.empty(nn, dtype=np.intp)             # <<<<<<<<<<<<<<
@@ -6741,115 +6382,115 @@ static PyObject *__pyx_pf_13covertree_knn_all_knn_parallel(CYTHON_UNUSED PyObjec
  *     cdef np.ndarray[np.intp_t] cnum = np.empty(nn, dtype=np.intp)
 */
   __pyx_t_1 = NULL;
-  __Pyx_GetModuleGlobalName(__pyx_t_3, __pyx_mstate_global->__pyx_n_u_np); if (unlikely(!__pyx_t_3)) __PYX_ERR(0, 140, __pyx_L1_error)
+  __Pyx_GetModuleGlobalName(__pyx_t_3, __pyx_mstate_global->__pyx_n_u_np); if (unlikely(!__pyx_t_3)) __PYX_ERR(0, 146, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_3);
-  __pyx_t_8 = __Pyx_PyObject_GetAttrStr(__pyx_t_3, __pyx_mstate_global->__pyx_n_u_empty); if (unlikely(!__pyx_t_8)) __PYX_ERR(0, 140, __pyx_L1_error)
-  __Pyx_GOTREF(__pyx_t_8);
+  __pyx_t_9 = __Pyx_PyObject_GetAttrStr(__pyx_t_3, __pyx_mstate_global->__pyx_n_u_empty); if (unlikely(!__pyx_t_9)) __PYX_ERR(0, 146, __pyx_L1_error)
+  __Pyx_GOTREF(__pyx_t_9);
   __Pyx_DECREF(__pyx_t_3); __pyx_t_3 = 0;
-  __pyx_t_3 = PyLong_FromSsize_t(__pyx_v_nn); if (unlikely(!__pyx_t_3)) __PYX_ERR(0, 140, __pyx_L1_error)
+  __pyx_t_3 = PyLong_FromSsize_t(__pyx_v_nn); if (unlikely(!__pyx_t_3)) __PYX_ERR(0, 146, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_3);
-  __Pyx_GetModuleGlobalName(__pyx_t_2, __pyx_mstate_global->__pyx_n_u_np); if (unlikely(!__pyx_t_2)) __PYX_ERR(0, 140, __pyx_L1_error)
+  __Pyx_GetModuleGlobalName(__pyx_t_2, __pyx_mstate_global->__pyx_n_u_np); if (unlikely(!__pyx_t_2)) __PYX_ERR(0, 146, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_2);
-  __pyx_t_4 = __Pyx_PyObject_GetAttrStr(__pyx_t_2, __pyx_mstate_global->__pyx_n_u_intp); if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 140, __pyx_L1_error)
+  __pyx_t_4 = __Pyx_PyObject_GetAttrStr(__pyx_t_2, __pyx_mstate_global->__pyx_n_u_intp); if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 146, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_4);
   __Pyx_DECREF(__pyx_t_2); __pyx_t_2 = 0;
   __pyx_t_7 = 1;
   #if CYTHON_UNPACK_METHODS
-  if (unlikely(PyMethod_Check(__pyx_t_8))) {
-    __pyx_t_1 = PyMethod_GET_SELF(__pyx_t_8);
+  if (unlikely(PyMethod_Check(__pyx_t_9))) {
+    __pyx_t_1 = PyMethod_GET_SELF(__pyx_t_9);
     assert(__pyx_t_1);
-    PyObject* __pyx__function = PyMethod_GET_FUNCTION(__pyx_t_8);
+    PyObject* __pyx__function = PyMethod_GET_FUNCTION(__pyx_t_9);
     __Pyx_INCREF(__pyx_t_1);
     __Pyx_INCREF(__pyx__function);
-    __Pyx_DECREF_SET(__pyx_t_8, __pyx__function);
+    __Pyx_DECREF_SET(__pyx_t_9, __pyx__function);
     __pyx_t_7 = 0;
   }
   #endif
   {
     PyObject *__pyx_callargs[2 + ((CYTHON_VECTORCALL) ? 1 : 0)] = {__pyx_t_1, __pyx_t_3};
-    __pyx_t_2 = __Pyx_MakeVectorcallBuilderKwds(1); if (unlikely(!__pyx_t_2)) __PYX_ERR(0, 140, __pyx_L1_error)
+    __pyx_t_2 = __Pyx_MakeVectorcallBuilderKwds(1); if (unlikely(!__pyx_t_2)) __PYX_ERR(0, 146, __pyx_L1_error)
     __Pyx_GOTREF(__pyx_t_2);
-    if (__Pyx_VectorcallBuilder_AddArg(__pyx_mstate_global->__pyx_n_u_dtype, __pyx_t_4, __pyx_t_2, __pyx_callargs+2, 0) < (0)) __PYX_ERR(0, 140, __pyx_L1_error)
-    __pyx_t_5 = __Pyx_Object_Vectorcall_CallFromBuilder((PyObject*)__pyx_t_8, __pyx_callargs+__pyx_t_7, (2-__pyx_t_7) | (__pyx_t_7*__Pyx_PY_VECTORCALL_ARGUMENTS_OFFSET), __pyx_t_2);
+    if (__Pyx_VectorcallBuilder_AddArg(__pyx_mstate_global->__pyx_n_u_dtype, __pyx_t_4, __pyx_t_2, __pyx_callargs+2, 0) < (0)) __PYX_ERR(0, 146, __pyx_L1_error)
+    __pyx_t_5 = __Pyx_Object_Vectorcall_CallFromBuilder((PyObject*)__pyx_t_9, __pyx_callargs+__pyx_t_7, (2-__pyx_t_7) | (__pyx_t_7*__Pyx_PY_VECTORCALL_ARGUMENTS_OFFSET), __pyx_t_2);
     __Pyx_XDECREF(__pyx_t_1); __pyx_t_1 = 0;
     __Pyx_DECREF(__pyx_t_3); __pyx_t_3 = 0;
     __Pyx_DECREF(__pyx_t_4); __pyx_t_4 = 0;
     __Pyx_DECREF(__pyx_t_2); __pyx_t_2 = 0;
-    __Pyx_DECREF(__pyx_t_8); __pyx_t_8 = 0;
-    if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 140, __pyx_L1_error)
+    __Pyx_DECREF(__pyx_t_9); __pyx_t_9 = 0;
+    if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 146, __pyx_L1_error)
     __Pyx_GOTREF(__pyx_t_5);
   }
-  if (!(likely(((__pyx_t_5) == Py_None) || likely(__Pyx_TypeTest(__pyx_t_5, __pyx_mstate_global->__pyx_ptype_5numpy_ndarray))))) __PYX_ERR(0, 140, __pyx_L1_error)
+  if (!(likely(((__pyx_t_5) == Py_None) || likely(__Pyx_TypeTest(__pyx_t_5, __pyx_mstate_global->__pyx_ptype_5numpy_ndarray))))) __PYX_ERR(0, 146, __pyx_L1_error)
   {
     __Pyx_BufFmt_StackElem __pyx_stack[1];
     if (unlikely(__Pyx_GetBufferAndValidate(&__pyx_pybuffernd_npi.rcbuffer->pybuffer, (PyObject*)((PyArrayObject *)__pyx_t_5), &__Pyx_TypeInfo_nn___pyx_t_5numpy_intp_t, PyBUF_FORMAT| PyBUF_STRIDES| PyBUF_WRITABLE, 1, 0, __pyx_stack) == -1)) {
       __pyx_v_npi = ((PyArrayObject *)Py_None); __Pyx_INCREF(Py_None); __pyx_pybuffernd_npi.rcbuffer->pybuffer.buf = NULL;
-      __PYX_ERR(0, 140, __pyx_L1_error)
+      __PYX_ERR(0, 146, __pyx_L1_error)
     } else {__pyx_pybuffernd_npi.diminfo[0].strides = __pyx_pybuffernd_npi.rcbuffer->pybuffer.strides[0]; __pyx_pybuffernd_npi.diminfo[0].shape = __pyx_pybuffernd_npi.rcbuffer->pybuffer.shape[0];
     }
   }
   __pyx_v_npi = ((PyArrayObject *)__pyx_t_5);
   __pyx_t_5 = 0;
 
-  /* "covertree_knn.pyx":141
+  /* "covertree_knn.pyx":147
  *     cdef Py_ssize_t nn = len(nodes)
  *     cdef np.ndarray[np.intp_t] npi = np.empty(nn, dtype=np.intp)
  *     cdef np.ndarray[double] nmaxd = np.empty(nn, dtype=np.float64)             # <<<<<<<<<<<<<<
  *     cdef np.ndarray[np.intp_t] cnum = np.empty(nn, dtype=np.intp)
  *     cdef np.ndarray[np.intp_t] cstart = np.empty(nn, dtype=np.intp)
 */
-  __pyx_t_8 = NULL;
-  __Pyx_GetModuleGlobalName(__pyx_t_2, __pyx_mstate_global->__pyx_n_u_np); if (unlikely(!__pyx_t_2)) __PYX_ERR(0, 141, __pyx_L1_error)
+  __pyx_t_9 = NULL;
+  __Pyx_GetModuleGlobalName(__pyx_t_2, __pyx_mstate_global->__pyx_n_u_np); if (unlikely(!__pyx_t_2)) __PYX_ERR(0, 147, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_2);
-  __pyx_t_4 = __Pyx_PyObject_GetAttrStr(__pyx_t_2, __pyx_mstate_global->__pyx_n_u_empty); if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 141, __pyx_L1_error)
+  __pyx_t_4 = __Pyx_PyObject_GetAttrStr(__pyx_t_2, __pyx_mstate_global->__pyx_n_u_empty); if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 147, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_4);
   __Pyx_DECREF(__pyx_t_2); __pyx_t_2 = 0;
-  __pyx_t_2 = PyLong_FromSsize_t(__pyx_v_nn); if (unlikely(!__pyx_t_2)) __PYX_ERR(0, 141, __pyx_L1_error)
+  __pyx_t_2 = PyLong_FromSsize_t(__pyx_v_nn); if (unlikely(!__pyx_t_2)) __PYX_ERR(0, 147, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_2);
-  __Pyx_GetModuleGlobalName(__pyx_t_3, __pyx_mstate_global->__pyx_n_u_np); if (unlikely(!__pyx_t_3)) __PYX_ERR(0, 141, __pyx_L1_error)
+  __Pyx_GetModuleGlobalName(__pyx_t_3, __pyx_mstate_global->__pyx_n_u_np); if (unlikely(!__pyx_t_3)) __PYX_ERR(0, 147, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_3);
-  __pyx_t_1 = __Pyx_PyObject_GetAttrStr(__pyx_t_3, __pyx_mstate_global->__pyx_n_u_float64); if (unlikely(!__pyx_t_1)) __PYX_ERR(0, 141, __pyx_L1_error)
+  __pyx_t_1 = __Pyx_PyObject_GetAttrStr(__pyx_t_3, __pyx_mstate_global->__pyx_n_u_float64); if (unlikely(!__pyx_t_1)) __PYX_ERR(0, 147, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_1);
   __Pyx_DECREF(__pyx_t_3); __pyx_t_3 = 0;
   __pyx_t_7 = 1;
   #if CYTHON_UNPACK_METHODS
   if (unlikely(PyMethod_Check(__pyx_t_4))) {
-    __pyx_t_8 = PyMethod_GET_SELF(__pyx_t_4);
-    assert(__pyx_t_8);
+    __pyx_t_9 = PyMethod_GET_SELF(__pyx_t_4);
+    assert(__pyx_t_9);
     PyObject* __pyx__function = PyMethod_GET_FUNCTION(__pyx_t_4);
-    __Pyx_INCREF(__pyx_t_8);
+    __Pyx_INCREF(__pyx_t_9);
     __Pyx_INCREF(__pyx__function);
     __Pyx_DECREF_SET(__pyx_t_4, __pyx__function);
     __pyx_t_7 = 0;
   }
   #endif
   {
-    PyObject *__pyx_callargs[2 + ((CYTHON_VECTORCALL) ? 1 : 0)] = {__pyx_t_8, __pyx_t_2};
-    __pyx_t_3 = __Pyx_MakeVectorcallBuilderKwds(1); if (unlikely(!__pyx_t_3)) __PYX_ERR(0, 141, __pyx_L1_error)
+    PyObject *__pyx_callargs[2 + ((CYTHON_VECTORCALL) ? 1 : 0)] = {__pyx_t_9, __pyx_t_2};
+    __pyx_t_3 = __Pyx_MakeVectorcallBuilderKwds(1); if (unlikely(!__pyx_t_3)) __PYX_ERR(0, 147, __pyx_L1_error)
     __Pyx_GOTREF(__pyx_t_3);
-    if (__Pyx_VectorcallBuilder_AddArg(__pyx_mstate_global->__pyx_n_u_dtype, __pyx_t_1, __pyx_t_3, __pyx_callargs+2, 0) < (0)) __PYX_ERR(0, 141, __pyx_L1_error)
+    if (__Pyx_VectorcallBuilder_AddArg(__pyx_mstate_global->__pyx_n_u_dtype, __pyx_t_1, __pyx_t_3, __pyx_callargs+2, 0) < (0)) __PYX_ERR(0, 147, __pyx_L1_error)
     __pyx_t_5 = __Pyx_Object_Vectorcall_CallFromBuilder((PyObject*)__pyx_t_4, __pyx_callargs+__pyx_t_7, (2-__pyx_t_7) | (__pyx_t_7*__Pyx_PY_VECTORCALL_ARGUMENTS_OFFSET), __pyx_t_3);
-    __Pyx_XDECREF(__pyx_t_8); __pyx_t_8 = 0;
+    __Pyx_XDECREF(__pyx_t_9); __pyx_t_9 = 0;
     __Pyx_DECREF(__pyx_t_2); __pyx_t_2 = 0;
     __Pyx_DECREF(__pyx_t_1); __pyx_t_1 = 0;
     __Pyx_DECREF(__pyx_t_3); __pyx_t_3 = 0;
     __Pyx_DECREF(__pyx_t_4); __pyx_t_4 = 0;
-    if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 141, __pyx_L1_error)
+    if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 147, __pyx_L1_error)
     __Pyx_GOTREF(__pyx_t_5);
   }
-  if (!(likely(((__pyx_t_5) == Py_None) || likely(__Pyx_TypeTest(__pyx_t_5, __pyx_mstate_global->__pyx_ptype_5numpy_ndarray))))) __PYX_ERR(0, 141, __pyx_L1_error)
+  if (!(likely(((__pyx_t_5) == Py_None) || likely(__Pyx_TypeTest(__pyx_t_5, __pyx_mstate_global->__pyx_ptype_5numpy_ndarray))))) __PYX_ERR(0, 147, __pyx_L1_error)
   {
     __Pyx_BufFmt_StackElem __pyx_stack[1];
     if (unlikely(__Pyx_GetBufferAndValidate(&__pyx_pybuffernd_nmaxd.rcbuffer->pybuffer, (PyObject*)((PyArrayObject *)__pyx_t_5), &__Pyx_TypeInfo_double, PyBUF_FORMAT| PyBUF_STRIDES| PyBUF_WRITABLE, 1, 0, __pyx_stack) == -1)) {
       __pyx_v_nmaxd = ((PyArrayObject *)Py_None); __Pyx_INCREF(Py_None); __pyx_pybuffernd_nmaxd.rcbuffer->pybuffer.buf = NULL;
-      __PYX_ERR(0, 141, __pyx_L1_error)
+      __PYX_ERR(0, 147, __pyx_L1_error)
     } else {__pyx_pybuffernd_nmaxd.diminfo[0].strides = __pyx_pybuffernd_nmaxd.rcbuffer->pybuffer.strides[0]; __pyx_pybuffernd_nmaxd.diminfo[0].shape = __pyx_pybuffernd_nmaxd.rcbuffer->pybuffer.shape[0];
     }
   }
   __pyx_v_nmaxd = ((PyArrayObject *)__pyx_t_5);
   __pyx_t_5 = 0;
 
-  /* "covertree_knn.pyx":142
+  /* "covertree_knn.pyx":148
  *     cdef np.ndarray[np.intp_t] npi = np.empty(nn, dtype=np.intp)
  *     cdef np.ndarray[double] nmaxd = np.empty(nn, dtype=np.float64)
  *     cdef np.ndarray[np.intp_t] cnum = np.empty(nn, dtype=np.intp)             # <<<<<<<<<<<<<<
@@ -6857,17 +6498,17 @@ static PyObject *__pyx_pf_13covertree_knn_all_knn_parallel(CYTHON_UNUSED PyObjec
  *     children_flat = []
 */
   __pyx_t_4 = NULL;
-  __Pyx_GetModuleGlobalName(__pyx_t_3, __pyx_mstate_global->__pyx_n_u_np); if (unlikely(!__pyx_t_3)) __PYX_ERR(0, 142, __pyx_L1_error)
+  __Pyx_GetModuleGlobalName(__pyx_t_3, __pyx_mstate_global->__pyx_n_u_np); if (unlikely(!__pyx_t_3)) __PYX_ERR(0, 148, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_3);
-  __pyx_t_1 = __Pyx_PyObject_GetAttrStr(__pyx_t_3, __pyx_mstate_global->__pyx_n_u_empty); if (unlikely(!__pyx_t_1)) __PYX_ERR(0, 142, __pyx_L1_error)
+  __pyx_t_1 = __Pyx_PyObject_GetAttrStr(__pyx_t_3, __pyx_mstate_global->__pyx_n_u_empty); if (unlikely(!__pyx_t_1)) __PYX_ERR(0, 148, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_1);
   __Pyx_DECREF(__pyx_t_3); __pyx_t_3 = 0;
-  __pyx_t_3 = PyLong_FromSsize_t(__pyx_v_nn); if (unlikely(!__pyx_t_3)) __PYX_ERR(0, 142, __pyx_L1_error)
+  __pyx_t_3 = PyLong_FromSsize_t(__pyx_v_nn); if (unlikely(!__pyx_t_3)) __PYX_ERR(0, 148, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_3);
-  __Pyx_GetModuleGlobalName(__pyx_t_2, __pyx_mstate_global->__pyx_n_u_np); if (unlikely(!__pyx_t_2)) __PYX_ERR(0, 142, __pyx_L1_error)
+  __Pyx_GetModuleGlobalName(__pyx_t_2, __pyx_mstate_global->__pyx_n_u_np); if (unlikely(!__pyx_t_2)) __PYX_ERR(0, 148, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_2);
-  __pyx_t_8 = __Pyx_PyObject_GetAttrStr(__pyx_t_2, __pyx_mstate_global->__pyx_n_u_intp); if (unlikely(!__pyx_t_8)) __PYX_ERR(0, 142, __pyx_L1_error)
-  __Pyx_GOTREF(__pyx_t_8);
+  __pyx_t_9 = __Pyx_PyObject_GetAttrStr(__pyx_t_2, __pyx_mstate_global->__pyx_n_u_intp); if (unlikely(!__pyx_t_9)) __PYX_ERR(0, 148, __pyx_L1_error)
+  __Pyx_GOTREF(__pyx_t_9);
   __Pyx_DECREF(__pyx_t_2); __pyx_t_2 = 0;
   __pyx_t_7 = 1;
   #if CYTHON_UNPACK_METHODS
@@ -6883,31 +6524,31 @@ static PyObject *__pyx_pf_13covertree_knn_all_knn_parallel(CYTHON_UNUSED PyObjec
   #endif
   {
     PyObject *__pyx_callargs[2 + ((CYTHON_VECTORCALL) ? 1 : 0)] = {__pyx_t_4, __pyx_t_3};
-    __pyx_t_2 = __Pyx_MakeVectorcallBuilderKwds(1); if (unlikely(!__pyx_t_2)) __PYX_ERR(0, 142, __pyx_L1_error)
+    __pyx_t_2 = __Pyx_MakeVectorcallBuilderKwds(1); if (unlikely(!__pyx_t_2)) __PYX_ERR(0, 148, __pyx_L1_error)
     __Pyx_GOTREF(__pyx_t_2);
-    if (__Pyx_VectorcallBuilder_AddArg(__pyx_mstate_global->__pyx_n_u_dtype, __pyx_t_8, __pyx_t_2, __pyx_callargs+2, 0) < (0)) __PYX_ERR(0, 142, __pyx_L1_error)
+    if (__Pyx_VectorcallBuilder_AddArg(__pyx_mstate_global->__pyx_n_u_dtype, __pyx_t_9, __pyx_t_2, __pyx_callargs+2, 0) < (0)) __PYX_ERR(0, 148, __pyx_L1_error)
     __pyx_t_5 = __Pyx_Object_Vectorcall_CallFromBuilder((PyObject*)__pyx_t_1, __pyx_callargs+__pyx_t_7, (2-__pyx_t_7) | (__pyx_t_7*__Pyx_PY_VECTORCALL_ARGUMENTS_OFFSET), __pyx_t_2);
     __Pyx_XDECREF(__pyx_t_4); __pyx_t_4 = 0;
     __Pyx_DECREF(__pyx_t_3); __pyx_t_3 = 0;
-    __Pyx_DECREF(__pyx_t_8); __pyx_t_8 = 0;
+    __Pyx_DECREF(__pyx_t_9); __pyx_t_9 = 0;
     __Pyx_DECREF(__pyx_t_2); __pyx_t_2 = 0;
     __Pyx_DECREF(__pyx_t_1); __pyx_t_1 = 0;
-    if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 142, __pyx_L1_error)
+    if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 148, __pyx_L1_error)
     __Pyx_GOTREF(__pyx_t_5);
   }
-  if (!(likely(((__pyx_t_5) == Py_None) || likely(__Pyx_TypeTest(__pyx_t_5, __pyx_mstate_global->__pyx_ptype_5numpy_ndarray))))) __PYX_ERR(0, 142, __pyx_L1_error)
+  if (!(likely(((__pyx_t_5) == Py_None) || likely(__Pyx_TypeTest(__pyx_t_5, __pyx_mstate_global->__pyx_ptype_5numpy_ndarray))))) __PYX_ERR(0, 148, __pyx_L1_error)
   {
     __Pyx_BufFmt_StackElem __pyx_stack[1];
     if (unlikely(__Pyx_GetBufferAndValidate(&__pyx_pybuffernd_cnum.rcbuffer->pybuffer, (PyObject*)((PyArrayObject *)__pyx_t_5), &__Pyx_TypeInfo_nn___pyx_t_5numpy_intp_t, PyBUF_FORMAT| PyBUF_STRIDES| PyBUF_WRITABLE, 1, 0, __pyx_stack) == -1)) {
       __pyx_v_cnum = ((PyArrayObject *)Py_None); __Pyx_INCREF(Py_None); __pyx_pybuffernd_cnum.rcbuffer->pybuffer.buf = NULL;
-      __PYX_ERR(0, 142, __pyx_L1_error)
+      __PYX_ERR(0, 148, __pyx_L1_error)
     } else {__pyx_pybuffernd_cnum.diminfo[0].strides = __pyx_pybuffernd_cnum.rcbuffer->pybuffer.strides[0]; __pyx_pybuffernd_cnum.diminfo[0].shape = __pyx_pybuffernd_cnum.rcbuffer->pybuffer.shape[0];
     }
   }
   __pyx_v_cnum = ((PyArrayObject *)__pyx_t_5);
   __pyx_t_5 = 0;
 
-  /* "covertree_knn.pyx":143
+  /* "covertree_knn.pyx":149
  *     cdef np.ndarray[double] nmaxd = np.empty(nn, dtype=np.float64)
  *     cdef np.ndarray[np.intp_t] cnum = np.empty(nn, dtype=np.intp)
  *     cdef np.ndarray[np.intp_t] cstart = np.empty(nn, dtype=np.intp)             # <<<<<<<<<<<<<<
@@ -6915,81 +6556,81 @@ static PyObject *__pyx_pf_13covertree_knn_all_knn_parallel(CYTHON_UNUSED PyObjec
  *     cdef Py_ssize_t i2
 */
   __pyx_t_1 = NULL;
-  __Pyx_GetModuleGlobalName(__pyx_t_2, __pyx_mstate_global->__pyx_n_u_np); if (unlikely(!__pyx_t_2)) __PYX_ERR(0, 143, __pyx_L1_error)
+  __Pyx_GetModuleGlobalName(__pyx_t_2, __pyx_mstate_global->__pyx_n_u_np); if (unlikely(!__pyx_t_2)) __PYX_ERR(0, 149, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_2);
-  __pyx_t_8 = __Pyx_PyObject_GetAttrStr(__pyx_t_2, __pyx_mstate_global->__pyx_n_u_empty); if (unlikely(!__pyx_t_8)) __PYX_ERR(0, 143, __pyx_L1_error)
-  __Pyx_GOTREF(__pyx_t_8);
+  __pyx_t_9 = __Pyx_PyObject_GetAttrStr(__pyx_t_2, __pyx_mstate_global->__pyx_n_u_empty); if (unlikely(!__pyx_t_9)) __PYX_ERR(0, 149, __pyx_L1_error)
+  __Pyx_GOTREF(__pyx_t_9);
   __Pyx_DECREF(__pyx_t_2); __pyx_t_2 = 0;
-  __pyx_t_2 = PyLong_FromSsize_t(__pyx_v_nn); if (unlikely(!__pyx_t_2)) __PYX_ERR(0, 143, __pyx_L1_error)
+  __pyx_t_2 = PyLong_FromSsize_t(__pyx_v_nn); if (unlikely(!__pyx_t_2)) __PYX_ERR(0, 149, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_2);
-  __Pyx_GetModuleGlobalName(__pyx_t_3, __pyx_mstate_global->__pyx_n_u_np); if (unlikely(!__pyx_t_3)) __PYX_ERR(0, 143, __pyx_L1_error)
+  __Pyx_GetModuleGlobalName(__pyx_t_3, __pyx_mstate_global->__pyx_n_u_np); if (unlikely(!__pyx_t_3)) __PYX_ERR(0, 149, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_3);
-  __pyx_t_4 = __Pyx_PyObject_GetAttrStr(__pyx_t_3, __pyx_mstate_global->__pyx_n_u_intp); if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 143, __pyx_L1_error)
+  __pyx_t_4 = __Pyx_PyObject_GetAttrStr(__pyx_t_3, __pyx_mstate_global->__pyx_n_u_intp); if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 149, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_4);
   __Pyx_DECREF(__pyx_t_3); __pyx_t_3 = 0;
   __pyx_t_7 = 1;
   #if CYTHON_UNPACK_METHODS
-  if (unlikely(PyMethod_Check(__pyx_t_8))) {
-    __pyx_t_1 = PyMethod_GET_SELF(__pyx_t_8);
+  if (unlikely(PyMethod_Check(__pyx_t_9))) {
+    __pyx_t_1 = PyMethod_GET_SELF(__pyx_t_9);
     assert(__pyx_t_1);
-    PyObject* __pyx__function = PyMethod_GET_FUNCTION(__pyx_t_8);
+    PyObject* __pyx__function = PyMethod_GET_FUNCTION(__pyx_t_9);
     __Pyx_INCREF(__pyx_t_1);
     __Pyx_INCREF(__pyx__function);
-    __Pyx_DECREF_SET(__pyx_t_8, __pyx__function);
+    __Pyx_DECREF_SET(__pyx_t_9, __pyx__function);
     __pyx_t_7 = 0;
   }
   #endif
   {
     PyObject *__pyx_callargs[2 + ((CYTHON_VECTORCALL) ? 1 : 0)] = {__pyx_t_1, __pyx_t_2};
-    __pyx_t_3 = __Pyx_MakeVectorcallBuilderKwds(1); if (unlikely(!__pyx_t_3)) __PYX_ERR(0, 143, __pyx_L1_error)
+    __pyx_t_3 = __Pyx_MakeVectorcallBuilderKwds(1); if (unlikely(!__pyx_t_3)) __PYX_ERR(0, 149, __pyx_L1_error)
     __Pyx_GOTREF(__pyx_t_3);
-    if (__Pyx_VectorcallBuilder_AddArg(__pyx_mstate_global->__pyx_n_u_dtype, __pyx_t_4, __pyx_t_3, __pyx_callargs+2, 0) < (0)) __PYX_ERR(0, 143, __pyx_L1_error)
-    __pyx_t_5 = __Pyx_Object_Vectorcall_CallFromBuilder((PyObject*)__pyx_t_8, __pyx_callargs+__pyx_t_7, (2-__pyx_t_7) | (__pyx_t_7*__Pyx_PY_VECTORCALL_ARGUMENTS_OFFSET), __pyx_t_3);
+    if (__Pyx_VectorcallBuilder_AddArg(__pyx_mstate_global->__pyx_n_u_dtype, __pyx_t_4, __pyx_t_3, __pyx_callargs+2, 0) < (0)) __PYX_ERR(0, 149, __pyx_L1_error)
+    __pyx_t_5 = __Pyx_Object_Vectorcall_CallFromBuilder((PyObject*)__pyx_t_9, __pyx_callargs+__pyx_t_7, (2-__pyx_t_7) | (__pyx_t_7*__Pyx_PY_VECTORCALL_ARGUMENTS_OFFSET), __pyx_t_3);
     __Pyx_XDECREF(__pyx_t_1); __pyx_t_1 = 0;
     __Pyx_DECREF(__pyx_t_2); __pyx_t_2 = 0;
     __Pyx_DECREF(__pyx_t_4); __pyx_t_4 = 0;
     __Pyx_DECREF(__pyx_t_3); __pyx_t_3 = 0;
-    __Pyx_DECREF(__pyx_t_8); __pyx_t_8 = 0;
-    if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 143, __pyx_L1_error)
+    __Pyx_DECREF(__pyx_t_9); __pyx_t_9 = 0;
+    if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 149, __pyx_L1_error)
     __Pyx_GOTREF(__pyx_t_5);
   }
-  if (!(likely(((__pyx_t_5) == Py_None) || likely(__Pyx_TypeTest(__pyx_t_5, __pyx_mstate_global->__pyx_ptype_5numpy_ndarray))))) __PYX_ERR(0, 143, __pyx_L1_error)
+  if (!(likely(((__pyx_t_5) == Py_None) || likely(__Pyx_TypeTest(__pyx_t_5, __pyx_mstate_global->__pyx_ptype_5numpy_ndarray))))) __PYX_ERR(0, 149, __pyx_L1_error)
   {
     __Pyx_BufFmt_StackElem __pyx_stack[1];
     if (unlikely(__Pyx_GetBufferAndValidate(&__pyx_pybuffernd_cstart.rcbuffer->pybuffer, (PyObject*)((PyArrayObject *)__pyx_t_5), &__Pyx_TypeInfo_nn___pyx_t_5numpy_intp_t, PyBUF_FORMAT| PyBUF_STRIDES| PyBUF_WRITABLE, 1, 0, __pyx_stack) == -1)) {
       __pyx_v_cstart = ((PyArrayObject *)Py_None); __Pyx_INCREF(Py_None); __pyx_pybuffernd_cstart.rcbuffer->pybuffer.buf = NULL;
-      __PYX_ERR(0, 143, __pyx_L1_error)
+      __PYX_ERR(0, 149, __pyx_L1_error)
     } else {__pyx_pybuffernd_cstart.diminfo[0].strides = __pyx_pybuffernd_cstart.rcbuffer->pybuffer.strides[0]; __pyx_pybuffernd_cstart.diminfo[0].shape = __pyx_pybuffernd_cstart.rcbuffer->pybuffer.shape[0];
     }
   }
   __pyx_v_cstart = ((PyArrayObject *)__pyx_t_5);
   __pyx_t_5 = 0;
 
-  /* "covertree_knn.pyx":144
+  /* "covertree_knn.pyx":150
  *     cdef np.ndarray[np.intp_t] cnum = np.empty(nn, dtype=np.intp)
  *     cdef np.ndarray[np.intp_t] cstart = np.empty(nn, dtype=np.intp)
  *     children_flat = []             # <<<<<<<<<<<<<<
  *     cdef Py_ssize_t i2
  *     for i2 in range(nn):
 */
-  __pyx_t_5 = PyList_New(0); if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 144, __pyx_L1_error)
+  __pyx_t_5 = PyList_New(0); if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 150, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_5);
   __pyx_v_children_flat = ((PyObject*)__pyx_t_5);
   __pyx_t_5 = 0;
 
-  /* "covertree_knn.pyx":146
+  /* "covertree_knn.pyx":152
  *     children_flat = []
  *     cdef Py_ssize_t i2
  *     for i2 in range(nn):             # <<<<<<<<<<<<<<
  *         nd = nodes[i2]
  *         npi[i2] = nd.point_index
 */
-  __pyx_t_11 = __pyx_v_nn;
-  __pyx_t_14 = __pyx_t_11;
-  for (__pyx_t_15 = 0; __pyx_t_15 < __pyx_t_14; __pyx_t_15+=1) {
-    __pyx_v_i2 = __pyx_t_15;
+  __pyx_t_12 = __pyx_v_nn;
+  __pyx_t_15 = __pyx_t_12;
+  for (__pyx_t_16 = 0; __pyx_t_16 < __pyx_t_15; __pyx_t_16+=1) {
+    __pyx_v_i2 = __pyx_t_16;
 
-    /* "covertree_knn.pyx":147
+    /* "covertree_knn.pyx":153
  *     cdef Py_ssize_t i2
  *     for i2 in range(nn):
  *         nd = nodes[i2]             # <<<<<<<<<<<<<<
@@ -7001,69 +6642,69 @@ static PyObject *__pyx_pf_13covertree_knn_all_knn_parallel(CYTHON_UNUSED PyObjec
     __Pyx_XDECREF_SET(__pyx_v_nd, __pyx_t_5);
     __pyx_t_5 = 0;
 
-    /* "covertree_knn.pyx":148
+    /* "covertree_knn.pyx":154
  *     for i2 in range(nn):
  *         nd = nodes[i2]
  *         npi[i2] = nd.point_index             # <<<<<<<<<<<<<<
  *         nmaxd[i2] = nd.max_dist
  *         ch = nd.children
 */
-    __pyx_t_5 = __Pyx_PyObject_GetAttrStr(__pyx_v_nd, __pyx_mstate_global->__pyx_n_u_point_index); if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 148, __pyx_L1_error)
+    __pyx_t_5 = __Pyx_PyObject_GetAttrStr(__pyx_v_nd, __pyx_mstate_global->__pyx_n_u_point_index); if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 154, __pyx_L1_error)
     __Pyx_GOTREF(__pyx_t_5);
-    __pyx_t_16 = __Pyx_PyLong_As_npy_intp(__pyx_t_5); if (unlikely((__pyx_t_16 == ((npy_intp)-1)) && PyErr_Occurred())) __PYX_ERR(0, 148, __pyx_L1_error)
+    __pyx_t_17 = __Pyx_PyLong_As_Py_intptr_t(__pyx_t_5); if (unlikely((__pyx_t_17 == ((npy_intp)-1)) && PyErr_Occurred())) __PYX_ERR(0, 154, __pyx_L1_error)
     __Pyx_DECREF(__pyx_t_5); __pyx_t_5 = 0;
-    __pyx_t_17 = __pyx_v_i2;
-    *__Pyx_BufPtrStrided1d(__pyx_t_5numpy_intp_t *, __pyx_pybuffernd_npi.rcbuffer->pybuffer.buf, __pyx_t_17, __pyx_pybuffernd_npi.diminfo[0].strides) = __pyx_t_16;
+    __pyx_t_18 = __pyx_v_i2;
+    *__Pyx_BufPtrStrided1d(__pyx_t_5numpy_intp_t *, __pyx_pybuffernd_npi.rcbuffer->pybuffer.buf, __pyx_t_18, __pyx_pybuffernd_npi.diminfo[0].strides) = __pyx_t_17;
 
-    /* "covertree_knn.pyx":149
+    /* "covertree_knn.pyx":155
  *         nd = nodes[i2]
  *         npi[i2] = nd.point_index
  *         nmaxd[i2] = nd.max_dist             # <<<<<<<<<<<<<<
  *         ch = nd.children
  *         cnum[i2] = len(ch)
 */
-    __pyx_t_5 = __Pyx_PyObject_GetAttrStr(__pyx_v_nd, __pyx_mstate_global->__pyx_n_u_max_dist); if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 149, __pyx_L1_error)
+    __pyx_t_5 = __Pyx_PyObject_GetAttrStr(__pyx_v_nd, __pyx_mstate_global->__pyx_n_u_max_dist); if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 155, __pyx_L1_error)
     __Pyx_GOTREF(__pyx_t_5);
-    __pyx_t_18 = __Pyx_PyFloat_AsDouble(__pyx_t_5); if (unlikely((__pyx_t_18 == (double)-1) && PyErr_Occurred())) __PYX_ERR(0, 149, __pyx_L1_error)
+    __pyx_t_19 = __Pyx_PyFloat_AsDouble(__pyx_t_5); if (unlikely((__pyx_t_19 == (double)-1) && PyErr_Occurred())) __PYX_ERR(0, 155, __pyx_L1_error)
     __Pyx_DECREF(__pyx_t_5); __pyx_t_5 = 0;
-    __pyx_t_17 = __pyx_v_i2;
-    *__Pyx_BufPtrStrided1d(double *, __pyx_pybuffernd_nmaxd.rcbuffer->pybuffer.buf, __pyx_t_17, __pyx_pybuffernd_nmaxd.diminfo[0].strides) = __pyx_t_18;
+    __pyx_t_18 = __pyx_v_i2;
+    *__Pyx_BufPtrStrided1d(double *, __pyx_pybuffernd_nmaxd.rcbuffer->pybuffer.buf, __pyx_t_18, __pyx_pybuffernd_nmaxd.diminfo[0].strides) = __pyx_t_19;
 
-    /* "covertree_knn.pyx":150
+    /* "covertree_knn.pyx":156
  *         npi[i2] = nd.point_index
  *         nmaxd[i2] = nd.max_dist
  *         ch = nd.children             # <<<<<<<<<<<<<<
  *         cnum[i2] = len(ch)
  *         cstart[i2] = len(children_flat)
 */
-    __pyx_t_5 = __Pyx_PyObject_GetAttrStr(__pyx_v_nd, __pyx_mstate_global->__pyx_n_u_children); if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 150, __pyx_L1_error)
+    __pyx_t_5 = __Pyx_PyObject_GetAttrStr(__pyx_v_nd, __pyx_mstate_global->__pyx_n_u_children); if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 156, __pyx_L1_error)
     __Pyx_GOTREF(__pyx_t_5);
     __Pyx_XDECREF_SET(__pyx_v_ch, __pyx_t_5);
     __pyx_t_5 = 0;
 
-    /* "covertree_knn.pyx":151
+    /* "covertree_knn.pyx":157
  *         nmaxd[i2] = nd.max_dist
  *         ch = nd.children
  *         cnum[i2] = len(ch)             # <<<<<<<<<<<<<<
  *         cstart[i2] = len(children_flat)
  *         for c in ch:
 */
-    __pyx_t_19 = PyObject_Length(__pyx_v_ch); if (unlikely(__pyx_t_19 == ((Py_ssize_t)-1))) __PYX_ERR(0, 151, __pyx_L1_error)
-    __pyx_t_17 = __pyx_v_i2;
-    *__Pyx_BufPtrStrided1d(__pyx_t_5numpy_intp_t *, __pyx_pybuffernd_cnum.rcbuffer->pybuffer.buf, __pyx_t_17, __pyx_pybuffernd_cnum.diminfo[0].strides) = __pyx_t_19;
+    __pyx_t_20 = PyObject_Length(__pyx_v_ch); if (unlikely(__pyx_t_20 == ((Py_ssize_t)-1))) __PYX_ERR(0, 157, __pyx_L1_error)
+    __pyx_t_18 = __pyx_v_i2;
+    *__Pyx_BufPtrStrided1d(__pyx_t_5numpy_intp_t *, __pyx_pybuffernd_cnum.rcbuffer->pybuffer.buf, __pyx_t_18, __pyx_pybuffernd_cnum.diminfo[0].strides) = __pyx_t_20;
 
-    /* "covertree_knn.pyx":152
+    /* "covertree_knn.pyx":158
  *         ch = nd.children
  *         cnum[i2] = len(ch)
  *         cstart[i2] = len(children_flat)             # <<<<<<<<<<<<<<
  *         for c in ch:
  *             children_flat.append(idmap[id(c)])
 */
-    __pyx_t_19 = __Pyx_PyList_GET_SIZE(__pyx_v_children_flat); if (unlikely(__pyx_t_19 == ((Py_ssize_t)-1))) __PYX_ERR(0, 152, __pyx_L1_error)
-    __pyx_t_17 = __pyx_v_i2;
-    *__Pyx_BufPtrStrided1d(__pyx_t_5numpy_intp_t *, __pyx_pybuffernd_cstart.rcbuffer->pybuffer.buf, __pyx_t_17, __pyx_pybuffernd_cstart.diminfo[0].strides) = __pyx_t_19;
+    __pyx_t_20 = __Pyx_PyList_GET_SIZE(__pyx_v_children_flat); if (unlikely(__pyx_t_20 == ((Py_ssize_t)-1))) __PYX_ERR(0, 158, __pyx_L1_error)
+    __pyx_t_18 = __pyx_v_i2;
+    *__Pyx_BufPtrStrided1d(__pyx_t_5numpy_intp_t *, __pyx_pybuffernd_cstart.rcbuffer->pybuffer.buf, __pyx_t_18, __pyx_pybuffernd_cstart.diminfo[0].strides) = __pyx_t_20;
 
-    /* "covertree_knn.pyx":153
+    /* "covertree_knn.pyx":159
  *         cnum[i2] = len(ch)
  *         cstart[i2] = len(children_flat)
  *         for c in ch:             # <<<<<<<<<<<<<<
@@ -7072,57 +6713,57 @@ static PyObject *__pyx_pf_13covertree_knn_all_knn_parallel(CYTHON_UNUSED PyObjec
 */
     if (likely(PyList_CheckExact(__pyx_v_ch)) || PyTuple_CheckExact(__pyx_v_ch)) {
       __pyx_t_5 = __pyx_v_ch; __Pyx_INCREF(__pyx_t_5);
-      __pyx_t_19 = 0;
-      __pyx_t_13 = NULL;
+      __pyx_t_20 = 0;
+      __pyx_t_14 = NULL;
     } else {
-      __pyx_t_19 = -1; __pyx_t_5 = PyObject_GetIter(__pyx_v_ch); if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 153, __pyx_L1_error)
+      __pyx_t_20 = -1; __pyx_t_5 = PyObject_GetIter(__pyx_v_ch); if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 159, __pyx_L1_error)
       __Pyx_GOTREF(__pyx_t_5);
-      __pyx_t_13 = (CYTHON_COMPILING_IN_LIMITED_API) ? PyIter_Next : __Pyx_PyObject_GetIterNextFunc(__pyx_t_5); if (unlikely(!__pyx_t_13)) __PYX_ERR(0, 153, __pyx_L1_error)
+      __pyx_t_14 = (CYTHON_COMPILING_IN_LIMITED_API) ? PyIter_Next : __Pyx_PyObject_GetIterNextFunc(__pyx_t_5); if (unlikely(!__pyx_t_14)) __PYX_ERR(0, 159, __pyx_L1_error)
     }
     for (;;) {
-      if (likely(!__pyx_t_13)) {
+      if (likely(!__pyx_t_14)) {
         if (likely(PyList_CheckExact(__pyx_t_5))) {
           {
             Py_ssize_t __pyx_temp = __Pyx_PyList_GET_SIZE(__pyx_t_5);
             #if !CYTHON_ASSUME_SAFE_SIZE
-            if (unlikely((__pyx_temp < 0))) __PYX_ERR(0, 153, __pyx_L1_error)
+            if (unlikely((__pyx_temp < 0))) __PYX_ERR(0, 159, __pyx_L1_error)
             #endif
-            if (__pyx_t_19 >= __pyx_temp) break;
+            if (__pyx_t_20 >= __pyx_temp) break;
           }
-          __pyx_t_8 = __Pyx_PyList_GetItemRefFast(__pyx_t_5, __pyx_t_19, __Pyx_ReferenceSharing_OwnStrongReference);
-          ++__pyx_t_19;
+          __pyx_t_9 = __Pyx_PyList_GetItemRefFast(__pyx_t_5, __pyx_t_20, __Pyx_ReferenceSharing_OwnStrongReference);
+          ++__pyx_t_20;
         } else {
           {
             Py_ssize_t __pyx_temp = __Pyx_PyTuple_GET_SIZE(__pyx_t_5);
             #if !CYTHON_ASSUME_SAFE_SIZE
-            if (unlikely((__pyx_temp < 0))) __PYX_ERR(0, 153, __pyx_L1_error)
+            if (unlikely((__pyx_temp < 0))) __PYX_ERR(0, 159, __pyx_L1_error)
             #endif
-            if (__pyx_t_19 >= __pyx_temp) break;
+            if (__pyx_t_20 >= __pyx_temp) break;
           }
           #if CYTHON_ASSUME_SAFE_MACROS && !CYTHON_AVOID_BORROWED_REFS
-          __pyx_t_8 = __Pyx_NewRef(PyTuple_GET_ITEM(__pyx_t_5, __pyx_t_19));
+          __pyx_t_9 = __Pyx_NewRef(PyTuple_GET_ITEM(__pyx_t_5, __pyx_t_20));
           #else
-          __pyx_t_8 = __Pyx_PySequence_ITEM(__pyx_t_5, __pyx_t_19);
+          __pyx_t_9 = __Pyx_PySequence_ITEM(__pyx_t_5, __pyx_t_20);
           #endif
-          ++__pyx_t_19;
+          ++__pyx_t_20;
         }
-        if (unlikely(!__pyx_t_8)) __PYX_ERR(0, 153, __pyx_L1_error)
+        if (unlikely(!__pyx_t_9)) __PYX_ERR(0, 159, __pyx_L1_error)
       } else {
-        __pyx_t_8 = __pyx_t_13(__pyx_t_5);
-        if (unlikely(!__pyx_t_8)) {
+        __pyx_t_9 = __pyx_t_14(__pyx_t_5);
+        if (unlikely(!__pyx_t_9)) {
           PyObject* exc_type = PyErr_Occurred();
           if (exc_type) {
-            if (unlikely(!__Pyx_PyErr_GivenExceptionMatches(exc_type, PyExc_StopIteration))) __PYX_ERR(0, 153, __pyx_L1_error)
+            if (unlikely(!__Pyx_PyErr_GivenExceptionMatches(exc_type, PyExc_StopIteration))) __PYX_ERR(0, 159, __pyx_L1_error)
             PyErr_Clear();
           }
           break;
         }
       }
-      __Pyx_GOTREF(__pyx_t_8);
-      __Pyx_XDECREF_SET(__pyx_v_c, __pyx_t_8);
-      __pyx_t_8 = 0;
+      __Pyx_GOTREF(__pyx_t_9);
+      __Pyx_XDECREF_SET(__pyx_v_c, __pyx_t_9);
+      __pyx_t_9 = 0;
 
-      /* "covertree_knn.pyx":154
+      /* "covertree_knn.pyx":160
  *         cstart[i2] = len(children_flat)
  *         for c in ch:
  *             children_flat.append(idmap[id(c)])             # <<<<<<<<<<<<<<
@@ -7133,18 +6774,18 @@ static PyObject *__pyx_pf_13covertree_knn_all_knn_parallel(CYTHON_UNUSED PyObjec
       __pyx_t_7 = 1;
       {
         PyObject *__pyx_callargs[2] = {__pyx_t_3, __pyx_v_c};
-        __pyx_t_8 = __Pyx_PyObject_FastCall((PyObject*)__pyx_builtin_id, __pyx_callargs+__pyx_t_7, (2-__pyx_t_7) | (__pyx_t_7*__Pyx_PY_VECTORCALL_ARGUMENTS_OFFSET));
+        __pyx_t_9 = __Pyx_PyObject_FastCall((PyObject*)__pyx_builtin_id, __pyx_callargs+__pyx_t_7, (2-__pyx_t_7) | (__pyx_t_7*__Pyx_PY_VECTORCALL_ARGUMENTS_OFFSET));
         __Pyx_XDECREF(__pyx_t_3); __pyx_t_3 = 0;
-        if (unlikely(!__pyx_t_8)) __PYX_ERR(0, 154, __pyx_L1_error)
-        __Pyx_GOTREF(__pyx_t_8);
+        if (unlikely(!__pyx_t_9)) __PYX_ERR(0, 160, __pyx_L1_error)
+        __Pyx_GOTREF(__pyx_t_9);
       }
-      __pyx_t_3 = __Pyx_PyDict_GetItem(__pyx_v_idmap, __pyx_t_8); if (unlikely(!__pyx_t_3)) __PYX_ERR(0, 154, __pyx_L1_error)
+      __pyx_t_3 = __Pyx_PyDict_GetItem(__pyx_v_idmap, __pyx_t_9); if (unlikely(!__pyx_t_3)) __PYX_ERR(0, 160, __pyx_L1_error)
       __Pyx_GOTREF(__pyx_t_3);
-      __Pyx_DECREF(__pyx_t_8); __pyx_t_8 = 0;
-      __pyx_t_12 = __Pyx_PyList_Append(__pyx_v_children_flat, __pyx_t_3); if (unlikely(__pyx_t_12 == ((int)-1))) __PYX_ERR(0, 154, __pyx_L1_error)
+      __Pyx_DECREF(__pyx_t_9); __pyx_t_9 = 0;
+      __pyx_t_13 = __Pyx_PyList_Append(__pyx_v_children_flat, __pyx_t_3); if (unlikely(__pyx_t_13 == ((int)-1))) __PYX_ERR(0, 160, __pyx_L1_error)
       __Pyx_DECREF(__pyx_t_3); __pyx_t_3 = 0;
 
-      /* "covertree_knn.pyx":153
+      /* "covertree_knn.pyx":159
  *         cnum[i2] = len(ch)
  *         cstart[i2] = len(children_flat)
  *         for c in ch:             # <<<<<<<<<<<<<<
@@ -7155,7 +6796,7 @@ static PyObject *__pyx_pf_13covertree_knn_all_knn_parallel(CYTHON_UNUSED PyObjec
     __Pyx_DECREF(__pyx_t_5); __pyx_t_5 = 0;
   }
 
-  /* "covertree_knn.pyx":155
+  /* "covertree_knn.pyx":161
  *         for c in ch:
  *             children_flat.append(idmap[id(c)])
  *     cdef np.ndarray[np.intp_t] cval = np.array(children_flat, dtype=np.intp) if children_flat else np.zeros(1, dtype=np.intp)             # <<<<<<<<<<<<<<
@@ -7164,61 +6805,61 @@ static PyObject *__pyx_pf_13covertree_knn_all_knn_parallel(CYTHON_UNUSED PyObjec
 */
   {
     Py_ssize_t __pyx_temp = __Pyx_PyList_GET_SIZE(__pyx_v_children_flat);
-    if (unlikely(((!CYTHON_ASSUME_SAFE_SIZE) && __pyx_temp < 0))) __PYX_ERR(0, 155, __pyx_L1_error)
-    __pyx_t_9 = (__pyx_temp != 0);
+    if (unlikely(((!CYTHON_ASSUME_SAFE_SIZE) && __pyx_temp < 0))) __PYX_ERR(0, 161, __pyx_L1_error)
+    __pyx_t_10 = (__pyx_temp != 0);
   }
 
-  if (__pyx_t_9) {
-    __pyx_t_8 = NULL;
-    __Pyx_GetModuleGlobalName(__pyx_t_4, __pyx_mstate_global->__pyx_n_u_np); if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 155, __pyx_L1_error)
+  if (__pyx_t_10) {
+    __pyx_t_9 = NULL;
+    __Pyx_GetModuleGlobalName(__pyx_t_4, __pyx_mstate_global->__pyx_n_u_np); if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 161, __pyx_L1_error)
     __Pyx_GOTREF(__pyx_t_4);
-    __pyx_t_2 = __Pyx_PyObject_GetAttrStr(__pyx_t_4, __pyx_mstate_global->__pyx_n_u_array); if (unlikely(!__pyx_t_2)) __PYX_ERR(0, 155, __pyx_L1_error)
+    __pyx_t_2 = __Pyx_PyObject_GetAttrStr(__pyx_t_4, __pyx_mstate_global->__pyx_n_u_array); if (unlikely(!__pyx_t_2)) __PYX_ERR(0, 161, __pyx_L1_error)
     __Pyx_GOTREF(__pyx_t_2);
     __Pyx_DECREF(__pyx_t_4); __pyx_t_4 = 0;
-    __Pyx_GetModuleGlobalName(__pyx_t_4, __pyx_mstate_global->__pyx_n_u_np); if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 155, __pyx_L1_error)
+    __Pyx_GetModuleGlobalName(__pyx_t_4, __pyx_mstate_global->__pyx_n_u_np); if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 161, __pyx_L1_error)
     __Pyx_GOTREF(__pyx_t_4);
-    __pyx_t_1 = __Pyx_PyObject_GetAttrStr(__pyx_t_4, __pyx_mstate_global->__pyx_n_u_intp); if (unlikely(!__pyx_t_1)) __PYX_ERR(0, 155, __pyx_L1_error)
+    __pyx_t_1 = __Pyx_PyObject_GetAttrStr(__pyx_t_4, __pyx_mstate_global->__pyx_n_u_intp); if (unlikely(!__pyx_t_1)) __PYX_ERR(0, 161, __pyx_L1_error)
     __Pyx_GOTREF(__pyx_t_1);
     __Pyx_DECREF(__pyx_t_4); __pyx_t_4 = 0;
     __pyx_t_7 = 1;
     #if CYTHON_UNPACK_METHODS
     if (unlikely(PyMethod_Check(__pyx_t_2))) {
-      __pyx_t_8 = PyMethod_GET_SELF(__pyx_t_2);
-      assert(__pyx_t_8);
+      __pyx_t_9 = PyMethod_GET_SELF(__pyx_t_2);
+      assert(__pyx_t_9);
       PyObject* __pyx__function = PyMethod_GET_FUNCTION(__pyx_t_2);
-      __Pyx_INCREF(__pyx_t_8);
+      __Pyx_INCREF(__pyx_t_9);
       __Pyx_INCREF(__pyx__function);
       __Pyx_DECREF_SET(__pyx_t_2, __pyx__function);
       __pyx_t_7 = 0;
     }
     #endif
     {
-      PyObject *__pyx_callargs[2 + ((CYTHON_VECTORCALL) ? 1 : 0)] = {__pyx_t_8, __pyx_v_children_flat};
-      __pyx_t_4 = __Pyx_MakeVectorcallBuilderKwds(1); if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 155, __pyx_L1_error)
+      PyObject *__pyx_callargs[2 + ((CYTHON_VECTORCALL) ? 1 : 0)] = {__pyx_t_9, __pyx_v_children_flat};
+      __pyx_t_4 = __Pyx_MakeVectorcallBuilderKwds(1); if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 161, __pyx_L1_error)
       __Pyx_GOTREF(__pyx_t_4);
-      if (__Pyx_VectorcallBuilder_AddArg(__pyx_mstate_global->__pyx_n_u_dtype, __pyx_t_1, __pyx_t_4, __pyx_callargs+2, 0) < (0)) __PYX_ERR(0, 155, __pyx_L1_error)
+      if (__Pyx_VectorcallBuilder_AddArg(__pyx_mstate_global->__pyx_n_u_dtype, __pyx_t_1, __pyx_t_4, __pyx_callargs+2, 0) < (0)) __PYX_ERR(0, 161, __pyx_L1_error)
       __pyx_t_3 = __Pyx_Object_Vectorcall_CallFromBuilder((PyObject*)__pyx_t_2, __pyx_callargs+__pyx_t_7, (2-__pyx_t_7) | (__pyx_t_7*__Pyx_PY_VECTORCALL_ARGUMENTS_OFFSET), __pyx_t_4);
-      __Pyx_XDECREF(__pyx_t_8); __pyx_t_8 = 0;
+      __Pyx_XDECREF(__pyx_t_9); __pyx_t_9 = 0;
       __Pyx_DECREF(__pyx_t_1); __pyx_t_1 = 0;
       __Pyx_DECREF(__pyx_t_4); __pyx_t_4 = 0;
       __Pyx_DECREF(__pyx_t_2); __pyx_t_2 = 0;
-      if (unlikely(!__pyx_t_3)) __PYX_ERR(0, 155, __pyx_L1_error)
+      if (unlikely(!__pyx_t_3)) __PYX_ERR(0, 161, __pyx_L1_error)
       __Pyx_GOTREF(__pyx_t_3);
     }
-    if (!(likely(((__pyx_t_3) == Py_None) || likely(__Pyx_TypeTest(__pyx_t_3, __pyx_mstate_global->__pyx_ptype_5numpy_ndarray))))) __PYX_ERR(0, 155, __pyx_L1_error)
+    if (!(likely(((__pyx_t_3) == Py_None) || likely(__Pyx_TypeTest(__pyx_t_3, __pyx_mstate_global->__pyx_ptype_5numpy_ndarray))))) __PYX_ERR(0, 161, __pyx_L1_error)
     __pyx_t_5 = __pyx_t_3;
     __pyx_t_3 = 0;
   } else {
     __pyx_t_2 = NULL;
-    __Pyx_GetModuleGlobalName(__pyx_t_4, __pyx_mstate_global->__pyx_n_u_np); if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 155, __pyx_L1_error)
+    __Pyx_GetModuleGlobalName(__pyx_t_4, __pyx_mstate_global->__pyx_n_u_np); if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 161, __pyx_L1_error)
     __Pyx_GOTREF(__pyx_t_4);
-    __pyx_t_1 = __Pyx_PyObject_GetAttrStr(__pyx_t_4, __pyx_mstate_global->__pyx_n_u_zeros); if (unlikely(!__pyx_t_1)) __PYX_ERR(0, 155, __pyx_L1_error)
+    __pyx_t_1 = __Pyx_PyObject_GetAttrStr(__pyx_t_4, __pyx_mstate_global->__pyx_n_u_zeros); if (unlikely(!__pyx_t_1)) __PYX_ERR(0, 161, __pyx_L1_error)
     __Pyx_GOTREF(__pyx_t_1);
     __Pyx_DECREF(__pyx_t_4); __pyx_t_4 = 0;
-    __Pyx_GetModuleGlobalName(__pyx_t_4, __pyx_mstate_global->__pyx_n_u_np); if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 155, __pyx_L1_error)
+    __Pyx_GetModuleGlobalName(__pyx_t_4, __pyx_mstate_global->__pyx_n_u_np); if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 161, __pyx_L1_error)
     __Pyx_GOTREF(__pyx_t_4);
-    __pyx_t_8 = __Pyx_PyObject_GetAttrStr(__pyx_t_4, __pyx_mstate_global->__pyx_n_u_intp); if (unlikely(!__pyx_t_8)) __PYX_ERR(0, 155, __pyx_L1_error)
-    __Pyx_GOTREF(__pyx_t_8);
+    __pyx_t_9 = __Pyx_PyObject_GetAttrStr(__pyx_t_4, __pyx_mstate_global->__pyx_n_u_intp); if (unlikely(!__pyx_t_9)) __PYX_ERR(0, 161, __pyx_L1_error)
+    __Pyx_GOTREF(__pyx_t_9);
     __Pyx_DECREF(__pyx_t_4); __pyx_t_4 = 0;
     __pyx_t_7 = 1;
     #if CYTHON_UNPACK_METHODS
@@ -7234,18 +6875,18 @@ static PyObject *__pyx_pf_13covertree_knn_all_knn_parallel(CYTHON_UNUSED PyObjec
     #endif
     {
       PyObject *__pyx_callargs[2 + ((CYTHON_VECTORCALL) ? 1 : 0)] = {__pyx_t_2, __pyx_mstate_global->__pyx_int_1};
-      __pyx_t_4 = __Pyx_MakeVectorcallBuilderKwds(1); if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 155, __pyx_L1_error)
+      __pyx_t_4 = __Pyx_MakeVectorcallBuilderKwds(1); if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 161, __pyx_L1_error)
       __Pyx_GOTREF(__pyx_t_4);
-      if (__Pyx_VectorcallBuilder_AddArg(__pyx_mstate_global->__pyx_n_u_dtype, __pyx_t_8, __pyx_t_4, __pyx_callargs+2, 0) < (0)) __PYX_ERR(0, 155, __pyx_L1_error)
+      if (__Pyx_VectorcallBuilder_AddArg(__pyx_mstate_global->__pyx_n_u_dtype, __pyx_t_9, __pyx_t_4, __pyx_callargs+2, 0) < (0)) __PYX_ERR(0, 161, __pyx_L1_error)
       __pyx_t_3 = __Pyx_Object_Vectorcall_CallFromBuilder((PyObject*)__pyx_t_1, __pyx_callargs+__pyx_t_7, (2-__pyx_t_7) | (__pyx_t_7*__Pyx_PY_VECTORCALL_ARGUMENTS_OFFSET), __pyx_t_4);
       __Pyx_XDECREF(__pyx_t_2); __pyx_t_2 = 0;
-      __Pyx_DECREF(__pyx_t_8); __pyx_t_8 = 0;
+      __Pyx_DECREF(__pyx_t_9); __pyx_t_9 = 0;
       __Pyx_DECREF(__pyx_t_4); __pyx_t_4 = 0;
       __Pyx_DECREF(__pyx_t_1); __pyx_t_1 = 0;
-      if (unlikely(!__pyx_t_3)) __PYX_ERR(0, 155, __pyx_L1_error)
+      if (unlikely(!__pyx_t_3)) __PYX_ERR(0, 161, __pyx_L1_error)
       __Pyx_GOTREF(__pyx_t_3);
     }
-    if (!(likely(((__pyx_t_3) == Py_None) || likely(__Pyx_TypeTest(__pyx_t_3, __pyx_mstate_global->__pyx_ptype_5numpy_ndarray))))) __PYX_ERR(0, 155, __pyx_L1_error)
+    if (!(likely(((__pyx_t_3) == Py_None) || likely(__Pyx_TypeTest(__pyx_t_3, __pyx_mstate_global->__pyx_ptype_5numpy_ndarray))))) __PYX_ERR(0, 161, __pyx_L1_error)
     __pyx_t_5 = __pyx_t_3;
     __pyx_t_3 = 0;
   }
@@ -7253,97 +6894,97 @@ static PyObject *__pyx_pf_13covertree_knn_all_knn_parallel(CYTHON_UNUSED PyObjec
     __Pyx_BufFmt_StackElem __pyx_stack[1];
     if (unlikely(__Pyx_GetBufferAndValidate(&__pyx_pybuffernd_cval.rcbuffer->pybuffer, (PyObject*)((PyArrayObject *)__pyx_t_5), &__Pyx_TypeInfo_nn___pyx_t_5numpy_intp_t, PyBUF_FORMAT| PyBUF_STRIDES, 1, 0, __pyx_stack) == -1)) {
       __pyx_v_cval = ((PyArrayObject *)Py_None); __Pyx_INCREF(Py_None); __pyx_pybuffernd_cval.rcbuffer->pybuffer.buf = NULL;
-      __PYX_ERR(0, 155, __pyx_L1_error)
+      __PYX_ERR(0, 161, __pyx_L1_error)
     } else {__pyx_pybuffernd_cval.diminfo[0].strides = __pyx_pybuffernd_cval.rcbuffer->pybuffer.strides[0]; __pyx_pybuffernd_cval.diminfo[0].shape = __pyx_pybuffernd_cval.rcbuffer->pybuffer.shape[0];
     }
   }
   __pyx_v_cval = ((PyArrayObject *)__pyx_t_5);
   __pyx_t_5 = 0;
 
-  /* "covertree_knn.pyx":157
+  /* "covertree_knn.pyx":163
  *     cdef np.ndarray[np.intp_t] cval = np.array(children_flat, dtype=np.intp) if children_flat else np.zeros(1, dtype=np.intp)
  * 
  *     cdef double* dp = &data[0, 0]             # <<<<<<<<<<<<<<
  *     cdef Py_ssize_t* npip = <Py_ssize_t*>&npi[0]
  *     cdef Py_ssize_t* cstartp = <Py_ssize_t*>&cstart[0]
 */
-  __pyx_t_17 = 0;
-  __pyx_t_20 = 0;
-  __pyx_v_dp = (&(*__Pyx_BufPtrCContig2d(double *, __pyx_pybuffernd_data.rcbuffer->pybuffer.buf, __pyx_t_17, __pyx_pybuffernd_data.diminfo[0].strides, __pyx_t_20, __pyx_pybuffernd_data.diminfo[1].strides)));
+  __pyx_t_18 = 0;
+  __pyx_t_21 = 0;
+  __pyx_v_dp = (&(*__Pyx_BufPtrCContig2d(double *, __pyx_pybuffernd_data.rcbuffer->pybuffer.buf, __pyx_t_18, __pyx_pybuffernd_data.diminfo[0].strides, __pyx_t_21, __pyx_pybuffernd_data.diminfo[1].strides)));
 
-  /* "covertree_knn.pyx":158
+  /* "covertree_knn.pyx":164
  * 
  *     cdef double* dp = &data[0, 0]
  *     cdef Py_ssize_t* npip = <Py_ssize_t*>&npi[0]             # <<<<<<<<<<<<<<
  *     cdef Py_ssize_t* cstartp = <Py_ssize_t*>&cstart[0]
  *     cdef Py_ssize_t* cnump = <Py_ssize_t*>&cnum[0]
 */
-  __pyx_t_20 = 0;
-  __pyx_v_npip = ((Py_ssize_t *)(&(*__Pyx_BufPtrStrided1d(__pyx_t_5numpy_intp_t *, __pyx_pybuffernd_npi.rcbuffer->pybuffer.buf, __pyx_t_20, __pyx_pybuffernd_npi.diminfo[0].strides))));
+  __pyx_t_21 = 0;
+  __pyx_v_npip = ((Py_ssize_t *)(&(*__Pyx_BufPtrStrided1d(__pyx_t_5numpy_intp_t *, __pyx_pybuffernd_npi.rcbuffer->pybuffer.buf, __pyx_t_21, __pyx_pybuffernd_npi.diminfo[0].strides))));
 
-  /* "covertree_knn.pyx":159
+  /* "covertree_knn.pyx":165
  *     cdef double* dp = &data[0, 0]
  *     cdef Py_ssize_t* npip = <Py_ssize_t*>&npi[0]
  *     cdef Py_ssize_t* cstartp = <Py_ssize_t*>&cstart[0]             # <<<<<<<<<<<<<<
  *     cdef Py_ssize_t* cnump = <Py_ssize_t*>&cnum[0]
  *     cdef Py_ssize_t* cvalp = <Py_ssize_t*>&cval[0]
 */
-  __pyx_t_20 = 0;
-  __pyx_v_cstartp = ((Py_ssize_t *)(&(*__Pyx_BufPtrStrided1d(__pyx_t_5numpy_intp_t *, __pyx_pybuffernd_cstart.rcbuffer->pybuffer.buf, __pyx_t_20, __pyx_pybuffernd_cstart.diminfo[0].strides))));
+  __pyx_t_21 = 0;
+  __pyx_v_cstartp = ((Py_ssize_t *)(&(*__Pyx_BufPtrStrided1d(__pyx_t_5numpy_intp_t *, __pyx_pybuffernd_cstart.rcbuffer->pybuffer.buf, __pyx_t_21, __pyx_pybuffernd_cstart.diminfo[0].strides))));
 
-  /* "covertree_knn.pyx":160
+  /* "covertree_knn.pyx":166
  *     cdef Py_ssize_t* npip = <Py_ssize_t*>&npi[0]
  *     cdef Py_ssize_t* cstartp = <Py_ssize_t*>&cstart[0]
  *     cdef Py_ssize_t* cnump = <Py_ssize_t*>&cnum[0]             # <<<<<<<<<<<<<<
  *     cdef Py_ssize_t* cvalp = <Py_ssize_t*>&cval[0]
  *     cdef double* nmaxdp = &nmaxd[0]
 */
-  __pyx_t_20 = 0;
-  __pyx_v_cnump = ((Py_ssize_t *)(&(*__Pyx_BufPtrStrided1d(__pyx_t_5numpy_intp_t *, __pyx_pybuffernd_cnum.rcbuffer->pybuffer.buf, __pyx_t_20, __pyx_pybuffernd_cnum.diminfo[0].strides))));
+  __pyx_t_21 = 0;
+  __pyx_v_cnump = ((Py_ssize_t *)(&(*__Pyx_BufPtrStrided1d(__pyx_t_5numpy_intp_t *, __pyx_pybuffernd_cnum.rcbuffer->pybuffer.buf, __pyx_t_21, __pyx_pybuffernd_cnum.diminfo[0].strides))));
 
-  /* "covertree_knn.pyx":161
+  /* "covertree_knn.pyx":167
  *     cdef Py_ssize_t* cstartp = <Py_ssize_t*>&cstart[0]
  *     cdef Py_ssize_t* cnump = <Py_ssize_t*>&cnum[0]
  *     cdef Py_ssize_t* cvalp = <Py_ssize_t*>&cval[0]             # <<<<<<<<<<<<<<
  *     cdef double* nmaxdp = &nmaxd[0]
  *     cdef np.intp_t* oip = &oi[0, 0]
 */
-  __pyx_t_20 = 0;
-  __pyx_v_cvalp = ((Py_ssize_t *)(&(*__Pyx_BufPtrStrided1d(__pyx_t_5numpy_intp_t *, __pyx_pybuffernd_cval.rcbuffer->pybuffer.buf, __pyx_t_20, __pyx_pybuffernd_cval.diminfo[0].strides))));
+  __pyx_t_21 = 0;
+  __pyx_v_cvalp = ((Py_ssize_t *)(&(*__Pyx_BufPtrStrided1d(__pyx_t_5numpy_intp_t *, __pyx_pybuffernd_cval.rcbuffer->pybuffer.buf, __pyx_t_21, __pyx_pybuffernd_cval.diminfo[0].strides))));
 
-  /* "covertree_knn.pyx":162
+  /* "covertree_knn.pyx":168
  *     cdef Py_ssize_t* cnump = <Py_ssize_t*>&cnum[0]
  *     cdef Py_ssize_t* cvalp = <Py_ssize_t*>&cval[0]
  *     cdef double* nmaxdp = &nmaxd[0]             # <<<<<<<<<<<<<<
  *     cdef np.intp_t* oip = &oi[0, 0]
  *     cdef double* odp = &od[0, 0]
 */
-  __pyx_t_20 = 0;
-  __pyx_v_nmaxdp = (&(*__Pyx_BufPtrStrided1d(double *, __pyx_pybuffernd_nmaxd.rcbuffer->pybuffer.buf, __pyx_t_20, __pyx_pybuffernd_nmaxd.diminfo[0].strides)));
+  __pyx_t_21 = 0;
+  __pyx_v_nmaxdp = (&(*__Pyx_BufPtrStrided1d(double *, __pyx_pybuffernd_nmaxd.rcbuffer->pybuffer.buf, __pyx_t_21, __pyx_pybuffernd_nmaxd.diminfo[0].strides)));
 
-  /* "covertree_knn.pyx":163
+  /* "covertree_knn.pyx":169
  *     cdef Py_ssize_t* cvalp = <Py_ssize_t*>&cval[0]
  *     cdef double* nmaxdp = &nmaxd[0]
  *     cdef np.intp_t* oip = &oi[0, 0]             # <<<<<<<<<<<<<<
  *     cdef double* odp = &od[0, 0]
  *     cdef Py_ssize_t rootid = idmap[id(root)]
 */
-  __pyx_t_20 = 0;
-  __pyx_t_17 = 0;
-  __pyx_v_oip = (&(*__Pyx_BufPtrStrided2d(__pyx_t_5numpy_intp_t *, __pyx_pybuffernd_oi.rcbuffer->pybuffer.buf, __pyx_t_20, __pyx_pybuffernd_oi.diminfo[0].strides, __pyx_t_17, __pyx_pybuffernd_oi.diminfo[1].strides)));
+  __pyx_t_21 = 0;
+  __pyx_t_18 = 0;
+  __pyx_v_oip = (&(*__Pyx_BufPtrStrided2d(__pyx_t_5numpy_intp_t *, __pyx_pybuffernd_oi.rcbuffer->pybuffer.buf, __pyx_t_21, __pyx_pybuffernd_oi.diminfo[0].strides, __pyx_t_18, __pyx_pybuffernd_oi.diminfo[1].strides)));
 
-  /* "covertree_knn.pyx":164
+  /* "covertree_knn.pyx":170
  *     cdef double* nmaxdp = &nmaxd[0]
  *     cdef np.intp_t* oip = &oi[0, 0]
  *     cdef double* odp = &od[0, 0]             # <<<<<<<<<<<<<<
  *     cdef Py_ssize_t rootid = idmap[id(root)]
  *     cdef Py_ssize_t qi, hs
 */
-  __pyx_t_17 = 0;
-  __pyx_t_20 = 0;
-  __pyx_v_odp = (&(*__Pyx_BufPtrStrided2d(double *, __pyx_pybuffernd_od.rcbuffer->pybuffer.buf, __pyx_t_17, __pyx_pybuffernd_od.diminfo[0].strides, __pyx_t_20, __pyx_pybuffernd_od.diminfo[1].strides)));
+  __pyx_t_18 = 0;
+  __pyx_t_21 = 0;
+  __pyx_v_odp = (&(*__Pyx_BufPtrStrided2d(double *, __pyx_pybuffernd_od.rcbuffer->pybuffer.buf, __pyx_t_18, __pyx_pybuffernd_od.diminfo[0].strides, __pyx_t_21, __pyx_pybuffernd_od.diminfo[1].strides)));
 
-  /* "covertree_knn.pyx":165
+  /* "covertree_knn.pyx":171
  *     cdef np.intp_t* oip = &oi[0, 0]
  *     cdef double* odp = &od[0, 0]
  *     cdef Py_ssize_t rootid = idmap[id(root)]             # <<<<<<<<<<<<<<
@@ -7356,17 +6997,17 @@ static PyObject *__pyx_pf_13covertree_knn_all_knn_parallel(CYTHON_UNUSED PyObjec
     PyObject *__pyx_callargs[2] = {__pyx_t_3, __pyx_v_root};
     __pyx_t_5 = __Pyx_PyObject_FastCall((PyObject*)__pyx_builtin_id, __pyx_callargs+__pyx_t_7, (2-__pyx_t_7) | (__pyx_t_7*__Pyx_PY_VECTORCALL_ARGUMENTS_OFFSET));
     __Pyx_XDECREF(__pyx_t_3); __pyx_t_3 = 0;
-    if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 165, __pyx_L1_error)
+    if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 171, __pyx_L1_error)
     __Pyx_GOTREF(__pyx_t_5);
   }
-  __pyx_t_3 = __Pyx_PyDict_GetItem(__pyx_v_idmap, __pyx_t_5); if (unlikely(!__pyx_t_3)) __PYX_ERR(0, 165, __pyx_L1_error)
+  __pyx_t_3 = __Pyx_PyDict_GetItem(__pyx_v_idmap, __pyx_t_5); if (unlikely(!__pyx_t_3)) __PYX_ERR(0, 171, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_3);
   __Pyx_DECREF(__pyx_t_5); __pyx_t_5 = 0;
-  __pyx_t_11 = __Pyx_PyIndex_AsSsize_t(__pyx_t_3); if (unlikely((__pyx_t_11 == (Py_ssize_t)-1) && PyErr_Occurred())) __PYX_ERR(0, 165, __pyx_L1_error)
+  __pyx_t_12 = __Pyx_PyIndex_AsSsize_t(__pyx_t_3); if (unlikely((__pyx_t_12 == (Py_ssize_t)-1) && PyErr_Occurred())) __PYX_ERR(0, 171, __pyx_L1_error)
   __Pyx_DECREF(__pyx_t_3); __pyx_t_3 = 0;
-  __pyx_v_rootid = __pyx_t_11;
+  __pyx_v_rootid = __pyx_t_12;
 
-  /* "covertree_knn.pyx":171
+  /* "covertree_knn.pyx":177
  *     cdef Py_ssize_t* hi
  * 
  *     for qi in prange(n, nogil=True, schedule="dynamic"):             # <<<<<<<<<<<<<<
@@ -7378,7 +7019,7 @@ static PyObject *__pyx_pf_13covertree_knn_all_knn_parallel(CYTHON_UNUSED PyObjec
       _save = PyEval_SaveThread();
       __Pyx_FastGIL_Remember();
       /*try:*/ {
-        __pyx_t_11 = __pyx_v_n;
+        __pyx_t_12 = __pyx_v_n;
         {
             #if ((defined(__APPLE__) || defined(__OSX__)) && (defined(__GNUC__) && (__GNUC__ > 2 || (__GNUC__ == 2 && (__GNUC_MINOR__ > 95)))))
                 #undef likely
@@ -7386,8 +7027,8 @@ static PyObject *__pyx_pf_13covertree_knn_all_knn_parallel(CYTHON_UNUSED PyObjec
                 #define likely(x)   (x)
                 #define unlikely(x) (x)
             #endif
-            __pyx_t_15 = (__pyx_t_11 - 0 + 1 - 1/abs(1)) / 1;
-            if (__pyx_t_15 > 0)
+            __pyx_t_16 = (__pyx_t_12 - 0 + 1 - 1/abs(1)) / 1;
+            if (__pyx_t_16 > 0)
             {
                 #ifdef _OPENMP
                 #pragma omp parallel
@@ -7396,11 +7037,11 @@ static PyObject *__pyx_pf_13covertree_knn_all_knn_parallel(CYTHON_UNUSED PyObjec
                     #ifdef _OPENMP
                     #pragma omp for firstprivate(__pyx_v_d0) lastprivate(__pyx_v_d0) firstprivate(__pyx_v_hd) lastprivate(__pyx_v_hd) firstprivate(__pyx_v_hi) lastprivate(__pyx_v_hi) firstprivate(__pyx_v_hs) lastprivate(__pyx_v_hs) firstprivate(__pyx_v_qi) lastprivate(__pyx_v_qi) schedule(dynamic)
                     #endif /* _OPENMP */
-                    for (__pyx_t_14 = 0; __pyx_t_14 < __pyx_t_15; __pyx_t_14++){
+                    for (__pyx_t_15 = 0; __pyx_t_15 < __pyx_t_16; __pyx_t_15++){
                         {
-                            __pyx_v_qi = (Py_ssize_t)(0 + 1 * __pyx_t_14);
+                            __pyx_v_qi = (Py_ssize_t)(0 + 1 * __pyx_t_15);
 
-                            /* "covertree_knn.pyx":172
+                            /* "covertree_knn.pyx":178
  * 
  *     for qi in prange(n, nogil=True, schedule="dynamic"):
  *         hd = <double*> malloc(k * sizeof(double))             # <<<<<<<<<<<<<<
@@ -7409,7 +7050,7 @@ static PyObject *__pyx_pf_13covertree_knn_all_knn_parallel(CYTHON_UNUSED PyObjec
 */
                             __pyx_v_hd = ((double *)malloc((__pyx_v_k * (sizeof(double)))));
 
-                            /* "covertree_knn.pyx":173
+                            /* "covertree_knn.pyx":179
  *     for qi in prange(n, nogil=True, schedule="dynamic"):
  *         hd = <double*> malloc(k * sizeof(double))
  *         hi = <Py_ssize_t*> malloc(k * sizeof(Py_ssize_t))             # <<<<<<<<<<<<<<
@@ -7418,7 +7059,7 @@ static PyObject *__pyx_pf_13covertree_knn_all_knn_parallel(CYTHON_UNUSED PyObjec
 */
                             __pyx_v_hi = ((Py_ssize_t *)malloc((__pyx_v_k * (sizeof(Py_ssize_t)))));
 
-                            /* "covertree_knn.pyx":174
+                            /* "covertree_knn.pyx":180
  *         hd = <double*> malloc(k * sizeof(double))
  *         hi = <Py_ssize_t*> malloc(k * sizeof(Py_ssize_t))
  *         hs = 0             # <<<<<<<<<<<<<<
@@ -7427,7 +7068,7 @@ static PyObject *__pyx_pf_13covertree_knn_all_knn_parallel(CYTHON_UNUSED PyObjec
 */
                             __pyx_v_hs = 0;
 
-                            /* "covertree_knn.pyx":175
+                            /* "covertree_knn.pyx":181
  *         hi = <Py_ssize_t*> malloc(k * sizeof(Py_ssize_t))
  *         hs = 0
  *         d0 = _eucl(dp + qi * nfeat, dp + npip[rootid] * nfeat, nfeat)             # <<<<<<<<<<<<<<
@@ -7436,7 +7077,7 @@ static PyObject *__pyx_pf_13covertree_knn_all_knn_parallel(CYTHON_UNUSED PyObjec
 */
                             __pyx_v_d0 = __pyx_f_13covertree_knn__eucl((__pyx_v_dp + (__pyx_v_qi * __pyx_v_nfeat)), (__pyx_v_dp + ((__pyx_v_npip[__pyx_v_rootid]) * __pyx_v_nfeat)), __pyx_v_nfeat);
 
-                            /* "covertree_knn.pyx":176
+                            /* "covertree_knn.pyx":182
  *         hs = 0
  *         d0 = _eucl(dp + qi * nfeat, dp + npip[rootid] * nfeat, nfeat)
  *         _knn_rec(qi, rootid, d0, dp, nfeat, npip, cstartp, cnump, cvalp, nmaxdp, hd, hi, &hs, k)             # <<<<<<<<<<<<<<
@@ -7445,7 +7086,7 @@ static PyObject *__pyx_pf_13covertree_knn_all_knn_parallel(CYTHON_UNUSED PyObjec
 */
                             __pyx_f_13covertree_knn__knn_rec(__pyx_v_qi, __pyx_v_rootid, __pyx_v_d0, __pyx_v_dp, __pyx_v_nfeat, __pyx_v_npip, __pyx_v_cstartp, __pyx_v_cnump, __pyx_v_cvalp, __pyx_v_nmaxdp, __pyx_v_hd, __pyx_v_hi, (&__pyx_v_hs), __pyx_v_k);
 
-                            /* "covertree_knn.pyx":177
+                            /* "covertree_knn.pyx":183
  *         d0 = _eucl(dp + qi * nfeat, dp + npip[rootid] * nfeat, nfeat)
  *         _knn_rec(qi, rootid, d0, dp, nfeat, npip, cstartp, cnump, cvalp, nmaxdp, hd, hi, &hs, k)
  *         _sort_write(hd, hi, hs, k, oip + qi * k, odp + qi * k)             # <<<<<<<<<<<<<<
@@ -7454,7 +7095,7 @@ static PyObject *__pyx_pf_13covertree_knn_all_knn_parallel(CYTHON_UNUSED PyObjec
 */
                             __pyx_f_13covertree_knn__sort_write(__pyx_v_hd, __pyx_v_hi, __pyx_v_hs, __pyx_v_k, (__pyx_v_oip + (__pyx_v_qi * __pyx_v_k)), (__pyx_v_odp + (__pyx_v_qi * __pyx_v_k)));
 
-                            /* "covertree_knn.pyx":178
+                            /* "covertree_knn.pyx":184
  *         _knn_rec(qi, rootid, d0, dp, nfeat, npip, cstartp, cnump, cvalp, nmaxdp, hd, hi, &hs, k)
  *         _sort_write(hd, hi, hs, k, oip + qi * k, odp + qi * k)
  *         free(hd); free(hi)             # <<<<<<<<<<<<<<
@@ -7475,7 +7116,7 @@ static PyObject *__pyx_pf_13covertree_knn_all_knn_parallel(CYTHON_UNUSED PyObjec
         #endif
       }
 
-      /* "covertree_knn.pyx":171
+      /* "covertree_knn.pyx":177
  *     cdef Py_ssize_t* hi
  * 
  *     for qi in prange(n, nogil=True, schedule="dynamic"):             # <<<<<<<<<<<<<<
@@ -7492,25 +7133,25 @@ static PyObject *__pyx_pf_13covertree_knn_all_knn_parallel(CYTHON_UNUSED PyObjec
       }
   }
 
-  /* "covertree_knn.pyx":179
+  /* "covertree_knn.pyx":185
  *         _sort_write(hd, hi, hs, k, oip + qi * k, odp + qi * k)
  *         free(hd); free(hi)
  *     return oi, od             # <<<<<<<<<<<<<<
 */
   __Pyx_XDECREF(__pyx_r);
-  __pyx_t_3 = PyTuple_New(2); if (unlikely(!__pyx_t_3)) __PYX_ERR(0, 179, __pyx_L1_error)
+  __pyx_t_3 = PyTuple_New(2); if (unlikely(!__pyx_t_3)) __PYX_ERR(0, 185, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_3);
   __Pyx_INCREF((PyObject *)__pyx_v_oi);
   __Pyx_GIVEREF((PyObject *)__pyx_v_oi);
-  if (__Pyx_PyTuple_SET_ITEM(__pyx_t_3, 0, ((PyObject *)__pyx_v_oi)) != (0)) __PYX_ERR(0, 179, __pyx_L1_error);
+  if (__Pyx_PyTuple_SET_ITEM(__pyx_t_3, 0, ((PyObject *)__pyx_v_oi)) != (0)) __PYX_ERR(0, 185, __pyx_L1_error);
   __Pyx_INCREF((PyObject *)__pyx_v_od);
   __Pyx_GIVEREF((PyObject *)__pyx_v_od);
-  if (__Pyx_PyTuple_SET_ITEM(__pyx_t_3, 1, ((PyObject *)__pyx_v_od)) != (0)) __PYX_ERR(0, 179, __pyx_L1_error);
+  if (__Pyx_PyTuple_SET_ITEM(__pyx_t_3, 1, ((PyObject *)__pyx_v_od)) != (0)) __PYX_ERR(0, 185, __pyx_L1_error);
   __pyx_r = __pyx_t_3;
   __pyx_t_3 = 0;
   goto __pyx_L0;
 
-  /* "covertree_knn.pyx":120
+  /* "covertree_knn.pyx":126
  * 
  * 
  * def all_knn_parallel(tree, Py_ssize_t k):             # <<<<<<<<<<<<<<
@@ -7526,7 +7167,7 @@ static PyObject *__pyx_pf_13covertree_knn_all_knn_parallel(CYTHON_UNUSED PyObjec
   __Pyx_XDECREF(__pyx_t_4);
   __Pyx_XDECREF(__pyx_t_5);
   __Pyx_XDECREF(__pyx_t_6);
-  __Pyx_XDECREF(__pyx_t_8);
+  __Pyx_XDECREF(__pyx_t_9);
   { PyObject *__pyx_type, *__pyx_value, *__pyx_tb;
     __Pyx_PyThreadState_declare
     __Pyx_PyThreadState_assign
@@ -7650,7 +7291,7 @@ static int __Pyx_modinit_type_import_code(__pyx_mstatetype *__pyx_mstate) {
   #endif
   __Pyx_ImportType_CheckSize_Warn_3_2_8); if (!__pyx_mstate->__pyx_ptype_7cpython_4type_type) __PYX_ERR(2, 9, __pyx_L1_error)
   __Pyx_DECREF(__pyx_t_1); __pyx_t_1 = 0;
-  __pyx_t_1 = PyImport_ImportModule("numpy"); if (unlikely(!__pyx_t_1)) __PYX_ERR(1, 272, __pyx_L1_error)
+  __pyx_t_1 = PyImport_ImportModule("numpy"); if (unlikely(!__pyx_t_1)) __PYX_ERR(1, 202, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_1);
   __pyx_mstate->__pyx_ptype_5numpy_dtype = __Pyx_ImportType_3_2_8(__pyx_t_1, "numpy", "dtype",
   #if defined(PYPY_VERSION_NUM) && PYPY_VERSION_NUM < 0x050B0000
@@ -7660,7 +7301,7 @@ static int __Pyx_modinit_type_import_code(__pyx_mstatetype *__pyx_mstate) {
   #else
   sizeof(PyArray_Descr), __PYX_GET_STRUCT_ALIGNMENT_3_2_8(PyArray_Descr),
   #endif
-  __Pyx_ImportType_CheckSize_Ignore_3_2_8); if (!__pyx_mstate->__pyx_ptype_5numpy_dtype) __PYX_ERR(1, 272, __pyx_L1_error)
+  __Pyx_ImportType_CheckSize_Ignore_3_2_8); if (!__pyx_mstate->__pyx_ptype_5numpy_dtype) __PYX_ERR(1, 202, __pyx_L1_error)
   __pyx_mstate->__pyx_ptype_5numpy_flatiter = __Pyx_ImportType_3_2_8(__pyx_t_1, "numpy", "flatiter",
   #if defined(PYPY_VERSION_NUM) && PYPY_VERSION_NUM < 0x050B0000
   sizeof(PyArrayIterObject), __PYX_GET_STRUCT_ALIGNMENT_3_2_8(PyArrayIterObject),
@@ -7669,7 +7310,7 @@ static int __Pyx_modinit_type_import_code(__pyx_mstatetype *__pyx_mstate) {
   #else
   sizeof(PyArrayIterObject), __PYX_GET_STRUCT_ALIGNMENT_3_2_8(PyArrayIterObject),
   #endif
-  __Pyx_ImportType_CheckSize_Ignore_3_2_8); if (!__pyx_mstate->__pyx_ptype_5numpy_flatiter) __PYX_ERR(1, 317, __pyx_L1_error)
+  __Pyx_ImportType_CheckSize_Ignore_3_2_8); if (!__pyx_mstate->__pyx_ptype_5numpy_flatiter) __PYX_ERR(1, 225, __pyx_L1_error)
   __pyx_mstate->__pyx_ptype_5numpy_broadcast = __Pyx_ImportType_3_2_8(__pyx_t_1, "numpy", "broadcast",
   #if defined(PYPY_VERSION_NUM) && PYPY_VERSION_NUM < 0x050B0000
   sizeof(PyArrayMultiIterObject), __PYX_GET_STRUCT_ALIGNMENT_3_2_8(PyArrayMultiIterObject),
@@ -7678,7 +7319,7 @@ static int __Pyx_modinit_type_import_code(__pyx_mstatetype *__pyx_mstate) {
   #else
   sizeof(PyArrayMultiIterObject), __PYX_GET_STRUCT_ALIGNMENT_3_2_8(PyArrayMultiIterObject),
   #endif
-  __Pyx_ImportType_CheckSize_Ignore_3_2_8); if (!__pyx_mstate->__pyx_ptype_5numpy_broadcast) __PYX_ERR(1, 321, __pyx_L1_error)
+  __Pyx_ImportType_CheckSize_Ignore_3_2_8); if (!__pyx_mstate->__pyx_ptype_5numpy_broadcast) __PYX_ERR(1, 229, __pyx_L1_error)
   __pyx_mstate->__pyx_ptype_5numpy_ndarray = __Pyx_ImportType_3_2_8(__pyx_t_1, "numpy", "ndarray",
   #if defined(PYPY_VERSION_NUM) && PYPY_VERSION_NUM < 0x050B0000
   sizeof(PyArrayObject), __PYX_GET_STRUCT_ALIGNMENT_3_2_8(PyArrayObject),
@@ -7687,7 +7328,7 @@ static int __Pyx_modinit_type_import_code(__pyx_mstatetype *__pyx_mstate) {
   #else
   sizeof(PyArrayObject), __PYX_GET_STRUCT_ALIGNMENT_3_2_8(PyArrayObject),
   #endif
-  __Pyx_ImportType_CheckSize_Ignore_3_2_8); if (!__pyx_mstate->__pyx_ptype_5numpy_ndarray) __PYX_ERR(1, 360, __pyx_L1_error)
+  __Pyx_ImportType_CheckSize_Ignore_3_2_8); if (!__pyx_mstate->__pyx_ptype_5numpy_ndarray) __PYX_ERR(1, 238, __pyx_L1_error)
   __pyx_mstate->__pyx_ptype_5numpy_generic = __Pyx_ImportType_3_2_8(__pyx_t_1, "numpy", "generic",
   #if defined(PYPY_VERSION_NUM) && PYPY_VERSION_NUM < 0x050B0000
   sizeof(PyObject), __PYX_GET_STRUCT_ALIGNMENT_3_2_8(PyObject),
@@ -7696,7 +7337,7 @@ static int __Pyx_modinit_type_import_code(__pyx_mstatetype *__pyx_mstate) {
   #else
   sizeof(PyObject), __PYX_GET_STRUCT_ALIGNMENT_3_2_8(PyObject),
   #endif
-  __Pyx_ImportType_CheckSize_Warn_3_2_8); if (!__pyx_mstate->__pyx_ptype_5numpy_generic) __PYX_ERR(1, 873, __pyx_L1_error)
+  __Pyx_ImportType_CheckSize_Warn_3_2_8); if (!__pyx_mstate->__pyx_ptype_5numpy_generic) __PYX_ERR(1, 809, __pyx_L1_error)
   __pyx_mstate->__pyx_ptype_5numpy_number = __Pyx_ImportType_3_2_8(__pyx_t_1, "numpy", "number",
   #if defined(PYPY_VERSION_NUM) && PYPY_VERSION_NUM < 0x050B0000
   sizeof(PyObject), __PYX_GET_STRUCT_ALIGNMENT_3_2_8(PyObject),
@@ -7705,7 +7346,7 @@ static int __Pyx_modinit_type_import_code(__pyx_mstatetype *__pyx_mstate) {
   #else
   sizeof(PyObject), __PYX_GET_STRUCT_ALIGNMENT_3_2_8(PyObject),
   #endif
-  __Pyx_ImportType_CheckSize_Warn_3_2_8); if (!__pyx_mstate->__pyx_ptype_5numpy_number) __PYX_ERR(1, 875, __pyx_L1_error)
+  __Pyx_ImportType_CheckSize_Warn_3_2_8); if (!__pyx_mstate->__pyx_ptype_5numpy_number) __PYX_ERR(1, 811, __pyx_L1_error)
   __pyx_mstate->__pyx_ptype_5numpy_integer = __Pyx_ImportType_3_2_8(__pyx_t_1, "numpy", "integer",
   #if defined(PYPY_VERSION_NUM) && PYPY_VERSION_NUM < 0x050B0000
   sizeof(PyObject), __PYX_GET_STRUCT_ALIGNMENT_3_2_8(PyObject),
@@ -7714,7 +7355,7 @@ static int __Pyx_modinit_type_import_code(__pyx_mstatetype *__pyx_mstate) {
   #else
   sizeof(PyObject), __PYX_GET_STRUCT_ALIGNMENT_3_2_8(PyObject),
   #endif
-  __Pyx_ImportType_CheckSize_Warn_3_2_8); if (!__pyx_mstate->__pyx_ptype_5numpy_integer) __PYX_ERR(1, 877, __pyx_L1_error)
+  __Pyx_ImportType_CheckSize_Warn_3_2_8); if (!__pyx_mstate->__pyx_ptype_5numpy_integer) __PYX_ERR(1, 813, __pyx_L1_error)
   __pyx_mstate->__pyx_ptype_5numpy_signedinteger = __Pyx_ImportType_3_2_8(__pyx_t_1, "numpy", "signedinteger",
   #if defined(PYPY_VERSION_NUM) && PYPY_VERSION_NUM < 0x050B0000
   sizeof(PyObject), __PYX_GET_STRUCT_ALIGNMENT_3_2_8(PyObject),
@@ -7723,7 +7364,7 @@ static int __Pyx_modinit_type_import_code(__pyx_mstatetype *__pyx_mstate) {
   #else
   sizeof(PyObject), __PYX_GET_STRUCT_ALIGNMENT_3_2_8(PyObject),
   #endif
-  __Pyx_ImportType_CheckSize_Warn_3_2_8); if (!__pyx_mstate->__pyx_ptype_5numpy_signedinteger) __PYX_ERR(1, 879, __pyx_L1_error)
+  __Pyx_ImportType_CheckSize_Warn_3_2_8); if (!__pyx_mstate->__pyx_ptype_5numpy_signedinteger) __PYX_ERR(1, 815, __pyx_L1_error)
   __pyx_mstate->__pyx_ptype_5numpy_unsignedinteger = __Pyx_ImportType_3_2_8(__pyx_t_1, "numpy", "unsignedinteger",
   #if defined(PYPY_VERSION_NUM) && PYPY_VERSION_NUM < 0x050B0000
   sizeof(PyObject), __PYX_GET_STRUCT_ALIGNMENT_3_2_8(PyObject),
@@ -7732,7 +7373,7 @@ static int __Pyx_modinit_type_import_code(__pyx_mstatetype *__pyx_mstate) {
   #else
   sizeof(PyObject), __PYX_GET_STRUCT_ALIGNMENT_3_2_8(PyObject),
   #endif
-  __Pyx_ImportType_CheckSize_Warn_3_2_8); if (!__pyx_mstate->__pyx_ptype_5numpy_unsignedinteger) __PYX_ERR(1, 881, __pyx_L1_error)
+  __Pyx_ImportType_CheckSize_Warn_3_2_8); if (!__pyx_mstate->__pyx_ptype_5numpy_unsignedinteger) __PYX_ERR(1, 817, __pyx_L1_error)
   __pyx_mstate->__pyx_ptype_5numpy_inexact = __Pyx_ImportType_3_2_8(__pyx_t_1, "numpy", "inexact",
   #if defined(PYPY_VERSION_NUM) && PYPY_VERSION_NUM < 0x050B0000
   sizeof(PyObject), __PYX_GET_STRUCT_ALIGNMENT_3_2_8(PyObject),
@@ -7741,7 +7382,7 @@ static int __Pyx_modinit_type_import_code(__pyx_mstatetype *__pyx_mstate) {
   #else
   sizeof(PyObject), __PYX_GET_STRUCT_ALIGNMENT_3_2_8(PyObject),
   #endif
-  __Pyx_ImportType_CheckSize_Warn_3_2_8); if (!__pyx_mstate->__pyx_ptype_5numpy_inexact) __PYX_ERR(1, 883, __pyx_L1_error)
+  __Pyx_ImportType_CheckSize_Warn_3_2_8); if (!__pyx_mstate->__pyx_ptype_5numpy_inexact) __PYX_ERR(1, 819, __pyx_L1_error)
   __pyx_mstate->__pyx_ptype_5numpy_floating = __Pyx_ImportType_3_2_8(__pyx_t_1, "numpy", "floating",
   #if defined(PYPY_VERSION_NUM) && PYPY_VERSION_NUM < 0x050B0000
   sizeof(PyObject), __PYX_GET_STRUCT_ALIGNMENT_3_2_8(PyObject),
@@ -7750,7 +7391,7 @@ static int __Pyx_modinit_type_import_code(__pyx_mstatetype *__pyx_mstate) {
   #else
   sizeof(PyObject), __PYX_GET_STRUCT_ALIGNMENT_3_2_8(PyObject),
   #endif
-  __Pyx_ImportType_CheckSize_Warn_3_2_8); if (!__pyx_mstate->__pyx_ptype_5numpy_floating) __PYX_ERR(1, 885, __pyx_L1_error)
+  __Pyx_ImportType_CheckSize_Warn_3_2_8); if (!__pyx_mstate->__pyx_ptype_5numpy_floating) __PYX_ERR(1, 821, __pyx_L1_error)
   __pyx_mstate->__pyx_ptype_5numpy_complexfloating = __Pyx_ImportType_3_2_8(__pyx_t_1, "numpy", "complexfloating",
   #if defined(PYPY_VERSION_NUM) && PYPY_VERSION_NUM < 0x050B0000
   sizeof(PyObject), __PYX_GET_STRUCT_ALIGNMENT_3_2_8(PyObject),
@@ -7759,7 +7400,7 @@ static int __Pyx_modinit_type_import_code(__pyx_mstatetype *__pyx_mstate) {
   #else
   sizeof(PyObject), __PYX_GET_STRUCT_ALIGNMENT_3_2_8(PyObject),
   #endif
-  __Pyx_ImportType_CheckSize_Warn_3_2_8); if (!__pyx_mstate->__pyx_ptype_5numpy_complexfloating) __PYX_ERR(1, 887, __pyx_L1_error)
+  __Pyx_ImportType_CheckSize_Warn_3_2_8); if (!__pyx_mstate->__pyx_ptype_5numpy_complexfloating) __PYX_ERR(1, 823, __pyx_L1_error)
   __pyx_mstate->__pyx_ptype_5numpy_flexible = __Pyx_ImportType_3_2_8(__pyx_t_1, "numpy", "flexible",
   #if defined(PYPY_VERSION_NUM) && PYPY_VERSION_NUM < 0x050B0000
   sizeof(PyObject), __PYX_GET_STRUCT_ALIGNMENT_3_2_8(PyObject),
@@ -7768,7 +7409,7 @@ static int __Pyx_modinit_type_import_code(__pyx_mstatetype *__pyx_mstate) {
   #else
   sizeof(PyObject), __PYX_GET_STRUCT_ALIGNMENT_3_2_8(PyObject),
   #endif
-  __Pyx_ImportType_CheckSize_Warn_3_2_8); if (!__pyx_mstate->__pyx_ptype_5numpy_flexible) __PYX_ERR(1, 889, __pyx_L1_error)
+  __Pyx_ImportType_CheckSize_Warn_3_2_8); if (!__pyx_mstate->__pyx_ptype_5numpy_flexible) __PYX_ERR(1, 825, __pyx_L1_error)
   __pyx_mstate->__pyx_ptype_5numpy_character = __Pyx_ImportType_3_2_8(__pyx_t_1, "numpy", "character",
   #if defined(PYPY_VERSION_NUM) && PYPY_VERSION_NUM < 0x050B0000
   sizeof(PyObject), __PYX_GET_STRUCT_ALIGNMENT_3_2_8(PyObject),
@@ -7777,7 +7418,7 @@ static int __Pyx_modinit_type_import_code(__pyx_mstatetype *__pyx_mstate) {
   #else
   sizeof(PyObject), __PYX_GET_STRUCT_ALIGNMENT_3_2_8(PyObject),
   #endif
-  __Pyx_ImportType_CheckSize_Warn_3_2_8); if (!__pyx_mstate->__pyx_ptype_5numpy_character) __PYX_ERR(1, 891, __pyx_L1_error)
+  __Pyx_ImportType_CheckSize_Warn_3_2_8); if (!__pyx_mstate->__pyx_ptype_5numpy_character) __PYX_ERR(1, 827, __pyx_L1_error)
   __pyx_mstate->__pyx_ptype_5numpy_ufunc = __Pyx_ImportType_3_2_8(__pyx_t_1, "numpy", "ufunc",
   #if defined(PYPY_VERSION_NUM) && PYPY_VERSION_NUM < 0x050B0000
   sizeof(PyUFuncObject), __PYX_GET_STRUCT_ALIGNMENT_3_2_8(PyUFuncObject),
@@ -7786,7 +7427,7 @@ static int __Pyx_modinit_type_import_code(__pyx_mstatetype *__pyx_mstate) {
   #else
   sizeof(PyUFuncObject), __PYX_GET_STRUCT_ALIGNMENT_3_2_8(PyUFuncObject),
   #endif
-  __Pyx_ImportType_CheckSize_Ignore_3_2_8); if (!__pyx_mstate->__pyx_ptype_5numpy_ufunc) __PYX_ERR(1, 955, __pyx_L1_error)
+  __Pyx_ImportType_CheckSize_Ignore_3_2_8); if (!__pyx_mstate->__pyx_ptype_5numpy_ufunc) __PYX_ERR(1, 866, __pyx_L1_error)
   __Pyx_DECREF(__pyx_t_1); __pyx_t_1 = 0;
   __Pyx_RefNannyFinishContext();
   return 0;
@@ -8103,19 +7744,19 @@ __Pyx_RefNannySetupContext("PyInit_covertree_knn", 0);
   __pyx_t_3 = __Pyx_PyUnicode_AsDouble(__pyx_mstate_global->__pyx_n_u_inf); if (unlikely(__PYX_CHECK_FLOAT_EXCEPTION(__pyx_t_3, ((double)((double)-1))) && PyErr_Occurred())) __PYX_ERR(0, 8, __pyx_L1_error)
   __pyx_v_13covertree_knn_INF = __pyx_t_3;
 
-  /* "covertree_knn.pyx":120
+  /* "covertree_knn.pyx":126
  * 
  * 
  * def all_knn_parallel(tree, Py_ssize_t k):             # <<<<<<<<<<<<<<
  *     cdef np.ndarray[double, ndim=2, mode="c"] data = np.ascontiguousarray(tree.data_arr, dtype=np.float64)
  *     cdef Py_ssize_t n = data.shape[0]
 */
-  __pyx_t_2 = __Pyx_CyFunction_New(&__pyx_mdef_13covertree_knn_1all_knn_parallel, 0, __pyx_mstate_global->__pyx_n_u_all_knn_parallel, NULL, __pyx_mstate_global->__pyx_n_u_covertree_knn, __pyx_mstate_global->__pyx_d, ((PyObject *)__pyx_mstate_global->__pyx_codeobj_tab[0])); if (unlikely(!__pyx_t_2)) __PYX_ERR(0, 120, __pyx_L1_error)
+  __pyx_t_2 = __Pyx_CyFunction_New(&__pyx_mdef_13covertree_knn_1all_knn_parallel, 0, __pyx_mstate_global->__pyx_n_u_all_knn_parallel, NULL, __pyx_mstate_global->__pyx_n_u_covertree_knn, __pyx_mstate_global->__pyx_d, ((PyObject *)__pyx_mstate_global->__pyx_codeobj_tab[0])); if (unlikely(!__pyx_t_2)) __PYX_ERR(0, 126, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_2);
   #if CYTHON_COMPILING_IN_CPYTHON && PY_VERSION_HEX >= 0x030E0000
   PyUnstable_Object_EnableDeferredRefcount(__pyx_t_2);
   #endif
-  if (PyDict_SetItem(__pyx_mstate_global->__pyx_d, __pyx_mstate_global->__pyx_n_u_all_knn_parallel, __pyx_t_2) < (0)) __PYX_ERR(0, 120, __pyx_L1_error)
+  if (PyDict_SetItem(__pyx_mstate_global->__pyx_d, __pyx_mstate_global->__pyx_n_u_all_knn_parallel, __pyx_t_2) < (0)) __PYX_ERR(0, 126, __pyx_L1_error)
   __Pyx_DECREF(__pyx_t_2); __pyx_t_2 = 0;
 
   /* "covertree_knn.pyx":1
@@ -8164,7 +7805,7 @@ __Pyx_RefNannySetupContext("PyInit_covertree_knn", 0);
 
 static int __Pyx_InitCachedBuiltins(__pyx_mstatetype *__pyx_mstate) {
   CYTHON_UNUSED_VAR(__pyx_mstate);
-  __pyx_builtin_id = __Pyx_GetBuiltinName(__pyx_mstate->__pyx_n_u_id); if (!__pyx_builtin_id) __PYX_ERR(0, 135, __pyx_L1_error)
+  __pyx_builtin_id = __Pyx_GetBuiltinName(__pyx_mstate->__pyx_n_u_id); if (!__pyx_builtin_id) __PYX_ERR(0, 141, __pyx_L1_error)
 
   /* Cached unbound methods */
   __pyx_mstate->__pyx_umethod_PyDict_Type_items.type = (PyObject*)&PyDict_Type;
@@ -8193,25 +7834,25 @@ static int __Pyx_InitCachedConstants(__pyx_mstatetype *__pyx_mstate) {
 static int __Pyx_InitConstants(__pyx_mstatetype *__pyx_mstate) {
   CYTHON_UNUSED_VAR(__pyx_mstate);
   {
-    const struct { const unsigned int length: 10; } index[] = {{1},{17},{39},{34},{20},{16},{12},{5},{17},{18},{1},{2},{8},{13},{18},{4},{5},{13},{6},{7},{4},{5},{2},{4},{8},{2},{5},{5},{7},{4},{8},{2},{2},{2},{2},{2},{5},{3},{4},{13},{5},{1},{8},{8},{10},{1},{8},{2},{5},{5},{6},{2},{5},{2},{3},{4},{5},{2},{3},{2},{3},{11},{3},{2},{12},{4},{6},{12},{10},{5},{8},{4},{6},{5},{702}};
-    #if (CYTHON_COMPRESS_STRINGS) == 2 /* compression: bz2 (944 bytes) */
-const char* const cstring = "BZh91AY&SY\215\246\240\354\000\000s\377\377\377\377\377\366\377\345\177\200\277#\177\363\277\377\377\362\300@@@@@@@@@@@@\000@\000@\002\375\245\333\00088j\251\376\242\200\000z\217F\3215\0322zG\246\232A\264C\322\003A\204\032\r\0324\332\232z\203\324i\232L\203S\021\242\000\231L\023jyM\032\214\232h\000\003@\000\000\000\r\006\200\003@\252\237\344\236\247\245F\200a2i\210\311\223\023C\023@h\300\21540\203&\023 \302\032\000`\321M\244M=\032\243M\000\000\000\000\0004\000\000\000\001\240\0320OSB\017\2414N\024\n)\350\224W\366\201)~\231\00332 \024\023\361o\nR\026\361\020\0164\357\220\3774\032\002\004\3062\230\242\024\034\245\031\322\034\217hH9R\201\205 \255%\0178\2169\200%\3050x\210\30210B 9*Y\242B\201\220\231\"IPp\340\020K\230m\205\201\241\366\265\013\325a\026\265\204\330x;L\020\333=O\377G\234\3710:\370Py\325\205\203\021\205\025\007\265\316\251\0205\204\275c\366\312@\234\020AX\221\266\010S\032\312\032J\257H\032\020\265Q\"\025\224\243E\200+k\241)\360\311\375\313\034\rB\376\006\344B\032 \334\010\224\213\371T\021\365\013\035\017\306\240\343M\010!\254\310\031\324|\243(\2714\347\n18\270\224\030Lu\265J\220q\305\270\324\302+lU\320l\241\231\372\014\264h\211\263\\\216q\024oG4e~\205\372\317\035\315\335\023EZ5B\3634}Y\"\206D\305V\017\226\020\345\243\315\025\222T\264\022i\273!\235\002C\235\3027V\310N,\300\340\361\031|\355\2065\212G\215\274\241\360v\226A\006\3754\252\247\276\024F0\346\3318f\327\031)\221g0\331\250\336\277h\266`w3(\254\024\243\033\205\202\353i4%\217\016\245/\026\2538J%\022M\234, \330\221\254tF\200\265c\231\247`71\0161!\260\265U\256j\"JJ\355\005W\023\"*\316FV\262\2205\274U\225\341\2325 \332!4\271\236\026-0\206\001\003|\202\362\n\324I-\351\r%\232\231B\024\363\245\021\006\320`Ws\346\326\2644\365r\242e\252\233\340L\021\224\202\223\033B\200DDb\021\263Z\366',\005\325\265JLA\351,i}\324g\2140T\"\02074\343\230\361\254(\r\205\301\246\362\004\257\305\235\202\376-%u\270'\311;\003\177s2\336\\\351\204`0\224\330\374\027N\302\200\333K\343\\\305\2664\332i\227\031\364y=.\2339L\024\020\367uF\321""\000DE}=\271\345\260\032\241\362\215&\376\205\016\222\343\017\020\320\247[\262\035\243\355\324p\336\032\352\237\010r\340X{\310\357\303\353&\024*g\332\3379ZU\325\016N/Z\344\342\260\216!R\031\210\252\330\"O\272\023\356\236A9!O\177\323\030\301\316t\337&YRI\202k\254\302//-\230\351}\203\230\023\024\231e1\035\373G\013\202\000\203\004L\227vE\303>\301\230\t\203$DPB@\315\re\265\026G\3063sZ\224\2064dOrj\331\255\255\026J\010O\210\204fs\037\221z\216U\225\304H\244\205\333\254\312J\364\355\273osr:\314\205\360]\257F\256\314\242\304h\037\235\000\206\344S4\230\361(\304\3270\023I.k\002\000LDI!\232f\260\372+\020\273\222)\302\204\204m5\007`";
-    PyObject *data = __Pyx_DecompressString(cstring, 944, 2);
+    const struct { const unsigned int length: 10; } index[] = {{1},{17},{38},{33},{20},{16},{12},{5},{17},{18},{1},{2},{8},{13},{18},{4},{5},{13},{6},{7},{4},{5},{2},{4},{8},{2},{5},{5},{7},{4},{8},{2},{2},{2},{2},{2},{5},{3},{4},{13},{5},{1},{8},{8},{10},{1},{8},{2},{5},{5},{6},{2},{5},{2},{3},{4},{5},{2},{3},{2},{3},{11},{3},{2},{12},{4},{6},{12},{10},{5},{8},{4},{6},{5},{702}};
+    #if (CYTHON_COMPRESS_STRINGS) == 2 /* compression: bz2 (939 bytes) */
+const char* const cstring = "BZh91AY&SY\n1\\\252\000\000s\377\377\377\377\377\366\377\345\177\200\277#\177\363\277\377\377\362\300@@@@@@@@@@@@\000@\000@\002\375\245\333\00088j\251\376\242\200\000z\217F\3215\0322zG\246\232A\344C\322\003A\204\032\r\0324\332\232h=F\231\244\31051\032 \t\224\301OjyS\323(z\232h\000\000\000\000\000\000\320h\0004\n\247\344\236\247\245\rLA\221\246F \006\020d2\0320@\032\003\021\223\020\321\221\220`\203E6\2210j\217S@\000\000\000\000\r\000\000\000\000h\006\214\023\324\320\203\350M\023\205\002\216z%\025\375\240J_\246@\314\314\210\005\004\374[\202\224Kp\210\006\230w\310\177\232\r\001\002c\031LQ\n\016R\214\351\016G\264$\034\251@\302\220V\222\207\234F\361\200%\3070x\211\002A>!\020\034\225,\321!@\374&H\222T\0328\004\022\346\033!|0:\306!z\254\"\326\260\233\016\006\351\202\033'\251\337\347\247:O\206\335\n\0166\260\260b0\242\240\366\271\325\"\006\260\227\254~\331H\023\202\010+\0226\301\ncYCIU\351\003B\026\242$B\262\224h\246\005Yt%5\330\274\330m\345\005\233o\010\2042\301\340\021)\026q?Xh\261!\312\rBhA\rf@\316/\224z\213SNp\243\033K\215A\362}\266T\252#x[\013\274\002\266\305]\006\312\031\216\306i\213\204\331\255G8\2127\243\2326\257\262\375g\216\326\350&\212\256\252\0361Qz\262E\014\211\212\254\037,!\313G\232+$\251h$\314\354\206t\t\016w\010\335[!8\263\003\203\304e\363\266\030\326)\0366r\207\301\332\231\004\033\364\324\252\236\370Q\030\303\237\\\341\237Xd\246E\234\303f\243x\375\202\327\201\334\314\242\260R\214n\026\013\255\244\320\226<;\212^-VpTJ$\233HXA\261#X\350\215\001h\216f\235\200\334\3048\304\206\302\320\255sQ\022RWi\252\270\231\021Vr2\265\224\201\255\342\254\257\014\361\251\006\321\t\245\316\360\261f\010`\0207\310/ \255D\222\336\220\322Y\251\224!O:Q\020m\006\005w>m[COFTL\265S|\t\2022\220RchP\010\210\214B6j\336\304\345\200\272\266\251I\210=%\215/\272\215\240\303\005B!\003sN9\217\032\302\200\330\\\032o J\374ZX/\342\324W[\202|\223\2607\3673-\345N\230F\003\tM\217\301t\354(\r\224\2765\214[cM\246\231q\237G\221\322\351\263\222\301A\017wTl\020\004DW\323\234\234[\001\271\377(\321s\350O""\351.0\361\r\nU{!\332>\3357M\341\256\251\360\207.\005w\274\216\374>\252aB\244}\255\363\225\243YP\354\322\365\254N\253\010\342\024\341\230\212\245r$\373\241?`\362\t\311\n{\376\230\306\016\363\246\3712\312\222L\023]f\021yyL\307K\354\034\300\226\244\273)\210\357\3328\\\020\004\030\"\\\253\262.\031\366\014\300L\031\"\"\202\022\006lk-\250\262>1\234\230\333HcFD\367f-\232\342\321d\240\204\350\210Fg1\371\027\250eY\\D\212H]\272\313I^\233\267m\356nK\014\310_\006\305j\0256Z,F\301\371\320\0105\264f\223\036\005\030\232\346\002i%\315`@\t\210\211$\034\031\2546\225\376.\344\212p\241 \024b\271T";
+    PyObject *data = __Pyx_DecompressString(cstring, 939, 2);
     if (unlikely(!data)) __PYX_ERR(0, 1, __pyx_L1_error)
     const char* const bytes = __Pyx_PyBytes_AsString(data);
     #if !CYTHON_ASSUME_SAFE_MACROS
     if (likely(bytes)); else { Py_DECREF(data); __PYX_ERR(0, 1, __pyx_L1_error) }
     #endif
-    #elif (CYTHON_COMPRESS_STRINGS) != 0 /* compression: zlib (887 bytes) */
-const char* const cstring = "x\332eRMo\333F\020\255\024\326Q\033\271\255l9N\212\026\265\034\307m\200\302\250\344\217\034\013\331\256\201\036ZD\362Wm ^\254\226\313j+\222K\221KE*P4G\036\367\270\307=\362\310#\217>\352\310#\217\376\t\375\t\035\212I\332\246\207\031\316.gg\336{3\337\023>\241\276\360)E#\327\335\361fS7t\274\331\016\"\334\247;Nh\013\206}\037\3176,\314ljn\010\276\301\034\217\373\342\337i\241\203\305\360\177\031\010\275\230M\301\216\031\021\350g:\025}ja\333.\372 \017\373\020R\033!\354\272\\`A!*\372\340\200pW\260_C\036\006o.f.a|\007\032\361P0\227\006\204\014\311\220\331\246O\335\267_d\331X\020\033\376\"\346\"\341cB\007\230\214\010\200,\314\373\017I\022\010\354\213\322{d\202\355\302<\363;\023\013\\X\001\304\364L1\363(u<1\263l\216\305\301\236\025\002vd\205.Ahh\016\3310`\035f2\323\301\036s-\346\n\017\261\000\275\203\311\004u\202\021B\016\006D\340\247\310d\001h\342p3\264\201-\\\272\330)\002\323\265(\026.\244\230\013\347\271 \211I\003\327s\241\262\307\274\205\324\334\344\246\307\031g\036xW\000O\223N=\356\215\031B\343\020\333e1\237sQ\0303\021\n\250x\323\002\"\023\264\207a\002i\002\240\004-\240\024\202\000\365\220\006\277S\237\007\257+\271\261\237\364\263\347?\316\033\363\255\371(\273B\031\302\031\036\344\306#e\250\023\335\322\355\334\370B\035\353%\215\36587\276\215\017c\232t\222\323\364\303\364\364v\351v0\207\n\317\342\225x?\251&O\222\263t-\265n\017oqn<\210\366\"xp\377u\030\035E\241<\222\276ZU\335\274\366i$d\373\316\250G\335\374\235\213z\271\361q\324\312k\313\321\271\334\222\270\010z\321@V\344\272\272\247\332\305\263\345\350Rve/\257\325\243\037\344\212l\347\365\006\374\254\250Fn<.\n+(\361T\367\365$\356\305f\262\235V\323Vnl\351Cm\305\335\370,y\230\370)\244n\353A\274\024\343X$\007\351J\n\324\276\211\253\361vRI\232\311E\332I\241FSv\357\214Z\264\024Q\331\226\335\022Q\013\332\325\036D\355\350Dn\226w\275\310\222\207%\316>\260\254\025\034.\344\256\304\022\016\237D8\232\310\323\005\270\005\334F^\177\254\326uE\257\201\210~\334\210[\377 \371s\241\327o\331\013\222\021\232\321Q6\2623\233g<\314\302W\331\253""\351\235\361\020\212\n\320\340H\215\213I\374\004\317\237\000GP\370+\365\007p\273H\332\t\250\370\245z\031\267\342\275x\234T\336;|\256Zj\037\2327\312\260\243z\212\024\207u9VU\270\330U\270xq\016\263\356\350\236\306\177\325?\370h\255\324z9\272\226\023\310\037\350\252^L\347F\035\350\206\336\004Y\313\031\275\325gW\016`P\035u\251\217\200`\023\360\r\223Az?\0055>\203)6\345/\352L7\365e|\222<K\237\337~=\177\224\365\316\263\363\253\354\352:\273\276\311nP^[\005\275\217a\347\216\365=\275\007EVa\323\010\314\245\237\004\351f\332-5^l\007h\\n\327\337\311\240\365`";
-    PyObject *data = __Pyx_DecompressString(cstring, 887, 1);
+    #elif (CYTHON_COMPRESS_STRINGS) != 0 /* compression: zlib (886 bytes) */
+const char* const cstring = "x\332eRMo\333F\020\255\024\326Q\033\271\255l9N\212\026\265\034\307m\200\302\250\344\217\034\013\331\256\201\036ZD\362Wm ^\254\310e\265\025\311]\221KE*P4G\036\367\270\307=\362\310#\217>\352\310#\217\376\t\375\t\035\212I\332\246\207\031\316.gg\336{3\337\233lB|\341\023\202F\236\267\303gS/t\371l\307d>\331qCGP\354\373x\266ac\352\020kC\260\r\352r\346\213\177e\205.\026\303\377% \364b6\005;\246\246@?\223\251\350\023\033;N\321\005q\354CH\034\204\260\3471\201\005\201\250h\203\003\223y\202\376\032\2620xs1\363L\312\212F,\024\324#\201i\016\315!u,\237xo\277\310v\2600\035\370\213\250\207\204\217M2\300\346\310\004\214\205\361\377P4\003\201}QznN\260S\030\267\276\263\260\300\205\025@,n\211\031'\304\345bf;\014\213\203=;\004\354\310\016=\023\241\2415\244\303\200v\250E-\027s\352\331\324\023\034\321\000\275\203I\005q\203\021B.\006D\340\247\310\242\001h\3422+t\200-\\z\330-\002\313\263\t\026\036\244X\013\307=\220\304\"\201\307=\250\314)_(\315,fqF\031\345\340=\001<-2\345\214\217)B\343\020;e1\2371Q\030\265\020\n\210x\323\002\"\013\264\207Y\002i\023@\tR@)\004\001\352!\t~'>\013^Wrc?\351g\317\177\2347\346[\363Qv\2052\2043<\310\215G\312P'\272\245\333\271\361\205:\326K\032\353qn|\033\037\306$\351$\247\351\207\351\351\355\322\355`\016\025\236\305+\361~RM\236$g\351Zj\337\036\336\342\334x\020\355E\360\340\376\3530:\212By$}\265\252\272y\355\323H\310\366\235Q\217\272\371;\027\365r\343\343\250\225\327\226\243s\271%q\021\364\242\201\254\310uuO\265\213g\313\321\245\354\312^^\253G?\310\025\331\316\353\r\370YQ\215\334x\\\024VP\342\251\356\353I\334\213\255d;\255\246\255\334\330\322\207\332\216\273\361Y\3620\361SH\335\326\203x)\306\261H\016\322\225\024\250}\023W\343\355\244\2224\223\213\264\223B\215\246\354\336\031\265h)\"\262-\273%\242\026\264\253=\210\332\321\211\334,\357z\221-\017K\234}`Y+8\\\310]\211%\034>\211p4\221\247\013p\013\270\215\274\376X\255\353\212^\003\021\375\270\021\267\376A\362\347B\257\337\262\027ff\222\214\214\262\221\2239,ca\026\276\312^M\357\214\207PT\200\006Gj\\L\342'x\376\0048\202\302_""\251?\200\333E\322N@\305/\325\313\270\025\357\305\343\244\362\336\341s\325R\373\320\274Q\206\035\325SfqX\227cU\205\213]\205\213\027\3470\353\216\356i\374W\375\203\217\326J\255\227\243k9\201\374\201\256\352\305tn\324\201n\350M\220\265\234\321[}v\345\000\006\325Q\227\372\010\0106\001\3370\031\244\367SP\3433\230bS\376\242\316tS_\306'\311\263\364\371\355\327\363GY\357<;\277\312\256\256\263\353\233\354\006\345\265U\320\373\030v\356X\337\323{Pd\0256\315\204\271\364\223 \335L\273\245\306\213\355\000\215\313\355\372\033:m\364\242";
+    PyObject *data = __Pyx_DecompressString(cstring, 886, 1);
     if (unlikely(!data)) __PYX_ERR(0, 1, __pyx_L1_error)
     const char* const bytes = __Pyx_PyBytes_AsString(data);
     #if !CYTHON_ASSUME_SAFE_MACROS
     if (likely(bytes)); else { Py_DECREF(data); __PYX_ERR(0, 1, __pyx_L1_error) }
     #endif
-    #else /* compression: none (1225 bytes) */
-const char* const bytes = "?covertree_knn.pyxnumpy._core.multiarray failed to importnumpy._core.umath failed to import__Pyx_PyDict_NextRefall_knn_parallel__annotate__arrayascontiguousarrayasyncio.coroutinescchchildrenchildren_flatcline_in_tracebackcnumcnumpcovertree_knncstartcstartpcvalcvalpd0datadata_arrdpdtypeemptyfloat64full__func__hdhihsi2ididmapinfintp_is_coroutineitemsk__main__max_dist__module__n__name__ndnfeatnmaxdnmaxdpnnnodesnpnpinpipnumpyododpoioippoint_indexpopqi__qualname__rootrootid__set_name__setdefaultstack__test__treevalueszeros\200\001\330\0045\260R\3207I\310\021\310$\310k\320Y_\320_a\320ab\330\004\030\230\004\230F\240!\2401\330\004\034\230D\240\006\240a\240q\330\004,\250B\250e\2602\260S\270\005\270S\300\006\300b\310\001\330\004)\250\022\2505\260\002\260#\260T\270\025\270f\300B\300a\330\004\013\2104\210q\330\004\007\200u\210C\210u\220C\220r\230\023\230A\330\010\017\210t\2201\340\004\014\210A\330\004\014\210A\330\004\014\210A\210Q\330\004\n\210!\330\010\r\210U\220$\220a\330\010\r\210Q\210b\220\001\220\027\230\003\2301\230A\330\010\r\210W\220A\220Q\330\010\014\210E\220\022\2201\330\014\021\220\027\230\001\230\021\330\004\031\230\023\230A\230Q\330\004%\240R\240v\250Q\250d\260&\270\002\270!\330\004$\240B\240f\250A\250T\260\026\260r\270\021\330\004&\240b\250\006\250a\250t\2606\270\022\2701\330\004(\250\002\250&\260\001\260\024\260V\2702\270Q\330\004\024\220A\340\004\010\210\006\210e\2201\220A\330\010\r\210U\220!\2201\330\010\013\2101\210F\220\"\220A\330\010\r\210Q\210f\220B\220a\330\010\r\210R\210q\330\010\014\210A\210V\2203\220a\220q\330\010\016\210a\210v\220S\230\001\230\021\330\010\014\210E\220\021\330\014\031\230\027\240\001\240\025\240a\240r\250\021\250!\330\004&\240b\250\006\250a\250\177\270f\300B\300j\320Pc\320ce\320ek\320kl\320lo\320ou\320uw\320wx\340\004\026\220a\220t\2301\230C\230q\330\004\034\230M\250\021\250#\250Q\250a\330\004\037\230}\250A\250V\2601\260A\330\004\035\230]\250!\2504\250q\260\001\330\004\035\230]\250!\2504\250q\260\001\330\004\032\230!\2305\240\001\240""\021\330\004\032\230!\2302\230Q\230c\240\021\330\004\027\220q\230\002\230!\2303\230a\330\004\035\230U\240!\2402\240Q\240a\360\014\000\t\025\220A\220Q\330\010\r\210Z\220v\230Q\230b\240\002\240!\330\010\r\210^\2306\240\021\240\"\240B\240a\330\010\r\210Q\330\010\r\210U\220!\2203\220b\230\003\2302\230W\240C\240r\250\024\250Q\250h\260b\270\007\270q\330\010\020\220\001\220\024\220X\230T\240\024\240W\250F\260)\2707\300'\310\030\320QU\320UY\320YZ\320Z^\320^_\330\010\023\2201\220D\230\004\230D\240\003\2404\240r\250\023\250B\250c\260\024\260R\260s\270\"\270A\330\010\014\210A\210U\220$\220a\220q\330\004\013\2104\210q";
+    #else /* compression: none (1223 bytes) */
+const char* const bytes = "?covertree_knn.pyxnumpy.core.multiarray failed to importnumpy.core.umath failed to import__Pyx_PyDict_NextRefall_knn_parallel__annotate__arrayascontiguousarrayasyncio.coroutinescchchildrenchildren_flatcline_in_tracebackcnumcnumpcovertree_knncstartcstartpcvalcvalpd0datadata_arrdpdtypeemptyfloat64full__func__hdhihsi2ididmapinfintp_is_coroutineitemsk__main__max_dist__module__n__name__ndnfeatnmaxdnmaxdpnnnodesnpnpinpipnumpyododpoioippoint_indexpopqi__qualname__rootrootid__set_name__setdefaultstack__test__treevalueszeros\200\001\330\0045\260R\3207I\310\021\310$\310k\320Y_\320_a\320ab\330\004\030\230\004\230F\240!\2401\330\004\034\230D\240\006\240a\240q\330\004,\250B\250e\2602\260S\270\005\270S\300\006\300b\310\001\330\004)\250\022\2505\260\002\260#\260T\270\025\270f\300B\300a\330\004\013\2104\210q\330\004\007\200u\210C\210u\220C\220r\230\023\230A\330\010\017\210t\2201\340\004\014\210A\330\004\014\210A\330\004\014\210A\210Q\330\004\n\210!\330\010\r\210U\220$\220a\330\010\r\210Q\210b\220\001\220\027\230\003\2301\230A\330\010\r\210W\220A\220Q\330\010\014\210E\220\022\2201\330\014\021\220\027\230\001\230\021\330\004\031\230\023\230A\230Q\330\004%\240R\240v\250Q\250d\260&\270\002\270!\330\004$\240B\240f\250A\250T\260\026\260r\270\021\330\004&\240b\250\006\250a\250t\2606\270\022\2701\330\004(\250\002\250&\260\001\260\024\260V\2702\270Q\330\004\024\220A\340\004\010\210\006\210e\2201\220A\330\010\r\210U\220!\2201\330\010\013\2101\210F\220\"\220A\330\010\r\210Q\210f\220B\220a\330\010\r\210R\210q\330\010\014\210A\210V\2203\220a\220q\330\010\016\210a\210v\220S\230\001\230\021\330\010\014\210E\220\021\330\014\031\230\027\240\001\240\025\240a\240r\250\021\250!\330\004&\240b\250\006\250a\250\177\270f\300B\300j\320Pc\320ce\320ek\320kl\320lo\320ou\320uw\320wx\340\004\026\220a\220t\2301\230C\230q\330\004\034\230M\250\021\250#\250Q\250a\330\004\037\230}\250A\250V\2601\260A\330\004\035\230]\250!\2504\250q\260\001\330\004\035\230]\250!\2504\250q\260\001\330\004\032\230!\2305\240\001\240""\021\330\004\032\230!\2302\230Q\230c\240\021\330\004\027\220q\230\002\230!\2303\230a\330\004\035\230U\240!\2402\240Q\240a\360\014\000\t\025\220A\220Q\330\010\r\210Z\220v\230Q\230b\240\002\240!\330\010\r\210^\2306\240\021\240\"\240B\240a\330\010\r\210Q\330\010\r\210U\220!\2203\220b\230\003\2302\230W\240C\240r\250\024\250Q\250h\260b\270\007\270q\330\010\020\220\001\220\024\220X\230T\240\024\240W\250F\260)\2707\300'\310\030\320QU\320UY\320YZ\320Z^\320^_\330\010\023\2201\220D\230\004\230D\240\003\2404\240r\250\023\250B\250c\260\024\260R\260s\270\"\270A\330\010\014\210A\210U\220$\220a\220q\330\004\013\2104\210q";
     PyObject *data = NULL;
     CYTHON_UNUSED_VAR(__Pyx_DecompressString);
     #endif
@@ -8327,7 +7968,7 @@ static int __Pyx_CreateCodeObjects(__pyx_mstatetype *__pyx_mstate) {
   PyObject* tuple_dedup_map = PyDict_New();
   if (unlikely(!tuple_dedup_map)) return -1;
   {
-    const __Pyx_PyCode_New_function_description descr = {2, 0, 0, 36, (unsigned int)(CO_OPTIMIZED|CO_NEWLOCALS), 120};
+    const __Pyx_PyCode_New_function_description descr = {2, 0, 0, 36, (unsigned int)(CO_OPTIMIZED|CO_NEWLOCALS), 126};
     PyObject* const varnames[] = {__pyx_mstate->__pyx_n_u_tree, __pyx_mstate->__pyx_n_u_k, __pyx_mstate->__pyx_n_u_data, __pyx_mstate->__pyx_n_u_n, __pyx_mstate->__pyx_n_u_nfeat, __pyx_mstate->__pyx_n_u_oi, __pyx_mstate->__pyx_n_u_od, __pyx_mstate->__pyx_n_u_root, __pyx_mstate->__pyx_n_u_nodes, __pyx_mstate->__pyx_n_u_idmap, __pyx_mstate->__pyx_n_u_stack, __pyx_mstate->__pyx_n_u_nd, __pyx_mstate->__pyx_n_u_c, __pyx_mstate->__pyx_n_u_nn, __pyx_mstate->__pyx_n_u_npi, __pyx_mstate->__pyx_n_u_nmaxd, __pyx_mstate->__pyx_n_u_cnum, __pyx_mstate->__pyx_n_u_cstart, __pyx_mstate->__pyx_n_u_children_flat, __pyx_mstate->__pyx_n_u_i2, __pyx_mstate->__pyx_n_u_ch, __pyx_mstate->__pyx_n_u_cval, __pyx_mstate->__pyx_n_u_dp, __pyx_mstate->__pyx_n_u_npip, __pyx_mstate->__pyx_n_u_cstartp, __pyx_mstate->__pyx_n_u_cnump, __pyx_mstate->__pyx_n_u_cvalp, __pyx_mstate->__pyx_n_u_nmaxdp, __pyx_mstate->__pyx_n_u_oip, __pyx_mstate->__pyx_n_u_odp, __pyx_mstate->__pyx_n_u_rootid, __pyx_mstate->__pyx_n_u_qi, __pyx_mstate->__pyx_n_u_hs, __pyx_mstate->__pyx_n_u_d0, __pyx_mstate->__pyx_n_u_hd, __pyx_mstate->__pyx_n_u_hi};
     __pyx_mstate_global->__pyx_codeobj_tab[0] = __Pyx_PyCode_New(descr, varnames, __pyx_mstate->__pyx_kp_u_covertree_knn_pyx, __pyx_mstate->__pyx_n_u_all_knn_parallel, __pyx_mstate->__pyx_kp_b_iso88591_5R7I_kY__aab_F_1_D_aq_Be2S_S_b, tuple_dedup_map); if (unlikely(!__pyx_mstate_global->__pyx_codeobj_tab[0])) goto bad;
   }
@@ -13339,176 +12980,22 @@ static const char* __Pyx_BufFmt_CheckString(__Pyx_BufFmt_Context* ctx, const cha
       #endif
   #endif
   
-/* Declarations */
-  #if CYTHON_CCOMPLEX && (1) && (!0 || __cplusplus)
-    #ifdef __cplusplus
-      static CYTHON_INLINE __pyx_t_long_double_complex __pyx_t_long_double_complex_from_parts(long double x, long double y) {
-        return ::std::complex< long double >(x, y);
-      }
-    #else
-      static CYTHON_INLINE __pyx_t_long_double_complex __pyx_t_long_double_complex_from_parts(long double x, long double y) {
-        return x + y*(__pyx_t_long_double_complex)_Complex_I;
-      }
-    #endif
-  #else
-      static CYTHON_INLINE __pyx_t_long_double_complex __pyx_t_long_double_complex_from_parts(long double x, long double y) {
-        __pyx_t_long_double_complex z;
-        z.real = x;
-        z.imag = y;
-        return z;
-      }
-  #endif
-  
-/* Arithmetic */
-  #if CYTHON_CCOMPLEX && (1) && (!0 || __cplusplus)
-  #else
-      static CYTHON_INLINE int __Pyx_c_eq_long__double(__pyx_t_long_double_complex a, __pyx_t_long_double_complex b) {
-         return (a.real == b.real) && (a.imag == b.imag);
-      }
-      static CYTHON_INLINE __pyx_t_long_double_complex __Pyx_c_sum_long__double(__pyx_t_long_double_complex a, __pyx_t_long_double_complex b) {
-          __pyx_t_long_double_complex z;
-          z.real = a.real + b.real;
-          z.imag = a.imag + b.imag;
-          return z;
-      }
-      static CYTHON_INLINE __pyx_t_long_double_complex __Pyx_c_diff_long__double(__pyx_t_long_double_complex a, __pyx_t_long_double_complex b) {
-          __pyx_t_long_double_complex z;
-          z.real = a.real - b.real;
-          z.imag = a.imag - b.imag;
-          return z;
-      }
-      static CYTHON_INLINE __pyx_t_long_double_complex __Pyx_c_prod_long__double(__pyx_t_long_double_complex a, __pyx_t_long_double_complex b) {
-          __pyx_t_long_double_complex z;
-          z.real = a.real * b.real - a.imag * b.imag;
-          z.imag = a.real * b.imag + a.imag * b.real;
-          return z;
-      }
-      #if 1
-      static CYTHON_INLINE __pyx_t_long_double_complex __Pyx_c_quot_long__double(__pyx_t_long_double_complex a, __pyx_t_long_double_complex b) {
-          if (b.imag == 0) {
-              return __pyx_t_long_double_complex_from_parts(a.real / b.real, a.imag / b.real);
-          } else if (fabsl(b.real) >= fabsl(b.imag)) {
-              if (b.real == 0 && b.imag == 0) {
-                  return __pyx_t_long_double_complex_from_parts(a.real / b.real, a.imag / b.imag);
-              } else {
-                  long double r = b.imag / b.real;
-                  long double s = (long double)(1.0) / (b.real + b.imag * r);
-                  return __pyx_t_long_double_complex_from_parts(
-                      (a.real + a.imag * r) * s, (a.imag - a.real * r) * s);
-              }
-          } else {
-              long double r = b.real / b.imag;
-              long double s = (long double)(1.0) / (b.imag + b.real * r);
-              return __pyx_t_long_double_complex_from_parts(
-                  (a.real * r + a.imag) * s, (a.imag * r - a.real) * s);
-          }
-      }
-      #else
-      static CYTHON_INLINE __pyx_t_long_double_complex __Pyx_c_quot_long__double(__pyx_t_long_double_complex a, __pyx_t_long_double_complex b) {
-          if (b.imag == 0) {
-              return __pyx_t_long_double_complex_from_parts(a.real / b.real, a.imag / b.real);
-          } else {
-              long double denom = b.real * b.real + b.imag * b.imag;
-              return __pyx_t_long_double_complex_from_parts(
-                  (a.real * b.real + a.imag * b.imag) / denom,
-                  (a.imag * b.real - a.real * b.imag) / denom);
-          }
-      }
-      #endif
-      static CYTHON_INLINE __pyx_t_long_double_complex __Pyx_c_neg_long__double(__pyx_t_long_double_complex a) {
-          __pyx_t_long_double_complex z;
-          z.real = -a.real;
-          z.imag = -a.imag;
-          return z;
-      }
-      static CYTHON_INLINE int __Pyx_c_is_zero_long__double(__pyx_t_long_double_complex a) {
-         return (a.real == 0) && (a.imag == 0);
-      }
-      static CYTHON_INLINE __pyx_t_long_double_complex __Pyx_c_conj_long__double(__pyx_t_long_double_complex a) {
-          __pyx_t_long_double_complex z;
-          z.real =  a.real;
-          z.imag = -a.imag;
-          return z;
-      }
-      #if 1
-          static CYTHON_INLINE long double __Pyx_c_abs_long__double(__pyx_t_long_double_complex z) {
-            #if !defined(HAVE_HYPOT) || defined(_MSC_VER)
-              return sqrtl(z.real*z.real + z.imag*z.imag);
-            #else
-              return hypotl(z.real, z.imag);
-            #endif
-          }
-          static CYTHON_INLINE __pyx_t_long_double_complex __Pyx_c_pow_long__double(__pyx_t_long_double_complex a, __pyx_t_long_double_complex b) {
-              __pyx_t_long_double_complex z;
-              long double r, lnr, theta, z_r, z_theta;
-              if (b.imag == 0 && b.real == (int)b.real) {
-                  if (b.real < 0) {
-                      long double denom = a.real * a.real + a.imag * a.imag;
-                      a.real = a.real / denom;
-                      a.imag = -a.imag / denom;
-                      b.real = -b.real;
-                  }
-                  switch ((int)b.real) {
-                      case 0:
-                          z.real = 1;
-                          z.imag = 0;
-                          return z;
-                      case 1:
-                          return a;
-                      case 2:
-                          return __Pyx_c_prod_long__double(a, a);
-                      case 3:
-                          z = __Pyx_c_prod_long__double(a, a);
-                          return __Pyx_c_prod_long__double(z, a);
-                      case 4:
-                          z = __Pyx_c_prod_long__double(a, a);
-                          return __Pyx_c_prod_long__double(z, z);
-                  }
-              }
-              if (a.imag == 0) {
-                  if (a.real == 0) {
-                      return a;
-                  } else if ((b.imag == 0) && (a.real >= 0)) {
-                      z.real = powl(a.real, b.real);
-                      z.imag = 0;
-                      return z;
-                  } else if (a.real > 0) {
-                      r = a.real;
-                      theta = 0;
-                  } else {
-                      r = -a.real;
-                      theta = atan2l(0.0, -1.0);
-                  }
-              } else {
-                  r = __Pyx_c_abs_long__double(a);
-                  theta = atan2l(a.imag, a.real);
-              }
-              lnr = logl(r);
-              z_r = expl(lnr * b.real - theta * b.imag);
-              z_theta = theta * b.real + lnr * b.imag;
-              z.real = z_r * cosl(z_theta);
-              z.imag = z_r * sinl(z_theta);
-              return z;
-          }
-      #endif
-  #endif
-  
 /* CIntFromPy */
-  static CYTHON_INLINE npy_intp __Pyx_PyLong_As_npy_intp(PyObject *x) {
+  static CYTHON_INLINE Py_intptr_t __Pyx_PyLong_As_Py_intptr_t(PyObject *x) {
   #ifdef __Pyx_HAS_GCC_DIAGNOSTIC
   #pragma GCC diagnostic push
   #pragma GCC diagnostic ignored "-Wconversion"
   #endif
-      const npy_intp neg_one = (npy_intp) -1, const_zero = (npy_intp) 0;
+      const Py_intptr_t neg_one = (Py_intptr_t) -1, const_zero = (Py_intptr_t) 0;
   #ifdef __Pyx_HAS_GCC_DIAGNOSTIC
   #pragma GCC diagnostic pop
   #endif
       const int is_unsigned = neg_one > const_zero;
       if (unlikely(!PyLong_Check(x))) {
-          npy_intp val;
+          Py_intptr_t val;
           PyObject *tmp = __Pyx_PyNumber_Long(x);
-          if (!tmp) return (npy_intp) -1;
-          val = __Pyx_PyLong_As_npy_intp(tmp);
+          if (!tmp) return (Py_intptr_t) -1;
+          val = __Pyx_PyLong_As_Py_intptr_t(tmp);
           Py_DECREF(tmp);
           return val;
       }
@@ -13517,35 +13004,35 @@ static const char* __Pyx_BufFmt_CheckString(__Pyx_BufFmt_Context* ctx, const cha
           if (unlikely(__Pyx_PyLong_IsNeg(x))) {
               goto raise_neg_overflow;
           } else if (__Pyx_PyLong_IsCompact(x)) {
-              __PYX_VERIFY_RETURN_INT(npy_intp, __Pyx_compact_upylong, __Pyx_PyLong_CompactValueUnsigned(x))
+              __PYX_VERIFY_RETURN_INT(Py_intptr_t, __Pyx_compact_upylong, __Pyx_PyLong_CompactValueUnsigned(x))
           } else {
               const digit* digits = __Pyx_PyLong_Digits(x);
               assert(__Pyx_PyLong_DigitCount(x) > 1);
               switch (__Pyx_PyLong_DigitCount(x)) {
                   case 2:
-                      if ((8 * sizeof(npy_intp) > 1 * PyLong_SHIFT)) {
+                      if ((8 * sizeof(Py_intptr_t) > 1 * PyLong_SHIFT)) {
                           if ((8 * sizeof(unsigned long) > 2 * PyLong_SHIFT)) {
-                              __PYX_VERIFY_RETURN_INT(npy_intp, unsigned long, (((((unsigned long)digits[1]) << PyLong_SHIFT) | (unsigned long)digits[0])))
-                          } else if ((8 * sizeof(npy_intp) >= 2 * PyLong_SHIFT)) {
-                              return (npy_intp) (((((npy_intp)digits[1]) << PyLong_SHIFT) | (npy_intp)digits[0]));
+                              __PYX_VERIFY_RETURN_INT(Py_intptr_t, unsigned long, (((((unsigned long)digits[1]) << PyLong_SHIFT) | (unsigned long)digits[0])))
+                          } else if ((8 * sizeof(Py_intptr_t) >= 2 * PyLong_SHIFT)) {
+                              return (Py_intptr_t) (((((Py_intptr_t)digits[1]) << PyLong_SHIFT) | (Py_intptr_t)digits[0]));
                           }
                       }
                       break;
                   case 3:
-                      if ((8 * sizeof(npy_intp) > 2 * PyLong_SHIFT)) {
+                      if ((8 * sizeof(Py_intptr_t) > 2 * PyLong_SHIFT)) {
                           if ((8 * sizeof(unsigned long) > 3 * PyLong_SHIFT)) {
-                              __PYX_VERIFY_RETURN_INT(npy_intp, unsigned long, (((((((unsigned long)digits[2]) << PyLong_SHIFT) | (unsigned long)digits[1]) << PyLong_SHIFT) | (unsigned long)digits[0])))
-                          } else if ((8 * sizeof(npy_intp) >= 3 * PyLong_SHIFT)) {
-                              return (npy_intp) (((((((npy_intp)digits[2]) << PyLong_SHIFT) | (npy_intp)digits[1]) << PyLong_SHIFT) | (npy_intp)digits[0]));
+                              __PYX_VERIFY_RETURN_INT(Py_intptr_t, unsigned long, (((((((unsigned long)digits[2]) << PyLong_SHIFT) | (unsigned long)digits[1]) << PyLong_SHIFT) | (unsigned long)digits[0])))
+                          } else if ((8 * sizeof(Py_intptr_t) >= 3 * PyLong_SHIFT)) {
+                              return (Py_intptr_t) (((((((Py_intptr_t)digits[2]) << PyLong_SHIFT) | (Py_intptr_t)digits[1]) << PyLong_SHIFT) | (Py_intptr_t)digits[0]));
                           }
                       }
                       break;
                   case 4:
-                      if ((8 * sizeof(npy_intp) > 3 * PyLong_SHIFT)) {
+                      if ((8 * sizeof(Py_intptr_t) > 3 * PyLong_SHIFT)) {
                           if ((8 * sizeof(unsigned long) > 4 * PyLong_SHIFT)) {
-                              __PYX_VERIFY_RETURN_INT(npy_intp, unsigned long, (((((((((unsigned long)digits[3]) << PyLong_SHIFT) | (unsigned long)digits[2]) << PyLong_SHIFT) | (unsigned long)digits[1]) << PyLong_SHIFT) | (unsigned long)digits[0])))
-                          } else if ((8 * sizeof(npy_intp) >= 4 * PyLong_SHIFT)) {
-                              return (npy_intp) (((((((((npy_intp)digits[3]) << PyLong_SHIFT) | (npy_intp)digits[2]) << PyLong_SHIFT) | (npy_intp)digits[1]) << PyLong_SHIFT) | (npy_intp)digits[0]));
+                              __PYX_VERIFY_RETURN_INT(Py_intptr_t, unsigned long, (((((((((unsigned long)digits[3]) << PyLong_SHIFT) | (unsigned long)digits[2]) << PyLong_SHIFT) | (unsigned long)digits[1]) << PyLong_SHIFT) | (unsigned long)digits[0])))
+                          } else if ((8 * sizeof(Py_intptr_t) >= 4 * PyLong_SHIFT)) {
+                              return (Py_intptr_t) (((((((((Py_intptr_t)digits[3]) << PyLong_SHIFT) | (Py_intptr_t)digits[2]) << PyLong_SHIFT) | (Py_intptr_t)digits[1]) << PyLong_SHIFT) | (Py_intptr_t)digits[0]));
                           }
                       }
                       break;
@@ -13560,89 +13047,89 @@ static const char* __Pyx_BufFmt_CheckString(__Pyx_BufFmt_Context* ctx, const cha
           {
               int result = PyObject_RichCompareBool(x, Py_False, Py_LT);
               if (unlikely(result < 0))
-                  return (npy_intp) -1;
+                  return (Py_intptr_t) -1;
               if (unlikely(result == 1))
                   goto raise_neg_overflow;
           }
   #endif
-          if ((sizeof(npy_intp) <= sizeof(unsigned long))) {
-              __PYX_VERIFY_RETURN_INT_EXC(npy_intp, unsigned long, PyLong_AsUnsignedLong(x))
-          } else if ((sizeof(npy_intp) <= sizeof(unsigned PY_LONG_LONG))) {
-              __PYX_VERIFY_RETURN_INT_EXC(npy_intp, unsigned PY_LONG_LONG, PyLong_AsUnsignedLongLong(x))
+          if ((sizeof(Py_intptr_t) <= sizeof(unsigned long))) {
+              __PYX_VERIFY_RETURN_INT_EXC(Py_intptr_t, unsigned long, PyLong_AsUnsignedLong(x))
+          } else if ((sizeof(Py_intptr_t) <= sizeof(unsigned PY_LONG_LONG))) {
+              __PYX_VERIFY_RETURN_INT_EXC(Py_intptr_t, unsigned PY_LONG_LONG, PyLong_AsUnsignedLongLong(x))
           }
       } else {
   #if CYTHON_USE_PYLONG_INTERNALS
           if (__Pyx_PyLong_IsCompact(x)) {
-              __PYX_VERIFY_RETURN_INT(npy_intp, __Pyx_compact_pylong, __Pyx_PyLong_CompactValue(x))
+              __PYX_VERIFY_RETURN_INT(Py_intptr_t, __Pyx_compact_pylong, __Pyx_PyLong_CompactValue(x))
           } else {
               const digit* digits = __Pyx_PyLong_Digits(x);
               assert(__Pyx_PyLong_DigitCount(x) > 1);
               switch (__Pyx_PyLong_SignedDigitCount(x)) {
                   case -2:
-                      if ((8 * sizeof(npy_intp) - 1 > 1 * PyLong_SHIFT)) {
+                      if ((8 * sizeof(Py_intptr_t) - 1 > 1 * PyLong_SHIFT)) {
                           if ((8 * sizeof(unsigned long) > 2 * PyLong_SHIFT)) {
-                              __PYX_VERIFY_RETURN_INT(npy_intp, long, -(long) (((((unsigned long)digits[1]) << PyLong_SHIFT) | (unsigned long)digits[0])))
-                          } else if ((8 * sizeof(npy_intp) - 1 > 2 * PyLong_SHIFT)) {
-                              return (npy_intp) (((npy_intp)-1)*(((((npy_intp)digits[1]) << PyLong_SHIFT) | (npy_intp)digits[0])));
+                              __PYX_VERIFY_RETURN_INT(Py_intptr_t, long, -(long) (((((unsigned long)digits[1]) << PyLong_SHIFT) | (unsigned long)digits[0])))
+                          } else if ((8 * sizeof(Py_intptr_t) - 1 > 2 * PyLong_SHIFT)) {
+                              return (Py_intptr_t) (((Py_intptr_t)-1)*(((((Py_intptr_t)digits[1]) << PyLong_SHIFT) | (Py_intptr_t)digits[0])));
                           }
                       }
                       break;
                   case 2:
-                      if ((8 * sizeof(npy_intp) > 1 * PyLong_SHIFT)) {
+                      if ((8 * sizeof(Py_intptr_t) > 1 * PyLong_SHIFT)) {
                           if ((8 * sizeof(unsigned long) > 2 * PyLong_SHIFT)) {
-                              __PYX_VERIFY_RETURN_INT(npy_intp, unsigned long, (((((unsigned long)digits[1]) << PyLong_SHIFT) | (unsigned long)digits[0])))
-                          } else if ((8 * sizeof(npy_intp) - 1 > 2 * PyLong_SHIFT)) {
-                              return (npy_intp) ((((((npy_intp)digits[1]) << PyLong_SHIFT) | (npy_intp)digits[0])));
+                              __PYX_VERIFY_RETURN_INT(Py_intptr_t, unsigned long, (((((unsigned long)digits[1]) << PyLong_SHIFT) | (unsigned long)digits[0])))
+                          } else if ((8 * sizeof(Py_intptr_t) - 1 > 2 * PyLong_SHIFT)) {
+                              return (Py_intptr_t) ((((((Py_intptr_t)digits[1]) << PyLong_SHIFT) | (Py_intptr_t)digits[0])));
                           }
                       }
                       break;
                   case -3:
-                      if ((8 * sizeof(npy_intp) - 1 > 2 * PyLong_SHIFT)) {
+                      if ((8 * sizeof(Py_intptr_t) - 1 > 2 * PyLong_SHIFT)) {
                           if ((8 * sizeof(unsigned long) > 3 * PyLong_SHIFT)) {
-                              __PYX_VERIFY_RETURN_INT(npy_intp, long, -(long) (((((((unsigned long)digits[2]) << PyLong_SHIFT) | (unsigned long)digits[1]) << PyLong_SHIFT) | (unsigned long)digits[0])))
-                          } else if ((8 * sizeof(npy_intp) - 1 > 3 * PyLong_SHIFT)) {
-                              return (npy_intp) (((npy_intp)-1)*(((((((npy_intp)digits[2]) << PyLong_SHIFT) | (npy_intp)digits[1]) << PyLong_SHIFT) | (npy_intp)digits[0])));
+                              __PYX_VERIFY_RETURN_INT(Py_intptr_t, long, -(long) (((((((unsigned long)digits[2]) << PyLong_SHIFT) | (unsigned long)digits[1]) << PyLong_SHIFT) | (unsigned long)digits[0])))
+                          } else if ((8 * sizeof(Py_intptr_t) - 1 > 3 * PyLong_SHIFT)) {
+                              return (Py_intptr_t) (((Py_intptr_t)-1)*(((((((Py_intptr_t)digits[2]) << PyLong_SHIFT) | (Py_intptr_t)digits[1]) << PyLong_SHIFT) | (Py_intptr_t)digits[0])));
                           }
                       }
                       break;
                   case 3:
-                      if ((8 * sizeof(npy_intp) > 2 * PyLong_SHIFT)) {
+                      if ((8 * sizeof(Py_intptr_t) > 2 * PyLong_SHIFT)) {
                           if ((8 * sizeof(unsigned long) > 3 * PyLong_SHIFT)) {
-                              __PYX_VERIFY_RETURN_INT(npy_intp, unsigned long, (((((((unsigned long)digits[2]) << PyLong_SHIFT) | (unsigned long)digits[1]) << PyLong_SHIFT) | (unsigned long)digits[0])))
-                          } else if ((8 * sizeof(npy_intp) - 1 > 3 * PyLong_SHIFT)) {
-                              return (npy_intp) ((((((((npy_intp)digits[2]) << PyLong_SHIFT) | (npy_intp)digits[1]) << PyLong_SHIFT) | (npy_intp)digits[0])));
+                              __PYX_VERIFY_RETURN_INT(Py_intptr_t, unsigned long, (((((((unsigned long)digits[2]) << PyLong_SHIFT) | (unsigned long)digits[1]) << PyLong_SHIFT) | (unsigned long)digits[0])))
+                          } else if ((8 * sizeof(Py_intptr_t) - 1 > 3 * PyLong_SHIFT)) {
+                              return (Py_intptr_t) ((((((((Py_intptr_t)digits[2]) << PyLong_SHIFT) | (Py_intptr_t)digits[1]) << PyLong_SHIFT) | (Py_intptr_t)digits[0])));
                           }
                       }
                       break;
                   case -4:
-                      if ((8 * sizeof(npy_intp) - 1 > 3 * PyLong_SHIFT)) {
+                      if ((8 * sizeof(Py_intptr_t) - 1 > 3 * PyLong_SHIFT)) {
                           if ((8 * sizeof(unsigned long) > 4 * PyLong_SHIFT)) {
-                              __PYX_VERIFY_RETURN_INT(npy_intp, long, -(long) (((((((((unsigned long)digits[3]) << PyLong_SHIFT) | (unsigned long)digits[2]) << PyLong_SHIFT) | (unsigned long)digits[1]) << PyLong_SHIFT) | (unsigned long)digits[0])))
-                          } else if ((8 * sizeof(npy_intp) - 1 > 4 * PyLong_SHIFT)) {
-                              return (npy_intp) (((npy_intp)-1)*(((((((((npy_intp)digits[3]) << PyLong_SHIFT) | (npy_intp)digits[2]) << PyLong_SHIFT) | (npy_intp)digits[1]) << PyLong_SHIFT) | (npy_intp)digits[0])));
+                              __PYX_VERIFY_RETURN_INT(Py_intptr_t, long, -(long) (((((((((unsigned long)digits[3]) << PyLong_SHIFT) | (unsigned long)digits[2]) << PyLong_SHIFT) | (unsigned long)digits[1]) << PyLong_SHIFT) | (unsigned long)digits[0])))
+                          } else if ((8 * sizeof(Py_intptr_t) - 1 > 4 * PyLong_SHIFT)) {
+                              return (Py_intptr_t) (((Py_intptr_t)-1)*(((((((((Py_intptr_t)digits[3]) << PyLong_SHIFT) | (Py_intptr_t)digits[2]) << PyLong_SHIFT) | (Py_intptr_t)digits[1]) << PyLong_SHIFT) | (Py_intptr_t)digits[0])));
                           }
                       }
                       break;
                   case 4:
-                      if ((8 * sizeof(npy_intp) > 3 * PyLong_SHIFT)) {
+                      if ((8 * sizeof(Py_intptr_t) > 3 * PyLong_SHIFT)) {
                           if ((8 * sizeof(unsigned long) > 4 * PyLong_SHIFT)) {
-                              __PYX_VERIFY_RETURN_INT(npy_intp, unsigned long, (((((((((unsigned long)digits[3]) << PyLong_SHIFT) | (unsigned long)digits[2]) << PyLong_SHIFT) | (unsigned long)digits[1]) << PyLong_SHIFT) | (unsigned long)digits[0])))
-                          } else if ((8 * sizeof(npy_intp) - 1 > 4 * PyLong_SHIFT)) {
-                              return (npy_intp) ((((((((((npy_intp)digits[3]) << PyLong_SHIFT) | (npy_intp)digits[2]) << PyLong_SHIFT) | (npy_intp)digits[1]) << PyLong_SHIFT) | (npy_intp)digits[0])));
+                              __PYX_VERIFY_RETURN_INT(Py_intptr_t, unsigned long, (((((((((unsigned long)digits[3]) << PyLong_SHIFT) | (unsigned long)digits[2]) << PyLong_SHIFT) | (unsigned long)digits[1]) << PyLong_SHIFT) | (unsigned long)digits[0])))
+                          } else if ((8 * sizeof(Py_intptr_t) - 1 > 4 * PyLong_SHIFT)) {
+                              return (Py_intptr_t) ((((((((((Py_intptr_t)digits[3]) << PyLong_SHIFT) | (Py_intptr_t)digits[2]) << PyLong_SHIFT) | (Py_intptr_t)digits[1]) << PyLong_SHIFT) | (Py_intptr_t)digits[0])));
                           }
                       }
                       break;
               }
           }
   #endif
-          if ((sizeof(npy_intp) <= sizeof(long))) {
-              __PYX_VERIFY_RETURN_INT_EXC(npy_intp, long, PyLong_AsLong(x))
-          } else if ((sizeof(npy_intp) <= sizeof(PY_LONG_LONG))) {
-              __PYX_VERIFY_RETURN_INT_EXC(npy_intp, PY_LONG_LONG, PyLong_AsLongLong(x))
+          if ((sizeof(Py_intptr_t) <= sizeof(long))) {
+              __PYX_VERIFY_RETURN_INT_EXC(Py_intptr_t, long, PyLong_AsLong(x))
+          } else if ((sizeof(Py_intptr_t) <= sizeof(PY_LONG_LONG))) {
+              __PYX_VERIFY_RETURN_INT_EXC(Py_intptr_t, PY_LONG_LONG, PyLong_AsLongLong(x))
           }
       }
       {
-          npy_intp val;
+          Py_intptr_t val;
           int ret = -1;
   #if PY_VERSION_HEX >= 0x030d00A6 && !CYTHON_COMPILING_IN_LIMITED_API
           Py_ssize_t bytes_copied = PyLong_AsNativeBytes(
@@ -13668,14 +13155,14 @@ static const char* __Pyx_BufFmt_CheckString(__Pyx_BufFmt_Context* ctx, const cha
               v = __Pyx_NewRef(x);
           } else {
               v = PyNumber_Long(x);
-              if (unlikely(!v)) return (npy_intp) -1;
+              if (unlikely(!v)) return (Py_intptr_t) -1;
               assert(PyLong_CheckExact(v));
           }
           {
               int result = PyObject_RichCompareBool(v, Py_False, Py_LT);
               if (unlikely(result < 0)) {
                   Py_DECREF(v);
-                  return (npy_intp) -1;
+                  return (Py_intptr_t) -1;
               }
               is_negative = result == 1;
           }
@@ -13686,15 +13173,15 @@ static const char* __Pyx_BufFmt_CheckString(__Pyx_BufFmt_Context* ctx, const cha
               stepval = PyNumber_Invert(v);
               Py_DECREF(v);
               if (unlikely(!stepval))
-                  return (npy_intp) -1;
+                  return (Py_intptr_t) -1;
           } else {
               stepval = v;
           }
           v = NULL;
-          val = (npy_intp) 0;
+          val = (Py_intptr_t) 0;
           mask = PyLong_FromLong((1L << chunk_size) - 1); if (unlikely(!mask)) goto done;
           shift = PyLong_FromLong(chunk_size); if (unlikely(!shift)) goto done;
-          for (bits = 0; bits < (int) sizeof(npy_intp) * 8 - chunk_size; bits += chunk_size) {
+          for (bits = 0; bits < (int) sizeof(Py_intptr_t) * 8 - chunk_size; bits += chunk_size) {
               PyObject *tmp, *digit;
               long idigit;
               digit = PyNumber_And(stepval, mask);
@@ -13702,7 +13189,7 @@ static const char* __Pyx_BufFmt_CheckString(__Pyx_BufFmt_Context* ctx, const cha
               idigit = PyLong_AsLong(digit);
               Py_DECREF(digit);
               if (unlikely(idigit < 0)) goto done;
-              val |= ((npy_intp) idigit) << bits;
+              val |= ((Py_intptr_t) idigit) << bits;
               tmp = PyNumber_Rshift(stepval, shift);
               if (unlikely(!tmp)) goto done;
               Py_DECREF(stepval); stepval = tmp;
@@ -13712,13 +13199,13 @@ static const char* __Pyx_BufFmt_CheckString(__Pyx_BufFmt_Context* ctx, const cha
           {
               long idigit = PyLong_AsLong(stepval);
               if (unlikely(idigit < 0)) goto done;
-              remaining_bits = ((int) sizeof(npy_intp) * 8) - bits - (is_unsigned ? 0 : 1);
+              remaining_bits = ((int) sizeof(Py_intptr_t) * 8) - bits - (is_unsigned ? 0 : 1);
               if (unlikely(idigit >= (1L << remaining_bits)))
                   goto raise_overflow;
-              val |= ((npy_intp) idigit) << bits;
+              val |= ((Py_intptr_t) idigit) << bits;
           }
           if (!is_unsigned) {
-              if (unlikely(val & (((npy_intp) 1) << (sizeof(npy_intp) * 8 - 1))))
+              if (unlikely(val & (((Py_intptr_t) 1) << (sizeof(Py_intptr_t) * 8 - 1))))
                   goto raise_overflow;
               if (is_negative)
                   val = ~val;
@@ -13730,17 +13217,17 @@ static const char* __Pyx_BufFmt_CheckString(__Pyx_BufFmt_Context* ctx, const cha
           Py_XDECREF(stepval);
   #endif
           if (unlikely(ret))
-              return (npy_intp) -1;
+              return (Py_intptr_t) -1;
           return val;
       }
   raise_overflow:
       PyErr_SetString(PyExc_OverflowError,
-          "value too large to convert to npy_intp");
-      return (npy_intp) -1;
+          "value too large to convert to Py_intptr_t");
+      return (Py_intptr_t) -1;
   raise_neg_overflow:
       PyErr_SetString(PyExc_OverflowError,
-          "can't convert negative value to npy_intp");
-      return (npy_intp) -1;
+          "can't convert negative value to Py_intptr_t");
+      return (Py_intptr_t) -1;
   }
   
 /* FormatTypeName */

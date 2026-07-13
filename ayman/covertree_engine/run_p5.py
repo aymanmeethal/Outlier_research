@@ -15,7 +15,7 @@ from covertree_knn import all_knn_parallel
 from hdbscan._hdbscan_boruvka import CoverTreeBoruvkaAlgorithm
 from hdbscan._hdbscan_linkage import label
 from hdbscan._hdbscan_tree import condense_tree
-from nne import reverse_plateau_lambda, nne_cap
+from nne import reverse_plateau_lambda_adaptive
 from glosh_corrected import glosh_from_condensed
 
 
@@ -40,11 +40,10 @@ def main():
     th.start()
     t0 = time.perf_counter()
     tree = CoverTree.build(X, metric='euclidean', shuffle=True)
-    cap = nne_cap(n)
-    idx, dist = all_knn_parallel(tree, cap)
+    lam, idx, dist = reverse_plateau_lambda_adaptive(lambda K: all_knn_parallel(tree, K), n)
+    lam = max(2, lam)
     idx = np.ascontiguousarray(idx, dtype=np.intp)
     dist = np.ascontiguousarray(dist, dtype=np.double)
-    lam = max(2, reverse_plateau_lambda(idx[:, :cap]))
     mpts = int(min(lam, n - 1))
     alg = CoverTreeBoruvkaAlgorithm(tree, min_samples=mpts, metric='euclidean',
                                     alpha=1.0, approx_min_span_tree=False,

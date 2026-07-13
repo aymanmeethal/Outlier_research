@@ -10,6 +10,7 @@ from pipeline1_shared_kdtree import SharedKDTreeAutoGlosh
 from pipeline3_hnsw_sparse_hdbscan import HnswSparseHdbscanAutoGlosh
 from pipeline4_hnsw_fasthdbscan import HnswFastHdbscanAutoGlosh
 from pipeline5_covertree import CoverTreeAutoGlosh
+from pipeline52_covertree import CoverTree2AutoGlosh
 from pipeline6_covertree_mlpack import CoverTreeMlpackAutoGlosh
 from pipeline7_mlpack_cpp import CoverTreeMlpackCppAutoGlosh
 import psutil
@@ -36,7 +37,6 @@ MANIFEST = [
     ("synth_500d_10k", TD / "sep_500d_10000n.npz", None),
     ("lowrank_100d_10k", TD / "lowrank_100d_10000n.npz", None),
     ("lowrank_500d_10k", TD / "lowrank_500d_10000n.npz", None),
-    ("mnist_784d_10k", TD / "mnist_784d.npz", None),
 ]
 
 
@@ -73,12 +73,13 @@ P4 = HnswFastHdbscanAutoGlosh()
 P5 = CoverTreeAutoGlosh()
 P6 = CoverTreeMlpackAutoGlosh()
 P7 = CoverTreeMlpackCppAutoGlosh()
+P52 = CoverTree2AutoGlosh()
 
 
 def run_method(m, X, y):
     if m == "baseline":
         return baseline(X, y)
-    r = {"p1": P1, "p2": P2, "p3": P3, "p4": P4, "p5": P5, "p6": P6, "p7": P7}[
+    r = {"p1": P1, "p2": P2, "p3": P3, "p4": P4, "p5": P5, "p6": P6, "p7": P7, "p52": P52}[
         m
     ].run(X)
     out = {
@@ -122,8 +123,8 @@ def run_with_mem(m, X, y):
 methods = [
     a
     for a in sys.argv[1:]
-    if a in ("baseline", "p1", "p2", "p3", "p4", "p5", "p6", "p7")
-] or ["baseline", "p1", "p3", "p4", "p5", "p6"]
+    if a in ("baseline", "p1", "p2", "p3", "p4", "p5", "p6", "p7", "p52")
+] or ["baseline", "p1", "p4", "p5", "p52"]
 res = (
     json.loads(open(JF, encoding="utf-8").read().split(chr(0))[0])
     if os.path.exists(JF)

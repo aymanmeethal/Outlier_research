@@ -3,27 +3,21 @@ import numpy as np
 import scipy.sparse as sp
 import hnswlib
 import fast_hdbscan.hdbscan as fh
-from nne import reverse_plateau_lambda, nne_cap
+from nne import hnsw_neighbors, reverse_plateau_lambda_adaptive
 from glosh_corrected import glosh_from_condensed
 
 
-def _knn_graph(index, X, Knne, Kgraph):
+def _build_graph(index, X, Kgraph):
     n = len(X)
     kq = min(Kgraph + 1, n)
     lab, d2 = index.knn_query(X, k=kq)
-    nb = np.empty((n, Knne), dtype=np.int64)
-    for i in range(n):
-        row = lab[i][lab[i] != i]
-        nb[i] = row[:Knne]
-    lam = max(2, reverse_plateau_lambda(nb))
-    mpts = int(min(lam, n - 1))
     rows = np.repeat(np.arange(n), lab.shape[1])
     cols = lab.ravel()
     vals = np.sqrt(np.maximum(d2.ravel(), 0.0).astype(np.float64))
     keep = cols != rows
     G = sp.csr_matrix((vals[keep], (rows[keep], cols[keep])), shape=(n, n))
     G = G.maximum(G.T)
-    return G, lam, mpts
+    return G
 
 
 def _fast_glosh(G, mpts):
@@ -49,8 +43,10 @@ class HnswFastHdbscanAutoGlosh:
         idx.init_index(max_elements=40, ef_construction=50, M=8)
         idx.add_items(r, np.arange(40)); idx.set_ef(25)
         try:
-            G, _, m = _knn_graph(idx, r, 6, 12)
-            _fast_glosh(G, m)
+            lam, _, _ = reverse_plateau_lambda_adaptive(
+                lambda K: (hnsw_neighbors(idx, r, K), None), 40)
+            G = _build_graph(idx, r, 12)
+            _fast_glosh(G, int(max(2, min(lam, 39))))
         except Exception:
             pass
 
@@ -61,10 +57,17 @@ class HnswFastHdbscanAutoGlosh:
         index = hnswlib.Index(space='l2', dim=dim)
         index.init_index(max_elements=n, ef_construction=self.ef_construction, M=self.M)
         index.add_items(Xf, np.arange(n))
-        Knne = nne_cap(n)
-        Kgraph = min(n - 1, Knne + 20)
+
+        def qfn(K):
+            index.set_ef(max(self.ef, min(K + 10, n)))
+            return (hnsw_neighbors(index, Xf, K), None)
+
+        lam, _, _ = reverse_plateau_lambda_adaptive(qfn, n)
+        lam = max(2, lam)
+        mpts = int(min(lam, n - 1))
+        Kgraph = min(n - 1, mpts + 20)
         index.set_ef(max(self.ef, Kgraph + 10))
-        G, lam, mpts = _knn_graph(index, Xf, Knne, Kgraph)
+        G = _build_graph(index, Xf, Kgraph)
         scores = _fast_glosh(G, mpts)
         elapsed = time.perf_counter() - t0
         return {'lam': int(lam), 'scores': scores, 'time': elapsed}

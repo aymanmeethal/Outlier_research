@@ -3,11 +3,9 @@ R = json.loads(open('test_results.json', encoding='utf-8').read().split(chr(0))[
 CSS = open('refcss.txt', encoding='utf-8').read()
 METHODS = [('baseline', 'Auto-GLOSH-NNE', 'M4 + KD-tree Boruvka · 2 trees'),
            ('p1', 'Pipeline 1', 'shared KD-tree · 1 tree'),
-           ('p3', 'Pipeline 3', 'HNSW + sparse-HDBSCAN'),
            ('p4', 'Pipeline 4', 'HNSW + fast_hdbscan'),
            ('p5', 'Pipeline 5', 'shared cover-tree · exact'),
-           ('p6', 'Pipeline 6', 'shared cover-tree + mlpack kNN'),
-           ('p7', 'Pipeline 7', 'mlpack C++ cover-tree · exact')]
+           ('p52', 'Pipeline 5.2', 'cover-tree dual-tree parallel kNN')]
 order = sorted(R.keys(), key=lambda k: (1 if ('lowrank' in k or 'mnist' in k) else 0, R[k].get('dim', 0), R[k].get('n', 0)))
 
 
