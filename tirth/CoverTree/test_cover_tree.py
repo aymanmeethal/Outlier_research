@@ -322,6 +322,66 @@ def test_all_knn():
         R.ok(f"all_knn (80 pts, k={k})")
 
 
+def test_all_nn_dual_tree():
+    """Batch all-NN dual tree must match single tree."""
+    np.random.seed(77)
+    X = np.random.randn(100, 3)
+    tree = CoverTree.build(X)
+    nn_idx_st, nn_dist_st = tree.find_all_nearest_neighbors(algorithm="single_tree")
+    nn_idx_dt, nn_dist_dt = tree.find_all_nearest_neighbors(algorithm="dual_tree")
+
+    failures = 0
+    for i in range(len(X)):
+        if nn_idx_st[i] != nn_idx_dt[i] or abs(nn_dist_st[i] - nn_dist_dt[i]) > 1e-10:
+            failures += 1
+
+    if failures:
+        R.fail("all_nn_dual_tree", f"{failures}/{len(X)} mismatches with single tree")
+    else:
+        R.ok("all_nn_dual_tree (100 pts)")
+
+
+def test_all_knn_dual_tree():
+    """Batch all-kNN dual tree must match single tree."""
+    np.random.seed(88)
+    X = np.random.randn(80, 3)
+    tree = CoverTree.build(X)
+    k = 5
+    knn_idx_st, knn_dist_st = tree.find_all_k_nearest_neighbors(k, algorithm="single_tree")
+    knn_idx_dt, knn_dist_dt = tree.find_all_k_nearest_neighbors(k, algorithm="dual_tree")
+
+    failures = 0
+    for i in range(len(X)):
+        if np.max(np.abs(np.sort(knn_dist_st[i]) - np.sort(knn_dist_dt[i]))) > 1e-10:
+            failures += 1
+
+    if failures:
+        R.fail("all_knn_dual_tree", f"{failures}/{len(X)} mismatches with single tree")
+    else:
+        R.ok(f"all_knn_dual_tree (80 pts, k={k})")
+
+
+def test_all_range_dual_tree():
+    """Batch range search dual tree must match single tree."""
+    np.random.seed(55)
+    X = np.random.randn(200, 3)
+    tree = CoverTree.build(X)
+    radius = 1.0
+    
+    st_idx, st_dist = tree.find_all_within_range(radius, algorithm="single_tree")
+    dt_idx, dt_dist = tree.find_all_within_range(radius, algorithm="dual_tree")
+
+    failures = 0
+    for i in range(len(X)):
+        if set(st_idx[i].tolist()) != set(dt_idx[i].tolist()):
+            failures += 1
+
+    if failures:
+        R.fail("all_range_dual_tree", f"{failures}/{len(X)} mismatches with single tree")
+    else:
+        R.ok("all_range_dual_tree (200 pts, radius 1.0)")
+
+
 def test_removal():
     """Remove points and verify tree stays valid."""
     np.random.seed(42)
@@ -518,8 +578,21 @@ def test_performance_benchmark():
     brute_comps = n  # brute force does n distance computations per query
     speedup = brute_comps / avg_comps
 
-    R.ok(f"performance: avg {avg_comps:.0f} dist comps/query "
+    R.ok(f"performance single: avg {avg_comps:.0f} dist comps/query "
          f"(vs {brute_comps} brute), {speedup:.1f}x speedup")
+
+    # Benchmark dual-tree vs single-tree for batch all-NN
+    tree.distance_computations = 0
+    tree.find_all_nearest_neighbors(algorithm="single_tree")
+    st_comps = tree.distance_computations
+    
+    tree.distance_computations = 0
+    tree.find_all_nearest_neighbors(algorithm="dual_tree")
+    dt_comps = tree.distance_computations
+    
+    speedup_batch = st_comps / dt_comps if dt_comps > 0 else float('inf')
+    R.ok(f"performance batch all-NN: {st_comps} (single) vs {dt_comps} (dual) dist comps, "
+         f"{speedup_batch:.1f}x speedup")
 
 
 def test_build_time():
@@ -577,6 +650,9 @@ if __name__ == "__main__":
     print("\n--- Batch Queries ---")
     test_all_nn()
     test_all_knn()
+    test_all_nn_dual_tree()
+    test_all_knn_dual_tree()
+    test_all_range_dual_tree()
 
     print("\n--- Insertion / Removal ---")
     test_insertion_incremental()

@@ -319,7 +319,7 @@ def nan_reverse_plateau_start_MLPACK(X):
     return plateau_start
 
 
-def nan_early_term_count_Py(X):
+def nan_early_term_count_Py(X,algorithm="single_tree"):
     """
     2. NaN with early termination using python CoverTree:
     Terminates when cnt_r == 0 or when the size of unmatched points list repeats (cnt_r == count[r-1]).
@@ -340,7 +340,7 @@ def nan_early_term_count_Py(X):
             break
             
         # Query the pre-built model with k=r neighbors (excluding self)
-        indices_r, _ = ct.find_all_k_nearest_neighbors(int(r))
+        indices_r, _ = ct.find_all_k_nearest_neighbors(int(r),algorithm=algorithm)
         
         # Increment natural neighbor degree counts
         y_array = indices_r[:, r - 1]
@@ -357,7 +357,7 @@ def nan_early_term_count_Py(X):
     return r
 
 
-def nan_paper_algo1_plateau_start_Py(X):
+def nan_paper_algo1_plateau_start_Py(X,algorithm='single_tree'):
     """
     4b. NaN from NaN.pdf paper algorithm 1 using python CoverTree:
     Resets the rep counter to 0 when cnt changes.
@@ -380,7 +380,7 @@ def nan_paper_algo1_plateau_start_Py(X):
             break
             
         # Query the pre-built model with k=r neighbors (excluding self)
-        nn_list_r, _ = ct.find_all_k_nearest_neighbors(int(r))
+        nn_list_r, _ = ct.find_all_k_nearest_neighbors(int(r),algorithm=algorithm)
             
         nan_num = np.zeros(n, dtype=int)
         for i in range(n):
@@ -409,7 +409,7 @@ def nan_paper_algo1_plateau_start_Py(X):
     return plateau_start
 
 
-def nan_paper_algo2_final_allr_Py(X):
+def nan_paper_algo2_final_allr_Py(X,algorithm="single_tree"):
     """
     Algorithm 2 (all-r-neighbors variant) using python CoverTree:
     Phase 1 checks ALL r neighbors of each point in vertexWithoutNeighbor per
@@ -443,7 +443,7 @@ def nan_paper_algo2_final_allr_Py(X):
 
         # Query r neighbors for ALL n points (need all for mutual check) using pre-built cover tree (excluding self)
         k_val = min(r, n - 1)
-        nn_list_r, _ = ct.find_all_k_nearest_neighbors(int(k_val))
+        nn_list_r, _ = ct.find_all_k_nearest_neighbors(int(k_val),algorithm=algorithm)
 
         # Build sets for O(1) mutual membership check
         nn_sets = [set(nn_list_r[i]) for i in range(n)]
@@ -482,7 +482,7 @@ def nan_paper_algo2_final_allr_Py(X):
         # Query these points against the reference set X using cover tree
         indices_y = []
         for q in q_matrix:
-            idx_y, _ = ct.find_k_nearest_neighbors(q, k=int(n))
+            idx_y, _ = ct.find_k_nearest_neighbors(q, k=int(n),algorithm=algorithm)
             indices_y.append(idx_y)
         
         # Map each y_i index to its sorted neighbor list
@@ -527,7 +527,7 @@ def nan_paper_algo2_final_allr_Py(X):
         return r
 
 
-def nan_reverse_plateau_start_Py(X):
+def nan_reverse_plateau_start_Py(X,algorithm="single_tree"):
     """
     python CoverTree implementation
     Nan from Autoglosh NNE paper.
@@ -553,7 +553,7 @@ def nan_reverse_plateau_start_Py(X):
             break
             
         # Query the pre-built model with k=r neighbors (excluding self)
-        nn_list_r, _ = ct.find_all_k_nearest_neighbors(int(r))
+        nn_list_r, _ = ct.find_all_k_nearest_neighbors(int(r),algorithm=algorithm)
          
         y_array = nn_list_r[:, r - 1]
         for y in y_array:

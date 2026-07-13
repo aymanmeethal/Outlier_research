@@ -27,3 +27,4 @@ __pycache__/
 
 # Packaging
 *.egg-info/
+mlpack/

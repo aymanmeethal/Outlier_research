@@ -12,9 +12,16 @@ cdef class CoverTreeNode:
     cdef inline Py_ssize_t _n_children(self)
     cdef inline CoverTreeNode _child(self, Py_ssize_t i)
 
+cdef struct NeighborHeap:
+    double* dists
+    Py_ssize_t* idxs
+    Py_ssize_t size
+    Py_ssize_t cap
+
 cdef class CoverTree:
     cdef readonly object data_arr
     cdef double[:, ::1] _data
+    cdef const double* _data_ptr
     cdef readonly Py_ssize_t n_samples
     cdef readonly Py_ssize_t n_features
     cdef public CoverTreeNode root
@@ -25,3 +32,40 @@ cdef class CoverTree:
     cdef int _metric_id
     cdef bint _use_nearest_ancestor
     cdef public Py_ssize_t distance_computations
+
+    cdef inline double _dist(self, Py_ssize_t i, Py_ssize_t j)
+    cdef inline double _qdist(self, Py_ssize_t i, const double* q)
+    cdef inline double _covdist(self, CoverTreeNode node)
+    cdef inline double _sepdist(self, CoverTreeNode node)
+    cdef inline int _lvl_up(self, double dist)
+    cdef inline int _lvl_down(self, double dist)
+    cdef CoverTreeNode _remove_leaf(self, CoverTreeNode node)
+    cdef void _raise_root(self, int target_level)
+    cpdef void insert(self, Py_ssize_t point_idx)
+    cdef void _insert_under(self, CoverTreeNode node, Py_ssize_t pt, double d_to_node)
+    cdef void _nn(self, CoverTreeNode node, const double* q, double d_node, Py_ssize_t* bi, double* bd)
+    cdef void _knn(self, CoverTreeNode node, const double* q, double d_node, NeighborHeap* H)
+    cdef void _range(self, CoverTreeNode node, const double* q, double d_node, double r, list ri, list rd)
+    cpdef bint remove(self, Py_ssize_t point_idx)
+    cdef bint _remove_root(self)
+    cdef bint _remove_rec(self, CoverTreeNode parent, Py_ssize_t pt)
+    cdef void _collect(self, CoverTreeNode node, list out)
+    
+    # dual tree stuff
+    cdef double _get_max_d_k(self, CoverTreeNode node, NeighborHeap* heaps) noexcept
+    cdef void _nn_ex(self, CoverTreeNode node, const double* q, Py_ssize_t ex, double d_node, Py_ssize_t* bi, double* bd)
+    cdef void _knn_ex(self, CoverTreeNode node, const double* q, Py_ssize_t ex, double d_node, NeighborHeap* H)
+    cdef void _dt_knn_ex(self, CoverTreeNode nq, CoverTreeNode nr, bint q_only, bint r_only, double dpiv, NeighborHeap* heaps)
+    cdef void _dt_range(self, CoverTreeNode nq, CoverTreeNode nr, bint q_only, bint r_only, double dpiv, double radius, list all_ri, list all_rd)
+    
+    # rest
+    cpdef void tighten_max_dist(self)
+    cdef double _tight(self, CoverTreeNode node)
+    cpdef void sort_children(self)
+    cdef void _sortch(self, CoverTreeNode node)
+    cpdef void adopt_nodes(self)
+    cdef void _adopt(self, CoverTreeNode node)
+    cdef void _recalc_max(self, CoverTreeNode node)
+    cdef void _restat(self, CoverTreeNode node)
+    cdef int _depth(self, CoverTreeNode node)
+    cdef void _pt(self, CoverTreeNode nd, int dep, int mx)
