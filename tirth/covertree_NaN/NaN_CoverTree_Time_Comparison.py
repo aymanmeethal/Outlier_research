@@ -72,6 +72,9 @@ def run_benchmark(n_runs=1):
             
         try:
             X, _ = load_dataset(filepath)
+            if X.shape[0] > 10000:
+                print(f"Trimming dataset {name} from {X.shape[0]} to 10000 rows.")
+                X = X[:10000]
         except Exception as e:
             print(f"Error loading dataset {name}: {e}")
             continue
