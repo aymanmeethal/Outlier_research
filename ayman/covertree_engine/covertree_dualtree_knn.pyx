@@ -3,11 +3,30 @@ import numpy as np
 cimport numpy as np
 from libc.math cimport sqrt
 from libc.stdlib cimport malloc, free
-from cython.parallel cimport prange
+
+cdef extern from "avx_dist.h":
+    double eucl_avx2(const double* a, const double* b, Py_ssize_t n) nogil
+
+cdef extern from * nogil:
+    """
+    struct CE {
+        double key;
+        double dpiv;
+        Py_ssize_t idx;
+        bool operator<(const CE& o) const { return key < o.key; }
+    };
+    """
+    ctypedef struct CE:
+        double key
+        double dpiv
+        Py_ssize_t idx
+
+cdef extern from "<algorithm>" namespace "std" nogil:
+    void std_sort "std::sort"[Iter](Iter first, Iter last)
 
 np.import_array()
 
-cdef double INF = float("inf")
+cdef double INF = 1e300
 
 
 cdef struct Ctx:
@@ -22,6 +41,7 @@ cdef struct Ctx:
     Py_ssize_t* dend
     Py_ssize_t* ndc
     Py_ssize_t* subpts
+    Py_ssize_t* lvl
     double* hd
     Py_ssize_t* hi
     Py_ssize_t* hs
@@ -29,18 +49,7 @@ cdef struct Ctx:
 
 
 cdef inline double _eucl(const double* a, const double* b, Py_ssize_t d) noexcept nogil:
-    cdef double s0 = 0.0, s1 = 0.0, s2 = 0.0, s3 = 0.0, t
-    cdef Py_ssize_t i = 0, m = (d // 4) * 4
-    while i < m:
-        t = a[i] - b[i]; s0 = s0 + t * t
-        t = a[i + 1] - b[i + 1]; s1 = s1 + t * t
-        t = a[i + 2] - b[i + 2]; s2 = s2 + t * t
-        t = a[i + 3] - b[i + 3]; s3 = s3 + t * t
-        i = i + 4
-    while i < d:
-        t = a[i] - b[i]; s0 = s0 + t * t
-        i = i + 1
-    return sqrt(s0 + s1 + s2 + s3)
+    return eucl_avx2(a, b, d)
 
 
 cdef inline void _sift_up(double* hd, Py_ssize_t* hi, Py_ssize_t pos) noexcept nogil:
@@ -122,75 +131,60 @@ cdef void _dtt(Ctx* x, Py_ssize_t nq, Py_ssize_t nr, bint q_only, bint r_only, d
         dr = True
     elif not rh:
         dr = False
+    elif x.lvl[nq] > x.lvl[nr]:
+        dr = False
+    elif x.lvl[nr] > x.lvl[nq]:
+        dr = True
     else:
         dr = rm > qm
 
-    cdef double keybuf[128]
-    cdef double dbuf[128]
-    cdef Py_ssize_t ebuf[128]
-    cdef double* kk = keybuf
-    cdef double* dd_ = dbuf
-    cdef Py_ssize_t* ee = ebuf
+    cdef CE cebuf[128]
+    cdef CE* cd = cebuf
     cdef bint alloc = False
-    cdef Py_ssize_t cs, cn, j, ce
-    cdef double dc, key, tk, td
-    cdef Py_ssize_t te
+    cdef Py_ssize_t cs, cn, ce
+    cdef double dc
     cdef const double* qp
 
     if dr:
         _dtt(x, nq, nr, q_only, True, dpiv)
         cs = x.cstart[nr]; cn = x.cnum[nr]
         if cn > 128:
-            kk = <double*> malloc(cn * sizeof(double))
-            dd_ = <double*> malloc(cn * sizeof(double))
-            ee = <Py_ssize_t*> malloc(cn * sizeof(Py_ssize_t))
-            alloc = True
+            cd = <CE*> malloc(cn * sizeof(CE)); alloc = True
         qp = x.data + pq * x.nfeat
         for i in range(cn):
             ce = x.cval[cs + i]
-            dc = _eucl(qp, x.data + x.C[ce] * x.nfeat, x.nfeat)
-            kk[i] = dc - qm - x.R[ce]; dd_[i] = dc; ee[i] = ce
-        for i in range(1, cn):
-            tk = kk[i]; td = dd_[i]; te = ee[i]; j = i
-            while j > 0 and kk[j - 1] > tk:
-                kk[j] = kk[j - 1]; dd_[j] = dd_[j - 1]; ee[j] = ee[j - 1]; j -= 1
-            kk[j] = tk; dd_[j] = td; ee[j] = te
+            dc = eucl_avx2(qp, x.data + x.C[ce] * x.nfeat, x.nfeat)
+            cd[i].key = dc - qm - x.R[ce]; cd[i].dpiv = dc; cd[i].idx = ce
+        std_sort(cd, cd + cn)
         for i in range(cn):
-            _dtt(x, nq, ee[i], q_only, False, dd_[i])
+            _dtt(x, nq, cd[i].idx, q_only, False, cd[i].dpiv)
     else:
         _dtt(x, nq, nr, True, r_only, dpiv)
         cs = x.cstart[nq]; cn = x.cnum[nq]
         if cn > 128:
-            kk = <double*> malloc(cn * sizeof(double))
-            dd_ = <double*> malloc(cn * sizeof(double))
-            ee = <Py_ssize_t*> malloc(cn * sizeof(Py_ssize_t))
-            alloc = True
+            cd = <CE*> malloc(cn * sizeof(CE)); alloc = True
         qp = x.data + x.C[nr] * x.nfeat
         for i in range(cn):
             ce = x.cval[cs + i]
-            dc = _eucl(x.data + x.C[ce] * x.nfeat, qp, x.nfeat)
-            kk[i] = dc - x.R[ce] - rm; dd_[i] = dc; ee[i] = ce
-        for i in range(1, cn):
-            tk = kk[i]; td = dd_[i]; te = ee[i]; j = i
-            while j > 0 and kk[j - 1] > tk:
-                kk[j] = kk[j - 1]; dd_[j] = dd_[j - 1]; ee[j] = ee[j - 1]; j -= 1
-            kk[j] = tk; dd_[j] = td; ee[j] = te
+            dc = eucl_avx2(x.data + x.C[ce] * x.nfeat, qp, x.nfeat)
+            cd[i].key = dc - x.R[ce] - rm; cd[i].dpiv = dc; cd[i].idx = ce
+        std_sort(cd, cd + cn)
         for i in range(cn):
-            _dtt(x, ee[i], nr, False, r_only, dd_[i])
+            _dtt(x, cd[i].idx, nr, False, r_only, cd[i].dpiv)
 
     if alloc:
-        free(kk); free(dd_); free(ee)
+        free(cd)
 
 
 cdef object _flatten(tree):
     root = tree.root
     data = np.ascontiguousarray(tree.data_arr, dtype=np.float64)
     C = []; R = []; cst = []; cnm = []; cval = []; dst = []; den = []; ndc = []
-    subpts = []
+    subpts = []; lv = []
 
     def build(nd):
         e = len(C)
-        C.append(nd.point_index); R.append(float(nd.max_dist))
+        C.append(nd.point_index); R.append(float(nd.max_dist)); lv.append(int(nd.level))
         cst.append(0); cnm.append(0); dst.append(0); den.append(0); ndc.append(0)
         ds = len(subpts); subpts.append(nd.point_index)
         ch = []
@@ -207,7 +201,8 @@ cdef object _flatten(tree):
             np.array(cst, dtype=np.intp), np.array(cnm, dtype=np.intp),
             np.array(cval, dtype=np.intp) if cval else np.zeros(1, dtype=np.intp),
             np.array(dst, dtype=np.intp), np.array(den, dtype=np.intp),
-            np.array(ndc, dtype=np.intp), np.array(subpts, dtype=np.intp))
+            np.array(ndc, dtype=np.intp), np.array(subpts, dtype=np.intp),
+            np.array(lv, dtype=np.intp))
 
 
 def flatten_tree(tree):
@@ -234,7 +229,7 @@ cdef object _extract(double* hd, Py_ssize_t* hi, Py_ssize_t* hs, Py_ssize_t n, P
 
 def all_knn_dualtree(tree, Py_ssize_t k):
     flat = tree if isinstance(tree, tuple) else _flatten(tree)
-    (data, rootE, C, R, cstart, cnum, cval, dstart, dend, ndc, subpts) = flat
+    (data, rootE, C, R, cstart, cnum, cval, dstart, dend, ndc, subpts, lvl) = flat
     cdef Py_ssize_t n = data.shape[0]
     cdef Py_ssize_t nfeat = data.shape[1]
     if n == 0:
@@ -249,6 +244,7 @@ def all_knn_dualtree(tree, Py_ssize_t k):
     cdef np.ndarray[np.intp_t] a7 = dend
     cdef np.ndarray[np.intp_t] a8 = ndc
     cdef np.ndarray[np.intp_t] a9 = subpts
+    cdef np.ndarray[np.intp_t] a10 = lvl
     cdef double* hd = <double*> malloc(n * k * sizeof(double))
     cdef Py_ssize_t* hi = <Py_ssize_t*> malloc(n * k * sizeof(Py_ssize_t))
     cdef Py_ssize_t* hs = <Py_ssize_t*> malloc(n * sizeof(Py_ssize_t))
@@ -261,94 +257,10 @@ def all_knn_dualtree(tree, Py_ssize_t k):
     x.cstart = <Py_ssize_t*> &a3[0]; x.cnum = <Py_ssize_t*> &a4[0]; x.cval = <Py_ssize_t*> &a5[0]
     x.dstart = <Py_ssize_t*> &a6[0]; x.dend = <Py_ssize_t*> &a7[0]; x.ndc = <Py_ssize_t*> &a8[0]
     x.subpts = <Py_ssize_t*> &a9[0]
+    x.lvl = <Py_ssize_t*> &a10[0]
     x.hd = hd; x.hi = hi; x.hs = hs; x.k = k
     cdef Py_ssize_t re = rootE
     _dtt(&x, re, re, False, False, 0.0)
     oi, od = _extract(hd, hi, hs, n, k)
     free(hd); free(hi); free(hs)
-    return oi, od
-
-
-def all_knn_dualtree_parallel(tree, Py_ssize_t k, Py_ssize_t groups=0):
-    flat = tree if isinstance(tree, tuple) else _flatten(tree)
-    (data, rootE, C, R, cstart, cnum, cval, dstart, dend, ndc, subpts) = flat
-    cdef Py_ssize_t n = data.shape[0]
-    cdef Py_ssize_t nfeat = data.shape[1]
-    cdef Py_ssize_t ne = C.shape[0]
-    if n == 0:
-        return np.full((n, k), -1, dtype=np.intp), np.full((n, k), INF, dtype=np.float64)
-
-    import os
-    if groups <= 0:
-        groups = 4 * (os.cpu_count() or 4)
-    cnum_py = cnum; ndc_py = ndc; cstart_py = cstart; cval_py = cval
-    front = [(int(rootE), 0)]
-    while len(front) < groups:
-        ci = -1; best = -1
-        for idx in range(len(front)):
-            e, qo = front[idx]
-            if qo == 0 and cnum_py[e] > 0 and ndc_py[e] > best:
-                best = ndc_py[e]; ci = idx
-        if ci < 0:
-            break
-        e, qo = front.pop(ci)
-        front.append((e, 1))
-        base = cstart_py[e]
-        for j in range(cnum_py[e]):
-            front.append((int(cval_py[base + j]), 0))
-    gnode = np.array([e for e, qo in front], dtype=np.intp)
-    gqo = np.array([qo for e, qo in front], dtype=np.uint8)
-
-    cdef np.ndarray[double, ndim=2, mode="c"] a0 = data
-    cdef np.ndarray[np.intp_t] a1 = C
-    cdef np.ndarray[double] a2 = R
-    cdef np.ndarray[np.intp_t] a3 = cstart
-    cdef np.ndarray[np.intp_t] a4 = cnum
-    cdef np.ndarray[np.intp_t] a5 = cval
-    cdef np.ndarray[np.intp_t] a6 = dstart
-    cdef np.ndarray[np.intp_t] a7 = dend
-    cdef np.ndarray[np.intp_t] a8 = ndc
-    cdef np.ndarray[np.intp_t] a9 = subpts
-    cdef np.ndarray[np.intp_t] ag = gnode
-    cdef np.ndarray[np.uint8_t] aq = gqo
-    cdef Py_ssize_t ng = ag.shape[0]
-
-    cdef double* hd = <double*> malloc(n * k * sizeof(double))
-    cdef Py_ssize_t* hi = <Py_ssize_t*> malloc(n * k * sizeof(Py_ssize_t))
-    cdef Py_ssize_t* hs = <Py_ssize_t*> malloc(n * sizeof(Py_ssize_t))
-    cdef Ctx* ctxs = <Ctx*> malloc(ng * sizeof(Ctx))
-    cdef Py_ssize_t i
-    for i in range(n):
-        hs[i] = 0
-
-    cdef double* dp = &a0[0, 0]
-    cdef Py_ssize_t* Cp = <Py_ssize_t*> &a1[0]
-    cdef double* Rp = &a2[0]
-    cdef Py_ssize_t* csp = <Py_ssize_t*> &a3[0]
-    cdef Py_ssize_t* cnp = <Py_ssize_t*> &a4[0]
-    cdef Py_ssize_t* cvp = <Py_ssize_t*> &a5[0]
-    cdef Py_ssize_t* dsp = <Py_ssize_t*> &a6[0]
-    cdef Py_ssize_t* dep = <Py_ssize_t*> &a7[0]
-    cdef Py_ssize_t* ndp = <Py_ssize_t*> &a8[0]
-    cdef Py_ssize_t* spp = <Py_ssize_t*> &a9[0]
-    cdef Py_ssize_t* gnp = <Py_ssize_t*> &ag[0]
-    cdef unsigned char* gqp = &aq[0]
-    cdef Py_ssize_t re = rootE
-    cdef Py_ssize_t gi, ga
-    cdef double d0
-    cdef bint qob
-
-    for gi in prange(ng, nogil=True, schedule="dynamic"):
-        ctxs[gi].data = dp; ctxs[gi].nfeat = nfeat
-        ctxs[gi].C = Cp; ctxs[gi].R = Rp
-        ctxs[gi].cstart = csp; ctxs[gi].cnum = cnp; ctxs[gi].cval = cvp
-        ctxs[gi].dstart = dsp; ctxs[gi].dend = dep; ctxs[gi].ndc = ndp; ctxs[gi].subpts = spp
-        ctxs[gi].hd = hd; ctxs[gi].hi = hi; ctxs[gi].hs = hs; ctxs[gi].k = k
-        ga = gnp[gi]
-        qob = gqp[gi] != 0
-        d0 = _eucl(dp + Cp[ga] * nfeat, dp + Cp[re] * nfeat, nfeat)
-        _dtt(&ctxs[gi], ga, re, qob, False, d0)
-
-    oi, od = _extract(hd, hi, hs, n, k)
-    free(hd); free(hi); free(hs); free(ctxs)
     return oi, od

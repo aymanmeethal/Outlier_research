@@ -11,6 +11,7 @@ from pipeline3_hnsw_sparse_hdbscan import HnswSparseHdbscanAutoGlosh
 from pipeline4_hnsw_fasthdbscan import HnswFastHdbscanAutoGlosh
 from pipeline5_covertree import CoverTreeAutoGlosh
 from pipeline52_covertree import CoverTree2AutoGlosh
+from pipeline_final_covertree import FinalCoverTreeAutoGlosh
 from pipeline6_covertree_mlpack import CoverTreeMlpackAutoGlosh
 from pipeline7_mlpack_cpp import CoverTreeMlpackCppAutoGlosh
 import psutil
@@ -74,12 +75,13 @@ P5 = CoverTreeAutoGlosh()
 P6 = CoverTreeMlpackAutoGlosh()
 P7 = CoverTreeMlpackCppAutoGlosh()
 P52 = CoverTree2AutoGlosh()
+PCT = FinalCoverTreeAutoGlosh()
 
 
 def run_method(m, X, y):
     if m == "baseline":
         return baseline(X, y)
-    r = {"p1": P1, "p2": P2, "p3": P3, "p4": P4, "p5": P5, "p6": P6, "p7": P7, "p52": P52}[
+    r = {"p1": P1, "p2": P2, "p3": P3, "p4": P4, "p5": P5, "p6": P6, "p7": P7, "p52": P52, "pct": PCT}[
         m
     ].run(X)
     out = {
@@ -123,8 +125,8 @@ def run_with_mem(m, X, y):
 methods = [
     a
     for a in sys.argv[1:]
-    if a in ("baseline", "p1", "p2", "p3", "p4", "p5", "p6", "p7", "p52")
-] or ["baseline", "p1", "p4", "p5", "p52"]
+    if a in ("baseline", "p1", "p2", "p3", "p4", "p5", "p6", "p7", "p52", "pct")
+] or ["baseline", "p1", "p52", "pct"]
 res = (
     json.loads(open(JF, encoding="utf-8").read().split(chr(0))[0])
     if os.path.exists(JF)

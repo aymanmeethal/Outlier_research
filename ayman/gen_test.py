@@ -3,9 +3,8 @@ R = json.loads(open('test_results.json', encoding='utf-8').read().split(chr(0))[
 CSS = open('refcss.txt', encoding='utf-8').read()
 METHODS = [('baseline', 'Auto-GLOSH-NNE', 'M4 + KD-tree Boruvka · 2 trees'),
            ('p1', 'Pipeline 1', 'shared KD-tree · 1 tree'),
-           ('p4', 'Pipeline 4', 'HNSW + fast_hdbscan'),
-           ('p5', 'Pipeline 5', 'shared cover-tree · exact'),
-           ('p52', 'Pipeline 5.2', 'cover-tree dual-tree parallel kNN')]
+           ('p52', 'Pipeline 5.2', 'cover-tree dual-tree (AVX2) kNN'),
+           ('pct', 'Cover-Tree DT', 'final_pipelines shared cover-tree')]
 order = sorted(R.keys(), key=lambda k: (1 if ('lowrank' in k or 'mnist' in k) else 0, R[k].get('dim', 0), R[k].get('n', 0)))
 
 
@@ -90,10 +89,10 @@ document.querySelectorAll('.summary-card').forEach(c=>{c.style.display=s.include
 cbs.forEach(c=>c.addEventListener('change',u));u();});"""
 
 html = f"""<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0"><title>Real + Synthetic — 7-Method Comparison</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"><title>Real + Synthetic — 4-Method Comparison</title>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">{CSS}</head>
 <body><div class="container"><header><h1>Auto-GLOSH-NNE vs P1–P7 — Real + Synthetic Sweep</h1>
-<p class="subtitle">7 methods &middot; P@N &middot; wall-clock time &middot; peak memory &middot; real + synthetic, low-intrinsic sets last</p></header>
+<p class="subtitle">4 methods &middot; P@N &middot; wall-clock time &middot; peak memory &middot; real + synthetic, low-intrinsic sets last</p></header>
 <div class="controls"><h3 style="margin-top:0;font-size:1.1rem;color:var(--text-muted);font-weight:500;">Select Methods to Compare</h3>
 <div class="checkbox-group">{cbs}</div></div>
 <div class="summary-dashboard">{''.join(cards)}</div>

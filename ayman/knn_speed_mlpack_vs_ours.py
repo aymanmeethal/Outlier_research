@@ -12,7 +12,7 @@ sys.path.insert(0, str(HERE))
 
 from CoverTree import CoverTree
 from covertree_knn import all_knn_parallel
-from covertree_dualtree_knn import all_knn_dualtree, all_knn_dualtree_parallel, flatten_tree
+from covertree_dualtree_knn import all_knn_dualtree, flatten_tree
 from nne import nne_cap
 from load_any import load_any
 
@@ -83,8 +83,8 @@ def best(fn, runs):
 def run(runs=3, kfix=0):
     rng = np.random.RandomState(0)
     rows = []
-    head = ("dataset", "N", "dim", "k", "kdtree", "single", "par", "dual", "dualpar", "mlpack", "exD", "exDP", "exML")
-    print("%-17s %6s %4s %3s %8s %8s %8s %8s %8s %8s %5s %5s %5s" % head)
+    head = ("dataset", "N", "dim", "k", "kdtree", "single", "par", "dual", "mlpack", "exD", "exML")
+    print("%-17s %6s %4s %3s %8s %8s %8s %8s %5s %5s" % head)
     for name, path, nrows in MANIFEST:
         try:
             X, y = load_any(str(path))
@@ -102,16 +102,13 @@ def run(runs=3, kfix=0):
         flat = flatten_tree(tree)
         kdt = KDTree(X)
         all_knn_parallel(tree, min(k, 5))
-        all_knn_dualtree_parallel(flat, min(k, 5))
 
         tkd, ki = best(lambda: kd_all_knn(kdt, X, k), runs)
         ts, (si, sd) = best(lambda: tree.find_all_k_nearest_neighbors(k), runs)
         tp, (pi, pdd) = best(lambda: all_knn_parallel(tree, k), runs)
         tdl, (di, dd) = best(lambda: all_knn_dualtree(flat, k), runs)
-        tq, (qi, qd) = best(lambda: all_knn_dualtree_parallel(flat, k), runs)
 
         exD = overlap(si, di)
-        exDP = overlap(si, qi)
         tm = float("nan"); exML = float("nan")
         if HAVE_ML:
             mdl = _mlknn(reference=X, k=1, tree_type="cover", algorithm="dual_tree")["output_model"]
@@ -121,23 +118,22 @@ def run(runs=3, kfix=0):
 
         rows.append({
             "dataset": name, "N": n, "dim": dim, "k": k, "kdtree": tkd,
-            "single": ts, "par": tp, "dual": tdl, "dualpar": tq, "mlpack": tm,
-            "exD": exD, "exDP": exDP, "exML": exML,
+            "single": ts, "par": tp, "dual": tdl, "mlpack": tm,
+            "exD": exD, "exML": exML,
         })
-        print("%-17s %6d %4d %3d %8.4f %8.4f %8.4f %8.4f %8.4f %8.4f %5.3f %5.3f %5.3f"
-              % (name, n, dim, k, tkd, ts, tp, tdl, tq, tm, exD, exDP, exML))
+        print("%-17s %6d %4d %3d %8.4f %8.4f %8.4f %8.4f %5.3f %5.3f"
+              % (name, n, dim, k, tkd, ts, tp, tdl, tm, exD, exML))
 
     df = pd.DataFrame(rows)
     out = HERE / "knn_speed_mlpack_vs_ours.csv"
     df.to_csv(out, index=False)
     print("\nsaved", out)
     if len(df):
-        print("means: kdtree=%.4f single=%.4f par=%.4f dual=%.4f dualpar=%.4f mlpack=%.4f"
+        print("means: kdtree=%.4f single=%.4f par=%.4f dual=%.4f mlpack=%.4f"
               % (df["kdtree"].mean(), df["single"].mean(), df["par"].mean(),
-                 df["dual"].mean(), df["dualpar"].mean(), df["mlpack"].mean()))
+                 df["dual"].mean(), df["mlpack"].mean()))
         if HAVE_ML:
             print("dual vs mlpack (mlpack/dual, >1 = ours faster): %.2f" % (df["mlpack"] / df["dual"]).mean())
-            print("dualpar vs mlpack (mlpack/dualpar): %.2f" % (df["mlpack"] / df["dualpar"]).mean())
 
 
 if __name__ == "__main__":
