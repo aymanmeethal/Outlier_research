@@ -80,7 +80,7 @@ def best(fn, runs):
     return min(ts), out
 
 
-def run(runs=3):
+def run(runs=3, kfix=0):
     rng = np.random.RandomState(0)
     rows = []
     head = ("dataset", "N", "dim", "k", "kdtree", "single", "par", "dual", "dualpar", "mlpack", "exD", "exDP", "exML")
@@ -96,7 +96,7 @@ def run(runs=3):
             X = X[idx]
         X = np.ascontiguousarray(X, dtype=np.float64)
         n, dim = X.shape
-        k = nne_cap(n)
+        k = min(kfix, n - 1) if kfix > 0 else nne_cap(n)
 
         tree = CoverTree.build(X, metric="euclidean", shuffle=True)
         flat = flatten_tree(tree)
@@ -142,4 +142,5 @@ def run(runs=3):
 
 if __name__ == "__main__":
     r = int(sys.argv[1]) if len(sys.argv) > 1 else 3
-    run(runs=r)
+    kf = int(sys.argv[2]) if len(sys.argv) > 2 else 0
+    run(runs=r, kfix=kf)

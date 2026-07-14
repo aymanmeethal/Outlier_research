@@ -5,6 +5,8 @@ from libc.math cimport sqrt
 from libc.stdlib cimport malloc, free
 from cython.parallel cimport prange
 
+np.import_array()
+
 cdef double INF = float("inf")
 
 
