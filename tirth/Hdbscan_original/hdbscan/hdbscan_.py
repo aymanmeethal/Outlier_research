@@ -327,6 +327,7 @@ def _hdbscan_boruvka_kdtree(
     approx_min_span_tree=True,
     gen_min_span_tree=False,
     core_dist_n_jobs=4,
+    kd_tree = None,
     **kwargs
 ):
     if leaf_size < 3:
@@ -338,7 +339,12 @@ def _hdbscan_boruvka_kdtree(
     if X.dtype != np.float64:
         X = X.astype(np.float64)
 
-    tree = KDTree(X, metric=metric, leaf_size=leaf_size, **kwargs)
+    if  kd_tree is None:
+        print("\n<------------ building new kdtree ------------>")
+        tree = KDTree(X, metric=metric, leaf_size=leaf_size, **kwargs)
+    else:
+        print("\n<------------ using shared kdtree ------------>")
+        tree = kd_tree
     alg = KDTreeBoruvkaAlgorithm(
         tree,
         min_samples,
@@ -413,6 +419,7 @@ def _hdbscan_boruvka_covertree(
     approx_min_span_tree=True,
     gen_min_span_tree=False,
     core_dist_n_jobs=4,
+    cover_tree = None,
     **kwargs
 ):
     # print("<------------------Boruvka Cover tree function------------>")
@@ -421,7 +428,12 @@ def _hdbscan_boruvka_covertree(
 
     
     from CoverTree._cover_tree import CoverTree
-    tree = CoverTree.build(X, metric=metric, shuffle=True)
+    if cover_tree is None:
+        print("\n<---------- building new cover tree ------------>")
+        tree = CoverTree.build(X, metric=metric, shuffle=True)
+    else:
+        print("\n<----------- using shared cover tree ---------->")
+        tree = cover_tree
     
     alg = CoverTreeBoruvkaAlgorithm(
         tree,
@@ -572,6 +584,8 @@ def hdbscan(
     allow_single_cluster=False,
     match_reference_implementation=False,
     cluster_selection_epsilon_max=float('inf'),
+    kd_tree = None,
+    cover_tree = None,
     **kwargs
 ):
     """Perform HDBSCAN clustering from a vector array or distance matrix.
@@ -850,6 +864,7 @@ def hdbscan(
                 approx_min_span_tree,
                 gen_min_span_tree,
                 core_dist_n_jobs,
+                kd_tree = kd_tree,
                 **kwargs
             )
         elif algorithm == "boruvka_balltree":
@@ -888,7 +903,8 @@ def hdbscan(
                 p,
                 approx_min_span_tree,
                 gen_min_span_tree,
-                core_dist_n_jobs,
+                core_dist_n_jobs,  
+                cover_tree = cover_tree,
                 **kwargs
             )
         else:

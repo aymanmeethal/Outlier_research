@@ -1,0 +1,123 @@
+import os
+import sys
+import time
+import numpy as np
+from sklearn.neighbors import NearestNeighbors
+
+# Add workspace paths to sys.path
+workspace_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+hdbscan_dir = os.path.join(workspace_root, 'tirth', 'Hdbscan_original')
+
+if hdbscan_dir not in sys.path:
+    sys.path.insert(0, hdbscan_dir)
+
+import hdbscan
+
+def run_algorithm_1(X):
+    """
+    Implements the paper's Algorithm 1 NaN-Searching Algorithm (NNE).
+    Uses KDTree to query k-neighbors in the loop.
+    """
+    n = len(X)
+    if n <= 1:
+        return n
+    
+    # Fit Nearest Neighbors on the entire dataset using kd_tree algorithm
+    nbrs = NearestNeighbors(n_neighbors=min(2, n), metric='euclidean', algorithm='kd_tree').fit(X)
+    
+    r = 1
+    nb = np.zeros(n, dtype=int)
+    count = {0: n}
+    
+    while True:
+        if r >= n:
+            break
+            
+        # Query r+1 neighbors in the loop
+        _, indices = nbrs.kneighbors(X, n_neighbors=int(r + 1))
+        mask = (indices == np.arange(n)[:, None])
+        sorted_indices = np.argsort(mask, axis=1, kind='stable')
+        nn_list_r = np.take_along_axis(indices , sorted_indices, axis=1)[:, :r]
+        
+        # Find the r-th neighbor y of x
+        y_array = nn_list_r[:, r - 1]
+        for y in y_array:
+            nb[y] += 1
+            
+        cnt_r = np.sum(nb == 0)
+        count[r] = cnt_r
+        
+        if cnt_r == 0 or cnt_r == count[r - 1]:
+            break
+        
+        r += 1
+        
+    return r
+
+def precision_at_n(scores, labels):
+    """
+    Calculate Precision@N score.
+    """
+    n_outliers = int(np.sum(labels == 1))
+    if n_outliers == 0:
+        return 0.0
+    sorted_indices = np.argsort(scores)[::-1]
+    top_n_indices = sorted_indices[:n_outliers]
+    true_positives = np.sum(labels[top_n_indices] == 1)
+    return true_positives / n_outliers
+
+def run_autoglosh_nne_pipeline(X, labels=None):
+    """
+    Runs the pipeline:
+    1. Runs NNE algorithm 1 with KD-tree to get the NNE value.
+    2. Runs generic HDBSCAN on the NNE value.
+    3. Calculates GLOSH outlier scores and Precision@N (if labels are provided).
+    4. Records times.
+    
+    Returns a dictionary with keys:
+    - 'nne'
+    - 'outlier_scores'
+    - 'precision_at_n'
+    - 'nne_time'
+    - 'hdbscan_time'
+    - 'total_time'
+    """
+    total_start = time.time()
+    
+    # 1. Run NNE
+    nne_start = time.time()
+    nne = run_algorithm_1(X)
+    nne_time = time.time() - nne_start
+    
+    # 2. Run HDBSCAN
+    hdbscan_start = time.time()
+    min_pts = max(2, nne)
+    
+    clusterer = hdbscan.HDBSCAN(
+        algorithm='generic',
+        alpha=1.0,
+        approx_min_span_tree=False,
+        gen_min_span_tree=True,
+        metric='euclidean',
+        min_cluster_size=min_pts,
+        min_samples=min_pts
+    )
+    clusterer.fit(X)
+    scores = np.nan_to_num(clusterer.outlier_scores_, nan=0.0)
+    hdbscan_time = time.time() - hdbscan_start
+    
+    # 3. Compute Precision@N score
+    p_n = None
+    if labels is not None:
+        p_n = precision_at_n(scores, labels)
+        
+    total_time = time.time() - total_start
+    
+    return {
+        'nne': nne,
+        'outlier_scores': scores,
+        'precision_at_n': p_n,
+        'nne_time': nne_time,
+        'hdbscan_time': hdbscan_time,
+        'total_time': total_time
+    }
