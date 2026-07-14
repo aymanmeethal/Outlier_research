@@ -1159,6 +1159,103 @@ static int __Pyx_init_co_variables(void) {
 #include <float.h>
 #include <math.h>
 #include <stdlib.h>
+#include "ios"
+#include "new"
+#include "stdexcept"
+#include "typeinfo"
+#include <vector>
+
+    #include <algorithm>
+    #include <cmath>
+    #include <immintrin.h>
+
+    struct ChildData {
+        double d;
+        double dpiv;
+        Py_ssize_t idx;
+        bool operator<(const ChildData& o) const {
+            return d < o.d;
+        }
+    };
+
+    inline double euclidean_avx2(const double* a, const double* b, Py_ssize_t dim) noexcept {
+        Py_ssize_t i = 0;
+        __m256d sum_vec = _mm256_setzero_pd();
+        
+        for (; i + 3 < dim; i += 4) {
+            __m256d va = _mm256_loadu_pd(a + i);
+            __m256d vb = _mm256_loadu_pd(b + i);
+            __m256d diff = _mm256_sub_pd(va, vb);
+            __m256d sq = _mm256_mul_pd(diff, diff);
+            sum_vec = _mm256_add_pd(sum_vec, sq);
+        }
+        
+        double temp[4];
+        _mm256_storeu_pd(temp, sum_vec);
+        double sum = temp[0] + temp[1] + temp[2] + temp[3];
+        
+        for (; i < dim; ++i) {
+            double diff = a[i] - b[i];
+            sum += diff * diff;
+        }
+        return std::sqrt(sum);
+    }
+
+    inline double manhattan_avx2(const double* a, const double* b, Py_ssize_t dim) noexcept {
+        Py_ssize_t i = 0;
+        __m256d sum_vec = _mm256_setzero_pd();
+        
+        const __m256d sign_mask = _mm256_castsi256_pd(_mm256_set1_epi64x(0x7FFFFFFFFFFFFFFFll));
+        
+        for (; i + 3 < dim; i += 4) {
+            __m256d va = _mm256_loadu_pd(a + i);
+            __m256d vb = _mm256_loadu_pd(b + i);
+            __m256d diff = _mm256_sub_pd(va, vb);
+            __m256d abs_diff = _mm256_and_pd(diff, sign_mask);
+            sum_vec = _mm256_add_pd(sum_vec, abs_diff);
+        }
+        
+        double temp[4];
+        _mm256_storeu_pd(temp, sum_vec);
+        double sum = temp[0] + temp[1] + temp[2] + temp[3];
+        
+        for (; i < dim; ++i) {
+            sum += std::abs(a[i] - b[i]);
+        }
+        return sum;
+    }
+
+    inline double chebyshev_avx2(const double* a, const double* b, Py_ssize_t dim) noexcept {
+        Py_ssize_t i = 0;
+        __m256d max_vec = _mm256_setzero_pd();
+        
+        const __m256d sign_mask = _mm256_castsi256_pd(_mm256_set1_epi64x(0x7FFFFFFFFFFFFFFFll));
+        
+        for (; i + 3 < dim; i += 4) {
+            __m256d va = _mm256_loadu_pd(a + i);
+            __m256d vb = _mm256_loadu_pd(b + i);
+            __m256d diff = _mm256_sub_pd(va, vb);
+            __m256d abs_diff = _mm256_and_pd(diff, sign_mask);
+            max_vec = _mm256_max_pd(max_vec, abs_diff);
+        }
+        
+        double temp[4];
+        _mm256_storeu_pd(temp, max_vec);
+        double m = temp[0];
+        if (temp[1] > m) m = temp[1];
+        if (temp[2] > m) m = temp[2];
+        if (temp[3] > m) m = temp[3];
+        
+        for (; i < dim; ++i) {
+            double abs_diff = std::abs(a[i] - b[i]);
+            if (abs_diff > m) {
+                m = abs_diff;
+            }
+        }
+        return m;
+    }
+    
+#include <algorithm>
 #include "pythread.h"
 #ifdef _OPENMP
 #include <omp.h>
@@ -1900,6 +1997,21 @@ enum  {
   __pyx_e_7hdbscan_12dist_metrics_DTYPECODE = NPY_FLOAT64,
   __pyx_e_7hdbscan_12dist_metrics_ITYPECODE = NPY_INTP
 };
+struct __pyx_t_9CoverTree_11_cover_tree_NeighborHeap;
+
+/* "CoverTree/_cover_tree.pxd":122
+ *     cdef inline CoverTreeNode _child(self, Py_ssize_t i)
+ * 
+ * cdef struct NeighborHeap:             # <<<<<<<<<<<<<<
+ *     double* dists
+ *     Py_ssize_t* idxs
+*/
+struct __pyx_t_9CoverTree_11_cover_tree_NeighborHeap {
+  double *dists;
+  Py_ssize_t *idxs;
+  Py_ssize_t size;
+  Py_ssize_t cap;
+};
 struct __pyx_t_7hdbscan_16_hdbscan_boruvka_NodeData_t;
 
 /* "hdbscan/_hdbscan_boruvka.pyx":84
@@ -1937,8 +2049,8 @@ struct __pyx_obj_7hdbscan_12dist_metrics_DistanceMetric {
 };
 
 
-/* "CoverTree/_cover_tree.pxd":4
- * cimport numpy as np
+/* "CoverTree/_cover_tree.pxd":111
+ *     void std_sort "std::sort"[Iter](Iter first, Iter last) nogil
  * 
  * cdef class CoverTreeNode:             # <<<<<<<<<<<<<<
  *     cdef public Py_ssize_t point_index
@@ -1956,8 +2068,8 @@ struct __pyx_obj_9CoverTree_11_cover_tree_CoverTreeNode {
 };
 
 
-/* "CoverTree/_cover_tree.pxd":15
- *     cdef inline CoverTreeNode _child(self, Py_ssize_t i)
+/* "CoverTree/_cover_tree.pxd":128
+ *     Py_ssize_t cap
  * 
  * cdef class CoverTree:             # <<<<<<<<<<<<<<
  *     cdef readonly object data_arr
@@ -1965,8 +2077,10 @@ struct __pyx_obj_9CoverTree_11_cover_tree_CoverTreeNode {
 */
 struct __pyx_obj_9CoverTree_11_cover_tree_CoverTree {
   PyObject_HEAD
+  struct __pyx_vtabstruct_9CoverTree_11_cover_tree_CoverTree *__pyx_vtab;
   PyObject *data_arr;
   __Pyx_memviewslice _data;
+  double const *_data_ptr;
   Py_ssize_t n_samples;
   Py_ssize_t n_features;
   struct __pyx_obj_9CoverTree_11_cover_tree_CoverTreeNode *root;
@@ -2120,6 +2234,7 @@ struct __pyx_obj_7hdbscan_16_hdbscan_boruvka_CoverTreeBoruvkaAlgorithm {
   PyObject_HEAD
   struct __pyx_vtabstruct_7hdbscan_16_hdbscan_boruvka_CoverTreeBoruvkaAlgorithm *__pyx_vtab;
   PyObject *tree;
+  PyObject *cover_tree_query_algorithm;
   struct __pyx_obj_7hdbscan_12dist_metrics_DistanceMetric *dist;
   PyArrayObject *_data;
   __Pyx_memviewslice _raw_data;
@@ -2334,8 +2449,8 @@ struct __pyx_vtabstruct_7hdbscan_12dist_metrics_DistanceMetric {
 static struct __pyx_vtabstruct_7hdbscan_12dist_metrics_DistanceMetric *__pyx_vtabptr_7hdbscan_12dist_metrics_DistanceMetric;
 
 
-/* "CoverTree/_cover_tree.pxd":4
- * cimport numpy as np
+/* "CoverTree/_cover_tree.pxd":111
+ *     void std_sort "std::sort"[Iter](Iter first, Iter last) nogil
  * 
  * cdef class CoverTreeNode:             # <<<<<<<<<<<<<<
  *     cdef public Py_ssize_t point_index
@@ -2348,6 +2463,51 @@ struct __pyx_vtabstruct_9CoverTree_11_cover_tree_CoverTreeNode {
   struct __pyx_obj_9CoverTree_11_cover_tree_CoverTreeNode *(*_child)(struct __pyx_obj_9CoverTree_11_cover_tree_CoverTreeNode *, Py_ssize_t);
 };
 static struct __pyx_vtabstruct_9CoverTree_11_cover_tree_CoverTreeNode *__pyx_vtabptr_9CoverTree_11_cover_tree_CoverTreeNode;
+
+
+/* "CoverTree/_cover_tree.pxd":128
+ *     Py_ssize_t cap
+ * 
+ * cdef class CoverTree:             # <<<<<<<<<<<<<<
+ *     cdef readonly object data_arr
+ *     cdef double[:, ::1] _data
+*/
+
+struct __pyx_vtabstruct_9CoverTree_11_cover_tree_CoverTree {
+  double (*_dist)(struct __pyx_obj_9CoverTree_11_cover_tree_CoverTree *, Py_ssize_t, Py_ssize_t);
+  double (*_qdist)(struct __pyx_obj_9CoverTree_11_cover_tree_CoverTree *, Py_ssize_t, double const *);
+  double (*_covdist)(struct __pyx_obj_9CoverTree_11_cover_tree_CoverTree *, struct __pyx_obj_9CoverTree_11_cover_tree_CoverTreeNode *);
+  double (*_sepdist)(struct __pyx_obj_9CoverTree_11_cover_tree_CoverTree *, struct __pyx_obj_9CoverTree_11_cover_tree_CoverTreeNode *);
+  int (*_lvl_up)(struct __pyx_obj_9CoverTree_11_cover_tree_CoverTree *, double);
+  int (*_lvl_down)(struct __pyx_obj_9CoverTree_11_cover_tree_CoverTree *, double);
+  struct __pyx_obj_9CoverTree_11_cover_tree_CoverTreeNode *(*_remove_leaf)(struct __pyx_obj_9CoverTree_11_cover_tree_CoverTree *, struct __pyx_obj_9CoverTree_11_cover_tree_CoverTreeNode *);
+  void (*_raise_root)(struct __pyx_obj_9CoverTree_11_cover_tree_CoverTree *, int);
+  void (*insert)(struct __pyx_obj_9CoverTree_11_cover_tree_CoverTree *, Py_ssize_t, int __pyx_skip_dispatch);
+  void (*_insert_under)(struct __pyx_obj_9CoverTree_11_cover_tree_CoverTree *, struct __pyx_obj_9CoverTree_11_cover_tree_CoverTreeNode *, Py_ssize_t, double);
+  void (*_nn)(struct __pyx_obj_9CoverTree_11_cover_tree_CoverTree *, struct __pyx_obj_9CoverTree_11_cover_tree_CoverTreeNode *, double const *, double, Py_ssize_t *, double *);
+  void (*_knn)(struct __pyx_obj_9CoverTree_11_cover_tree_CoverTree *, struct __pyx_obj_9CoverTree_11_cover_tree_CoverTreeNode *, double const *, double, struct __pyx_t_9CoverTree_11_cover_tree_NeighborHeap *);
+  void (*_range)(struct __pyx_obj_9CoverTree_11_cover_tree_CoverTree *, struct __pyx_obj_9CoverTree_11_cover_tree_CoverTreeNode *, double const *, double, double, PyObject *, PyObject *);
+  int (*remove)(struct __pyx_obj_9CoverTree_11_cover_tree_CoverTree *, Py_ssize_t, int __pyx_skip_dispatch);
+  int (*_remove_root)(struct __pyx_obj_9CoverTree_11_cover_tree_CoverTree *);
+  int (*_remove_rec)(struct __pyx_obj_9CoverTree_11_cover_tree_CoverTree *, struct __pyx_obj_9CoverTree_11_cover_tree_CoverTreeNode *, Py_ssize_t);
+  void (*_collect)(struct __pyx_obj_9CoverTree_11_cover_tree_CoverTree *, struct __pyx_obj_9CoverTree_11_cover_tree_CoverTreeNode *, PyObject *);
+  double (*_get_max_d_k)(struct __pyx_obj_9CoverTree_11_cover_tree_CoverTree *, struct __pyx_obj_9CoverTree_11_cover_tree_CoverTreeNode *, struct __pyx_t_9CoverTree_11_cover_tree_NeighborHeap *);
+  void (*_nn_ex)(struct __pyx_obj_9CoverTree_11_cover_tree_CoverTree *, struct __pyx_obj_9CoverTree_11_cover_tree_CoverTreeNode *, double const *, Py_ssize_t, double, Py_ssize_t *, double *);
+  void (*_knn_ex)(struct __pyx_obj_9CoverTree_11_cover_tree_CoverTree *, struct __pyx_obj_9CoverTree_11_cover_tree_CoverTreeNode *, double const *, Py_ssize_t, double, struct __pyx_t_9CoverTree_11_cover_tree_NeighborHeap *);
+  void (*_dt_knn_ex)(struct __pyx_obj_9CoverTree_11_cover_tree_CoverTree *, struct __pyx_obj_9CoverTree_11_cover_tree_CoverTreeNode *, struct __pyx_obj_9CoverTree_11_cover_tree_CoverTreeNode *, int, int, double, struct __pyx_t_9CoverTree_11_cover_tree_NeighborHeap *, ChildData *, Py_ssize_t *);
+  void (*_dt_range)(struct __pyx_obj_9CoverTree_11_cover_tree_CoverTree *, struct __pyx_obj_9CoverTree_11_cover_tree_CoverTreeNode *, struct __pyx_obj_9CoverTree_11_cover_tree_CoverTreeNode *, int, int, double, double, PyObject *, PyObject *, ChildData *, Py_ssize_t *);
+  void (*tighten_max_dist)(struct __pyx_obj_9CoverTree_11_cover_tree_CoverTree *, int __pyx_skip_dispatch);
+  double (*_tight)(struct __pyx_obj_9CoverTree_11_cover_tree_CoverTree *, struct __pyx_obj_9CoverTree_11_cover_tree_CoverTreeNode *);
+  void (*sort_children)(struct __pyx_obj_9CoverTree_11_cover_tree_CoverTree *, int __pyx_skip_dispatch);
+  void (*_sortch)(struct __pyx_obj_9CoverTree_11_cover_tree_CoverTree *, struct __pyx_obj_9CoverTree_11_cover_tree_CoverTreeNode *);
+  void (*adopt_nodes)(struct __pyx_obj_9CoverTree_11_cover_tree_CoverTree *, int __pyx_skip_dispatch);
+  void (*_adopt)(struct __pyx_obj_9CoverTree_11_cover_tree_CoverTree *, struct __pyx_obj_9CoverTree_11_cover_tree_CoverTreeNode *);
+  void (*_recalc_max)(struct __pyx_obj_9CoverTree_11_cover_tree_CoverTree *, struct __pyx_obj_9CoverTree_11_cover_tree_CoverTreeNode *);
+  void (*_restat)(struct __pyx_obj_9CoverTree_11_cover_tree_CoverTree *, struct __pyx_obj_9CoverTree_11_cover_tree_CoverTreeNode *);
+  int (*_depth)(struct __pyx_obj_9CoverTree_11_cover_tree_CoverTree *, struct __pyx_obj_9CoverTree_11_cover_tree_CoverTreeNode *);
+  void (*_pt)(struct __pyx_obj_9CoverTree_11_cover_tree_CoverTree *, struct __pyx_obj_9CoverTree_11_cover_tree_CoverTreeNode *, int, int);
+};
+static struct __pyx_vtabstruct_9CoverTree_11_cover_tree_CoverTree *__pyx_vtabptr_9CoverTree_11_cover_tree_CoverTree;
 
 
 /* "hdbscan/_hdbscan_boruvka.pyx":177
@@ -4147,6 +4307,8 @@ static PyObject *__pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm
 
 /* Module declarations from "libc.stdlib" */
 
+/* Module declarations from "libcpp.vector" */
+
 /* Module declarations from "CoverTree._cover_tree" */
 
 /* Module declarations from "hdbscan._hdbscan_boruvka" */
@@ -4336,7 +4498,7 @@ static int __pyx_pf_7hdbscan_16_hdbscan_boruvka_24BallTreeBoruvkaAlgorithm_12nei
 static int __pyx_pf_7hdbscan_16_hdbscan_boruvka_24BallTreeBoruvkaAlgorithm_12neighbor_arr_4__del__(struct __pyx_obj_7hdbscan_16_hdbscan_boruvka_BallTreeBoruvkaAlgorithm *__pyx_v_self); /* proto */
 static PyObject *__pyx_pf_7hdbscan_16_hdbscan_boruvka_24BallTreeBoruvkaAlgorithm_4__reduce_cython__(CYTHON_UNUSED struct __pyx_obj_7hdbscan_16_hdbscan_boruvka_BallTreeBoruvkaAlgorithm *__pyx_v_self); /* proto */
 static PyObject *__pyx_pf_7hdbscan_16_hdbscan_boruvka_24BallTreeBoruvkaAlgorithm_6__setstate_cython__(CYTHON_UNUSED struct __pyx_obj_7hdbscan_16_hdbscan_boruvka_BallTreeBoruvkaAlgorithm *__pyx_v_self, CYTHON_UNUSED PyObject *__pyx_v___pyx_state); /* proto */
-static int __pyx_pf_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm___init__(struct __pyx_obj_7hdbscan_16_hdbscan_boruvka_CoverTreeBoruvkaAlgorithm *__pyx_v_self, PyObject *__pyx_v_tree, PyObject *__pyx_v_min_samples, PyObject *__pyx_v_metric, PyObject *__pyx_v_alpha, PyObject *__pyx_v_approx_min_span_tree, PyObject *__pyx_v_n_jobs, PyObject *__pyx_v_kwargs); /* proto */
+static int __pyx_pf_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm___init__(struct __pyx_obj_7hdbscan_16_hdbscan_boruvka_CoverTreeBoruvkaAlgorithm *__pyx_v_self, PyObject *__pyx_v_tree, PyObject *__pyx_v_min_samples, PyObject *__pyx_v_metric, PyObject *__pyx_v_alpha, PyObject *__pyx_v_approx_min_span_tree, PyObject *__pyx_v_n_jobs, PyObject *__pyx_v_cover_tree_query_algorithm, PyObject *__pyx_v_kwargs); /* proto */
 static PyObject *__pyx_pf_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm_2spanning_tree(struct __pyx_obj_7hdbscan_16_hdbscan_boruvka_CoverTreeBoruvkaAlgorithm *__pyx_v_self); /* proto */
 static PyObject *__pyx_pf_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm_13core_distance___get__(struct __pyx_obj_7hdbscan_16_hdbscan_boruvka_CoverTreeBoruvkaAlgorithm *__pyx_v_self); /* proto */
 static int __pyx_pf_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm_13core_distance_2__set__(struct __pyx_obj_7hdbscan_16_hdbscan_boruvka_CoverTreeBoruvkaAlgorithm *__pyx_v_self, PyObject *__pyx_v_value); /* proto */
@@ -4460,7 +4622,7 @@ typedef struct {
   PyObject *__pyx_slice[2];
   PyObject *__pyx_tuple[2];
   PyObject *__pyx_codeobj_tab[15];
-  PyObject *__pyx_string_tab[229];
+  PyObject *__pyx_string_tab[232];
   PyObject *__pyx_number_tab[12];
 /* #### Code section: module_state_contents ### */
 
@@ -4611,154 +4773,157 @@ static __pyx_mstatetype * const __pyx_mstate_global = &__pyx_mstate_global_stati
 #define __pyx_n_u_Sequence __pyx_string_tab[78]
 #define __pyx_n_u_View_MemoryView __pyx_string_tab[79]
 #define __pyx_n_u_abc __pyx_string_tab[80]
-#define __pyx_n_u_allocate_buffer __pyx_string_tab[81]
-#define __pyx_n_u_alpha __pyx_string_tab[82]
-#define __pyx_n_u_annotate __pyx_string_tab[83]
-#define __pyx_n_u_append __pyx_string_tab[84]
-#define __pyx_n_u_approx_min_span_tree __pyx_string_tab[85]
-#define __pyx_n_u_arange __pyx_string_tab[86]
-#define __pyx_n_u_array __pyx_string_tab[87]
-#define __pyx_n_u_asarray __pyx_string_tab[88]
-#define __pyx_n_u_ascontiguousarray __pyx_string_tab[89]
-#define __pyx_n_u_asyncio_coroutines __pyx_string_tab[90]
-#define __pyx_n_u_base __pyx_string_tab[91]
-#define __pyx_n_u_breadth_first __pyx_string_tab[92]
-#define __pyx_n_u_c __pyx_string_tab[93]
-#define __pyx_n_u_class __pyx_string_tab[94]
-#define __pyx_n_u_class_getitem __pyx_string_tab[95]
-#define __pyx_n_u_cline_in_traceback __pyx_string_tab[96]
-#define __pyx_n_u_close __pyx_string_tab[97]
-#define __pyx_n_u_copy __pyx_string_tab[98]
-#define __pyx_n_u_core_dist_query __pyx_string_tab[99]
-#define __pyx_n_u_count __pyx_string_tab[100]
-#define __pyx_n_u_data __pyx_string_tab[101]
-#define __pyx_n_u_data_arr __pyx_string_tab[102]
-#define __pyx_n_u_delayed __pyx_string_tab[103]
-#define __pyx_n_u_dict __pyx_string_tab[104]
-#define __pyx_n_u_dict_2 __pyx_string_tab[105]
-#define __pyx_n_u_dist_metrics __pyx_string_tab[106]
-#define __pyx_n_u_double __pyx_string_tab[107]
-#define __pyx_n_u_dtype __pyx_string_tab[108]
-#define __pyx_n_u_dtype_is_object __pyx_string_tab[109]
-#define __pyx_n_u_dualtree __pyx_string_tab[110]
-#define __pyx_n_u_empty __pyx_string_tab[111]
-#define __pyx_n_u_encode __pyx_string_tab[112]
-#define __pyx_n_u_enumerate __pyx_string_tab[113]
-#define __pyx_n_u_error __pyx_string_tab[114]
-#define __pyx_n_u_euclidean __pyx_string_tab[115]
-#define __pyx_n_u_find_all_k_nearest_neighbors __pyx_string_tab[116]
-#define __pyx_n_u_flags __pyx_string_tab[117]
-#define __pyx_n_u_float64 __pyx_string_tab[118]
-#define __pyx_n_u_format __pyx_string_tab[119]
-#define __pyx_n_u_fortran __pyx_string_tab[120]
-#define __pyx_n_u_func __pyx_string_tab[121]
-#define __pyx_n_u_genexpr __pyx_string_tab[122]
-#define __pyx_n_u_get_metric __pyx_string_tab[123]
-#define __pyx_n_u_getstate __pyx_string_tab[124]
-#define __pyx_n_u_hdbscan__hdbscan_boruvka __pyx_string_tab[125]
-#define __pyx_n_u_hdbscan_dist_metrics __pyx_string_tab[126]
-#define __pyx_n_u_id __pyx_string_tab[127]
-#define __pyx_n_u_idx_array __pyx_string_tab[128]
-#define __pyx_n_u_idx_end __pyx_string_tab[129]
-#define __pyx_n_u_idx_start __pyx_string_tab[130]
-#define __pyx_n_u_import __pyx_string_tab[131]
-#define __pyx_n_u_index __pyx_string_tab[132]
-#define __pyx_n_u_inf __pyx_string_tab[133]
-#define __pyx_n_u_int32 __pyx_string_tab[134]
-#define __pyx_n_u_int8 __pyx_string_tab[135]
-#define __pyx_n_u_intp __pyx_string_tab[136]
-#define __pyx_n_u_is_coroutine __pyx_string_tab[137]
-#define __pyx_n_u_is_leaf __pyx_string_tab[138]
-#define __pyx_n_u_items __pyx_string_tab[139]
-#define __pyx_n_u_itemsize __pyx_string_tab[140]
-#define __pyx_n_u_iteration __pyx_string_tab[141]
-#define __pyx_n_u_joblib __pyx_string_tab[142]
-#define __pyx_n_u_join __pyx_string_tab[143]
-#define __pyx_n_u_k __pyx_string_tab[144]
-#define __pyx_n_u_leaf_size __pyx_string_tab[145]
-#define __pyx_n_u_main __pyx_string_tab[146]
-#define __pyx_n_u_max_nbytes __pyx_string_tab[147]
-#define __pyx_n_u_memview __pyx_string_tab[148]
-#define __pyx_n_u_metric __pyx_string_tab[149]
-#define __pyx_n_u_min_samples __pyx_string_tab[150]
-#define __pyx_n_u_mode __pyx_string_tab[151]
-#define __pyx_n_u_module __pyx_string_tab[152]
-#define __pyx_n_u_n_jobs __pyx_string_tab[153]
-#define __pyx_n_u_name __pyx_string_tab[154]
-#define __pyx_n_u_name_2 __pyx_string_tab[155]
-#define __pyx_n_u_ndim __pyx_string_tab[156]
-#define __pyx_n_u_new __pyx_string_tab[157]
-#define __pyx_n_u_next __pyx_string_tab[158]
-#define __pyx_n_u_node_bounds __pyx_string_tab[159]
-#define __pyx_n_u_node_data __pyx_string_tab[160]
-#define __pyx_n_u_nonzero __pyx_string_tab[161]
-#define __pyx_n_u_np __pyx_string_tab[162]
-#define __pyx_n_u_num_components __pyx_string_tab[163]
-#define __pyx_n_u_num_nodes __pyx_string_tab[164]
-#define __pyx_n_u_numpy __pyx_string_tab[165]
-#define __pyx_n_u_obj __pyx_string_tab[166]
-#define __pyx_n_u_ones __pyx_string_tab[167]
-#define __pyx_n_u_pack __pyx_string_tab[168]
-#define __pyx_n_u_pairwise __pyx_string_tab[169]
-#define __pyx_n_u_points __pyx_string_tab[170]
-#define __pyx_n_u_pop __pyx_string_tab[171]
-#define __pyx_n_u_pyx_checksum __pyx_string_tab[172]
-#define __pyx_n_u_pyx_result __pyx_string_tab[173]
-#define __pyx_n_u_pyx_state __pyx_string_tab[174]
-#define __pyx_n_u_pyx_type __pyx_string_tab[175]
-#define __pyx_n_u_pyx_unpickle_BoruvkaUnionFind __pyx_string_tab[176]
-#define __pyx_n_u_pyx_unpickle_Enum __pyx_string_tab[177]
-#define __pyx_n_u_pyx_vtable __pyx_string_tab[178]
-#define __pyx_n_u_qualname __pyx_string_tab[179]
-#define __pyx_n_u_query __pyx_string_tab[180]
-#define __pyx_n_u_radius __pyx_string_tab[181]
-#define __pyx_n_u_reduce __pyx_string_tab[182]
-#define __pyx_n_u_reduce_cython __pyx_string_tab[183]
-#define __pyx_n_u_reduce_ex __pyx_string_tab[184]
-#define __pyx_n_u_register __pyx_string_tab[185]
-#define __pyx_n_u_root __pyx_string_tab[186]
-#define __pyx_n_u_self __pyx_string_tab[187]
-#define __pyx_n_u_send __pyx_string_tab[188]
-#define __pyx_n_u_set_name __pyx_string_tab[189]
-#define __pyx_n_u_setdefault __pyx_string_tab[190]
-#define __pyx_n_u_setstate __pyx_string_tab[191]
-#define __pyx_n_u_setstate_cython __pyx_string_tab[192]
-#define __pyx_n_u_shape __pyx_string_tab[193]
-#define __pyx_n_u_size __pyx_string_tab[194]
-#define __pyx_n_u_sklearn_neighbors __pyx_string_tab[195]
-#define __pyx_n_u_spanning_tree __pyx_string_tab[196]
-#define __pyx_n_u_start __pyx_string_tab[197]
-#define __pyx_n_u_state __pyx_string_tab[198]
-#define __pyx_n_u_step __pyx_string_tab[199]
-#define __pyx_n_u_stop __pyx_string_tab[200]
-#define __pyx_n_u_struct __pyx_string_tab[201]
-#define __pyx_n_u_test __pyx_string_tab[202]
-#define __pyx_n_u_throw __pyx_string_tab[203]
-#define __pyx_n_u_tree __pyx_string_tab[204]
-#define __pyx_n_u_uint8 __pyx_string_tab[205]
-#define __pyx_n_u_unpack __pyx_string_tab[206]
-#define __pyx_n_u_update __pyx_string_tab[207]
-#define __pyx_n_u_use_setstate __pyx_string_tab[208]
-#define __pyx_n_u_value __pyx_string_tab[209]
-#define __pyx_n_u_values __pyx_string_tab[210]
-#define __pyx_n_u_vstack __pyx_string_tab[211]
-#define __pyx_n_u_x __pyx_string_tab[212]
-#define __pyx_n_u_zeros __pyx_string_tab[213]
-#define __pyx_kp_b_T __pyx_string_tab[214]
-#define __pyx_kp_b__6 __pyx_string_tab[215]
-#define __pyx_kp_b__7 __pyx_string_tab[216]
-#define __pyx_kp_b__8 __pyx_string_tab[217]
-#define __pyx_kp_b__9 __pyx_string_tab[218]
-#define __pyx_kp_b_iso88591_4vQfBm9F __pyx_string_tab[219]
-#define __pyx_kp_b_iso88591_A_Q_oRq_AS_T_31_t1 __pyx_string_tab[220]
-#define __pyx_kp_b_iso88591_A_U_vQa_D_ZvQa_A_oRq_AS_T_31_t1 __pyx_string_tab[221]
-#define __pyx_kp_b_iso88591_A_U_vQa_D_ZvQa_oRq_AS_T_31_t1 __pyx_string_tab[222]
-#define __pyx_kp_b_iso88591_Q __pyx_string_tab[223]
-#define __pyx_kp_b_iso88591_T_4_T_Q_G1F_a_vWE_Q_q_t_uCt_gUR __pyx_string_tab[224]
-#define __pyx_kp_b_iso88591__13 __pyx_string_tab[225]
-#define __pyx_kp_b_iso88591_avQ __pyx_string_tab[226]
-#define __pyx_kp_b_iso88591_q_0_kQR_81A_7_2_3FnTU_1 __pyx_string_tab[227]
-#define __pyx_n_b_O __pyx_string_tab[228]
+#define __pyx_n_u_algorithm __pyx_string_tab[81]
+#define __pyx_n_u_allocate_buffer __pyx_string_tab[82]
+#define __pyx_n_u_alpha __pyx_string_tab[83]
+#define __pyx_n_u_annotate __pyx_string_tab[84]
+#define __pyx_n_u_append __pyx_string_tab[85]
+#define __pyx_n_u_approx_min_span_tree __pyx_string_tab[86]
+#define __pyx_n_u_arange __pyx_string_tab[87]
+#define __pyx_n_u_array __pyx_string_tab[88]
+#define __pyx_n_u_asarray __pyx_string_tab[89]
+#define __pyx_n_u_ascontiguousarray __pyx_string_tab[90]
+#define __pyx_n_u_asyncio_coroutines __pyx_string_tab[91]
+#define __pyx_n_u_base __pyx_string_tab[92]
+#define __pyx_n_u_breadth_first __pyx_string_tab[93]
+#define __pyx_n_u_c __pyx_string_tab[94]
+#define __pyx_n_u_class __pyx_string_tab[95]
+#define __pyx_n_u_class_getitem __pyx_string_tab[96]
+#define __pyx_n_u_cline_in_traceback __pyx_string_tab[97]
+#define __pyx_n_u_close __pyx_string_tab[98]
+#define __pyx_n_u_copy __pyx_string_tab[99]
+#define __pyx_n_u_core_dist_query __pyx_string_tab[100]
+#define __pyx_n_u_count __pyx_string_tab[101]
+#define __pyx_n_u_cover_tree_query_algorithm __pyx_string_tab[102]
+#define __pyx_n_u_data __pyx_string_tab[103]
+#define __pyx_n_u_data_arr __pyx_string_tab[104]
+#define __pyx_n_u_delayed __pyx_string_tab[105]
+#define __pyx_n_u_dict __pyx_string_tab[106]
+#define __pyx_n_u_dict_2 __pyx_string_tab[107]
+#define __pyx_n_u_dist_metrics __pyx_string_tab[108]
+#define __pyx_n_u_double __pyx_string_tab[109]
+#define __pyx_n_u_dtype __pyx_string_tab[110]
+#define __pyx_n_u_dtype_is_object __pyx_string_tab[111]
+#define __pyx_n_u_dual_tree __pyx_string_tab[112]
+#define __pyx_n_u_dualtree __pyx_string_tab[113]
+#define __pyx_n_u_empty __pyx_string_tab[114]
+#define __pyx_n_u_encode __pyx_string_tab[115]
+#define __pyx_n_u_enumerate __pyx_string_tab[116]
+#define __pyx_n_u_error __pyx_string_tab[117]
+#define __pyx_n_u_euclidean __pyx_string_tab[118]
+#define __pyx_n_u_find_all_k_nearest_neighbors __pyx_string_tab[119]
+#define __pyx_n_u_flags __pyx_string_tab[120]
+#define __pyx_n_u_float64 __pyx_string_tab[121]
+#define __pyx_n_u_format __pyx_string_tab[122]
+#define __pyx_n_u_fortran __pyx_string_tab[123]
+#define __pyx_n_u_func __pyx_string_tab[124]
+#define __pyx_n_u_genexpr __pyx_string_tab[125]
+#define __pyx_n_u_get_metric __pyx_string_tab[126]
+#define __pyx_n_u_getstate __pyx_string_tab[127]
+#define __pyx_n_u_hdbscan__hdbscan_boruvka __pyx_string_tab[128]
+#define __pyx_n_u_hdbscan_dist_metrics __pyx_string_tab[129]
+#define __pyx_n_u_id __pyx_string_tab[130]
+#define __pyx_n_u_idx_array __pyx_string_tab[131]
+#define __pyx_n_u_idx_end __pyx_string_tab[132]
+#define __pyx_n_u_idx_start __pyx_string_tab[133]
+#define __pyx_n_u_import __pyx_string_tab[134]
+#define __pyx_n_u_index __pyx_string_tab[135]
+#define __pyx_n_u_inf __pyx_string_tab[136]
+#define __pyx_n_u_int32 __pyx_string_tab[137]
+#define __pyx_n_u_int8 __pyx_string_tab[138]
+#define __pyx_n_u_intp __pyx_string_tab[139]
+#define __pyx_n_u_is_coroutine __pyx_string_tab[140]
+#define __pyx_n_u_is_leaf __pyx_string_tab[141]
+#define __pyx_n_u_items __pyx_string_tab[142]
+#define __pyx_n_u_itemsize __pyx_string_tab[143]
+#define __pyx_n_u_iteration __pyx_string_tab[144]
+#define __pyx_n_u_joblib __pyx_string_tab[145]
+#define __pyx_n_u_join __pyx_string_tab[146]
+#define __pyx_n_u_k __pyx_string_tab[147]
+#define __pyx_n_u_leaf_size __pyx_string_tab[148]
+#define __pyx_n_u_main __pyx_string_tab[149]
+#define __pyx_n_u_max_nbytes __pyx_string_tab[150]
+#define __pyx_n_u_memview __pyx_string_tab[151]
+#define __pyx_n_u_metric __pyx_string_tab[152]
+#define __pyx_n_u_min_samples __pyx_string_tab[153]
+#define __pyx_n_u_mode __pyx_string_tab[154]
+#define __pyx_n_u_module __pyx_string_tab[155]
+#define __pyx_n_u_n_jobs __pyx_string_tab[156]
+#define __pyx_n_u_name __pyx_string_tab[157]
+#define __pyx_n_u_name_2 __pyx_string_tab[158]
+#define __pyx_n_u_ndim __pyx_string_tab[159]
+#define __pyx_n_u_new __pyx_string_tab[160]
+#define __pyx_n_u_next __pyx_string_tab[161]
+#define __pyx_n_u_node_bounds __pyx_string_tab[162]
+#define __pyx_n_u_node_data __pyx_string_tab[163]
+#define __pyx_n_u_nonzero __pyx_string_tab[164]
+#define __pyx_n_u_np __pyx_string_tab[165]
+#define __pyx_n_u_num_components __pyx_string_tab[166]
+#define __pyx_n_u_num_nodes __pyx_string_tab[167]
+#define __pyx_n_u_numpy __pyx_string_tab[168]
+#define __pyx_n_u_obj __pyx_string_tab[169]
+#define __pyx_n_u_ones __pyx_string_tab[170]
+#define __pyx_n_u_pack __pyx_string_tab[171]
+#define __pyx_n_u_pairwise __pyx_string_tab[172]
+#define __pyx_n_u_points __pyx_string_tab[173]
+#define __pyx_n_u_pop __pyx_string_tab[174]
+#define __pyx_n_u_pyx_checksum __pyx_string_tab[175]
+#define __pyx_n_u_pyx_result __pyx_string_tab[176]
+#define __pyx_n_u_pyx_state __pyx_string_tab[177]
+#define __pyx_n_u_pyx_type __pyx_string_tab[178]
+#define __pyx_n_u_pyx_unpickle_BoruvkaUnionFind __pyx_string_tab[179]
+#define __pyx_n_u_pyx_unpickle_Enum __pyx_string_tab[180]
+#define __pyx_n_u_pyx_vtable __pyx_string_tab[181]
+#define __pyx_n_u_qualname __pyx_string_tab[182]
+#define __pyx_n_u_query __pyx_string_tab[183]
+#define __pyx_n_u_radius __pyx_string_tab[184]
+#define __pyx_n_u_reduce __pyx_string_tab[185]
+#define __pyx_n_u_reduce_cython __pyx_string_tab[186]
+#define __pyx_n_u_reduce_ex __pyx_string_tab[187]
+#define __pyx_n_u_register __pyx_string_tab[188]
+#define __pyx_n_u_root __pyx_string_tab[189]
+#define __pyx_n_u_self __pyx_string_tab[190]
+#define __pyx_n_u_send __pyx_string_tab[191]
+#define __pyx_n_u_set_name __pyx_string_tab[192]
+#define __pyx_n_u_setdefault __pyx_string_tab[193]
+#define __pyx_n_u_setstate __pyx_string_tab[194]
+#define __pyx_n_u_setstate_cython __pyx_string_tab[195]
+#define __pyx_n_u_shape __pyx_string_tab[196]
+#define __pyx_n_u_size __pyx_string_tab[197]
+#define __pyx_n_u_sklearn_neighbors __pyx_string_tab[198]
+#define __pyx_n_u_spanning_tree __pyx_string_tab[199]
+#define __pyx_n_u_start __pyx_string_tab[200]
+#define __pyx_n_u_state __pyx_string_tab[201]
+#define __pyx_n_u_step __pyx_string_tab[202]
+#define __pyx_n_u_stop __pyx_string_tab[203]
+#define __pyx_n_u_struct __pyx_string_tab[204]
+#define __pyx_n_u_test __pyx_string_tab[205]
+#define __pyx_n_u_throw __pyx_string_tab[206]
+#define __pyx_n_u_tree __pyx_string_tab[207]
+#define __pyx_n_u_uint8 __pyx_string_tab[208]
+#define __pyx_n_u_unpack __pyx_string_tab[209]
+#define __pyx_n_u_update __pyx_string_tab[210]
+#define __pyx_n_u_use_setstate __pyx_string_tab[211]
+#define __pyx_n_u_value __pyx_string_tab[212]
+#define __pyx_n_u_values __pyx_string_tab[213]
+#define __pyx_n_u_vstack __pyx_string_tab[214]
+#define __pyx_n_u_x __pyx_string_tab[215]
+#define __pyx_n_u_zeros __pyx_string_tab[216]
+#define __pyx_kp_b_T __pyx_string_tab[217]
+#define __pyx_kp_b__6 __pyx_string_tab[218]
+#define __pyx_kp_b__7 __pyx_string_tab[219]
+#define __pyx_kp_b__8 __pyx_string_tab[220]
+#define __pyx_kp_b__9 __pyx_string_tab[221]
+#define __pyx_kp_b_iso88591_4vQfBm9F __pyx_string_tab[222]
+#define __pyx_kp_b_iso88591_A_Q_oRq_AS_T_31_t1 __pyx_string_tab[223]
+#define __pyx_kp_b_iso88591_A_U_vQa_D_ZvQa_A_oRq_AS_T_31_t1 __pyx_string_tab[224]
+#define __pyx_kp_b_iso88591_A_U_vQa_D_ZvQa_oRq_AS_T_31_t1 __pyx_string_tab[225]
+#define __pyx_kp_b_iso88591_Q __pyx_string_tab[226]
+#define __pyx_kp_b_iso88591_T_4_T_Q_G1F_a_vWE_Q_q_t_uCt_gUR __pyx_string_tab[227]
+#define __pyx_kp_b_iso88591__13 __pyx_string_tab[228]
+#define __pyx_kp_b_iso88591_avQ __pyx_string_tab[229]
+#define __pyx_kp_b_iso88591_q_0_kQR_81A_7_2_3FnTU_1 __pyx_string_tab[230]
+#define __pyx_n_b_O __pyx_string_tab[231]
 #define __pyx_float_1_0 __pyx_number_tab[0]
 #define __pyx_int_0 __pyx_number_tab[1]
 #define __pyx_int_neg_1 __pyx_number_tab[2]
@@ -4831,7 +4996,7 @@ static CYTHON_SMALL_CODE int __pyx_m_clear(PyObject *m) {
   for (int i=0; i<2; ++i) { Py_CLEAR(clear_module_state->__pyx_slice[i]); }
   for (int i=0; i<2; ++i) { Py_CLEAR(clear_module_state->__pyx_tuple[i]); }
   for (int i=0; i<15; ++i) { Py_CLEAR(clear_module_state->__pyx_codeobj_tab[i]); }
-  for (int i=0; i<229; ++i) { Py_CLEAR(clear_module_state->__pyx_string_tab[i]); }
+  for (int i=0; i<232; ++i) { Py_CLEAR(clear_module_state->__pyx_string_tab[i]); }
   for (int i=0; i<12; ++i) { Py_CLEAR(clear_module_state->__pyx_number_tab[i]); }
 /* #### Code section: module_state_clear_contents ### */
 /* CommonTypesMetaclass.module_state_clear */
@@ -4904,7 +5069,7 @@ static CYTHON_SMALL_CODE int __pyx_m_traverse(PyObject *m, visitproc visit, void
   for (int i=0; i<2; ++i) { __Pyx_VISIT_CONST(traverse_module_state->__pyx_slice[i]); }
   for (int i=0; i<2; ++i) { __Pyx_VISIT_CONST(traverse_module_state->__pyx_tuple[i]); }
   for (int i=0; i<15; ++i) { __Pyx_VISIT_CONST(traverse_module_state->__pyx_codeobj_tab[i]); }
-  for (int i=0; i<229; ++i) { __Pyx_VISIT_CONST(traverse_module_state->__pyx_string_tab[i]); }
+  for (int i=0; i<232; ++i) { __Pyx_VISIT_CONST(traverse_module_state->__pyx_string_tab[i]); }
   for (int i=0; i<12; ++i) { __Pyx_VISIT_CONST(traverse_module_state->__pyx_number_tab[i]); }
 /* #### Code section: module_state_traverse_contents ### */
 /* CommonTypesMetaclass.module_state_traverse */
@@ -35059,12 +35224,12 @@ static PyObject *__pyx_pf_7hdbscan_16_hdbscan_boruvka_24BallTreeBoruvkaAlgorithm
   return __pyx_r;
 }
 
-/* "hdbscan/_hdbscan_boruvka.pyx":1535
+/* "hdbscan/_hdbscan_boruvka.pyx":1536
  *     cdef np.ndarray node_max_core_dist_arr
  * 
  *     def __init__(self, tree, min_samples=5, metric='euclidean',             # <<<<<<<<<<<<<<
  *                  alpha=1.0, approx_min_span_tree=False, n_jobs=4,
- *                  **kwargs):
+ *                  cover_tree_query_algorithm="dual_tree",
 */
 
 /* Python wrapper */
@@ -35076,10 +35241,11 @@ static int __pyx_pw_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm_1__i
   PyObject *__pyx_v_alpha = 0;
   PyObject *__pyx_v_approx_min_span_tree = 0;
   PyObject *__pyx_v_n_jobs = 0;
+  PyObject *__pyx_v_cover_tree_query_algorithm = 0;
   PyObject *__pyx_v_kwargs = 0;
   CYTHON_UNUSED Py_ssize_t __pyx_nargs;
   CYTHON_UNUSED PyObject *const *__pyx_kwvalues;
-  PyObject* values[6] = {0,0,0,0,0,0};
+  PyObject* values[7] = {0,0,0,0,0,0,0};
   int __pyx_lineno = 0;
   const char *__pyx_filename = NULL;
   int __pyx_clineno = 0;
@@ -35095,81 +35261,90 @@ static int __pyx_pw_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm_1__i
   __pyx_v_kwargs = PyDict_New(); if (unlikely(!__pyx_v_kwargs)) return -1;
   __Pyx_GOTREF(__pyx_v_kwargs);
   {
-    PyObject ** const __pyx_pyargnames[] = {&__pyx_mstate_global->__pyx_n_u_tree,&__pyx_mstate_global->__pyx_n_u_min_samples,&__pyx_mstate_global->__pyx_n_u_metric,&__pyx_mstate_global->__pyx_n_u_alpha,&__pyx_mstate_global->__pyx_n_u_approx_min_span_tree,&__pyx_mstate_global->__pyx_n_u_n_jobs,0};
+    PyObject ** const __pyx_pyargnames[] = {&__pyx_mstate_global->__pyx_n_u_tree,&__pyx_mstate_global->__pyx_n_u_min_samples,&__pyx_mstate_global->__pyx_n_u_metric,&__pyx_mstate_global->__pyx_n_u_alpha,&__pyx_mstate_global->__pyx_n_u_approx_min_span_tree,&__pyx_mstate_global->__pyx_n_u_n_jobs,&__pyx_mstate_global->__pyx_n_u_cover_tree_query_algorithm,0};
     const Py_ssize_t __pyx_kwds_len = (__pyx_kwds) ? __Pyx_NumKwargs_VARARGS(__pyx_kwds) : 0;
-    if (unlikely(__pyx_kwds_len < 0)) __PYX_ERR(0, 1535, __pyx_L3_error)
+    if (unlikely(__pyx_kwds_len < 0)) __PYX_ERR(0, 1536, __pyx_L3_error)
     if (__pyx_kwds_len > 0) {
       switch (__pyx_nargs) {
+        case  7:
+        values[6] = __Pyx_ArgRef_VARARGS(__pyx_args, 6);
+        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[6])) __PYX_ERR(0, 1536, __pyx_L3_error)
+        CYTHON_FALLTHROUGH;
         case  6:
         values[5] = __Pyx_ArgRef_VARARGS(__pyx_args, 5);
-        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[5])) __PYX_ERR(0, 1535, __pyx_L3_error)
+        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[5])) __PYX_ERR(0, 1536, __pyx_L3_error)
         CYTHON_FALLTHROUGH;
         case  5:
         values[4] = __Pyx_ArgRef_VARARGS(__pyx_args, 4);
-        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[4])) __PYX_ERR(0, 1535, __pyx_L3_error)
+        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[4])) __PYX_ERR(0, 1536, __pyx_L3_error)
         CYTHON_FALLTHROUGH;
         case  4:
         values[3] = __Pyx_ArgRef_VARARGS(__pyx_args, 3);
-        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[3])) __PYX_ERR(0, 1535, __pyx_L3_error)
+        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[3])) __PYX_ERR(0, 1536, __pyx_L3_error)
         CYTHON_FALLTHROUGH;
         case  3:
         values[2] = __Pyx_ArgRef_VARARGS(__pyx_args, 2);
-        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[2])) __PYX_ERR(0, 1535, __pyx_L3_error)
+        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[2])) __PYX_ERR(0, 1536, __pyx_L3_error)
         CYTHON_FALLTHROUGH;
         case  2:
         values[1] = __Pyx_ArgRef_VARARGS(__pyx_args, 1);
-        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[1])) __PYX_ERR(0, 1535, __pyx_L3_error)
+        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[1])) __PYX_ERR(0, 1536, __pyx_L3_error)
         CYTHON_FALLTHROUGH;
         case  1:
         values[0] = __Pyx_ArgRef_VARARGS(__pyx_args, 0);
-        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[0])) __PYX_ERR(0, 1535, __pyx_L3_error)
+        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[0])) __PYX_ERR(0, 1536, __pyx_L3_error)
         CYTHON_FALLTHROUGH;
         case  0: break;
         default: goto __pyx_L5_argtuple_error;
       }
       const Py_ssize_t kwd_pos_args = __pyx_nargs;
-      if (__Pyx_ParseKeywords(__pyx_kwds, __pyx_kwvalues, __pyx_pyargnames, __pyx_v_kwargs, values, kwd_pos_args, __pyx_kwds_len, "__init__", 1) < (0)) __PYX_ERR(0, 1535, __pyx_L3_error)
+      if (__Pyx_ParseKeywords(__pyx_kwds, __pyx_kwvalues, __pyx_pyargnames, __pyx_v_kwargs, values, kwd_pos_args, __pyx_kwds_len, "__init__", 1) < (0)) __PYX_ERR(0, 1536, __pyx_L3_error)
       if (!values[1]) values[1] = __Pyx_NewRef(((PyObject *)__pyx_mstate_global->__pyx_int_5));
       if (!values[2]) values[2] = __Pyx_NewRef(((PyObject *)__pyx_mstate_global->__pyx_n_u_euclidean));
       if (!values[3]) values[3] = __Pyx_NewRef(((PyObject *)__pyx_mstate_global->__pyx_float_1_0));
 
-      /* "hdbscan/_hdbscan_boruvka.pyx":1536
+      /* "hdbscan/_hdbscan_boruvka.pyx":1537
  * 
  *     def __init__(self, tree, min_samples=5, metric='euclidean',
  *                  alpha=1.0, approx_min_span_tree=False, n_jobs=4,             # <<<<<<<<<<<<<<
+ *                  cover_tree_query_algorithm="dual_tree",
  *                  **kwargs):
- *         self.tree = tree
 */
       if (!values[4]) values[4] = __Pyx_NewRef(((PyObject *)Py_False));
       if (!values[5]) values[5] = __Pyx_NewRef(((PyObject *)__pyx_mstate_global->__pyx_int_4));
+      if (!values[6]) values[6] = __Pyx_NewRef(((PyObject *)__pyx_mstate_global->__pyx_n_u_dual_tree));
       for (Py_ssize_t i = __pyx_nargs; i < 1; i++) {
-        if (unlikely(!values[i])) { __Pyx_RaiseArgtupleInvalid("__init__", 0, 1, 6, i); __PYX_ERR(0, 1535, __pyx_L3_error) }
+        if (unlikely(!values[i])) { __Pyx_RaiseArgtupleInvalid("__init__", 0, 1, 7, i); __PYX_ERR(0, 1536, __pyx_L3_error) }
       }
     } else {
       switch (__pyx_nargs) {
+        case  7:
+        values[6] = __Pyx_ArgRef_VARARGS(__pyx_args, 6);
+        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[6])) __PYX_ERR(0, 1536, __pyx_L3_error)
+        CYTHON_FALLTHROUGH;
         case  6:
         values[5] = __Pyx_ArgRef_VARARGS(__pyx_args, 5);
-        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[5])) __PYX_ERR(0, 1535, __pyx_L3_error)
+        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[5])) __PYX_ERR(0, 1536, __pyx_L3_error)
         CYTHON_FALLTHROUGH;
         case  5:
         values[4] = __Pyx_ArgRef_VARARGS(__pyx_args, 4);
-        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[4])) __PYX_ERR(0, 1535, __pyx_L3_error)
+        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[4])) __PYX_ERR(0, 1536, __pyx_L3_error)
         CYTHON_FALLTHROUGH;
         case  4:
         values[3] = __Pyx_ArgRef_VARARGS(__pyx_args, 3);
-        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[3])) __PYX_ERR(0, 1535, __pyx_L3_error)
+        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[3])) __PYX_ERR(0, 1536, __pyx_L3_error)
         CYTHON_FALLTHROUGH;
         case  3:
         values[2] = __Pyx_ArgRef_VARARGS(__pyx_args, 2);
-        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[2])) __PYX_ERR(0, 1535, __pyx_L3_error)
+        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[2])) __PYX_ERR(0, 1536, __pyx_L3_error)
         CYTHON_FALLTHROUGH;
         case  2:
         values[1] = __Pyx_ArgRef_VARARGS(__pyx_args, 1);
-        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[1])) __PYX_ERR(0, 1535, __pyx_L3_error)
+        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[1])) __PYX_ERR(0, 1536, __pyx_L3_error)
         CYTHON_FALLTHROUGH;
         case  1:
         values[0] = __Pyx_ArgRef_VARARGS(__pyx_args, 0);
-        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[0])) __PYX_ERR(0, 1535, __pyx_L3_error)
+        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[0])) __PYX_ERR(0, 1536, __pyx_L3_error)
         break;
         default: goto __pyx_L5_argtuple_error;
       }
@@ -35178,6 +35353,7 @@ static int __pyx_pw_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm_1__i
       if (!values[3]) values[3] = __Pyx_NewRef(((PyObject *)__pyx_mstate_global->__pyx_float_1_0));
       if (!values[4]) values[4] = __Pyx_NewRef(((PyObject *)Py_False));
       if (!values[5]) values[5] = __Pyx_NewRef(((PyObject *)__pyx_mstate_global->__pyx_int_4));
+      if (!values[6]) values[6] = __Pyx_NewRef(((PyObject *)__pyx_mstate_global->__pyx_n_u_dual_tree));
     }
     __pyx_v_tree = values[0];
     __pyx_v_min_samples = values[1];
@@ -35185,10 +35361,11 @@ static int __pyx_pw_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm_1__i
     __pyx_v_alpha = values[3];
     __pyx_v_approx_min_span_tree = values[4];
     __pyx_v_n_jobs = values[5];
+    __pyx_v_cover_tree_query_algorithm = values[6];
   }
   goto __pyx_L6_skip;
   __pyx_L5_argtuple_error:;
-  __Pyx_RaiseArgtupleInvalid("__init__", 0, 1, 6, __pyx_nargs); __PYX_ERR(0, 1535, __pyx_L3_error)
+  __Pyx_RaiseArgtupleInvalid("__init__", 0, 1, 7, __pyx_nargs); __PYX_ERR(0, 1536, __pyx_L3_error)
   __pyx_L6_skip:;
   goto __pyx_L4_argument_unpacking_done;
   __pyx_L3_error:;
@@ -35200,14 +35377,14 @@ static int __pyx_pw_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm_1__i
   __Pyx_RefNannyFinishContext();
   return -1;
   __pyx_L4_argument_unpacking_done:;
-  __pyx_r = __pyx_pf_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm___init__(((struct __pyx_obj_7hdbscan_16_hdbscan_boruvka_CoverTreeBoruvkaAlgorithm *)__pyx_v_self), __pyx_v_tree, __pyx_v_min_samples, __pyx_v_metric, __pyx_v_alpha, __pyx_v_approx_min_span_tree, __pyx_v_n_jobs, __pyx_v_kwargs);
+  __pyx_r = __pyx_pf_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm___init__(((struct __pyx_obj_7hdbscan_16_hdbscan_boruvka_CoverTreeBoruvkaAlgorithm *)__pyx_v_self), __pyx_v_tree, __pyx_v_min_samples, __pyx_v_metric, __pyx_v_alpha, __pyx_v_approx_min_span_tree, __pyx_v_n_jobs, __pyx_v_cover_tree_query_algorithm, __pyx_v_kwargs);
 
-  /* "hdbscan/_hdbscan_boruvka.pyx":1535
+  /* "hdbscan/_hdbscan_boruvka.pyx":1536
  *     cdef np.ndarray node_max_core_dist_arr
  * 
  *     def __init__(self, tree, min_samples=5, metric='euclidean',             # <<<<<<<<<<<<<<
  *                  alpha=1.0, approx_min_span_tree=False, n_jobs=4,
- *                  **kwargs):
+ *                  cover_tree_query_algorithm="dual_tree",
 */
 
   /* function exit code */
@@ -35219,7 +35396,7 @@ static int __pyx_pw_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm_1__i
   return __pyx_r;
 }
 
-static int __pyx_pf_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm___init__(struct __pyx_obj_7hdbscan_16_hdbscan_boruvka_CoverTreeBoruvkaAlgorithm *__pyx_v_self, PyObject *__pyx_v_tree, PyObject *__pyx_v_min_samples, PyObject *__pyx_v_metric, PyObject *__pyx_v_alpha, PyObject *__pyx_v_approx_min_span_tree, PyObject *__pyx_v_n_jobs, PyObject *__pyx_v_kwargs) {
+static int __pyx_pf_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm___init__(struct __pyx_obj_7hdbscan_16_hdbscan_boruvka_CoverTreeBoruvkaAlgorithm *__pyx_v_self, PyObject *__pyx_v_tree, PyObject *__pyx_v_min_samples, PyObject *__pyx_v_metric, PyObject *__pyx_v_alpha, PyObject *__pyx_v_approx_min_span_tree, PyObject *__pyx_v_n_jobs, PyObject *__pyx_v_cover_tree_query_algorithm, PyObject *__pyx_v_kwargs) {
   int __pyx_r;
   __Pyx_RefNannyDeclarations
   PyObject *__pyx_t_1 = NULL;
@@ -35246,12 +35423,12 @@ static int __pyx_pf_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm___in
   int __pyx_clineno = 0;
   __Pyx_RefNannySetupContext("__init__", 0);
 
-  /* "hdbscan/_hdbscan_boruvka.pyx":1538
- *                  alpha=1.0, approx_min_span_tree=False, n_jobs=4,
+  /* "hdbscan/_hdbscan_boruvka.pyx":1540
+ *                  cover_tree_query_algorithm="dual_tree",
  *                  **kwargs):
  *         self.tree = tree             # <<<<<<<<<<<<<<
+ *         self.cover_tree_query_algorithm = cover_tree_query_algorithm
  *         self._data = np.ascontiguousarray(self.tree.data_arr, dtype=np.float64)
- *         self._raw_data = self._data
 */
   __Pyx_INCREF(__pyx_v_tree);
   __Pyx_GIVEREF(__pyx_v_tree);
@@ -35259,24 +35436,37 @@ static int __pyx_pf_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm___in
   __Pyx_DECREF(__pyx_v_self->tree);
   __pyx_v_self->tree = __pyx_v_tree;
 
-  /* "hdbscan/_hdbscan_boruvka.pyx":1539
+  /* "hdbscan/_hdbscan_boruvka.pyx":1541
  *                  **kwargs):
  *         self.tree = tree
+ *         self.cover_tree_query_algorithm = cover_tree_query_algorithm             # <<<<<<<<<<<<<<
+ *         self._data = np.ascontiguousarray(self.tree.data_arr, dtype=np.float64)
+ *         self._raw_data = self._data
+*/
+  __Pyx_INCREF(__pyx_v_cover_tree_query_algorithm);
+  __Pyx_GIVEREF(__pyx_v_cover_tree_query_algorithm);
+  __Pyx_GOTREF(__pyx_v_self->cover_tree_query_algorithm);
+  __Pyx_DECREF(__pyx_v_self->cover_tree_query_algorithm);
+  __pyx_v_self->cover_tree_query_algorithm = __pyx_v_cover_tree_query_algorithm;
+
+  /* "hdbscan/_hdbscan_boruvka.pyx":1542
+ *         self.tree = tree
+ *         self.cover_tree_query_algorithm = cover_tree_query_algorithm
  *         self._data = np.ascontiguousarray(self.tree.data_arr, dtype=np.float64)             # <<<<<<<<<<<<<<
  *         self._raw_data = self._data
  *         self.min_samples = min_samples
 */
   __pyx_t_2 = NULL;
-  __Pyx_GetModuleGlobalName(__pyx_t_3, __pyx_mstate_global->__pyx_n_u_np); if (unlikely(!__pyx_t_3)) __PYX_ERR(0, 1539, __pyx_L1_error)
+  __Pyx_GetModuleGlobalName(__pyx_t_3, __pyx_mstate_global->__pyx_n_u_np); if (unlikely(!__pyx_t_3)) __PYX_ERR(0, 1542, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_3);
-  __pyx_t_4 = __Pyx_PyObject_GetAttrStr(__pyx_t_3, __pyx_mstate_global->__pyx_n_u_ascontiguousarray); if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 1539, __pyx_L1_error)
+  __pyx_t_4 = __Pyx_PyObject_GetAttrStr(__pyx_t_3, __pyx_mstate_global->__pyx_n_u_ascontiguousarray); if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 1542, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_4);
   __Pyx_DECREF(__pyx_t_3); __pyx_t_3 = 0;
-  __pyx_t_3 = __Pyx_PyObject_GetAttrStr(__pyx_v_self->tree, __pyx_mstate_global->__pyx_n_u_data_arr); if (unlikely(!__pyx_t_3)) __PYX_ERR(0, 1539, __pyx_L1_error)
+  __pyx_t_3 = __Pyx_PyObject_GetAttrStr(__pyx_v_self->tree, __pyx_mstate_global->__pyx_n_u_data_arr); if (unlikely(!__pyx_t_3)) __PYX_ERR(0, 1542, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_3);
-  __Pyx_GetModuleGlobalName(__pyx_t_5, __pyx_mstate_global->__pyx_n_u_np); if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 1539, __pyx_L1_error)
+  __Pyx_GetModuleGlobalName(__pyx_t_5, __pyx_mstate_global->__pyx_n_u_np); if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 1542, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_5);
-  __pyx_t_6 = __Pyx_PyObject_GetAttrStr(__pyx_t_5, __pyx_mstate_global->__pyx_n_u_float64); if (unlikely(!__pyx_t_6)) __PYX_ERR(0, 1539, __pyx_L1_error)
+  __pyx_t_6 = __Pyx_PyObject_GetAttrStr(__pyx_t_5, __pyx_mstate_global->__pyx_n_u_float64); if (unlikely(!__pyx_t_6)) __PYX_ERR(0, 1542, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_6);
   __Pyx_DECREF(__pyx_t_5); __pyx_t_5 = 0;
   __pyx_t_7 = 1;
@@ -35293,79 +35483,79 @@ static int __pyx_pf_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm___in
   #endif
   {
     PyObject *__pyx_callargs[2 + ((CYTHON_VECTORCALL) ? 1 : 0)] = {__pyx_t_2, __pyx_t_3};
-    __pyx_t_5 = __Pyx_MakeVectorcallBuilderKwds(1); if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 1539, __pyx_L1_error)
+    __pyx_t_5 = __Pyx_MakeVectorcallBuilderKwds(1); if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 1542, __pyx_L1_error)
     __Pyx_GOTREF(__pyx_t_5);
-    if (__Pyx_VectorcallBuilder_AddArg(__pyx_mstate_global->__pyx_n_u_dtype, __pyx_t_6, __pyx_t_5, __pyx_callargs+2, 0) < (0)) __PYX_ERR(0, 1539, __pyx_L1_error)
+    if (__Pyx_VectorcallBuilder_AddArg(__pyx_mstate_global->__pyx_n_u_dtype, __pyx_t_6, __pyx_t_5, __pyx_callargs+2, 0) < (0)) __PYX_ERR(0, 1542, __pyx_L1_error)
     __pyx_t_1 = __Pyx_Object_Vectorcall_CallFromBuilder((PyObject*)__pyx_t_4, __pyx_callargs+__pyx_t_7, (2-__pyx_t_7) | (__pyx_t_7*__Pyx_PY_VECTORCALL_ARGUMENTS_OFFSET), __pyx_t_5);
     __Pyx_XDECREF(__pyx_t_2); __pyx_t_2 = 0;
     __Pyx_DECREF(__pyx_t_3); __pyx_t_3 = 0;
     __Pyx_DECREF(__pyx_t_6); __pyx_t_6 = 0;
     __Pyx_DECREF(__pyx_t_5); __pyx_t_5 = 0;
     __Pyx_DECREF(__pyx_t_4); __pyx_t_4 = 0;
-    if (unlikely(!__pyx_t_1)) __PYX_ERR(0, 1539, __pyx_L1_error)
+    if (unlikely(!__pyx_t_1)) __PYX_ERR(0, 1542, __pyx_L1_error)
     __Pyx_GOTREF(__pyx_t_1);
   }
-  if (!(likely(((__pyx_t_1) == Py_None) || likely(__Pyx_TypeTest(__pyx_t_1, __pyx_mstate_global->__pyx_ptype_5numpy_ndarray))))) __PYX_ERR(0, 1539, __pyx_L1_error)
+  if (!(likely(((__pyx_t_1) == Py_None) || likely(__Pyx_TypeTest(__pyx_t_1, __pyx_mstate_global->__pyx_ptype_5numpy_ndarray))))) __PYX_ERR(0, 1542, __pyx_L1_error)
   __Pyx_GIVEREF(__pyx_t_1);
   __Pyx_GOTREF((PyObject *)__pyx_v_self->_data);
   __Pyx_DECREF((PyObject *)__pyx_v_self->_data);
   __pyx_v_self->_data = ((PyArrayObject *)__pyx_t_1);
   __pyx_t_1 = 0;
 
-  /* "hdbscan/_hdbscan_boruvka.pyx":1540
- *         self.tree = tree
+  /* "hdbscan/_hdbscan_boruvka.pyx":1543
+ *         self.cover_tree_query_algorithm = cover_tree_query_algorithm
  *         self._data = np.ascontiguousarray(self.tree.data_arr, dtype=np.float64)
  *         self._raw_data = self._data             # <<<<<<<<<<<<<<
  *         self.min_samples = min_samples
  *         self.alpha = alpha
 */
-  __pyx_t_8 = __Pyx_PyObject_to_MemoryviewSlice_d_dc_nn___pyx_t_5numpy_double_t(((PyObject *)__pyx_v_self->_data), PyBUF_WRITABLE); if (unlikely(!__pyx_t_8.memview)) __PYX_ERR(0, 1540, __pyx_L1_error)
+  __pyx_t_8 = __Pyx_PyObject_to_MemoryviewSlice_d_dc_nn___pyx_t_5numpy_double_t(((PyObject *)__pyx_v_self->_data), PyBUF_WRITABLE); if (unlikely(!__pyx_t_8.memview)) __PYX_ERR(0, 1543, __pyx_L1_error)
   __PYX_XCLEAR_MEMVIEW(&__pyx_v_self->_raw_data, 0);
   __pyx_v_self->_raw_data = __pyx_t_8;
   __pyx_t_8.memview = NULL;
   __pyx_t_8.data = NULL;
 
-  /* "hdbscan/_hdbscan_boruvka.pyx":1541
+  /* "hdbscan/_hdbscan_boruvka.pyx":1544
  *         self._data = np.ascontiguousarray(self.tree.data_arr, dtype=np.float64)
  *         self._raw_data = self._data
  *         self.min_samples = min_samples             # <<<<<<<<<<<<<<
  *         self.alpha = alpha
  *         self.approx_min_span_tree = approx_min_span_tree
 */
-  __pyx_t_9 = __Pyx_PyLong_As_npy_intp(__pyx_v_min_samples); if (unlikely((__pyx_t_9 == ((npy_intp)-1)) && PyErr_Occurred())) __PYX_ERR(0, 1541, __pyx_L1_error)
+  __pyx_t_9 = __Pyx_PyLong_As_npy_intp(__pyx_v_min_samples); if (unlikely((__pyx_t_9 == ((npy_intp)-1)) && PyErr_Occurred())) __PYX_ERR(0, 1544, __pyx_L1_error)
   __pyx_v_self->min_samples = __pyx_t_9;
 
-  /* "hdbscan/_hdbscan_boruvka.pyx":1542
+  /* "hdbscan/_hdbscan_boruvka.pyx":1545
  *         self._raw_data = self._data
  *         self.min_samples = min_samples
  *         self.alpha = alpha             # <<<<<<<<<<<<<<
  *         self.approx_min_span_tree = approx_min_span_tree
  *         self.n_jobs = n_jobs
 */
-  __pyx_t_10 = __Pyx_PyFloat_AsDouble(__pyx_v_alpha); if (unlikely((__pyx_t_10 == ((npy_double)-1)) && PyErr_Occurred())) __PYX_ERR(0, 1542, __pyx_L1_error)
+  __pyx_t_10 = __Pyx_PyFloat_AsDouble(__pyx_v_alpha); if (unlikely((__pyx_t_10 == ((npy_double)-1)) && PyErr_Occurred())) __PYX_ERR(0, 1545, __pyx_L1_error)
   __pyx_v_self->alpha = __pyx_t_10;
 
-  /* "hdbscan/_hdbscan_boruvka.pyx":1543
+  /* "hdbscan/_hdbscan_boruvka.pyx":1546
  *         self.min_samples = min_samples
  *         self.alpha = alpha
  *         self.approx_min_span_tree = approx_min_span_tree             # <<<<<<<<<<<<<<
  *         self.n_jobs = n_jobs
  * 
 */
-  __pyx_t_11 = __Pyx_PyLong_As_npy_int8(__pyx_v_approx_min_span_tree); if (unlikely((__pyx_t_11 == ((npy_int8)-1)) && PyErr_Occurred())) __PYX_ERR(0, 1543, __pyx_L1_error)
+  __pyx_t_11 = __Pyx_PyLong_As_npy_int8(__pyx_v_approx_min_span_tree); if (unlikely((__pyx_t_11 == ((npy_int8)-1)) && PyErr_Occurred())) __PYX_ERR(0, 1546, __pyx_L1_error)
   __pyx_v_self->approx_min_span_tree = __pyx_t_11;
 
-  /* "hdbscan/_hdbscan_boruvka.pyx":1544
+  /* "hdbscan/_hdbscan_boruvka.pyx":1547
  *         self.alpha = alpha
  *         self.approx_min_span_tree = approx_min_span_tree
  *         self.n_jobs = n_jobs             # <<<<<<<<<<<<<<
  * 
  *         self.num_points = self._data.shape[0]
 */
-  __pyx_t_9 = __Pyx_PyLong_As_npy_intp(__pyx_v_n_jobs); if (unlikely((__pyx_t_9 == ((npy_intp)-1)) && PyErr_Occurred())) __PYX_ERR(0, 1544, __pyx_L1_error)
+  __pyx_t_9 = __Pyx_PyLong_As_npy_intp(__pyx_v_n_jobs); if (unlikely((__pyx_t_9 == ((npy_intp)-1)) && PyErr_Occurred())) __PYX_ERR(0, 1547, __pyx_L1_error)
   __pyx_v_self->n_jobs = __pyx_t_9;
 
-  /* "hdbscan/_hdbscan_boruvka.pyx":1546
+  /* "hdbscan/_hdbscan_boruvka.pyx":1549
  *         self.n_jobs = n_jobs
  * 
  *         self.num_points = self._data.shape[0]             # <<<<<<<<<<<<<<
@@ -35377,7 +35567,7 @@ static int __pyx_pf_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm___in
   __pyx_v_self->num_points = (__pyx_f_5numpy_7ndarray_5shape_shape(((PyArrayObject *)__pyx_t_1))[0]);
   __Pyx_DECREF(__pyx_t_1); __pyx_t_1 = 0;
 
-  /* "hdbscan/_hdbscan_boruvka.pyx":1547
+  /* "hdbscan/_hdbscan_boruvka.pyx":1550
  * 
  *         self.num_points = self._data.shape[0]
  *         self.num_features = self._data.shape[1]             # <<<<<<<<<<<<<<
@@ -35389,7 +35579,7 @@ static int __pyx_pf_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm___in
   __pyx_v_self->num_features = (__pyx_f_5numpy_7ndarray_5shape_shape(((PyArrayObject *)__pyx_t_1))[1]);
   __Pyx_DECREF(__pyx_t_1); __pyx_t_1 = 0;
 
-  /* "hdbscan/_hdbscan_boruvka.pyx":1549
+  /* "hdbscan/_hdbscan_boruvka.pyx":1552
  *         self.num_features = self._data.shape[1]
  * 
  *         self.dist = dist_metrics.DistanceMetric.get_metric(metric, **kwargs)             # <<<<<<<<<<<<<<
@@ -35397,9 +35587,9 @@ static int __pyx_pf_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm___in
  *         self.components = np.arange(self.num_points)
 */
   __pyx_t_4 = NULL;
-  __pyx_t_5 = __Pyx_PyObject_GetAttrStr(((PyObject *)__pyx_mstate_global->__pyx_ptype_7hdbscan_12dist_metrics_DistanceMetric), __pyx_mstate_global->__pyx_n_u_get_metric); if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 1549, __pyx_L1_error)
+  __pyx_t_5 = __Pyx_PyObject_GetAttrStr(((PyObject *)__pyx_mstate_global->__pyx_ptype_7hdbscan_12dist_metrics_DistanceMetric), __pyx_mstate_global->__pyx_n_u_get_metric); if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 1552, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_5);
-  __pyx_t_6 = PyDict_Copy(__pyx_v_kwargs); if (unlikely(!__pyx_t_6)) __PYX_ERR(0, 1549, __pyx_L1_error)
+  __pyx_t_6 = PyDict_Copy(__pyx_v_kwargs); if (unlikely(!__pyx_t_6)) __PYX_ERR(0, 1552, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_6);
   __pyx_t_7 = 1;
   #if CYTHON_UNPACK_METHODS
@@ -35419,17 +35609,17 @@ static int __pyx_pf_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm___in
     __Pyx_XDECREF(__pyx_t_4); __pyx_t_4 = 0;
     __Pyx_DECREF(__pyx_t_6); __pyx_t_6 = 0;
     __Pyx_DECREF(__pyx_t_5); __pyx_t_5 = 0;
-    if (unlikely(!__pyx_t_1)) __PYX_ERR(0, 1549, __pyx_L1_error)
+    if (unlikely(!__pyx_t_1)) __PYX_ERR(0, 1552, __pyx_L1_error)
     __Pyx_GOTREF(__pyx_t_1);
   }
-  if (!(likely(((__pyx_t_1) == Py_None) || likely(__Pyx_TypeTest(__pyx_t_1, __pyx_mstate_global->__pyx_ptype_7hdbscan_12dist_metrics_DistanceMetric))))) __PYX_ERR(0, 1549, __pyx_L1_error)
+  if (!(likely(((__pyx_t_1) == Py_None) || likely(__Pyx_TypeTest(__pyx_t_1, __pyx_mstate_global->__pyx_ptype_7hdbscan_12dist_metrics_DistanceMetric))))) __PYX_ERR(0, 1552, __pyx_L1_error)
   __Pyx_GIVEREF(__pyx_t_1);
   __Pyx_GOTREF((PyObject *)__pyx_v_self->dist);
   __Pyx_DECREF((PyObject *)__pyx_v_self->dist);
   __pyx_v_self->dist = ((struct __pyx_obj_7hdbscan_12dist_metrics_DistanceMetric *)__pyx_t_1);
   __pyx_t_1 = 0;
 
-  /* "hdbscan/_hdbscan_boruvka.pyx":1551
+  /* "hdbscan/_hdbscan_boruvka.pyx":1554
  *         self.dist = dist_metrics.DistanceMetric.get_metric(metric, **kwargs)
  * 
  *         self.components = np.arange(self.num_points)             # <<<<<<<<<<<<<<
@@ -35437,12 +35627,12 @@ static int __pyx_pf_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm___in
  *         # Build flattened cover tree structure
 */
   __pyx_t_5 = NULL;
-  __Pyx_GetModuleGlobalName(__pyx_t_6, __pyx_mstate_global->__pyx_n_u_np); if (unlikely(!__pyx_t_6)) __PYX_ERR(0, 1551, __pyx_L1_error)
+  __Pyx_GetModuleGlobalName(__pyx_t_6, __pyx_mstate_global->__pyx_n_u_np); if (unlikely(!__pyx_t_6)) __PYX_ERR(0, 1554, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_6);
-  __pyx_t_4 = __Pyx_PyObject_GetAttrStr(__pyx_t_6, __pyx_mstate_global->__pyx_n_u_arange); if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 1551, __pyx_L1_error)
+  __pyx_t_4 = __Pyx_PyObject_GetAttrStr(__pyx_t_6, __pyx_mstate_global->__pyx_n_u_arange); if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 1554, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_4);
   __Pyx_DECREF(__pyx_t_6); __pyx_t_6 = 0;
-  __pyx_t_6 = __Pyx_PyLong_From_npy_intp(__pyx_v_self->num_points); if (unlikely(!__pyx_t_6)) __PYX_ERR(0, 1551, __pyx_L1_error)
+  __pyx_t_6 = __Pyx_PyLong_From_npy_intp(__pyx_v_self->num_points); if (unlikely(!__pyx_t_6)) __PYX_ERR(0, 1554, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_6);
   __pyx_t_7 = 1;
   #if CYTHON_UNPACK_METHODS
@@ -35462,28 +35652,28 @@ static int __pyx_pf_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm___in
     __Pyx_XDECREF(__pyx_t_5); __pyx_t_5 = 0;
     __Pyx_DECREF(__pyx_t_6); __pyx_t_6 = 0;
     __Pyx_DECREF(__pyx_t_4); __pyx_t_4 = 0;
-    if (unlikely(!__pyx_t_1)) __PYX_ERR(0, 1551, __pyx_L1_error)
+    if (unlikely(!__pyx_t_1)) __PYX_ERR(0, 1554, __pyx_L1_error)
     __Pyx_GOTREF(__pyx_t_1);
   }
-  if (!(likely(((__pyx_t_1) == Py_None) || likely(__Pyx_TypeTest(__pyx_t_1, __pyx_mstate_global->__pyx_ptype_5numpy_ndarray))))) __PYX_ERR(0, 1551, __pyx_L1_error)
+  if (!(likely(((__pyx_t_1) == Py_None) || likely(__Pyx_TypeTest(__pyx_t_1, __pyx_mstate_global->__pyx_ptype_5numpy_ndarray))))) __PYX_ERR(0, 1554, __pyx_L1_error)
   __Pyx_GIVEREF(__pyx_t_1);
   __Pyx_GOTREF((PyObject *)__pyx_v_self->components);
   __Pyx_DECREF((PyObject *)__pyx_v_self->components);
   __pyx_v_self->components = ((PyArrayObject *)__pyx_t_1);
   __pyx_t_1 = 0;
 
-  /* "hdbscan/_hdbscan_boruvka.pyx":1554
+  /* "hdbscan/_hdbscan_boruvka.pyx":1557
  * 
  *         # Build flattened cover tree structure
  *         self._flatten_tree()             # <<<<<<<<<<<<<<
  * 
  *         self.bounds_arr = np.empty(self.num_nodes, np.double)
 */
-  __pyx_t_1 = ((struct __pyx_vtabstruct_7hdbscan_16_hdbscan_boruvka_CoverTreeBoruvkaAlgorithm *)__pyx_v_self->__pyx_vtab)->_flatten_tree(__pyx_v_self); if (unlikely(!__pyx_t_1)) __PYX_ERR(0, 1554, __pyx_L1_error)
+  __pyx_t_1 = ((struct __pyx_vtabstruct_7hdbscan_16_hdbscan_boruvka_CoverTreeBoruvkaAlgorithm *)__pyx_v_self->__pyx_vtab)->_flatten_tree(__pyx_v_self); if (unlikely(!__pyx_t_1)) __PYX_ERR(0, 1557, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_1);
   __Pyx_DECREF(__pyx_t_1); __pyx_t_1 = 0;
 
-  /* "hdbscan/_hdbscan_boruvka.pyx":1556
+  /* "hdbscan/_hdbscan_boruvka.pyx":1559
  *         self._flatten_tree()
  * 
  *         self.bounds_arr = np.empty(self.num_nodes, np.double)             # <<<<<<<<<<<<<<
@@ -35491,16 +35681,16 @@ static int __pyx_pf_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm___in
  *         self.component_of_node_arr = np.empty(self.num_nodes, dtype=np.intp)
 */
   __pyx_t_4 = NULL;
-  __Pyx_GetModuleGlobalName(__pyx_t_6, __pyx_mstate_global->__pyx_n_u_np); if (unlikely(!__pyx_t_6)) __PYX_ERR(0, 1556, __pyx_L1_error)
+  __Pyx_GetModuleGlobalName(__pyx_t_6, __pyx_mstate_global->__pyx_n_u_np); if (unlikely(!__pyx_t_6)) __PYX_ERR(0, 1559, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_6);
-  __pyx_t_5 = __Pyx_PyObject_GetAttrStr(__pyx_t_6, __pyx_mstate_global->__pyx_n_u_empty); if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 1556, __pyx_L1_error)
+  __pyx_t_5 = __Pyx_PyObject_GetAttrStr(__pyx_t_6, __pyx_mstate_global->__pyx_n_u_empty); if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 1559, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_5);
   __Pyx_DECREF(__pyx_t_6); __pyx_t_6 = 0;
-  __pyx_t_6 = __Pyx_PyLong_From_npy_intp(__pyx_v_self->num_nodes); if (unlikely(!__pyx_t_6)) __PYX_ERR(0, 1556, __pyx_L1_error)
+  __pyx_t_6 = __Pyx_PyLong_From_npy_intp(__pyx_v_self->num_nodes); if (unlikely(!__pyx_t_6)) __PYX_ERR(0, 1559, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_6);
-  __Pyx_GetModuleGlobalName(__pyx_t_3, __pyx_mstate_global->__pyx_n_u_np); if (unlikely(!__pyx_t_3)) __PYX_ERR(0, 1556, __pyx_L1_error)
+  __Pyx_GetModuleGlobalName(__pyx_t_3, __pyx_mstate_global->__pyx_n_u_np); if (unlikely(!__pyx_t_3)) __PYX_ERR(0, 1559, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_3);
-  __pyx_t_2 = __Pyx_PyObject_GetAttrStr(__pyx_t_3, __pyx_mstate_global->__pyx_n_u_double); if (unlikely(!__pyx_t_2)) __PYX_ERR(0, 1556, __pyx_L1_error)
+  __pyx_t_2 = __Pyx_PyObject_GetAttrStr(__pyx_t_3, __pyx_mstate_global->__pyx_n_u_double); if (unlikely(!__pyx_t_2)) __PYX_ERR(0, 1559, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_2);
   __Pyx_DECREF(__pyx_t_3); __pyx_t_3 = 0;
   __pyx_t_7 = 1;
@@ -35522,17 +35712,17 @@ static int __pyx_pf_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm___in
     __Pyx_DECREF(__pyx_t_6); __pyx_t_6 = 0;
     __Pyx_DECREF(__pyx_t_2); __pyx_t_2 = 0;
     __Pyx_DECREF(__pyx_t_5); __pyx_t_5 = 0;
-    if (unlikely(!__pyx_t_1)) __PYX_ERR(0, 1556, __pyx_L1_error)
+    if (unlikely(!__pyx_t_1)) __PYX_ERR(0, 1559, __pyx_L1_error)
     __Pyx_GOTREF(__pyx_t_1);
   }
-  if (!(likely(((__pyx_t_1) == Py_None) || likely(__Pyx_TypeTest(__pyx_t_1, __pyx_mstate_global->__pyx_ptype_5numpy_ndarray))))) __PYX_ERR(0, 1556, __pyx_L1_error)
+  if (!(likely(((__pyx_t_1) == Py_None) || likely(__Pyx_TypeTest(__pyx_t_1, __pyx_mstate_global->__pyx_ptype_5numpy_ndarray))))) __PYX_ERR(0, 1559, __pyx_L1_error)
   __Pyx_GIVEREF(__pyx_t_1);
   __Pyx_GOTREF((PyObject *)__pyx_v_self->bounds_arr);
   __Pyx_DECREF((PyObject *)__pyx_v_self->bounds_arr);
   __pyx_v_self->bounds_arr = ((PyArrayObject *)__pyx_t_1);
   __pyx_t_1 = 0;
 
-  /* "hdbscan/_hdbscan_boruvka.pyx":1557
+  /* "hdbscan/_hdbscan_boruvka.pyx":1560
  * 
  *         self.bounds_arr = np.empty(self.num_nodes, np.double)
  *         self.component_of_point_arr = np.empty(self.num_points, dtype=np.intp)             # <<<<<<<<<<<<<<
@@ -35540,16 +35730,16 @@ static int __pyx_pf_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm___in
  *         self.candidate_neighbor_arr = np.empty(self.num_points, dtype=np.intp)
 */
   __pyx_t_5 = NULL;
-  __Pyx_GetModuleGlobalName(__pyx_t_2, __pyx_mstate_global->__pyx_n_u_np); if (unlikely(!__pyx_t_2)) __PYX_ERR(0, 1557, __pyx_L1_error)
+  __Pyx_GetModuleGlobalName(__pyx_t_2, __pyx_mstate_global->__pyx_n_u_np); if (unlikely(!__pyx_t_2)) __PYX_ERR(0, 1560, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_2);
-  __pyx_t_6 = __Pyx_PyObject_GetAttrStr(__pyx_t_2, __pyx_mstate_global->__pyx_n_u_empty); if (unlikely(!__pyx_t_6)) __PYX_ERR(0, 1557, __pyx_L1_error)
+  __pyx_t_6 = __Pyx_PyObject_GetAttrStr(__pyx_t_2, __pyx_mstate_global->__pyx_n_u_empty); if (unlikely(!__pyx_t_6)) __PYX_ERR(0, 1560, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_6);
   __Pyx_DECREF(__pyx_t_2); __pyx_t_2 = 0;
-  __pyx_t_2 = __Pyx_PyLong_From_npy_intp(__pyx_v_self->num_points); if (unlikely(!__pyx_t_2)) __PYX_ERR(0, 1557, __pyx_L1_error)
+  __pyx_t_2 = __Pyx_PyLong_From_npy_intp(__pyx_v_self->num_points); if (unlikely(!__pyx_t_2)) __PYX_ERR(0, 1560, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_2);
-  __Pyx_GetModuleGlobalName(__pyx_t_4, __pyx_mstate_global->__pyx_n_u_np); if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 1557, __pyx_L1_error)
+  __Pyx_GetModuleGlobalName(__pyx_t_4, __pyx_mstate_global->__pyx_n_u_np); if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 1560, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_4);
-  __pyx_t_3 = __Pyx_PyObject_GetAttrStr(__pyx_t_4, __pyx_mstate_global->__pyx_n_u_intp); if (unlikely(!__pyx_t_3)) __PYX_ERR(0, 1557, __pyx_L1_error)
+  __pyx_t_3 = __Pyx_PyObject_GetAttrStr(__pyx_t_4, __pyx_mstate_global->__pyx_n_u_intp); if (unlikely(!__pyx_t_3)) __PYX_ERR(0, 1560, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_3);
   __Pyx_DECREF(__pyx_t_4); __pyx_t_4 = 0;
   __pyx_t_7 = 1;
@@ -35566,26 +35756,26 @@ static int __pyx_pf_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm___in
   #endif
   {
     PyObject *__pyx_callargs[2 + ((CYTHON_VECTORCALL) ? 1 : 0)] = {__pyx_t_5, __pyx_t_2};
-    __pyx_t_4 = __Pyx_MakeVectorcallBuilderKwds(1); if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 1557, __pyx_L1_error)
+    __pyx_t_4 = __Pyx_MakeVectorcallBuilderKwds(1); if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 1560, __pyx_L1_error)
     __Pyx_GOTREF(__pyx_t_4);
-    if (__Pyx_VectorcallBuilder_AddArg(__pyx_mstate_global->__pyx_n_u_dtype, __pyx_t_3, __pyx_t_4, __pyx_callargs+2, 0) < (0)) __PYX_ERR(0, 1557, __pyx_L1_error)
+    if (__Pyx_VectorcallBuilder_AddArg(__pyx_mstate_global->__pyx_n_u_dtype, __pyx_t_3, __pyx_t_4, __pyx_callargs+2, 0) < (0)) __PYX_ERR(0, 1560, __pyx_L1_error)
     __pyx_t_1 = __Pyx_Object_Vectorcall_CallFromBuilder((PyObject*)__pyx_t_6, __pyx_callargs+__pyx_t_7, (2-__pyx_t_7) | (__pyx_t_7*__Pyx_PY_VECTORCALL_ARGUMENTS_OFFSET), __pyx_t_4);
     __Pyx_XDECREF(__pyx_t_5); __pyx_t_5 = 0;
     __Pyx_DECREF(__pyx_t_2); __pyx_t_2 = 0;
     __Pyx_DECREF(__pyx_t_3); __pyx_t_3 = 0;
     __Pyx_DECREF(__pyx_t_4); __pyx_t_4 = 0;
     __Pyx_DECREF(__pyx_t_6); __pyx_t_6 = 0;
-    if (unlikely(!__pyx_t_1)) __PYX_ERR(0, 1557, __pyx_L1_error)
+    if (unlikely(!__pyx_t_1)) __PYX_ERR(0, 1560, __pyx_L1_error)
     __Pyx_GOTREF(__pyx_t_1);
   }
-  if (!(likely(((__pyx_t_1) == Py_None) || likely(__Pyx_TypeTest(__pyx_t_1, __pyx_mstate_global->__pyx_ptype_5numpy_ndarray))))) __PYX_ERR(0, 1557, __pyx_L1_error)
+  if (!(likely(((__pyx_t_1) == Py_None) || likely(__Pyx_TypeTest(__pyx_t_1, __pyx_mstate_global->__pyx_ptype_5numpy_ndarray))))) __PYX_ERR(0, 1560, __pyx_L1_error)
   __Pyx_GIVEREF(__pyx_t_1);
   __Pyx_GOTREF((PyObject *)__pyx_v_self->component_of_point_arr);
   __Pyx_DECREF((PyObject *)__pyx_v_self->component_of_point_arr);
   __pyx_v_self->component_of_point_arr = ((PyArrayObject *)__pyx_t_1);
   __pyx_t_1 = 0;
 
-  /* "hdbscan/_hdbscan_boruvka.pyx":1558
+  /* "hdbscan/_hdbscan_boruvka.pyx":1561
  *         self.bounds_arr = np.empty(self.num_nodes, np.double)
  *         self.component_of_point_arr = np.empty(self.num_points, dtype=np.intp)
  *         self.component_of_node_arr = np.empty(self.num_nodes, dtype=np.intp)             # <<<<<<<<<<<<<<
@@ -35593,16 +35783,16 @@ static int __pyx_pf_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm___in
  *         self.candidate_point_arr = np.empty(self.num_points, dtype=np.intp)
 */
   __pyx_t_6 = NULL;
-  __Pyx_GetModuleGlobalName(__pyx_t_4, __pyx_mstate_global->__pyx_n_u_np); if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 1558, __pyx_L1_error)
+  __Pyx_GetModuleGlobalName(__pyx_t_4, __pyx_mstate_global->__pyx_n_u_np); if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 1561, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_4);
-  __pyx_t_3 = __Pyx_PyObject_GetAttrStr(__pyx_t_4, __pyx_mstate_global->__pyx_n_u_empty); if (unlikely(!__pyx_t_3)) __PYX_ERR(0, 1558, __pyx_L1_error)
+  __pyx_t_3 = __Pyx_PyObject_GetAttrStr(__pyx_t_4, __pyx_mstate_global->__pyx_n_u_empty); if (unlikely(!__pyx_t_3)) __PYX_ERR(0, 1561, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_3);
   __Pyx_DECREF(__pyx_t_4); __pyx_t_4 = 0;
-  __pyx_t_4 = __Pyx_PyLong_From_npy_intp(__pyx_v_self->num_nodes); if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 1558, __pyx_L1_error)
+  __pyx_t_4 = __Pyx_PyLong_From_npy_intp(__pyx_v_self->num_nodes); if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 1561, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_4);
-  __Pyx_GetModuleGlobalName(__pyx_t_2, __pyx_mstate_global->__pyx_n_u_np); if (unlikely(!__pyx_t_2)) __PYX_ERR(0, 1558, __pyx_L1_error)
+  __Pyx_GetModuleGlobalName(__pyx_t_2, __pyx_mstate_global->__pyx_n_u_np); if (unlikely(!__pyx_t_2)) __PYX_ERR(0, 1561, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_2);
-  __pyx_t_5 = __Pyx_PyObject_GetAttrStr(__pyx_t_2, __pyx_mstate_global->__pyx_n_u_intp); if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 1558, __pyx_L1_error)
+  __pyx_t_5 = __Pyx_PyObject_GetAttrStr(__pyx_t_2, __pyx_mstate_global->__pyx_n_u_intp); if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 1561, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_5);
   __Pyx_DECREF(__pyx_t_2); __pyx_t_2 = 0;
   __pyx_t_7 = 1;
@@ -35619,26 +35809,26 @@ static int __pyx_pf_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm___in
   #endif
   {
     PyObject *__pyx_callargs[2 + ((CYTHON_VECTORCALL) ? 1 : 0)] = {__pyx_t_6, __pyx_t_4};
-    __pyx_t_2 = __Pyx_MakeVectorcallBuilderKwds(1); if (unlikely(!__pyx_t_2)) __PYX_ERR(0, 1558, __pyx_L1_error)
+    __pyx_t_2 = __Pyx_MakeVectorcallBuilderKwds(1); if (unlikely(!__pyx_t_2)) __PYX_ERR(0, 1561, __pyx_L1_error)
     __Pyx_GOTREF(__pyx_t_2);
-    if (__Pyx_VectorcallBuilder_AddArg(__pyx_mstate_global->__pyx_n_u_dtype, __pyx_t_5, __pyx_t_2, __pyx_callargs+2, 0) < (0)) __PYX_ERR(0, 1558, __pyx_L1_error)
+    if (__Pyx_VectorcallBuilder_AddArg(__pyx_mstate_global->__pyx_n_u_dtype, __pyx_t_5, __pyx_t_2, __pyx_callargs+2, 0) < (0)) __PYX_ERR(0, 1561, __pyx_L1_error)
     __pyx_t_1 = __Pyx_Object_Vectorcall_CallFromBuilder((PyObject*)__pyx_t_3, __pyx_callargs+__pyx_t_7, (2-__pyx_t_7) | (__pyx_t_7*__Pyx_PY_VECTORCALL_ARGUMENTS_OFFSET), __pyx_t_2);
     __Pyx_XDECREF(__pyx_t_6); __pyx_t_6 = 0;
     __Pyx_DECREF(__pyx_t_4); __pyx_t_4 = 0;
     __Pyx_DECREF(__pyx_t_5); __pyx_t_5 = 0;
     __Pyx_DECREF(__pyx_t_2); __pyx_t_2 = 0;
     __Pyx_DECREF(__pyx_t_3); __pyx_t_3 = 0;
-    if (unlikely(!__pyx_t_1)) __PYX_ERR(0, 1558, __pyx_L1_error)
+    if (unlikely(!__pyx_t_1)) __PYX_ERR(0, 1561, __pyx_L1_error)
     __Pyx_GOTREF(__pyx_t_1);
   }
-  if (!(likely(((__pyx_t_1) == Py_None) || likely(__Pyx_TypeTest(__pyx_t_1, __pyx_mstate_global->__pyx_ptype_5numpy_ndarray))))) __PYX_ERR(0, 1558, __pyx_L1_error)
+  if (!(likely(((__pyx_t_1) == Py_None) || likely(__Pyx_TypeTest(__pyx_t_1, __pyx_mstate_global->__pyx_ptype_5numpy_ndarray))))) __PYX_ERR(0, 1561, __pyx_L1_error)
   __Pyx_GIVEREF(__pyx_t_1);
   __Pyx_GOTREF((PyObject *)__pyx_v_self->component_of_node_arr);
   __Pyx_DECREF((PyObject *)__pyx_v_self->component_of_node_arr);
   __pyx_v_self->component_of_node_arr = ((PyArrayObject *)__pyx_t_1);
   __pyx_t_1 = 0;
 
-  /* "hdbscan/_hdbscan_boruvka.pyx":1559
+  /* "hdbscan/_hdbscan_boruvka.pyx":1562
  *         self.component_of_point_arr = np.empty(self.num_points, dtype=np.intp)
  *         self.component_of_node_arr = np.empty(self.num_nodes, dtype=np.intp)
  *         self.candidate_neighbor_arr = np.empty(self.num_points, dtype=np.intp)             # <<<<<<<<<<<<<<
@@ -35646,16 +35836,16 @@ static int __pyx_pf_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm___in
  *         self.candidate_distance_arr = np.empty(self.num_points, dtype=np.double)
 */
   __pyx_t_3 = NULL;
-  __Pyx_GetModuleGlobalName(__pyx_t_2, __pyx_mstate_global->__pyx_n_u_np); if (unlikely(!__pyx_t_2)) __PYX_ERR(0, 1559, __pyx_L1_error)
+  __Pyx_GetModuleGlobalName(__pyx_t_2, __pyx_mstate_global->__pyx_n_u_np); if (unlikely(!__pyx_t_2)) __PYX_ERR(0, 1562, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_2);
-  __pyx_t_5 = __Pyx_PyObject_GetAttrStr(__pyx_t_2, __pyx_mstate_global->__pyx_n_u_empty); if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 1559, __pyx_L1_error)
+  __pyx_t_5 = __Pyx_PyObject_GetAttrStr(__pyx_t_2, __pyx_mstate_global->__pyx_n_u_empty); if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 1562, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_5);
   __Pyx_DECREF(__pyx_t_2); __pyx_t_2 = 0;
-  __pyx_t_2 = __Pyx_PyLong_From_npy_intp(__pyx_v_self->num_points); if (unlikely(!__pyx_t_2)) __PYX_ERR(0, 1559, __pyx_L1_error)
+  __pyx_t_2 = __Pyx_PyLong_From_npy_intp(__pyx_v_self->num_points); if (unlikely(!__pyx_t_2)) __PYX_ERR(0, 1562, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_2);
-  __Pyx_GetModuleGlobalName(__pyx_t_4, __pyx_mstate_global->__pyx_n_u_np); if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 1559, __pyx_L1_error)
+  __Pyx_GetModuleGlobalName(__pyx_t_4, __pyx_mstate_global->__pyx_n_u_np); if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 1562, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_4);
-  __pyx_t_6 = __Pyx_PyObject_GetAttrStr(__pyx_t_4, __pyx_mstate_global->__pyx_n_u_intp); if (unlikely(!__pyx_t_6)) __PYX_ERR(0, 1559, __pyx_L1_error)
+  __pyx_t_6 = __Pyx_PyObject_GetAttrStr(__pyx_t_4, __pyx_mstate_global->__pyx_n_u_intp); if (unlikely(!__pyx_t_6)) __PYX_ERR(0, 1562, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_6);
   __Pyx_DECREF(__pyx_t_4); __pyx_t_4 = 0;
   __pyx_t_7 = 1;
@@ -35672,26 +35862,26 @@ static int __pyx_pf_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm___in
   #endif
   {
     PyObject *__pyx_callargs[2 + ((CYTHON_VECTORCALL) ? 1 : 0)] = {__pyx_t_3, __pyx_t_2};
-    __pyx_t_4 = __Pyx_MakeVectorcallBuilderKwds(1); if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 1559, __pyx_L1_error)
+    __pyx_t_4 = __Pyx_MakeVectorcallBuilderKwds(1); if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 1562, __pyx_L1_error)
     __Pyx_GOTREF(__pyx_t_4);
-    if (__Pyx_VectorcallBuilder_AddArg(__pyx_mstate_global->__pyx_n_u_dtype, __pyx_t_6, __pyx_t_4, __pyx_callargs+2, 0) < (0)) __PYX_ERR(0, 1559, __pyx_L1_error)
+    if (__Pyx_VectorcallBuilder_AddArg(__pyx_mstate_global->__pyx_n_u_dtype, __pyx_t_6, __pyx_t_4, __pyx_callargs+2, 0) < (0)) __PYX_ERR(0, 1562, __pyx_L1_error)
     __pyx_t_1 = __Pyx_Object_Vectorcall_CallFromBuilder((PyObject*)__pyx_t_5, __pyx_callargs+__pyx_t_7, (2-__pyx_t_7) | (__pyx_t_7*__Pyx_PY_VECTORCALL_ARGUMENTS_OFFSET), __pyx_t_4);
     __Pyx_XDECREF(__pyx_t_3); __pyx_t_3 = 0;
     __Pyx_DECREF(__pyx_t_2); __pyx_t_2 = 0;
     __Pyx_DECREF(__pyx_t_6); __pyx_t_6 = 0;
     __Pyx_DECREF(__pyx_t_4); __pyx_t_4 = 0;
     __Pyx_DECREF(__pyx_t_5); __pyx_t_5 = 0;
-    if (unlikely(!__pyx_t_1)) __PYX_ERR(0, 1559, __pyx_L1_error)
+    if (unlikely(!__pyx_t_1)) __PYX_ERR(0, 1562, __pyx_L1_error)
     __Pyx_GOTREF(__pyx_t_1);
   }
-  if (!(likely(((__pyx_t_1) == Py_None) || likely(__Pyx_TypeTest(__pyx_t_1, __pyx_mstate_global->__pyx_ptype_5numpy_ndarray))))) __PYX_ERR(0, 1559, __pyx_L1_error)
+  if (!(likely(((__pyx_t_1) == Py_None) || likely(__Pyx_TypeTest(__pyx_t_1, __pyx_mstate_global->__pyx_ptype_5numpy_ndarray))))) __PYX_ERR(0, 1562, __pyx_L1_error)
   __Pyx_GIVEREF(__pyx_t_1);
   __Pyx_GOTREF((PyObject *)__pyx_v_self->candidate_neighbor_arr);
   __Pyx_DECREF((PyObject *)__pyx_v_self->candidate_neighbor_arr);
   __pyx_v_self->candidate_neighbor_arr = ((PyArrayObject *)__pyx_t_1);
   __pyx_t_1 = 0;
 
-  /* "hdbscan/_hdbscan_boruvka.pyx":1560
+  /* "hdbscan/_hdbscan_boruvka.pyx":1563
  *         self.component_of_node_arr = np.empty(self.num_nodes, dtype=np.intp)
  *         self.candidate_neighbor_arr = np.empty(self.num_points, dtype=np.intp)
  *         self.candidate_point_arr = np.empty(self.num_points, dtype=np.intp)             # <<<<<<<<<<<<<<
@@ -35699,16 +35889,16 @@ static int __pyx_pf_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm___in
  *         self.component_union_find = BoruvkaUnionFind(self.num_points)
 */
   __pyx_t_5 = NULL;
-  __Pyx_GetModuleGlobalName(__pyx_t_4, __pyx_mstate_global->__pyx_n_u_np); if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 1560, __pyx_L1_error)
+  __Pyx_GetModuleGlobalName(__pyx_t_4, __pyx_mstate_global->__pyx_n_u_np); if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 1563, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_4);
-  __pyx_t_6 = __Pyx_PyObject_GetAttrStr(__pyx_t_4, __pyx_mstate_global->__pyx_n_u_empty); if (unlikely(!__pyx_t_6)) __PYX_ERR(0, 1560, __pyx_L1_error)
+  __pyx_t_6 = __Pyx_PyObject_GetAttrStr(__pyx_t_4, __pyx_mstate_global->__pyx_n_u_empty); if (unlikely(!__pyx_t_6)) __PYX_ERR(0, 1563, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_6);
   __Pyx_DECREF(__pyx_t_4); __pyx_t_4 = 0;
-  __pyx_t_4 = __Pyx_PyLong_From_npy_intp(__pyx_v_self->num_points); if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 1560, __pyx_L1_error)
+  __pyx_t_4 = __Pyx_PyLong_From_npy_intp(__pyx_v_self->num_points); if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 1563, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_4);
-  __Pyx_GetModuleGlobalName(__pyx_t_2, __pyx_mstate_global->__pyx_n_u_np); if (unlikely(!__pyx_t_2)) __PYX_ERR(0, 1560, __pyx_L1_error)
+  __Pyx_GetModuleGlobalName(__pyx_t_2, __pyx_mstate_global->__pyx_n_u_np); if (unlikely(!__pyx_t_2)) __PYX_ERR(0, 1563, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_2);
-  __pyx_t_3 = __Pyx_PyObject_GetAttrStr(__pyx_t_2, __pyx_mstate_global->__pyx_n_u_intp); if (unlikely(!__pyx_t_3)) __PYX_ERR(0, 1560, __pyx_L1_error)
+  __pyx_t_3 = __Pyx_PyObject_GetAttrStr(__pyx_t_2, __pyx_mstate_global->__pyx_n_u_intp); if (unlikely(!__pyx_t_3)) __PYX_ERR(0, 1563, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_3);
   __Pyx_DECREF(__pyx_t_2); __pyx_t_2 = 0;
   __pyx_t_7 = 1;
@@ -35725,26 +35915,26 @@ static int __pyx_pf_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm___in
   #endif
   {
     PyObject *__pyx_callargs[2 + ((CYTHON_VECTORCALL) ? 1 : 0)] = {__pyx_t_5, __pyx_t_4};
-    __pyx_t_2 = __Pyx_MakeVectorcallBuilderKwds(1); if (unlikely(!__pyx_t_2)) __PYX_ERR(0, 1560, __pyx_L1_error)
+    __pyx_t_2 = __Pyx_MakeVectorcallBuilderKwds(1); if (unlikely(!__pyx_t_2)) __PYX_ERR(0, 1563, __pyx_L1_error)
     __Pyx_GOTREF(__pyx_t_2);
-    if (__Pyx_VectorcallBuilder_AddArg(__pyx_mstate_global->__pyx_n_u_dtype, __pyx_t_3, __pyx_t_2, __pyx_callargs+2, 0) < (0)) __PYX_ERR(0, 1560, __pyx_L1_error)
+    if (__Pyx_VectorcallBuilder_AddArg(__pyx_mstate_global->__pyx_n_u_dtype, __pyx_t_3, __pyx_t_2, __pyx_callargs+2, 0) < (0)) __PYX_ERR(0, 1563, __pyx_L1_error)
     __pyx_t_1 = __Pyx_Object_Vectorcall_CallFromBuilder((PyObject*)__pyx_t_6, __pyx_callargs+__pyx_t_7, (2-__pyx_t_7) | (__pyx_t_7*__Pyx_PY_VECTORCALL_ARGUMENTS_OFFSET), __pyx_t_2);
     __Pyx_XDECREF(__pyx_t_5); __pyx_t_5 = 0;
     __Pyx_DECREF(__pyx_t_4); __pyx_t_4 = 0;
     __Pyx_DECREF(__pyx_t_3); __pyx_t_3 = 0;
     __Pyx_DECREF(__pyx_t_2); __pyx_t_2 = 0;
     __Pyx_DECREF(__pyx_t_6); __pyx_t_6 = 0;
-    if (unlikely(!__pyx_t_1)) __PYX_ERR(0, 1560, __pyx_L1_error)
+    if (unlikely(!__pyx_t_1)) __PYX_ERR(0, 1563, __pyx_L1_error)
     __Pyx_GOTREF(__pyx_t_1);
   }
-  if (!(likely(((__pyx_t_1) == Py_None) || likely(__Pyx_TypeTest(__pyx_t_1, __pyx_mstate_global->__pyx_ptype_5numpy_ndarray))))) __PYX_ERR(0, 1560, __pyx_L1_error)
+  if (!(likely(((__pyx_t_1) == Py_None) || likely(__Pyx_TypeTest(__pyx_t_1, __pyx_mstate_global->__pyx_ptype_5numpy_ndarray))))) __PYX_ERR(0, 1563, __pyx_L1_error)
   __Pyx_GIVEREF(__pyx_t_1);
   __Pyx_GOTREF((PyObject *)__pyx_v_self->candidate_point_arr);
   __Pyx_DECREF((PyObject *)__pyx_v_self->candidate_point_arr);
   __pyx_v_self->candidate_point_arr = ((PyArrayObject *)__pyx_t_1);
   __pyx_t_1 = 0;
 
-  /* "hdbscan/_hdbscan_boruvka.pyx":1561
+  /* "hdbscan/_hdbscan_boruvka.pyx":1564
  *         self.candidate_neighbor_arr = np.empty(self.num_points, dtype=np.intp)
  *         self.candidate_point_arr = np.empty(self.num_points, dtype=np.intp)
  *         self.candidate_distance_arr = np.empty(self.num_points, dtype=np.double)             # <<<<<<<<<<<<<<
@@ -35752,16 +35942,16 @@ static int __pyx_pf_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm___in
  * 
 */
   __pyx_t_6 = NULL;
-  __Pyx_GetModuleGlobalName(__pyx_t_2, __pyx_mstate_global->__pyx_n_u_np); if (unlikely(!__pyx_t_2)) __PYX_ERR(0, 1561, __pyx_L1_error)
+  __Pyx_GetModuleGlobalName(__pyx_t_2, __pyx_mstate_global->__pyx_n_u_np); if (unlikely(!__pyx_t_2)) __PYX_ERR(0, 1564, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_2);
-  __pyx_t_3 = __Pyx_PyObject_GetAttrStr(__pyx_t_2, __pyx_mstate_global->__pyx_n_u_empty); if (unlikely(!__pyx_t_3)) __PYX_ERR(0, 1561, __pyx_L1_error)
+  __pyx_t_3 = __Pyx_PyObject_GetAttrStr(__pyx_t_2, __pyx_mstate_global->__pyx_n_u_empty); if (unlikely(!__pyx_t_3)) __PYX_ERR(0, 1564, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_3);
   __Pyx_DECREF(__pyx_t_2); __pyx_t_2 = 0;
-  __pyx_t_2 = __Pyx_PyLong_From_npy_intp(__pyx_v_self->num_points); if (unlikely(!__pyx_t_2)) __PYX_ERR(0, 1561, __pyx_L1_error)
+  __pyx_t_2 = __Pyx_PyLong_From_npy_intp(__pyx_v_self->num_points); if (unlikely(!__pyx_t_2)) __PYX_ERR(0, 1564, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_2);
-  __Pyx_GetModuleGlobalName(__pyx_t_4, __pyx_mstate_global->__pyx_n_u_np); if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 1561, __pyx_L1_error)
+  __Pyx_GetModuleGlobalName(__pyx_t_4, __pyx_mstate_global->__pyx_n_u_np); if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 1564, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_4);
-  __pyx_t_5 = __Pyx_PyObject_GetAttrStr(__pyx_t_4, __pyx_mstate_global->__pyx_n_u_double); if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 1561, __pyx_L1_error)
+  __pyx_t_5 = __Pyx_PyObject_GetAttrStr(__pyx_t_4, __pyx_mstate_global->__pyx_n_u_double); if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 1564, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_5);
   __Pyx_DECREF(__pyx_t_4); __pyx_t_4 = 0;
   __pyx_t_7 = 1;
@@ -35778,26 +35968,26 @@ static int __pyx_pf_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm___in
   #endif
   {
     PyObject *__pyx_callargs[2 + ((CYTHON_VECTORCALL) ? 1 : 0)] = {__pyx_t_6, __pyx_t_2};
-    __pyx_t_4 = __Pyx_MakeVectorcallBuilderKwds(1); if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 1561, __pyx_L1_error)
+    __pyx_t_4 = __Pyx_MakeVectorcallBuilderKwds(1); if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 1564, __pyx_L1_error)
     __Pyx_GOTREF(__pyx_t_4);
-    if (__Pyx_VectorcallBuilder_AddArg(__pyx_mstate_global->__pyx_n_u_dtype, __pyx_t_5, __pyx_t_4, __pyx_callargs+2, 0) < (0)) __PYX_ERR(0, 1561, __pyx_L1_error)
+    if (__Pyx_VectorcallBuilder_AddArg(__pyx_mstate_global->__pyx_n_u_dtype, __pyx_t_5, __pyx_t_4, __pyx_callargs+2, 0) < (0)) __PYX_ERR(0, 1564, __pyx_L1_error)
     __pyx_t_1 = __Pyx_Object_Vectorcall_CallFromBuilder((PyObject*)__pyx_t_3, __pyx_callargs+__pyx_t_7, (2-__pyx_t_7) | (__pyx_t_7*__Pyx_PY_VECTORCALL_ARGUMENTS_OFFSET), __pyx_t_4);
     __Pyx_XDECREF(__pyx_t_6); __pyx_t_6 = 0;
     __Pyx_DECREF(__pyx_t_2); __pyx_t_2 = 0;
     __Pyx_DECREF(__pyx_t_5); __pyx_t_5 = 0;
     __Pyx_DECREF(__pyx_t_4); __pyx_t_4 = 0;
     __Pyx_DECREF(__pyx_t_3); __pyx_t_3 = 0;
-    if (unlikely(!__pyx_t_1)) __PYX_ERR(0, 1561, __pyx_L1_error)
+    if (unlikely(!__pyx_t_1)) __PYX_ERR(0, 1564, __pyx_L1_error)
     __Pyx_GOTREF(__pyx_t_1);
   }
-  if (!(likely(((__pyx_t_1) == Py_None) || likely(__Pyx_TypeTest(__pyx_t_1, __pyx_mstate_global->__pyx_ptype_5numpy_ndarray))))) __PYX_ERR(0, 1561, __pyx_L1_error)
+  if (!(likely(((__pyx_t_1) == Py_None) || likely(__Pyx_TypeTest(__pyx_t_1, __pyx_mstate_global->__pyx_ptype_5numpy_ndarray))))) __PYX_ERR(0, 1564, __pyx_L1_error)
   __Pyx_GIVEREF(__pyx_t_1);
   __Pyx_GOTREF((PyObject *)__pyx_v_self->candidate_distance_arr);
   __Pyx_DECREF((PyObject *)__pyx_v_self->candidate_distance_arr);
   __pyx_v_self->candidate_distance_arr = ((PyArrayObject *)__pyx_t_1);
   __pyx_t_1 = 0;
 
-  /* "hdbscan/_hdbscan_boruvka.pyx":1562
+  /* "hdbscan/_hdbscan_boruvka.pyx":1565
  *         self.candidate_point_arr = np.empty(self.num_points, dtype=np.intp)
  *         self.candidate_distance_arr = np.empty(self.num_points, dtype=np.double)
  *         self.component_union_find = BoruvkaUnionFind(self.num_points)             # <<<<<<<<<<<<<<
@@ -35805,7 +35995,7 @@ static int __pyx_pf_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm___in
  *         self.edges = np.empty((self.num_points - 1, 3))
 */
   __pyx_t_3 = NULL;
-  __pyx_t_4 = __Pyx_PyLong_From_npy_intp(__pyx_v_self->num_points); if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 1562, __pyx_L1_error)
+  __pyx_t_4 = __Pyx_PyLong_From_npy_intp(__pyx_v_self->num_points); if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 1565, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_4);
   __pyx_t_7 = 1;
   {
@@ -35813,7 +36003,7 @@ static int __pyx_pf_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm___in
     __pyx_t_1 = __Pyx_PyObject_FastCall((PyObject*)__pyx_mstate_global->__pyx_ptype_7hdbscan_16_hdbscan_boruvka_BoruvkaUnionFind, __pyx_callargs+__pyx_t_7, (2-__pyx_t_7) | (__pyx_t_7*__Pyx_PY_VECTORCALL_ARGUMENTS_OFFSET));
     __Pyx_XDECREF(__pyx_t_3); __pyx_t_3 = 0;
     __Pyx_DECREF(__pyx_t_4); __pyx_t_4 = 0;
-    if (unlikely(!__pyx_t_1)) __PYX_ERR(0, 1562, __pyx_L1_error)
+    if (unlikely(!__pyx_t_1)) __PYX_ERR(0, 1565, __pyx_L1_error)
     __Pyx_GOTREF((PyObject *)__pyx_t_1);
   }
   __Pyx_GIVEREF((PyObject *)__pyx_t_1);
@@ -35822,7 +36012,7 @@ static int __pyx_pf_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm___in
   __pyx_v_self->component_union_find = ((struct __pyx_obj_7hdbscan_16_hdbscan_boruvka_BoruvkaUnionFind *)__pyx_t_1);
   __pyx_t_1 = 0;
 
-  /* "hdbscan/_hdbscan_boruvka.pyx":1564
+  /* "hdbscan/_hdbscan_boruvka.pyx":1567
  *         self.component_union_find = BoruvkaUnionFind(self.num_points)
  * 
  *         self.edges = np.empty((self.num_points - 1, 3))             # <<<<<<<<<<<<<<
@@ -35830,20 +36020,20 @@ static int __pyx_pf_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm___in
  * 
 */
   __pyx_t_4 = NULL;
-  __Pyx_GetModuleGlobalName(__pyx_t_3, __pyx_mstate_global->__pyx_n_u_np); if (unlikely(!__pyx_t_3)) __PYX_ERR(0, 1564, __pyx_L1_error)
+  __Pyx_GetModuleGlobalName(__pyx_t_3, __pyx_mstate_global->__pyx_n_u_np); if (unlikely(!__pyx_t_3)) __PYX_ERR(0, 1567, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_3);
-  __pyx_t_5 = __Pyx_PyObject_GetAttrStr(__pyx_t_3, __pyx_mstate_global->__pyx_n_u_empty); if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 1564, __pyx_L1_error)
+  __pyx_t_5 = __Pyx_PyObject_GetAttrStr(__pyx_t_3, __pyx_mstate_global->__pyx_n_u_empty); if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 1567, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_5);
   __Pyx_DECREF(__pyx_t_3); __pyx_t_3 = 0;
-  __pyx_t_3 = __Pyx_PyLong_From_npy_intp((__pyx_v_self->num_points - 1)); if (unlikely(!__pyx_t_3)) __PYX_ERR(0, 1564, __pyx_L1_error)
+  __pyx_t_3 = __Pyx_PyLong_From_npy_intp((__pyx_v_self->num_points - 1)); if (unlikely(!__pyx_t_3)) __PYX_ERR(0, 1567, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_3);
-  __pyx_t_2 = PyTuple_New(2); if (unlikely(!__pyx_t_2)) __PYX_ERR(0, 1564, __pyx_L1_error)
+  __pyx_t_2 = PyTuple_New(2); if (unlikely(!__pyx_t_2)) __PYX_ERR(0, 1567, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_2);
   __Pyx_GIVEREF(__pyx_t_3);
-  if (__Pyx_PyTuple_SET_ITEM(__pyx_t_2, 0, __pyx_t_3) != (0)) __PYX_ERR(0, 1564, __pyx_L1_error);
+  if (__Pyx_PyTuple_SET_ITEM(__pyx_t_2, 0, __pyx_t_3) != (0)) __PYX_ERR(0, 1567, __pyx_L1_error);
   __Pyx_INCREF(__pyx_mstate_global->__pyx_int_3);
   __Pyx_GIVEREF(__pyx_mstate_global->__pyx_int_3);
-  if (__Pyx_PyTuple_SET_ITEM(__pyx_t_2, 1, __pyx_mstate_global->__pyx_int_3) != (0)) __PYX_ERR(0, 1564, __pyx_L1_error);
+  if (__Pyx_PyTuple_SET_ITEM(__pyx_t_2, 1, __pyx_mstate_global->__pyx_int_3) != (0)) __PYX_ERR(0, 1567, __pyx_L1_error);
   __pyx_t_3 = 0;
   __pyx_t_7 = 1;
   #if CYTHON_UNPACK_METHODS
@@ -35863,17 +36053,17 @@ static int __pyx_pf_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm___in
     __Pyx_XDECREF(__pyx_t_4); __pyx_t_4 = 0;
     __Pyx_DECREF(__pyx_t_2); __pyx_t_2 = 0;
     __Pyx_DECREF(__pyx_t_5); __pyx_t_5 = 0;
-    if (unlikely(!__pyx_t_1)) __PYX_ERR(0, 1564, __pyx_L1_error)
+    if (unlikely(!__pyx_t_1)) __PYX_ERR(0, 1567, __pyx_L1_error)
     __Pyx_GOTREF(__pyx_t_1);
   }
-  if (!(likely(((__pyx_t_1) == Py_None) || likely(__Pyx_TypeTest(__pyx_t_1, __pyx_mstate_global->__pyx_ptype_5numpy_ndarray))))) __PYX_ERR(0, 1564, __pyx_L1_error)
+  if (!(likely(((__pyx_t_1) == Py_None) || likely(__Pyx_TypeTest(__pyx_t_1, __pyx_mstate_global->__pyx_ptype_5numpy_ndarray))))) __PYX_ERR(0, 1567, __pyx_L1_error)
   __Pyx_GIVEREF(__pyx_t_1);
   __Pyx_GOTREF((PyObject *)__pyx_v_self->edges);
   __Pyx_DECREF((PyObject *)__pyx_v_self->edges);
   __pyx_v_self->edges = ((PyArrayObject *)__pyx_t_1);
   __pyx_t_1 = 0;
 
-  /* "hdbscan/_hdbscan_boruvka.pyx":1565
+  /* "hdbscan/_hdbscan_boruvka.pyx":1568
  * 
  *         self.edges = np.empty((self.num_points - 1, 3))
  *         self.num_edges = 0             # <<<<<<<<<<<<<<
@@ -35882,7 +36072,7 @@ static int __pyx_pf_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm___in
 */
   __pyx_v_self->num_edges = 0;
 
-  /* "hdbscan/_hdbscan_boruvka.pyx":1567
+  /* "hdbscan/_hdbscan_boruvka.pyx":1570
  *         self.num_edges = 0
  * 
  *         self.bounds = (<np.double_t[:self.num_nodes:1]> (<np.double_t *> self.bounds_arr.data))             # <<<<<<<<<<<<<<
@@ -35895,29 +36085,29 @@ static int __pyx_pf_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm___in
   __Pyx_DECREF(__pyx_t_1); __pyx_t_1 = 0;
   if (!__pyx_t_12) {
     PyErr_SetString(PyExc_ValueError,"Cannot create cython.array from NULL pointer");
-    __PYX_ERR(0, 1567, __pyx_L1_error)
+    __PYX_ERR(0, 1570, __pyx_L1_error)
   }
-  __pyx_t_5 = __pyx_format_from_typeinfo(&__Pyx_TypeInfo_nn___pyx_t_5numpy_double_t); if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 1567, __pyx_L1_error)
+  __pyx_t_5 = __pyx_format_from_typeinfo(&__Pyx_TypeInfo_nn___pyx_t_5numpy_double_t); if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 1570, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_5);
-  __pyx_t_1 = Py_BuildValue("("  __PYX_BUILD_PY_SSIZE_T  ")", ((Py_ssize_t)__pyx_v_self->num_nodes)); if (unlikely(!__pyx_t_1)) __PYX_ERR(0, 1567, __pyx_L1_error)
+  __pyx_t_1 = Py_BuildValue("("  __PYX_BUILD_PY_SSIZE_T  ")", ((Py_ssize_t)__pyx_v_self->num_nodes)); if (unlikely(!__pyx_t_1)) __PYX_ERR(0, 1570, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_1);
   #if CYTHON_COMPILING_IN_LIMITED_API
-  __pyx_t_14 = PyBytes_AsString(__pyx_t_5); if (unlikely(!__pyx_t_14)) __PYX_ERR(0, 1567, __pyx_L1_error)
+  __pyx_t_14 = PyBytes_AsString(__pyx_t_5); if (unlikely(!__pyx_t_14)) __PYX_ERR(0, 1570, __pyx_L1_error)
   #else
   __pyx_t_14 = PyBytes_AS_STRING(__pyx_t_5);
   #endif
-  __pyx_t_13 = __pyx_array_new(__pyx_t_1, sizeof(__pyx_t_5numpy_double_t), __pyx_t_14, "fortran", (char *) __pyx_t_12); if (unlikely(!__pyx_t_13)) __PYX_ERR(0, 1567, __pyx_L1_error)
+  __pyx_t_13 = __pyx_array_new(__pyx_t_1, sizeof(__pyx_t_5numpy_double_t), __pyx_t_14, "fortran", (char *) __pyx_t_12); if (unlikely(!__pyx_t_13)) __PYX_ERR(0, 1570, __pyx_L1_error)
   __Pyx_GOTREF((PyObject *)__pyx_t_13);
   __Pyx_DECREF(__pyx_t_1); __pyx_t_1 = 0;
   __Pyx_DECREF(__pyx_t_5); __pyx_t_5 = 0;
-  __pyx_t_15 = __Pyx_PyObject_to_MemoryviewSlice_dc_nn___pyx_t_5numpy_double_t(((PyObject *)__pyx_t_13), PyBUF_WRITABLE); if (unlikely(!__pyx_t_15.memview)) __PYX_ERR(0, 1567, __pyx_L1_error)
+  __pyx_t_15 = __Pyx_PyObject_to_MemoryviewSlice_dc_nn___pyx_t_5numpy_double_t(((PyObject *)__pyx_t_13), PyBUF_WRITABLE); if (unlikely(!__pyx_t_15.memview)) __PYX_ERR(0, 1570, __pyx_L1_error)
   __Pyx_DECREF((PyObject *)__pyx_t_13); __pyx_t_13 = 0;
   __PYX_XCLEAR_MEMVIEW(&__pyx_v_self->bounds, 0);
   __pyx_v_self->bounds = __pyx_t_15;
   __pyx_t_15.memview = NULL;
   __pyx_t_15.data = NULL;
 
-  /* "hdbscan/_hdbscan_boruvka.pyx":1568
+  /* "hdbscan/_hdbscan_boruvka.pyx":1571
  * 
  *         self.bounds = (<np.double_t[:self.num_nodes:1]> (<np.double_t *> self.bounds_arr.data))
  *         self.component_of_point = (<np.intp_t[:self.num_points:1]> (<np.intp_t *> self.component_of_point_arr.data))             # <<<<<<<<<<<<<<
@@ -35930,29 +36120,29 @@ static int __pyx_pf_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm___in
   __Pyx_DECREF(__pyx_t_5); __pyx_t_5 = 0;
   if (!__pyx_t_16) {
     PyErr_SetString(PyExc_ValueError,"Cannot create cython.array from NULL pointer");
-    __PYX_ERR(0, 1568, __pyx_L1_error)
+    __PYX_ERR(0, 1571, __pyx_L1_error)
   }
-  __pyx_t_1 = __pyx_format_from_typeinfo(&__Pyx_TypeInfo_nn___pyx_t_5numpy_intp_t); if (unlikely(!__pyx_t_1)) __PYX_ERR(0, 1568, __pyx_L1_error)
+  __pyx_t_1 = __pyx_format_from_typeinfo(&__Pyx_TypeInfo_nn___pyx_t_5numpy_intp_t); if (unlikely(!__pyx_t_1)) __PYX_ERR(0, 1571, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_1);
-  __pyx_t_5 = Py_BuildValue("("  __PYX_BUILD_PY_SSIZE_T  ")", ((Py_ssize_t)__pyx_v_self->num_points)); if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 1568, __pyx_L1_error)
+  __pyx_t_5 = Py_BuildValue("("  __PYX_BUILD_PY_SSIZE_T  ")", ((Py_ssize_t)__pyx_v_self->num_points)); if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 1571, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_5);
   #if CYTHON_COMPILING_IN_LIMITED_API
-  __pyx_t_14 = PyBytes_AsString(__pyx_t_1); if (unlikely(!__pyx_t_14)) __PYX_ERR(0, 1568, __pyx_L1_error)
+  __pyx_t_14 = PyBytes_AsString(__pyx_t_1); if (unlikely(!__pyx_t_14)) __PYX_ERR(0, 1571, __pyx_L1_error)
   #else
   __pyx_t_14 = PyBytes_AS_STRING(__pyx_t_1);
   #endif
-  __pyx_t_13 = __pyx_array_new(__pyx_t_5, sizeof(__pyx_t_5numpy_intp_t), __pyx_t_14, "fortran", (char *) __pyx_t_16); if (unlikely(!__pyx_t_13)) __PYX_ERR(0, 1568, __pyx_L1_error)
+  __pyx_t_13 = __pyx_array_new(__pyx_t_5, sizeof(__pyx_t_5numpy_intp_t), __pyx_t_14, "fortran", (char *) __pyx_t_16); if (unlikely(!__pyx_t_13)) __PYX_ERR(0, 1571, __pyx_L1_error)
   __Pyx_GOTREF((PyObject *)__pyx_t_13);
   __Pyx_DECREF(__pyx_t_5); __pyx_t_5 = 0;
   __Pyx_DECREF(__pyx_t_1); __pyx_t_1 = 0;
-  __pyx_t_17 = __Pyx_PyObject_to_MemoryviewSlice_dc_nn___pyx_t_5numpy_intp_t(((PyObject *)__pyx_t_13), PyBUF_WRITABLE); if (unlikely(!__pyx_t_17.memview)) __PYX_ERR(0, 1568, __pyx_L1_error)
+  __pyx_t_17 = __Pyx_PyObject_to_MemoryviewSlice_dc_nn___pyx_t_5numpy_intp_t(((PyObject *)__pyx_t_13), PyBUF_WRITABLE); if (unlikely(!__pyx_t_17.memview)) __PYX_ERR(0, 1571, __pyx_L1_error)
   __Pyx_DECREF((PyObject *)__pyx_t_13); __pyx_t_13 = 0;
   __PYX_XCLEAR_MEMVIEW(&__pyx_v_self->component_of_point, 0);
   __pyx_v_self->component_of_point = __pyx_t_17;
   __pyx_t_17.memview = NULL;
   __pyx_t_17.data = NULL;
 
-  /* "hdbscan/_hdbscan_boruvka.pyx":1569
+  /* "hdbscan/_hdbscan_boruvka.pyx":1572
  *         self.bounds = (<np.double_t[:self.num_nodes:1]> (<np.double_t *> self.bounds_arr.data))
  *         self.component_of_point = (<np.intp_t[:self.num_points:1]> (<np.intp_t *> self.component_of_point_arr.data))
  *         self.component_of_node = (<np.intp_t[:self.num_nodes:1]> (<np.intp_t *> self.component_of_node_arr.data))             # <<<<<<<<<<<<<<
@@ -35965,29 +36155,29 @@ static int __pyx_pf_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm___in
   __Pyx_DECREF(__pyx_t_1); __pyx_t_1 = 0;
   if (!__pyx_t_16) {
     PyErr_SetString(PyExc_ValueError,"Cannot create cython.array from NULL pointer");
-    __PYX_ERR(0, 1569, __pyx_L1_error)
+    __PYX_ERR(0, 1572, __pyx_L1_error)
   }
-  __pyx_t_5 = __pyx_format_from_typeinfo(&__Pyx_TypeInfo_nn___pyx_t_5numpy_intp_t); if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 1569, __pyx_L1_error)
+  __pyx_t_5 = __pyx_format_from_typeinfo(&__Pyx_TypeInfo_nn___pyx_t_5numpy_intp_t); if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 1572, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_5);
-  __pyx_t_1 = Py_BuildValue("("  __PYX_BUILD_PY_SSIZE_T  ")", ((Py_ssize_t)__pyx_v_self->num_nodes)); if (unlikely(!__pyx_t_1)) __PYX_ERR(0, 1569, __pyx_L1_error)
+  __pyx_t_1 = Py_BuildValue("("  __PYX_BUILD_PY_SSIZE_T  ")", ((Py_ssize_t)__pyx_v_self->num_nodes)); if (unlikely(!__pyx_t_1)) __PYX_ERR(0, 1572, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_1);
   #if CYTHON_COMPILING_IN_LIMITED_API
-  __pyx_t_14 = PyBytes_AsString(__pyx_t_5); if (unlikely(!__pyx_t_14)) __PYX_ERR(0, 1569, __pyx_L1_error)
+  __pyx_t_14 = PyBytes_AsString(__pyx_t_5); if (unlikely(!__pyx_t_14)) __PYX_ERR(0, 1572, __pyx_L1_error)
   #else
   __pyx_t_14 = PyBytes_AS_STRING(__pyx_t_5);
   #endif
-  __pyx_t_13 = __pyx_array_new(__pyx_t_1, sizeof(__pyx_t_5numpy_intp_t), __pyx_t_14, "fortran", (char *) __pyx_t_16); if (unlikely(!__pyx_t_13)) __PYX_ERR(0, 1569, __pyx_L1_error)
+  __pyx_t_13 = __pyx_array_new(__pyx_t_1, sizeof(__pyx_t_5numpy_intp_t), __pyx_t_14, "fortran", (char *) __pyx_t_16); if (unlikely(!__pyx_t_13)) __PYX_ERR(0, 1572, __pyx_L1_error)
   __Pyx_GOTREF((PyObject *)__pyx_t_13);
   __Pyx_DECREF(__pyx_t_1); __pyx_t_1 = 0;
   __Pyx_DECREF(__pyx_t_5); __pyx_t_5 = 0;
-  __pyx_t_17 = __Pyx_PyObject_to_MemoryviewSlice_dc_nn___pyx_t_5numpy_intp_t(((PyObject *)__pyx_t_13), PyBUF_WRITABLE); if (unlikely(!__pyx_t_17.memview)) __PYX_ERR(0, 1569, __pyx_L1_error)
+  __pyx_t_17 = __Pyx_PyObject_to_MemoryviewSlice_dc_nn___pyx_t_5numpy_intp_t(((PyObject *)__pyx_t_13), PyBUF_WRITABLE); if (unlikely(!__pyx_t_17.memview)) __PYX_ERR(0, 1572, __pyx_L1_error)
   __Pyx_DECREF((PyObject *)__pyx_t_13); __pyx_t_13 = 0;
   __PYX_XCLEAR_MEMVIEW(&__pyx_v_self->component_of_node, 0);
   __pyx_v_self->component_of_node = __pyx_t_17;
   __pyx_t_17.memview = NULL;
   __pyx_t_17.data = NULL;
 
-  /* "hdbscan/_hdbscan_boruvka.pyx":1570
+  /* "hdbscan/_hdbscan_boruvka.pyx":1573
  *         self.component_of_point = (<np.intp_t[:self.num_points:1]> (<np.intp_t *> self.component_of_point_arr.data))
  *         self.component_of_node = (<np.intp_t[:self.num_nodes:1]> (<np.intp_t *> self.component_of_node_arr.data))
  *         self.candidate_neighbor = (<np.intp_t[:self.num_points:1]> (<np.intp_t *> self.candidate_neighbor_arr.data))             # <<<<<<<<<<<<<<
@@ -36000,29 +36190,29 @@ static int __pyx_pf_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm___in
   __Pyx_DECREF(__pyx_t_5); __pyx_t_5 = 0;
   if (!__pyx_t_16) {
     PyErr_SetString(PyExc_ValueError,"Cannot create cython.array from NULL pointer");
-    __PYX_ERR(0, 1570, __pyx_L1_error)
+    __PYX_ERR(0, 1573, __pyx_L1_error)
   }
-  __pyx_t_1 = __pyx_format_from_typeinfo(&__Pyx_TypeInfo_nn___pyx_t_5numpy_intp_t); if (unlikely(!__pyx_t_1)) __PYX_ERR(0, 1570, __pyx_L1_error)
+  __pyx_t_1 = __pyx_format_from_typeinfo(&__Pyx_TypeInfo_nn___pyx_t_5numpy_intp_t); if (unlikely(!__pyx_t_1)) __PYX_ERR(0, 1573, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_1);
-  __pyx_t_5 = Py_BuildValue("("  __PYX_BUILD_PY_SSIZE_T  ")", ((Py_ssize_t)__pyx_v_self->num_points)); if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 1570, __pyx_L1_error)
+  __pyx_t_5 = Py_BuildValue("("  __PYX_BUILD_PY_SSIZE_T  ")", ((Py_ssize_t)__pyx_v_self->num_points)); if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 1573, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_5);
   #if CYTHON_COMPILING_IN_LIMITED_API
-  __pyx_t_14 = PyBytes_AsString(__pyx_t_1); if (unlikely(!__pyx_t_14)) __PYX_ERR(0, 1570, __pyx_L1_error)
+  __pyx_t_14 = PyBytes_AsString(__pyx_t_1); if (unlikely(!__pyx_t_14)) __PYX_ERR(0, 1573, __pyx_L1_error)
   #else
   __pyx_t_14 = PyBytes_AS_STRING(__pyx_t_1);
   #endif
-  __pyx_t_13 = __pyx_array_new(__pyx_t_5, sizeof(__pyx_t_5numpy_intp_t), __pyx_t_14, "fortran", (char *) __pyx_t_16); if (unlikely(!__pyx_t_13)) __PYX_ERR(0, 1570, __pyx_L1_error)
+  __pyx_t_13 = __pyx_array_new(__pyx_t_5, sizeof(__pyx_t_5numpy_intp_t), __pyx_t_14, "fortran", (char *) __pyx_t_16); if (unlikely(!__pyx_t_13)) __PYX_ERR(0, 1573, __pyx_L1_error)
   __Pyx_GOTREF((PyObject *)__pyx_t_13);
   __Pyx_DECREF(__pyx_t_5); __pyx_t_5 = 0;
   __Pyx_DECREF(__pyx_t_1); __pyx_t_1 = 0;
-  __pyx_t_17 = __Pyx_PyObject_to_MemoryviewSlice_dc_nn___pyx_t_5numpy_intp_t(((PyObject *)__pyx_t_13), PyBUF_WRITABLE); if (unlikely(!__pyx_t_17.memview)) __PYX_ERR(0, 1570, __pyx_L1_error)
+  __pyx_t_17 = __Pyx_PyObject_to_MemoryviewSlice_dc_nn___pyx_t_5numpy_intp_t(((PyObject *)__pyx_t_13), PyBUF_WRITABLE); if (unlikely(!__pyx_t_17.memview)) __PYX_ERR(0, 1573, __pyx_L1_error)
   __Pyx_DECREF((PyObject *)__pyx_t_13); __pyx_t_13 = 0;
   __PYX_XCLEAR_MEMVIEW(&__pyx_v_self->candidate_neighbor, 0);
   __pyx_v_self->candidate_neighbor = __pyx_t_17;
   __pyx_t_17.memview = NULL;
   __pyx_t_17.data = NULL;
 
-  /* "hdbscan/_hdbscan_boruvka.pyx":1571
+  /* "hdbscan/_hdbscan_boruvka.pyx":1574
  *         self.component_of_node = (<np.intp_t[:self.num_nodes:1]> (<np.intp_t *> self.component_of_node_arr.data))
  *         self.candidate_neighbor = (<np.intp_t[:self.num_points:1]> (<np.intp_t *> self.candidate_neighbor_arr.data))
  *         self.candidate_point = (<np.intp_t[:self.num_points:1]> (<np.intp_t *> self.candidate_point_arr.data))             # <<<<<<<<<<<<<<
@@ -36035,29 +36225,29 @@ static int __pyx_pf_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm___in
   __Pyx_DECREF(__pyx_t_1); __pyx_t_1 = 0;
   if (!__pyx_t_16) {
     PyErr_SetString(PyExc_ValueError,"Cannot create cython.array from NULL pointer");
-    __PYX_ERR(0, 1571, __pyx_L1_error)
+    __PYX_ERR(0, 1574, __pyx_L1_error)
   }
-  __pyx_t_5 = __pyx_format_from_typeinfo(&__Pyx_TypeInfo_nn___pyx_t_5numpy_intp_t); if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 1571, __pyx_L1_error)
+  __pyx_t_5 = __pyx_format_from_typeinfo(&__Pyx_TypeInfo_nn___pyx_t_5numpy_intp_t); if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 1574, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_5);
-  __pyx_t_1 = Py_BuildValue("("  __PYX_BUILD_PY_SSIZE_T  ")", ((Py_ssize_t)__pyx_v_self->num_points)); if (unlikely(!__pyx_t_1)) __PYX_ERR(0, 1571, __pyx_L1_error)
+  __pyx_t_1 = Py_BuildValue("("  __PYX_BUILD_PY_SSIZE_T  ")", ((Py_ssize_t)__pyx_v_self->num_points)); if (unlikely(!__pyx_t_1)) __PYX_ERR(0, 1574, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_1);
   #if CYTHON_COMPILING_IN_LIMITED_API
-  __pyx_t_14 = PyBytes_AsString(__pyx_t_5); if (unlikely(!__pyx_t_14)) __PYX_ERR(0, 1571, __pyx_L1_error)
+  __pyx_t_14 = PyBytes_AsString(__pyx_t_5); if (unlikely(!__pyx_t_14)) __PYX_ERR(0, 1574, __pyx_L1_error)
   #else
   __pyx_t_14 = PyBytes_AS_STRING(__pyx_t_5);
   #endif
-  __pyx_t_13 = __pyx_array_new(__pyx_t_1, sizeof(__pyx_t_5numpy_intp_t), __pyx_t_14, "fortran", (char *) __pyx_t_16); if (unlikely(!__pyx_t_13)) __PYX_ERR(0, 1571, __pyx_L1_error)
+  __pyx_t_13 = __pyx_array_new(__pyx_t_1, sizeof(__pyx_t_5numpy_intp_t), __pyx_t_14, "fortran", (char *) __pyx_t_16); if (unlikely(!__pyx_t_13)) __PYX_ERR(0, 1574, __pyx_L1_error)
   __Pyx_GOTREF((PyObject *)__pyx_t_13);
   __Pyx_DECREF(__pyx_t_1); __pyx_t_1 = 0;
   __Pyx_DECREF(__pyx_t_5); __pyx_t_5 = 0;
-  __pyx_t_17 = __Pyx_PyObject_to_MemoryviewSlice_dc_nn___pyx_t_5numpy_intp_t(((PyObject *)__pyx_t_13), PyBUF_WRITABLE); if (unlikely(!__pyx_t_17.memview)) __PYX_ERR(0, 1571, __pyx_L1_error)
+  __pyx_t_17 = __Pyx_PyObject_to_MemoryviewSlice_dc_nn___pyx_t_5numpy_intp_t(((PyObject *)__pyx_t_13), PyBUF_WRITABLE); if (unlikely(!__pyx_t_17.memview)) __PYX_ERR(0, 1574, __pyx_L1_error)
   __Pyx_DECREF((PyObject *)__pyx_t_13); __pyx_t_13 = 0;
   __PYX_XCLEAR_MEMVIEW(&__pyx_v_self->candidate_point, 0);
   __pyx_v_self->candidate_point = __pyx_t_17;
   __pyx_t_17.memview = NULL;
   __pyx_t_17.data = NULL;
 
-  /* "hdbscan/_hdbscan_boruvka.pyx":1572
+  /* "hdbscan/_hdbscan_boruvka.pyx":1575
  *         self.candidate_neighbor = (<np.intp_t[:self.num_points:1]> (<np.intp_t *> self.candidate_neighbor_arr.data))
  *         self.candidate_point = (<np.intp_t[:self.num_points:1]> (<np.intp_t *> self.candidate_point_arr.data))
  *         self.candidate_distance = (<np.double_t[:self.num_points:1]> (<np.double_t *> self.candidate_distance_arr.data))             # <<<<<<<<<<<<<<
@@ -36070,51 +36260,51 @@ static int __pyx_pf_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm___in
   __Pyx_DECREF(__pyx_t_5); __pyx_t_5 = 0;
   if (!__pyx_t_12) {
     PyErr_SetString(PyExc_ValueError,"Cannot create cython.array from NULL pointer");
-    __PYX_ERR(0, 1572, __pyx_L1_error)
+    __PYX_ERR(0, 1575, __pyx_L1_error)
   }
-  __pyx_t_1 = __pyx_format_from_typeinfo(&__Pyx_TypeInfo_nn___pyx_t_5numpy_double_t); if (unlikely(!__pyx_t_1)) __PYX_ERR(0, 1572, __pyx_L1_error)
+  __pyx_t_1 = __pyx_format_from_typeinfo(&__Pyx_TypeInfo_nn___pyx_t_5numpy_double_t); if (unlikely(!__pyx_t_1)) __PYX_ERR(0, 1575, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_1);
-  __pyx_t_5 = Py_BuildValue("("  __PYX_BUILD_PY_SSIZE_T  ")", ((Py_ssize_t)__pyx_v_self->num_points)); if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 1572, __pyx_L1_error)
+  __pyx_t_5 = Py_BuildValue("("  __PYX_BUILD_PY_SSIZE_T  ")", ((Py_ssize_t)__pyx_v_self->num_points)); if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 1575, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_5);
   #if CYTHON_COMPILING_IN_LIMITED_API
-  __pyx_t_14 = PyBytes_AsString(__pyx_t_1); if (unlikely(!__pyx_t_14)) __PYX_ERR(0, 1572, __pyx_L1_error)
+  __pyx_t_14 = PyBytes_AsString(__pyx_t_1); if (unlikely(!__pyx_t_14)) __PYX_ERR(0, 1575, __pyx_L1_error)
   #else
   __pyx_t_14 = PyBytes_AS_STRING(__pyx_t_1);
   #endif
-  __pyx_t_13 = __pyx_array_new(__pyx_t_5, sizeof(__pyx_t_5numpy_double_t), __pyx_t_14, "fortran", (char *) __pyx_t_12); if (unlikely(!__pyx_t_13)) __PYX_ERR(0, 1572, __pyx_L1_error)
+  __pyx_t_13 = __pyx_array_new(__pyx_t_5, sizeof(__pyx_t_5numpy_double_t), __pyx_t_14, "fortran", (char *) __pyx_t_12); if (unlikely(!__pyx_t_13)) __PYX_ERR(0, 1575, __pyx_L1_error)
   __Pyx_GOTREF((PyObject *)__pyx_t_13);
   __Pyx_DECREF(__pyx_t_5); __pyx_t_5 = 0;
   __Pyx_DECREF(__pyx_t_1); __pyx_t_1 = 0;
-  __pyx_t_15 = __Pyx_PyObject_to_MemoryviewSlice_dc_nn___pyx_t_5numpy_double_t(((PyObject *)__pyx_t_13), PyBUF_WRITABLE); if (unlikely(!__pyx_t_15.memview)) __PYX_ERR(0, 1572, __pyx_L1_error)
+  __pyx_t_15 = __Pyx_PyObject_to_MemoryviewSlice_dc_nn___pyx_t_5numpy_double_t(((PyObject *)__pyx_t_13), PyBUF_WRITABLE); if (unlikely(!__pyx_t_15.memview)) __PYX_ERR(0, 1575, __pyx_L1_error)
   __Pyx_DECREF((PyObject *)__pyx_t_13); __pyx_t_13 = 0;
   __PYX_XCLEAR_MEMVIEW(&__pyx_v_self->candidate_distance, 0);
   __pyx_v_self->candidate_distance = __pyx_t_15;
   __pyx_t_15.memview = NULL;
   __pyx_t_15.data = NULL;
 
-  /* "hdbscan/_hdbscan_boruvka.pyx":1574
+  /* "hdbscan/_hdbscan_boruvka.pyx":1577
  *         self.candidate_distance = (<np.double_t[:self.num_points:1]> (<np.double_t *> self.candidate_distance_arr.data))
  * 
  *         self._initialize_components()             # <<<<<<<<<<<<<<
  *         self._compute_bounds()
  * 
 */
-  __pyx_t_1 = ((struct __pyx_vtabstruct_7hdbscan_16_hdbscan_boruvka_CoverTreeBoruvkaAlgorithm *)__pyx_v_self->__pyx_vtab)->_initialize_components(__pyx_v_self); if (unlikely(!__pyx_t_1)) __PYX_ERR(0, 1574, __pyx_L1_error)
+  __pyx_t_1 = ((struct __pyx_vtabstruct_7hdbscan_16_hdbscan_boruvka_CoverTreeBoruvkaAlgorithm *)__pyx_v_self->__pyx_vtab)->_initialize_components(__pyx_v_self); if (unlikely(!__pyx_t_1)) __PYX_ERR(0, 1577, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_1);
   __Pyx_DECREF(__pyx_t_1); __pyx_t_1 = 0;
 
-  /* "hdbscan/_hdbscan_boruvka.pyx":1575
+  /* "hdbscan/_hdbscan_boruvka.pyx":1578
  * 
  *         self._initialize_components()
  *         self._compute_bounds()             # <<<<<<<<<<<<<<
  * 
  *         # Set up fast pointer access to arrays
 */
-  __pyx_t_1 = ((struct __pyx_vtabstruct_7hdbscan_16_hdbscan_boruvka_CoverTreeBoruvkaAlgorithm *)__pyx_v_self->__pyx_vtab)->_compute_bounds(__pyx_v_self); if (unlikely(!__pyx_t_1)) __PYX_ERR(0, 1575, __pyx_L1_error)
+  __pyx_t_1 = ((struct __pyx_vtabstruct_7hdbscan_16_hdbscan_boruvka_CoverTreeBoruvkaAlgorithm *)__pyx_v_self->__pyx_vtab)->_compute_bounds(__pyx_v_self); if (unlikely(!__pyx_t_1)) __PYX_ERR(0, 1578, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_1);
   __Pyx_DECREF(__pyx_t_1); __pyx_t_1 = 0;
 
-  /* "hdbscan/_hdbscan_boruvka.pyx":1578
+  /* "hdbscan/_hdbscan_boruvka.pyx":1581
  * 
  *         # Set up fast pointer access to arrays
  *         self.component_of_point_ptr = <np.intp_t *> &self.component_of_point[0]             # <<<<<<<<<<<<<<
@@ -36124,7 +36314,7 @@ static int __pyx_pf_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm___in
   __pyx_t_18 = 0;
   __pyx_v_self->component_of_point_ptr = ((__pyx_t_5numpy_intp_t *)(&(*((__pyx_t_5numpy_intp_t *) ( /* dim=0 */ ((char *) (((__pyx_t_5numpy_intp_t *) __pyx_v_self->component_of_point.data) + __pyx_t_18)) )))));
 
-  /* "hdbscan/_hdbscan_boruvka.pyx":1579
+  /* "hdbscan/_hdbscan_boruvka.pyx":1582
  *         # Set up fast pointer access to arrays
  *         self.component_of_point_ptr = <np.intp_t *> &self.component_of_point[0]
  *         self.component_of_node_ptr = <np.intp_t *> &self.component_of_node[0]             # <<<<<<<<<<<<<<
@@ -36134,7 +36324,7 @@ static int __pyx_pf_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm___in
   __pyx_t_18 = 0;
   __pyx_v_self->component_of_node_ptr = ((__pyx_t_5numpy_intp_t *)(&(*((__pyx_t_5numpy_intp_t *) ( /* dim=0 */ ((char *) (((__pyx_t_5numpy_intp_t *) __pyx_v_self->component_of_node.data) + __pyx_t_18)) )))));
 
-  /* "hdbscan/_hdbscan_boruvka.pyx":1580
+  /* "hdbscan/_hdbscan_boruvka.pyx":1583
  *         self.component_of_point_ptr = <np.intp_t *> &self.component_of_point[0]
  *         self.component_of_node_ptr = <np.intp_t *> &self.component_of_node[0]
  *         self.candidate_distance_ptr = <np.double_t *> &self.candidate_distance[0]             # <<<<<<<<<<<<<<
@@ -36144,7 +36334,7 @@ static int __pyx_pf_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm___in
   __pyx_t_18 = 0;
   __pyx_v_self->candidate_distance_ptr = ((__pyx_t_5numpy_double_t *)(&(*((__pyx_t_5numpy_double_t *) ( /* dim=0 */ ((char *) (((__pyx_t_5numpy_double_t *) __pyx_v_self->candidate_distance.data) + __pyx_t_18)) )))));
 
-  /* "hdbscan/_hdbscan_boruvka.pyx":1581
+  /* "hdbscan/_hdbscan_boruvka.pyx":1584
  *         self.component_of_node_ptr = <np.intp_t *> &self.component_of_node[0]
  *         self.candidate_distance_ptr = <np.double_t *> &self.candidate_distance[0]
  *         self.candidate_neighbor_ptr = <np.intp_t *> &self.candidate_neighbor[0]             # <<<<<<<<<<<<<<
@@ -36154,7 +36344,7 @@ static int __pyx_pf_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm___in
   __pyx_t_18 = 0;
   __pyx_v_self->candidate_neighbor_ptr = ((__pyx_t_5numpy_intp_t *)(&(*((__pyx_t_5numpy_intp_t *) ( /* dim=0 */ ((char *) (((__pyx_t_5numpy_intp_t *) __pyx_v_self->candidate_neighbor.data) + __pyx_t_18)) )))));
 
-  /* "hdbscan/_hdbscan_boruvka.pyx":1582
+  /* "hdbscan/_hdbscan_boruvka.pyx":1585
  *         self.candidate_distance_ptr = <np.double_t *> &self.candidate_distance[0]
  *         self.candidate_neighbor_ptr = <np.intp_t *> &self.candidate_neighbor[0]
  *         self.candidate_point_ptr = <np.intp_t *> &self.candidate_point[0]             # <<<<<<<<<<<<<<
@@ -36164,7 +36354,7 @@ static int __pyx_pf_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm___in
   __pyx_t_18 = 0;
   __pyx_v_self->candidate_point_ptr = ((__pyx_t_5numpy_intp_t *)(&(*((__pyx_t_5numpy_intp_t *) ( /* dim=0 */ ((char *) (((__pyx_t_5numpy_intp_t *) __pyx_v_self->candidate_point.data) + __pyx_t_18)) )))));
 
-  /* "hdbscan/_hdbscan_boruvka.pyx":1583
+  /* "hdbscan/_hdbscan_boruvka.pyx":1586
  *         self.candidate_neighbor_ptr = <np.intp_t *> &self.candidate_neighbor[0]
  *         self.candidate_point_ptr = <np.intp_t *> &self.candidate_point[0]
  *         self.core_distance_ptr = <np.double_t *> &self.core_distance[0]             # <<<<<<<<<<<<<<
@@ -36174,7 +36364,7 @@ static int __pyx_pf_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm___in
   __pyx_t_18 = 0;
   __pyx_v_self->core_distance_ptr = ((__pyx_t_5numpy_double_t *)(&(*((__pyx_t_5numpy_double_t *) ( /* dim=0 */ ((char *) (((__pyx_t_5numpy_double_t *) __pyx_v_self->core_distance.data) + __pyx_t_18)) )))));
 
-  /* "hdbscan/_hdbscan_boruvka.pyx":1584
+  /* "hdbscan/_hdbscan_boruvka.pyx":1587
  *         self.candidate_point_ptr = <np.intp_t *> &self.candidate_point[0]
  *         self.core_distance_ptr = <np.double_t *> &self.core_distance[0]
  *         self.bounds_ptr = <np.double_t *> &self.bounds[0]             # <<<<<<<<<<<<<<
@@ -36184,7 +36374,7 @@ static int __pyx_pf_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm___in
   __pyx_t_18 = 0;
   __pyx_v_self->bounds_ptr = ((__pyx_t_5numpy_double_t *)(&(*((__pyx_t_5numpy_double_t *) ( /* dim=0 */ ((char *) (((__pyx_t_5numpy_double_t *) __pyx_v_self->bounds.data) + __pyx_t_18)) )))));
 
-  /* "hdbscan/_hdbscan_boruvka.pyx":1585
+  /* "hdbscan/_hdbscan_boruvka.pyx":1588
  *         self.core_distance_ptr = <np.double_t *> &self.core_distance[0]
  *         self.bounds_ptr = <np.double_t *> &self.bounds[0]
  *         self.raw_data_ptr = <np.double_t *> &self._raw_data[0, 0]             # <<<<<<<<<<<<<<
@@ -36195,12 +36385,12 @@ static int __pyx_pf_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm___in
   __pyx_t_19 = 0;
   __pyx_v_self->raw_data_ptr = ((__pyx_t_5numpy_double_t *)(&(*((__pyx_t_5numpy_double_t *) ( /* dim=1 */ ((char *) (((__pyx_t_5numpy_double_t *) ( /* dim=0 */ (__pyx_v_self->_raw_data.data + __pyx_t_18 * __pyx_v_self->_raw_data.strides[0]) )) + __pyx_t_19)) )))));
 
-  /* "hdbscan/_hdbscan_boruvka.pyx":1535
+  /* "hdbscan/_hdbscan_boruvka.pyx":1536
  *     cdef np.ndarray node_max_core_dist_arr
  * 
  *     def __init__(self, tree, min_samples=5, metric='euclidean',             # <<<<<<<<<<<<<<
  *                  alpha=1.0, approx_min_span_tree=False, n_jobs=4,
- *                  **kwargs):
+ *                  cover_tree_query_algorithm="dual_tree",
 */
 
   /* function exit code */
@@ -36224,7 +36414,7 @@ static int __pyx_pf_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm___in
   return __pyx_r;
 }
 
-/* "hdbscan/_hdbscan_boruvka.pyx":1587
+/* "hdbscan/_hdbscan_boruvka.pyx":1590
  *         self.raw_data_ptr = <np.double_t *> &self._raw_data[0, 0]
  * 
  *     cdef _collect_flat_nodes(self, CoverTreeNode node, list flat_list):             # <<<<<<<<<<<<<<
@@ -36249,17 +36439,17 @@ static PyObject *__pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm
   int __pyx_clineno = 0;
   __Pyx_RefNannySetupContext("_collect_flat_nodes", 0);
 
-  /* "hdbscan/_hdbscan_boruvka.pyx":1588
+  /* "hdbscan/_hdbscan_boruvka.pyx":1591
  * 
  *     cdef _collect_flat_nodes(self, CoverTreeNode node, list flat_list):
  *         if node._is_leaf():             # <<<<<<<<<<<<<<
  *             flat_list.append((node, False))
  *             return
 */
-  __pyx_t_1 = ((struct __pyx_vtabstruct_9CoverTree_11_cover_tree_CoverTreeNode *)__pyx_v_node->__pyx_vtab)->_is_leaf(__pyx_v_node); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 1588, __pyx_L1_error)
+  __pyx_t_1 = ((struct __pyx_vtabstruct_9CoverTree_11_cover_tree_CoverTreeNode *)__pyx_v_node->__pyx_vtab)->_is_leaf(__pyx_v_node); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 1591, __pyx_L1_error)
   if (__pyx_t_1) {
 
-    /* "hdbscan/_hdbscan_boruvka.pyx":1589
+    /* "hdbscan/_hdbscan_boruvka.pyx":1592
  *     cdef _collect_flat_nodes(self, CoverTreeNode node, list flat_list):
  *         if node._is_leaf():
  *             flat_list.append((node, False))             # <<<<<<<<<<<<<<
@@ -36268,20 +36458,20 @@ static PyObject *__pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm
 */
     if (unlikely(__pyx_v_flat_list == Py_None)) {
       PyErr_Format(PyExc_AttributeError, "'NoneType' object has no attribute '%.30s'", "append");
-      __PYX_ERR(0, 1589, __pyx_L1_error)
+      __PYX_ERR(0, 1592, __pyx_L1_error)
     }
-    __pyx_t_2 = PyTuple_New(2); if (unlikely(!__pyx_t_2)) __PYX_ERR(0, 1589, __pyx_L1_error)
+    __pyx_t_2 = PyTuple_New(2); if (unlikely(!__pyx_t_2)) __PYX_ERR(0, 1592, __pyx_L1_error)
     __Pyx_GOTREF(__pyx_t_2);
     __Pyx_INCREF((PyObject *)__pyx_v_node);
     __Pyx_GIVEREF((PyObject *)__pyx_v_node);
-    if (__Pyx_PyTuple_SET_ITEM(__pyx_t_2, 0, ((PyObject *)__pyx_v_node)) != (0)) __PYX_ERR(0, 1589, __pyx_L1_error);
+    if (__Pyx_PyTuple_SET_ITEM(__pyx_t_2, 0, ((PyObject *)__pyx_v_node)) != (0)) __PYX_ERR(0, 1592, __pyx_L1_error);
     __Pyx_INCREF(Py_False);
     __Pyx_GIVEREF(Py_False);
-    if (__Pyx_PyTuple_SET_ITEM(__pyx_t_2, 1, Py_False) != (0)) __PYX_ERR(0, 1589, __pyx_L1_error);
-    __pyx_t_3 = __Pyx_PyList_Append(__pyx_v_flat_list, __pyx_t_2); if (unlikely(__pyx_t_3 == ((int)-1))) __PYX_ERR(0, 1589, __pyx_L1_error)
+    if (__Pyx_PyTuple_SET_ITEM(__pyx_t_2, 1, Py_False) != (0)) __PYX_ERR(0, 1592, __pyx_L1_error);
+    __pyx_t_3 = __Pyx_PyList_Append(__pyx_v_flat_list, __pyx_t_2); if (unlikely(__pyx_t_3 == ((int)-1))) __PYX_ERR(0, 1592, __pyx_L1_error)
     __Pyx_DECREF(__pyx_t_2); __pyx_t_2 = 0;
 
-    /* "hdbscan/_hdbscan_boruvka.pyx":1590
+    /* "hdbscan/_hdbscan_boruvka.pyx":1593
  *         if node._is_leaf():
  *             flat_list.append((node, False))
  *             return             # <<<<<<<<<<<<<<
@@ -36292,7 +36482,7 @@ static PyObject *__pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm
     __pyx_r = Py_None; __Pyx_INCREF(Py_None);
     goto __pyx_L0;
 
-    /* "hdbscan/_hdbscan_boruvka.pyx":1588
+    /* "hdbscan/_hdbscan_boruvka.pyx":1591
  * 
  *     cdef _collect_flat_nodes(self, CoverTreeNode node, list flat_list):
  *         if node._is_leaf():             # <<<<<<<<<<<<<<
@@ -36301,7 +36491,7 @@ static PyObject *__pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm
 */
   }
 
-  /* "hdbscan/_hdbscan_boruvka.pyx":1592
+  /* "hdbscan/_hdbscan_boruvka.pyx":1595
  *             return
  * 
  *         flat_list.append((node, False))             # <<<<<<<<<<<<<<
@@ -36310,20 +36500,20 @@ static PyObject *__pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm
 */
   if (unlikely(__pyx_v_flat_list == Py_None)) {
     PyErr_Format(PyExc_AttributeError, "'NoneType' object has no attribute '%.30s'", "append");
-    __PYX_ERR(0, 1592, __pyx_L1_error)
+    __PYX_ERR(0, 1595, __pyx_L1_error)
   }
-  __pyx_t_2 = PyTuple_New(2); if (unlikely(!__pyx_t_2)) __PYX_ERR(0, 1592, __pyx_L1_error)
+  __pyx_t_2 = PyTuple_New(2); if (unlikely(!__pyx_t_2)) __PYX_ERR(0, 1595, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_2);
   __Pyx_INCREF((PyObject *)__pyx_v_node);
   __Pyx_GIVEREF((PyObject *)__pyx_v_node);
-  if (__Pyx_PyTuple_SET_ITEM(__pyx_t_2, 0, ((PyObject *)__pyx_v_node)) != (0)) __PYX_ERR(0, 1592, __pyx_L1_error);
+  if (__Pyx_PyTuple_SET_ITEM(__pyx_t_2, 0, ((PyObject *)__pyx_v_node)) != (0)) __PYX_ERR(0, 1595, __pyx_L1_error);
   __Pyx_INCREF(Py_False);
   __Pyx_GIVEREF(Py_False);
-  if (__Pyx_PyTuple_SET_ITEM(__pyx_t_2, 1, Py_False) != (0)) __PYX_ERR(0, 1592, __pyx_L1_error);
-  __pyx_t_3 = __Pyx_PyList_Append(__pyx_v_flat_list, __pyx_t_2); if (unlikely(__pyx_t_3 == ((int)-1))) __PYX_ERR(0, 1592, __pyx_L1_error)
+  if (__Pyx_PyTuple_SET_ITEM(__pyx_t_2, 1, Py_False) != (0)) __PYX_ERR(0, 1595, __pyx_L1_error);
+  __pyx_t_3 = __Pyx_PyList_Append(__pyx_v_flat_list, __pyx_t_2); if (unlikely(__pyx_t_3 == ((int)-1))) __PYX_ERR(0, 1595, __pyx_L1_error)
   __Pyx_DECREF(__pyx_t_2); __pyx_t_2 = 0;
 
-  /* "hdbscan/_hdbscan_boruvka.pyx":1593
+  /* "hdbscan/_hdbscan_boruvka.pyx":1596
  * 
  *         flat_list.append((node, False))
  *         flat_list.append((node, True)) # synthetic leaf             # <<<<<<<<<<<<<<
@@ -36332,30 +36522,30 @@ static PyObject *__pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm
 */
   if (unlikely(__pyx_v_flat_list == Py_None)) {
     PyErr_Format(PyExc_AttributeError, "'NoneType' object has no attribute '%.30s'", "append");
-    __PYX_ERR(0, 1593, __pyx_L1_error)
+    __PYX_ERR(0, 1596, __pyx_L1_error)
   }
-  __pyx_t_2 = PyTuple_New(2); if (unlikely(!__pyx_t_2)) __PYX_ERR(0, 1593, __pyx_L1_error)
+  __pyx_t_2 = PyTuple_New(2); if (unlikely(!__pyx_t_2)) __PYX_ERR(0, 1596, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_2);
   __Pyx_INCREF((PyObject *)__pyx_v_node);
   __Pyx_GIVEREF((PyObject *)__pyx_v_node);
-  if (__Pyx_PyTuple_SET_ITEM(__pyx_t_2, 0, ((PyObject *)__pyx_v_node)) != (0)) __PYX_ERR(0, 1593, __pyx_L1_error);
+  if (__Pyx_PyTuple_SET_ITEM(__pyx_t_2, 0, ((PyObject *)__pyx_v_node)) != (0)) __PYX_ERR(0, 1596, __pyx_L1_error);
   __Pyx_INCREF(Py_True);
   __Pyx_GIVEREF(Py_True);
-  if (__Pyx_PyTuple_SET_ITEM(__pyx_t_2, 1, Py_True) != (0)) __PYX_ERR(0, 1593, __pyx_L1_error);
-  __pyx_t_3 = __Pyx_PyList_Append(__pyx_v_flat_list, __pyx_t_2); if (unlikely(__pyx_t_3 == ((int)-1))) __PYX_ERR(0, 1593, __pyx_L1_error)
+  if (__Pyx_PyTuple_SET_ITEM(__pyx_t_2, 1, Py_True) != (0)) __PYX_ERR(0, 1596, __pyx_L1_error);
+  __pyx_t_3 = __Pyx_PyList_Append(__pyx_v_flat_list, __pyx_t_2); if (unlikely(__pyx_t_3 == ((int)-1))) __PYX_ERR(0, 1596, __pyx_L1_error)
   __Pyx_DECREF(__pyx_t_2); __pyx_t_2 = 0;
 
-  /* "hdbscan/_hdbscan_boruvka.pyx":1596
+  /* "hdbscan/_hdbscan_boruvka.pyx":1599
  * 
  *         cdef CoverTreeNode ch
  *         cdef Py_ssize_t i, n = node._n_children()             # <<<<<<<<<<<<<<
  *         for i in range(n):
  *             ch = node._child(i)
 */
-  __pyx_t_4 = ((struct __pyx_vtabstruct_9CoverTree_11_cover_tree_CoverTreeNode *)__pyx_v_node->__pyx_vtab)->_n_children(__pyx_v_node); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 1596, __pyx_L1_error)
+  __pyx_t_4 = ((struct __pyx_vtabstruct_9CoverTree_11_cover_tree_CoverTreeNode *)__pyx_v_node->__pyx_vtab)->_n_children(__pyx_v_node); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 1599, __pyx_L1_error)
   __pyx_v_n = __pyx_t_4;
 
-  /* "hdbscan/_hdbscan_boruvka.pyx":1597
+  /* "hdbscan/_hdbscan_boruvka.pyx":1600
  *         cdef CoverTreeNode ch
  *         cdef Py_ssize_t i, n = node._n_children()
  *         for i in range(n):             # <<<<<<<<<<<<<<
@@ -36367,31 +36557,31 @@ static PyObject *__pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm
   for (__pyx_t_6 = 0; __pyx_t_6 < __pyx_t_5; __pyx_t_6+=1) {
     __pyx_v_i = __pyx_t_6;
 
-    /* "hdbscan/_hdbscan_boruvka.pyx":1598
+    /* "hdbscan/_hdbscan_boruvka.pyx":1601
  *         cdef Py_ssize_t i, n = node._n_children()
  *         for i in range(n):
  *             ch = node._child(i)             # <<<<<<<<<<<<<<
  *             self._collect_flat_nodes(ch, flat_list)
  * 
 */
-    __pyx_t_2 = ((PyObject *)((struct __pyx_vtabstruct_9CoverTree_11_cover_tree_CoverTreeNode *)__pyx_v_node->__pyx_vtab)->_child(__pyx_v_node, __pyx_v_i)); if (unlikely(!__pyx_t_2)) __PYX_ERR(0, 1598, __pyx_L1_error)
+    __pyx_t_2 = ((PyObject *)((struct __pyx_vtabstruct_9CoverTree_11_cover_tree_CoverTreeNode *)__pyx_v_node->__pyx_vtab)->_child(__pyx_v_node, __pyx_v_i)); if (unlikely(!__pyx_t_2)) __PYX_ERR(0, 1601, __pyx_L1_error)
     __Pyx_GOTREF(__pyx_t_2);
     __Pyx_XDECREF_SET(__pyx_v_ch, ((struct __pyx_obj_9CoverTree_11_cover_tree_CoverTreeNode *)__pyx_t_2));
     __pyx_t_2 = 0;
 
-    /* "hdbscan/_hdbscan_boruvka.pyx":1599
+    /* "hdbscan/_hdbscan_boruvka.pyx":1602
  *         for i in range(n):
  *             ch = node._child(i)
  *             self._collect_flat_nodes(ch, flat_list)             # <<<<<<<<<<<<<<
  * 
  *     cdef _flatten_tree(self):
 */
-    __pyx_t_2 = ((struct __pyx_vtabstruct_7hdbscan_16_hdbscan_boruvka_CoverTreeBoruvkaAlgorithm *)__pyx_v_self->__pyx_vtab)->_collect_flat_nodes(__pyx_v_self, __pyx_v_ch, __pyx_v_flat_list); if (unlikely(!__pyx_t_2)) __PYX_ERR(0, 1599, __pyx_L1_error)
+    __pyx_t_2 = ((struct __pyx_vtabstruct_7hdbscan_16_hdbscan_boruvka_CoverTreeBoruvkaAlgorithm *)__pyx_v_self->__pyx_vtab)->_collect_flat_nodes(__pyx_v_self, __pyx_v_ch, __pyx_v_flat_list); if (unlikely(!__pyx_t_2)) __PYX_ERR(0, 1602, __pyx_L1_error)
     __Pyx_GOTREF(__pyx_t_2);
     __Pyx_DECREF(__pyx_t_2); __pyx_t_2 = 0;
   }
 
-  /* "hdbscan/_hdbscan_boruvka.pyx":1587
+  /* "hdbscan/_hdbscan_boruvka.pyx":1590
  *         self.raw_data_ptr = <np.double_t *> &self._raw_data[0, 0]
  * 
  *     cdef _collect_flat_nodes(self, CoverTreeNode node, list flat_list):             # <<<<<<<<<<<<<<
@@ -36413,7 +36603,7 @@ static PyObject *__pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm
   return __pyx_r;
 }
 
-/* "hdbscan/_hdbscan_boruvka.pyx":1601
+/* "hdbscan/_hdbscan_boruvka.pyx":1604
  *             self._collect_flat_nodes(ch, flat_list)
  * 
  *     cdef _flatten_tree(self):             # <<<<<<<<<<<<<<
@@ -36473,47 +36663,47 @@ static PyObject *__pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm
   int __pyx_clineno = 0;
   __Pyx_RefNannySetupContext("_flatten_tree", 0);
 
-  /* "hdbscan/_hdbscan_boruvka.pyx":1602
+  /* "hdbscan/_hdbscan_boruvka.pyx":1605
  * 
  *     cdef _flatten_tree(self):
  *         cdef list flat_list = []             # <<<<<<<<<<<<<<
  *         if self.tree.root is not None:
  *             self._collect_flat_nodes(self.tree.root, flat_list)
 */
-  __pyx_t_1 = PyList_New(0); if (unlikely(!__pyx_t_1)) __PYX_ERR(0, 1602, __pyx_L1_error)
+  __pyx_t_1 = PyList_New(0); if (unlikely(!__pyx_t_1)) __PYX_ERR(0, 1605, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_1);
   __pyx_v_flat_list = ((PyObject*)__pyx_t_1);
   __pyx_t_1 = 0;
 
-  /* "hdbscan/_hdbscan_boruvka.pyx":1603
+  /* "hdbscan/_hdbscan_boruvka.pyx":1606
  *     cdef _flatten_tree(self):
  *         cdef list flat_list = []
  *         if self.tree.root is not None:             # <<<<<<<<<<<<<<
  *             self._collect_flat_nodes(self.tree.root, flat_list)
  * 
 */
-  __pyx_t_1 = __Pyx_PyObject_GetAttrStr(__pyx_v_self->tree, __pyx_mstate_global->__pyx_n_u_root); if (unlikely(!__pyx_t_1)) __PYX_ERR(0, 1603, __pyx_L1_error)
+  __pyx_t_1 = __Pyx_PyObject_GetAttrStr(__pyx_v_self->tree, __pyx_mstate_global->__pyx_n_u_root); if (unlikely(!__pyx_t_1)) __PYX_ERR(0, 1606, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_1);
   __pyx_t_2 = (__pyx_t_1 != Py_None);
   __Pyx_DECREF(__pyx_t_1); __pyx_t_1 = 0;
   if (__pyx_t_2) {
 
-    /* "hdbscan/_hdbscan_boruvka.pyx":1604
+    /* "hdbscan/_hdbscan_boruvka.pyx":1607
  *         cdef list flat_list = []
  *         if self.tree.root is not None:
  *             self._collect_flat_nodes(self.tree.root, flat_list)             # <<<<<<<<<<<<<<
  * 
  *         cdef np.intp_t num_nodes = len(flat_list)
 */
-    __pyx_t_1 = __Pyx_PyObject_GetAttrStr(__pyx_v_self->tree, __pyx_mstate_global->__pyx_n_u_root); if (unlikely(!__pyx_t_1)) __PYX_ERR(0, 1604, __pyx_L1_error)
+    __pyx_t_1 = __Pyx_PyObject_GetAttrStr(__pyx_v_self->tree, __pyx_mstate_global->__pyx_n_u_root); if (unlikely(!__pyx_t_1)) __PYX_ERR(0, 1607, __pyx_L1_error)
     __Pyx_GOTREF(__pyx_t_1);
-    if (!(likely(((__pyx_t_1) == Py_None) || likely(__Pyx_TypeTest(__pyx_t_1, __pyx_mstate_global->__pyx_ptype_9CoverTree_11_cover_tree_CoverTreeNode))))) __PYX_ERR(0, 1604, __pyx_L1_error)
-    __pyx_t_3 = ((struct __pyx_vtabstruct_7hdbscan_16_hdbscan_boruvka_CoverTreeBoruvkaAlgorithm *)__pyx_v_self->__pyx_vtab)->_collect_flat_nodes(__pyx_v_self, ((struct __pyx_obj_9CoverTree_11_cover_tree_CoverTreeNode *)__pyx_t_1), __pyx_v_flat_list); if (unlikely(!__pyx_t_3)) __PYX_ERR(0, 1604, __pyx_L1_error)
+    if (!(likely(((__pyx_t_1) == Py_None) || likely(__Pyx_TypeTest(__pyx_t_1, __pyx_mstate_global->__pyx_ptype_9CoverTree_11_cover_tree_CoverTreeNode))))) __PYX_ERR(0, 1607, __pyx_L1_error)
+    __pyx_t_3 = ((struct __pyx_vtabstruct_7hdbscan_16_hdbscan_boruvka_CoverTreeBoruvkaAlgorithm *)__pyx_v_self->__pyx_vtab)->_collect_flat_nodes(__pyx_v_self, ((struct __pyx_obj_9CoverTree_11_cover_tree_CoverTreeNode *)__pyx_t_1), __pyx_v_flat_list); if (unlikely(!__pyx_t_3)) __PYX_ERR(0, 1607, __pyx_L1_error)
     __Pyx_GOTREF(__pyx_t_3);
     __Pyx_DECREF(__pyx_t_1); __pyx_t_1 = 0;
     __Pyx_DECREF(__pyx_t_3); __pyx_t_3 = 0;
 
-    /* "hdbscan/_hdbscan_boruvka.pyx":1603
+    /* "hdbscan/_hdbscan_boruvka.pyx":1606
  *     cdef _flatten_tree(self):
  *         cdef list flat_list = []
  *         if self.tree.root is not None:             # <<<<<<<<<<<<<<
@@ -36522,17 +36712,17 @@ static PyObject *__pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm
 */
   }
 
-  /* "hdbscan/_hdbscan_boruvka.pyx":1606
+  /* "hdbscan/_hdbscan_boruvka.pyx":1609
  *             self._collect_flat_nodes(self.tree.root, flat_list)
  * 
  *         cdef np.intp_t num_nodes = len(flat_list)             # <<<<<<<<<<<<<<
  *         self.num_nodes = num_nodes
  * 
 */
-  __pyx_t_4 = __Pyx_PyList_GET_SIZE(__pyx_v_flat_list); if (unlikely(__pyx_t_4 == ((Py_ssize_t)-1))) __PYX_ERR(0, 1606, __pyx_L1_error)
+  __pyx_t_4 = __Pyx_PyList_GET_SIZE(__pyx_v_flat_list); if (unlikely(__pyx_t_4 == ((Py_ssize_t)-1))) __PYX_ERR(0, 1609, __pyx_L1_error)
   __pyx_v_num_nodes = __pyx_t_4;
 
-  /* "hdbscan/_hdbscan_boruvka.pyx":1607
+  /* "hdbscan/_hdbscan_boruvka.pyx":1610
  * 
  *         cdef np.intp_t num_nodes = len(flat_list)
  *         self.num_nodes = num_nodes             # <<<<<<<<<<<<<<
@@ -36541,7 +36731,7 @@ static PyObject *__pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm
 */
   __pyx_v_self->num_nodes = __pyx_v_num_nodes;
 
-  /* "hdbscan/_hdbscan_boruvka.pyx":1609
+  /* "hdbscan/_hdbscan_boruvka.pyx":1612
  *         self.num_nodes = num_nodes
  * 
  *         self.node_point_index_arr = np.empty(num_nodes, dtype=np.intp)             # <<<<<<<<<<<<<<
@@ -36549,16 +36739,16 @@ static PyObject *__pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm
  *         self.node_max_dist_arr = np.empty(num_nodes, dtype=np.double)
 */
   __pyx_t_1 = NULL;
-  __Pyx_GetModuleGlobalName(__pyx_t_5, __pyx_mstate_global->__pyx_n_u_np); if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 1609, __pyx_L1_error)
+  __Pyx_GetModuleGlobalName(__pyx_t_5, __pyx_mstate_global->__pyx_n_u_np); if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 1612, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_5);
-  __pyx_t_6 = __Pyx_PyObject_GetAttrStr(__pyx_t_5, __pyx_mstate_global->__pyx_n_u_empty); if (unlikely(!__pyx_t_6)) __PYX_ERR(0, 1609, __pyx_L1_error)
+  __pyx_t_6 = __Pyx_PyObject_GetAttrStr(__pyx_t_5, __pyx_mstate_global->__pyx_n_u_empty); if (unlikely(!__pyx_t_6)) __PYX_ERR(0, 1612, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_6);
   __Pyx_DECREF(__pyx_t_5); __pyx_t_5 = 0;
-  __pyx_t_5 = __Pyx_PyLong_From_npy_intp(__pyx_v_num_nodes); if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 1609, __pyx_L1_error)
+  __pyx_t_5 = __Pyx_PyLong_From_npy_intp(__pyx_v_num_nodes); if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 1612, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_5);
-  __Pyx_GetModuleGlobalName(__pyx_t_7, __pyx_mstate_global->__pyx_n_u_np); if (unlikely(!__pyx_t_7)) __PYX_ERR(0, 1609, __pyx_L1_error)
+  __Pyx_GetModuleGlobalName(__pyx_t_7, __pyx_mstate_global->__pyx_n_u_np); if (unlikely(!__pyx_t_7)) __PYX_ERR(0, 1612, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_7);
-  __pyx_t_8 = __Pyx_PyObject_GetAttrStr(__pyx_t_7, __pyx_mstate_global->__pyx_n_u_intp); if (unlikely(!__pyx_t_8)) __PYX_ERR(0, 1609, __pyx_L1_error)
+  __pyx_t_8 = __Pyx_PyObject_GetAttrStr(__pyx_t_7, __pyx_mstate_global->__pyx_n_u_intp); if (unlikely(!__pyx_t_8)) __PYX_ERR(0, 1612, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_8);
   __Pyx_DECREF(__pyx_t_7); __pyx_t_7 = 0;
   __pyx_t_9 = 1;
@@ -36575,26 +36765,26 @@ static PyObject *__pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm
   #endif
   {
     PyObject *__pyx_callargs[2 + ((CYTHON_VECTORCALL) ? 1 : 0)] = {__pyx_t_1, __pyx_t_5};
-    __pyx_t_7 = __Pyx_MakeVectorcallBuilderKwds(1); if (unlikely(!__pyx_t_7)) __PYX_ERR(0, 1609, __pyx_L1_error)
+    __pyx_t_7 = __Pyx_MakeVectorcallBuilderKwds(1); if (unlikely(!__pyx_t_7)) __PYX_ERR(0, 1612, __pyx_L1_error)
     __Pyx_GOTREF(__pyx_t_7);
-    if (__Pyx_VectorcallBuilder_AddArg(__pyx_mstate_global->__pyx_n_u_dtype, __pyx_t_8, __pyx_t_7, __pyx_callargs+2, 0) < (0)) __PYX_ERR(0, 1609, __pyx_L1_error)
+    if (__Pyx_VectorcallBuilder_AddArg(__pyx_mstate_global->__pyx_n_u_dtype, __pyx_t_8, __pyx_t_7, __pyx_callargs+2, 0) < (0)) __PYX_ERR(0, 1612, __pyx_L1_error)
     __pyx_t_3 = __Pyx_Object_Vectorcall_CallFromBuilder((PyObject*)__pyx_t_6, __pyx_callargs+__pyx_t_9, (2-__pyx_t_9) | (__pyx_t_9*__Pyx_PY_VECTORCALL_ARGUMENTS_OFFSET), __pyx_t_7);
     __Pyx_XDECREF(__pyx_t_1); __pyx_t_1 = 0;
     __Pyx_DECREF(__pyx_t_5); __pyx_t_5 = 0;
     __Pyx_DECREF(__pyx_t_8); __pyx_t_8 = 0;
     __Pyx_DECREF(__pyx_t_7); __pyx_t_7 = 0;
     __Pyx_DECREF(__pyx_t_6); __pyx_t_6 = 0;
-    if (unlikely(!__pyx_t_3)) __PYX_ERR(0, 1609, __pyx_L1_error)
+    if (unlikely(!__pyx_t_3)) __PYX_ERR(0, 1612, __pyx_L1_error)
     __Pyx_GOTREF(__pyx_t_3);
   }
-  if (!(likely(((__pyx_t_3) == Py_None) || likely(__Pyx_TypeTest(__pyx_t_3, __pyx_mstate_global->__pyx_ptype_5numpy_ndarray))))) __PYX_ERR(0, 1609, __pyx_L1_error)
+  if (!(likely(((__pyx_t_3) == Py_None) || likely(__Pyx_TypeTest(__pyx_t_3, __pyx_mstate_global->__pyx_ptype_5numpy_ndarray))))) __PYX_ERR(0, 1612, __pyx_L1_error)
   __Pyx_GIVEREF(__pyx_t_3);
   __Pyx_GOTREF((PyObject *)__pyx_v_self->node_point_index_arr);
   __Pyx_DECREF((PyObject *)__pyx_v_self->node_point_index_arr);
   __pyx_v_self->node_point_index_arr = ((PyArrayObject *)__pyx_t_3);
   __pyx_t_3 = 0;
 
-  /* "hdbscan/_hdbscan_boruvka.pyx":1610
+  /* "hdbscan/_hdbscan_boruvka.pyx":1613
  * 
  *         self.node_point_index_arr = np.empty(num_nodes, dtype=np.intp)
  *         self.node_level_arr = np.empty(num_nodes, dtype=np.int32)             # <<<<<<<<<<<<<<
@@ -36602,16 +36792,16 @@ static PyObject *__pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm
  *         self.node_num_children_arr = np.empty(num_nodes, dtype=np.intp)
 */
   __pyx_t_6 = NULL;
-  __Pyx_GetModuleGlobalName(__pyx_t_7, __pyx_mstate_global->__pyx_n_u_np); if (unlikely(!__pyx_t_7)) __PYX_ERR(0, 1610, __pyx_L1_error)
+  __Pyx_GetModuleGlobalName(__pyx_t_7, __pyx_mstate_global->__pyx_n_u_np); if (unlikely(!__pyx_t_7)) __PYX_ERR(0, 1613, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_7);
-  __pyx_t_8 = __Pyx_PyObject_GetAttrStr(__pyx_t_7, __pyx_mstate_global->__pyx_n_u_empty); if (unlikely(!__pyx_t_8)) __PYX_ERR(0, 1610, __pyx_L1_error)
+  __pyx_t_8 = __Pyx_PyObject_GetAttrStr(__pyx_t_7, __pyx_mstate_global->__pyx_n_u_empty); if (unlikely(!__pyx_t_8)) __PYX_ERR(0, 1613, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_8);
   __Pyx_DECREF(__pyx_t_7); __pyx_t_7 = 0;
-  __pyx_t_7 = __Pyx_PyLong_From_npy_intp(__pyx_v_num_nodes); if (unlikely(!__pyx_t_7)) __PYX_ERR(0, 1610, __pyx_L1_error)
+  __pyx_t_7 = __Pyx_PyLong_From_npy_intp(__pyx_v_num_nodes); if (unlikely(!__pyx_t_7)) __PYX_ERR(0, 1613, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_7);
-  __Pyx_GetModuleGlobalName(__pyx_t_5, __pyx_mstate_global->__pyx_n_u_np); if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 1610, __pyx_L1_error)
+  __Pyx_GetModuleGlobalName(__pyx_t_5, __pyx_mstate_global->__pyx_n_u_np); if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 1613, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_5);
-  __pyx_t_1 = __Pyx_PyObject_GetAttrStr(__pyx_t_5, __pyx_mstate_global->__pyx_n_u_int32); if (unlikely(!__pyx_t_1)) __PYX_ERR(0, 1610, __pyx_L1_error)
+  __pyx_t_1 = __Pyx_PyObject_GetAttrStr(__pyx_t_5, __pyx_mstate_global->__pyx_n_u_int32); if (unlikely(!__pyx_t_1)) __PYX_ERR(0, 1613, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_1);
   __Pyx_DECREF(__pyx_t_5); __pyx_t_5 = 0;
   __pyx_t_9 = 1;
@@ -36628,26 +36818,26 @@ static PyObject *__pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm
   #endif
   {
     PyObject *__pyx_callargs[2 + ((CYTHON_VECTORCALL) ? 1 : 0)] = {__pyx_t_6, __pyx_t_7};
-    __pyx_t_5 = __Pyx_MakeVectorcallBuilderKwds(1); if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 1610, __pyx_L1_error)
+    __pyx_t_5 = __Pyx_MakeVectorcallBuilderKwds(1); if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 1613, __pyx_L1_error)
     __Pyx_GOTREF(__pyx_t_5);
-    if (__Pyx_VectorcallBuilder_AddArg(__pyx_mstate_global->__pyx_n_u_dtype, __pyx_t_1, __pyx_t_5, __pyx_callargs+2, 0) < (0)) __PYX_ERR(0, 1610, __pyx_L1_error)
+    if (__Pyx_VectorcallBuilder_AddArg(__pyx_mstate_global->__pyx_n_u_dtype, __pyx_t_1, __pyx_t_5, __pyx_callargs+2, 0) < (0)) __PYX_ERR(0, 1613, __pyx_L1_error)
     __pyx_t_3 = __Pyx_Object_Vectorcall_CallFromBuilder((PyObject*)__pyx_t_8, __pyx_callargs+__pyx_t_9, (2-__pyx_t_9) | (__pyx_t_9*__Pyx_PY_VECTORCALL_ARGUMENTS_OFFSET), __pyx_t_5);
     __Pyx_XDECREF(__pyx_t_6); __pyx_t_6 = 0;
     __Pyx_DECREF(__pyx_t_7); __pyx_t_7 = 0;
     __Pyx_DECREF(__pyx_t_1); __pyx_t_1 = 0;
     __Pyx_DECREF(__pyx_t_5); __pyx_t_5 = 0;
     __Pyx_DECREF(__pyx_t_8); __pyx_t_8 = 0;
-    if (unlikely(!__pyx_t_3)) __PYX_ERR(0, 1610, __pyx_L1_error)
+    if (unlikely(!__pyx_t_3)) __PYX_ERR(0, 1613, __pyx_L1_error)
     __Pyx_GOTREF(__pyx_t_3);
   }
-  if (!(likely(((__pyx_t_3) == Py_None) || likely(__Pyx_TypeTest(__pyx_t_3, __pyx_mstate_global->__pyx_ptype_5numpy_ndarray))))) __PYX_ERR(0, 1610, __pyx_L1_error)
+  if (!(likely(((__pyx_t_3) == Py_None) || likely(__Pyx_TypeTest(__pyx_t_3, __pyx_mstate_global->__pyx_ptype_5numpy_ndarray))))) __PYX_ERR(0, 1613, __pyx_L1_error)
   __Pyx_GIVEREF(__pyx_t_3);
   __Pyx_GOTREF((PyObject *)__pyx_v_self->node_level_arr);
   __Pyx_DECREF((PyObject *)__pyx_v_self->node_level_arr);
   __pyx_v_self->node_level_arr = ((PyArrayObject *)__pyx_t_3);
   __pyx_t_3 = 0;
 
-  /* "hdbscan/_hdbscan_boruvka.pyx":1611
+  /* "hdbscan/_hdbscan_boruvka.pyx":1614
  *         self.node_point_index_arr = np.empty(num_nodes, dtype=np.intp)
  *         self.node_level_arr = np.empty(num_nodes, dtype=np.int32)
  *         self.node_max_dist_arr = np.empty(num_nodes, dtype=np.double)             # <<<<<<<<<<<<<<
@@ -36655,16 +36845,16 @@ static PyObject *__pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm
  *         self.node_children_start_arr = np.empty(num_nodes, dtype=np.intp)
 */
   __pyx_t_8 = NULL;
-  __Pyx_GetModuleGlobalName(__pyx_t_5, __pyx_mstate_global->__pyx_n_u_np); if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 1611, __pyx_L1_error)
+  __Pyx_GetModuleGlobalName(__pyx_t_5, __pyx_mstate_global->__pyx_n_u_np); if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 1614, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_5);
-  __pyx_t_1 = __Pyx_PyObject_GetAttrStr(__pyx_t_5, __pyx_mstate_global->__pyx_n_u_empty); if (unlikely(!__pyx_t_1)) __PYX_ERR(0, 1611, __pyx_L1_error)
+  __pyx_t_1 = __Pyx_PyObject_GetAttrStr(__pyx_t_5, __pyx_mstate_global->__pyx_n_u_empty); if (unlikely(!__pyx_t_1)) __PYX_ERR(0, 1614, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_1);
   __Pyx_DECREF(__pyx_t_5); __pyx_t_5 = 0;
-  __pyx_t_5 = __Pyx_PyLong_From_npy_intp(__pyx_v_num_nodes); if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 1611, __pyx_L1_error)
+  __pyx_t_5 = __Pyx_PyLong_From_npy_intp(__pyx_v_num_nodes); if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 1614, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_5);
-  __Pyx_GetModuleGlobalName(__pyx_t_7, __pyx_mstate_global->__pyx_n_u_np); if (unlikely(!__pyx_t_7)) __PYX_ERR(0, 1611, __pyx_L1_error)
+  __Pyx_GetModuleGlobalName(__pyx_t_7, __pyx_mstate_global->__pyx_n_u_np); if (unlikely(!__pyx_t_7)) __PYX_ERR(0, 1614, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_7);
-  __pyx_t_6 = __Pyx_PyObject_GetAttrStr(__pyx_t_7, __pyx_mstate_global->__pyx_n_u_double); if (unlikely(!__pyx_t_6)) __PYX_ERR(0, 1611, __pyx_L1_error)
+  __pyx_t_6 = __Pyx_PyObject_GetAttrStr(__pyx_t_7, __pyx_mstate_global->__pyx_n_u_double); if (unlikely(!__pyx_t_6)) __PYX_ERR(0, 1614, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_6);
   __Pyx_DECREF(__pyx_t_7); __pyx_t_7 = 0;
   __pyx_t_9 = 1;
@@ -36681,26 +36871,26 @@ static PyObject *__pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm
   #endif
   {
     PyObject *__pyx_callargs[2 + ((CYTHON_VECTORCALL) ? 1 : 0)] = {__pyx_t_8, __pyx_t_5};
-    __pyx_t_7 = __Pyx_MakeVectorcallBuilderKwds(1); if (unlikely(!__pyx_t_7)) __PYX_ERR(0, 1611, __pyx_L1_error)
+    __pyx_t_7 = __Pyx_MakeVectorcallBuilderKwds(1); if (unlikely(!__pyx_t_7)) __PYX_ERR(0, 1614, __pyx_L1_error)
     __Pyx_GOTREF(__pyx_t_7);
-    if (__Pyx_VectorcallBuilder_AddArg(__pyx_mstate_global->__pyx_n_u_dtype, __pyx_t_6, __pyx_t_7, __pyx_callargs+2, 0) < (0)) __PYX_ERR(0, 1611, __pyx_L1_error)
+    if (__Pyx_VectorcallBuilder_AddArg(__pyx_mstate_global->__pyx_n_u_dtype, __pyx_t_6, __pyx_t_7, __pyx_callargs+2, 0) < (0)) __PYX_ERR(0, 1614, __pyx_L1_error)
     __pyx_t_3 = __Pyx_Object_Vectorcall_CallFromBuilder((PyObject*)__pyx_t_1, __pyx_callargs+__pyx_t_9, (2-__pyx_t_9) | (__pyx_t_9*__Pyx_PY_VECTORCALL_ARGUMENTS_OFFSET), __pyx_t_7);
     __Pyx_XDECREF(__pyx_t_8); __pyx_t_8 = 0;
     __Pyx_DECREF(__pyx_t_5); __pyx_t_5 = 0;
     __Pyx_DECREF(__pyx_t_6); __pyx_t_6 = 0;
     __Pyx_DECREF(__pyx_t_7); __pyx_t_7 = 0;
     __Pyx_DECREF(__pyx_t_1); __pyx_t_1 = 0;
-    if (unlikely(!__pyx_t_3)) __PYX_ERR(0, 1611, __pyx_L1_error)
+    if (unlikely(!__pyx_t_3)) __PYX_ERR(0, 1614, __pyx_L1_error)
     __Pyx_GOTREF(__pyx_t_3);
   }
-  if (!(likely(((__pyx_t_3) == Py_None) || likely(__Pyx_TypeTest(__pyx_t_3, __pyx_mstate_global->__pyx_ptype_5numpy_ndarray))))) __PYX_ERR(0, 1611, __pyx_L1_error)
+  if (!(likely(((__pyx_t_3) == Py_None) || likely(__Pyx_TypeTest(__pyx_t_3, __pyx_mstate_global->__pyx_ptype_5numpy_ndarray))))) __PYX_ERR(0, 1614, __pyx_L1_error)
   __Pyx_GIVEREF(__pyx_t_3);
   __Pyx_GOTREF((PyObject *)__pyx_v_self->node_max_dist_arr);
   __Pyx_DECREF((PyObject *)__pyx_v_self->node_max_dist_arr);
   __pyx_v_self->node_max_dist_arr = ((PyArrayObject *)__pyx_t_3);
   __pyx_t_3 = 0;
 
-  /* "hdbscan/_hdbscan_boruvka.pyx":1612
+  /* "hdbscan/_hdbscan_boruvka.pyx":1615
  *         self.node_level_arr = np.empty(num_nodes, dtype=np.int32)
  *         self.node_max_dist_arr = np.empty(num_nodes, dtype=np.double)
  *         self.node_num_children_arr = np.empty(num_nodes, dtype=np.intp)             # <<<<<<<<<<<<<<
@@ -36708,16 +36898,16 @@ static PyObject *__pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm
  *         self.node_parent_arr = np.empty(num_nodes, dtype=np.intp)
 */
   __pyx_t_1 = NULL;
-  __Pyx_GetModuleGlobalName(__pyx_t_7, __pyx_mstate_global->__pyx_n_u_np); if (unlikely(!__pyx_t_7)) __PYX_ERR(0, 1612, __pyx_L1_error)
+  __Pyx_GetModuleGlobalName(__pyx_t_7, __pyx_mstate_global->__pyx_n_u_np); if (unlikely(!__pyx_t_7)) __PYX_ERR(0, 1615, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_7);
-  __pyx_t_6 = __Pyx_PyObject_GetAttrStr(__pyx_t_7, __pyx_mstate_global->__pyx_n_u_empty); if (unlikely(!__pyx_t_6)) __PYX_ERR(0, 1612, __pyx_L1_error)
+  __pyx_t_6 = __Pyx_PyObject_GetAttrStr(__pyx_t_7, __pyx_mstate_global->__pyx_n_u_empty); if (unlikely(!__pyx_t_6)) __PYX_ERR(0, 1615, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_6);
   __Pyx_DECREF(__pyx_t_7); __pyx_t_7 = 0;
-  __pyx_t_7 = __Pyx_PyLong_From_npy_intp(__pyx_v_num_nodes); if (unlikely(!__pyx_t_7)) __PYX_ERR(0, 1612, __pyx_L1_error)
+  __pyx_t_7 = __Pyx_PyLong_From_npy_intp(__pyx_v_num_nodes); if (unlikely(!__pyx_t_7)) __PYX_ERR(0, 1615, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_7);
-  __Pyx_GetModuleGlobalName(__pyx_t_5, __pyx_mstate_global->__pyx_n_u_np); if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 1612, __pyx_L1_error)
+  __Pyx_GetModuleGlobalName(__pyx_t_5, __pyx_mstate_global->__pyx_n_u_np); if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 1615, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_5);
-  __pyx_t_8 = __Pyx_PyObject_GetAttrStr(__pyx_t_5, __pyx_mstate_global->__pyx_n_u_intp); if (unlikely(!__pyx_t_8)) __PYX_ERR(0, 1612, __pyx_L1_error)
+  __pyx_t_8 = __Pyx_PyObject_GetAttrStr(__pyx_t_5, __pyx_mstate_global->__pyx_n_u_intp); if (unlikely(!__pyx_t_8)) __PYX_ERR(0, 1615, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_8);
   __Pyx_DECREF(__pyx_t_5); __pyx_t_5 = 0;
   __pyx_t_9 = 1;
@@ -36734,26 +36924,26 @@ static PyObject *__pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm
   #endif
   {
     PyObject *__pyx_callargs[2 + ((CYTHON_VECTORCALL) ? 1 : 0)] = {__pyx_t_1, __pyx_t_7};
-    __pyx_t_5 = __Pyx_MakeVectorcallBuilderKwds(1); if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 1612, __pyx_L1_error)
+    __pyx_t_5 = __Pyx_MakeVectorcallBuilderKwds(1); if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 1615, __pyx_L1_error)
     __Pyx_GOTREF(__pyx_t_5);
-    if (__Pyx_VectorcallBuilder_AddArg(__pyx_mstate_global->__pyx_n_u_dtype, __pyx_t_8, __pyx_t_5, __pyx_callargs+2, 0) < (0)) __PYX_ERR(0, 1612, __pyx_L1_error)
+    if (__Pyx_VectorcallBuilder_AddArg(__pyx_mstate_global->__pyx_n_u_dtype, __pyx_t_8, __pyx_t_5, __pyx_callargs+2, 0) < (0)) __PYX_ERR(0, 1615, __pyx_L1_error)
     __pyx_t_3 = __Pyx_Object_Vectorcall_CallFromBuilder((PyObject*)__pyx_t_6, __pyx_callargs+__pyx_t_9, (2-__pyx_t_9) | (__pyx_t_9*__Pyx_PY_VECTORCALL_ARGUMENTS_OFFSET), __pyx_t_5);
     __Pyx_XDECREF(__pyx_t_1); __pyx_t_1 = 0;
     __Pyx_DECREF(__pyx_t_7); __pyx_t_7 = 0;
     __Pyx_DECREF(__pyx_t_8); __pyx_t_8 = 0;
     __Pyx_DECREF(__pyx_t_5); __pyx_t_5 = 0;
     __Pyx_DECREF(__pyx_t_6); __pyx_t_6 = 0;
-    if (unlikely(!__pyx_t_3)) __PYX_ERR(0, 1612, __pyx_L1_error)
+    if (unlikely(!__pyx_t_3)) __PYX_ERR(0, 1615, __pyx_L1_error)
     __Pyx_GOTREF(__pyx_t_3);
   }
-  if (!(likely(((__pyx_t_3) == Py_None) || likely(__Pyx_TypeTest(__pyx_t_3, __pyx_mstate_global->__pyx_ptype_5numpy_ndarray))))) __PYX_ERR(0, 1612, __pyx_L1_error)
+  if (!(likely(((__pyx_t_3) == Py_None) || likely(__Pyx_TypeTest(__pyx_t_3, __pyx_mstate_global->__pyx_ptype_5numpy_ndarray))))) __PYX_ERR(0, 1615, __pyx_L1_error)
   __Pyx_GIVEREF(__pyx_t_3);
   __Pyx_GOTREF((PyObject *)__pyx_v_self->node_num_children_arr);
   __Pyx_DECREF((PyObject *)__pyx_v_self->node_num_children_arr);
   __pyx_v_self->node_num_children_arr = ((PyArrayObject *)__pyx_t_3);
   __pyx_t_3 = 0;
 
-  /* "hdbscan/_hdbscan_boruvka.pyx":1613
+  /* "hdbscan/_hdbscan_boruvka.pyx":1616
  *         self.node_max_dist_arr = np.empty(num_nodes, dtype=np.double)
  *         self.node_num_children_arr = np.empty(num_nodes, dtype=np.intp)
  *         self.node_children_start_arr = np.empty(num_nodes, dtype=np.intp)             # <<<<<<<<<<<<<<
@@ -36761,16 +36951,16 @@ static PyObject *__pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm
  *         self.node_is_leaf_arr = np.empty(num_nodes, dtype=np.int8)
 */
   __pyx_t_6 = NULL;
-  __Pyx_GetModuleGlobalName(__pyx_t_5, __pyx_mstate_global->__pyx_n_u_np); if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 1613, __pyx_L1_error)
+  __Pyx_GetModuleGlobalName(__pyx_t_5, __pyx_mstate_global->__pyx_n_u_np); if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 1616, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_5);
-  __pyx_t_8 = __Pyx_PyObject_GetAttrStr(__pyx_t_5, __pyx_mstate_global->__pyx_n_u_empty); if (unlikely(!__pyx_t_8)) __PYX_ERR(0, 1613, __pyx_L1_error)
+  __pyx_t_8 = __Pyx_PyObject_GetAttrStr(__pyx_t_5, __pyx_mstate_global->__pyx_n_u_empty); if (unlikely(!__pyx_t_8)) __PYX_ERR(0, 1616, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_8);
   __Pyx_DECREF(__pyx_t_5); __pyx_t_5 = 0;
-  __pyx_t_5 = __Pyx_PyLong_From_npy_intp(__pyx_v_num_nodes); if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 1613, __pyx_L1_error)
+  __pyx_t_5 = __Pyx_PyLong_From_npy_intp(__pyx_v_num_nodes); if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 1616, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_5);
-  __Pyx_GetModuleGlobalName(__pyx_t_7, __pyx_mstate_global->__pyx_n_u_np); if (unlikely(!__pyx_t_7)) __PYX_ERR(0, 1613, __pyx_L1_error)
+  __Pyx_GetModuleGlobalName(__pyx_t_7, __pyx_mstate_global->__pyx_n_u_np); if (unlikely(!__pyx_t_7)) __PYX_ERR(0, 1616, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_7);
-  __pyx_t_1 = __Pyx_PyObject_GetAttrStr(__pyx_t_7, __pyx_mstate_global->__pyx_n_u_intp); if (unlikely(!__pyx_t_1)) __PYX_ERR(0, 1613, __pyx_L1_error)
+  __pyx_t_1 = __Pyx_PyObject_GetAttrStr(__pyx_t_7, __pyx_mstate_global->__pyx_n_u_intp); if (unlikely(!__pyx_t_1)) __PYX_ERR(0, 1616, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_1);
   __Pyx_DECREF(__pyx_t_7); __pyx_t_7 = 0;
   __pyx_t_9 = 1;
@@ -36787,26 +36977,26 @@ static PyObject *__pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm
   #endif
   {
     PyObject *__pyx_callargs[2 + ((CYTHON_VECTORCALL) ? 1 : 0)] = {__pyx_t_6, __pyx_t_5};
-    __pyx_t_7 = __Pyx_MakeVectorcallBuilderKwds(1); if (unlikely(!__pyx_t_7)) __PYX_ERR(0, 1613, __pyx_L1_error)
+    __pyx_t_7 = __Pyx_MakeVectorcallBuilderKwds(1); if (unlikely(!__pyx_t_7)) __PYX_ERR(0, 1616, __pyx_L1_error)
     __Pyx_GOTREF(__pyx_t_7);
-    if (__Pyx_VectorcallBuilder_AddArg(__pyx_mstate_global->__pyx_n_u_dtype, __pyx_t_1, __pyx_t_7, __pyx_callargs+2, 0) < (0)) __PYX_ERR(0, 1613, __pyx_L1_error)
+    if (__Pyx_VectorcallBuilder_AddArg(__pyx_mstate_global->__pyx_n_u_dtype, __pyx_t_1, __pyx_t_7, __pyx_callargs+2, 0) < (0)) __PYX_ERR(0, 1616, __pyx_L1_error)
     __pyx_t_3 = __Pyx_Object_Vectorcall_CallFromBuilder((PyObject*)__pyx_t_8, __pyx_callargs+__pyx_t_9, (2-__pyx_t_9) | (__pyx_t_9*__Pyx_PY_VECTORCALL_ARGUMENTS_OFFSET), __pyx_t_7);
     __Pyx_XDECREF(__pyx_t_6); __pyx_t_6 = 0;
     __Pyx_DECREF(__pyx_t_5); __pyx_t_5 = 0;
     __Pyx_DECREF(__pyx_t_1); __pyx_t_1 = 0;
     __Pyx_DECREF(__pyx_t_7); __pyx_t_7 = 0;
     __Pyx_DECREF(__pyx_t_8); __pyx_t_8 = 0;
-    if (unlikely(!__pyx_t_3)) __PYX_ERR(0, 1613, __pyx_L1_error)
+    if (unlikely(!__pyx_t_3)) __PYX_ERR(0, 1616, __pyx_L1_error)
     __Pyx_GOTREF(__pyx_t_3);
   }
-  if (!(likely(((__pyx_t_3) == Py_None) || likely(__Pyx_TypeTest(__pyx_t_3, __pyx_mstate_global->__pyx_ptype_5numpy_ndarray))))) __PYX_ERR(0, 1613, __pyx_L1_error)
+  if (!(likely(((__pyx_t_3) == Py_None) || likely(__Pyx_TypeTest(__pyx_t_3, __pyx_mstate_global->__pyx_ptype_5numpy_ndarray))))) __PYX_ERR(0, 1616, __pyx_L1_error)
   __Pyx_GIVEREF(__pyx_t_3);
   __Pyx_GOTREF((PyObject *)__pyx_v_self->node_children_start_arr);
   __Pyx_DECREF((PyObject *)__pyx_v_self->node_children_start_arr);
   __pyx_v_self->node_children_start_arr = ((PyArrayObject *)__pyx_t_3);
   __pyx_t_3 = 0;
 
-  /* "hdbscan/_hdbscan_boruvka.pyx":1614
+  /* "hdbscan/_hdbscan_boruvka.pyx":1617
  *         self.node_num_children_arr = np.empty(num_nodes, dtype=np.intp)
  *         self.node_children_start_arr = np.empty(num_nodes, dtype=np.intp)
  *         self.node_parent_arr = np.empty(num_nodes, dtype=np.intp)             # <<<<<<<<<<<<<<
@@ -36814,16 +37004,16 @@ static PyObject *__pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm
  *         self.node_max_core_dist_arr = np.zeros(num_nodes, dtype=np.double)
 */
   __pyx_t_8 = NULL;
-  __Pyx_GetModuleGlobalName(__pyx_t_7, __pyx_mstate_global->__pyx_n_u_np); if (unlikely(!__pyx_t_7)) __PYX_ERR(0, 1614, __pyx_L1_error)
+  __Pyx_GetModuleGlobalName(__pyx_t_7, __pyx_mstate_global->__pyx_n_u_np); if (unlikely(!__pyx_t_7)) __PYX_ERR(0, 1617, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_7);
-  __pyx_t_1 = __Pyx_PyObject_GetAttrStr(__pyx_t_7, __pyx_mstate_global->__pyx_n_u_empty); if (unlikely(!__pyx_t_1)) __PYX_ERR(0, 1614, __pyx_L1_error)
+  __pyx_t_1 = __Pyx_PyObject_GetAttrStr(__pyx_t_7, __pyx_mstate_global->__pyx_n_u_empty); if (unlikely(!__pyx_t_1)) __PYX_ERR(0, 1617, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_1);
   __Pyx_DECREF(__pyx_t_7); __pyx_t_7 = 0;
-  __pyx_t_7 = __Pyx_PyLong_From_npy_intp(__pyx_v_num_nodes); if (unlikely(!__pyx_t_7)) __PYX_ERR(0, 1614, __pyx_L1_error)
+  __pyx_t_7 = __Pyx_PyLong_From_npy_intp(__pyx_v_num_nodes); if (unlikely(!__pyx_t_7)) __PYX_ERR(0, 1617, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_7);
-  __Pyx_GetModuleGlobalName(__pyx_t_5, __pyx_mstate_global->__pyx_n_u_np); if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 1614, __pyx_L1_error)
+  __Pyx_GetModuleGlobalName(__pyx_t_5, __pyx_mstate_global->__pyx_n_u_np); if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 1617, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_5);
-  __pyx_t_6 = __Pyx_PyObject_GetAttrStr(__pyx_t_5, __pyx_mstate_global->__pyx_n_u_intp); if (unlikely(!__pyx_t_6)) __PYX_ERR(0, 1614, __pyx_L1_error)
+  __pyx_t_6 = __Pyx_PyObject_GetAttrStr(__pyx_t_5, __pyx_mstate_global->__pyx_n_u_intp); if (unlikely(!__pyx_t_6)) __PYX_ERR(0, 1617, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_6);
   __Pyx_DECREF(__pyx_t_5); __pyx_t_5 = 0;
   __pyx_t_9 = 1;
@@ -36840,26 +37030,26 @@ static PyObject *__pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm
   #endif
   {
     PyObject *__pyx_callargs[2 + ((CYTHON_VECTORCALL) ? 1 : 0)] = {__pyx_t_8, __pyx_t_7};
-    __pyx_t_5 = __Pyx_MakeVectorcallBuilderKwds(1); if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 1614, __pyx_L1_error)
+    __pyx_t_5 = __Pyx_MakeVectorcallBuilderKwds(1); if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 1617, __pyx_L1_error)
     __Pyx_GOTREF(__pyx_t_5);
-    if (__Pyx_VectorcallBuilder_AddArg(__pyx_mstate_global->__pyx_n_u_dtype, __pyx_t_6, __pyx_t_5, __pyx_callargs+2, 0) < (0)) __PYX_ERR(0, 1614, __pyx_L1_error)
+    if (__Pyx_VectorcallBuilder_AddArg(__pyx_mstate_global->__pyx_n_u_dtype, __pyx_t_6, __pyx_t_5, __pyx_callargs+2, 0) < (0)) __PYX_ERR(0, 1617, __pyx_L1_error)
     __pyx_t_3 = __Pyx_Object_Vectorcall_CallFromBuilder((PyObject*)__pyx_t_1, __pyx_callargs+__pyx_t_9, (2-__pyx_t_9) | (__pyx_t_9*__Pyx_PY_VECTORCALL_ARGUMENTS_OFFSET), __pyx_t_5);
     __Pyx_XDECREF(__pyx_t_8); __pyx_t_8 = 0;
     __Pyx_DECREF(__pyx_t_7); __pyx_t_7 = 0;
     __Pyx_DECREF(__pyx_t_6); __pyx_t_6 = 0;
     __Pyx_DECREF(__pyx_t_5); __pyx_t_5 = 0;
     __Pyx_DECREF(__pyx_t_1); __pyx_t_1 = 0;
-    if (unlikely(!__pyx_t_3)) __PYX_ERR(0, 1614, __pyx_L1_error)
+    if (unlikely(!__pyx_t_3)) __PYX_ERR(0, 1617, __pyx_L1_error)
     __Pyx_GOTREF(__pyx_t_3);
   }
-  if (!(likely(((__pyx_t_3) == Py_None) || likely(__Pyx_TypeTest(__pyx_t_3, __pyx_mstate_global->__pyx_ptype_5numpy_ndarray))))) __PYX_ERR(0, 1614, __pyx_L1_error)
+  if (!(likely(((__pyx_t_3) == Py_None) || likely(__Pyx_TypeTest(__pyx_t_3, __pyx_mstate_global->__pyx_ptype_5numpy_ndarray))))) __PYX_ERR(0, 1617, __pyx_L1_error)
   __Pyx_GIVEREF(__pyx_t_3);
   __Pyx_GOTREF((PyObject *)__pyx_v_self->node_parent_arr);
   __Pyx_DECREF((PyObject *)__pyx_v_self->node_parent_arr);
   __pyx_v_self->node_parent_arr = ((PyArrayObject *)__pyx_t_3);
   __pyx_t_3 = 0;
 
-  /* "hdbscan/_hdbscan_boruvka.pyx":1615
+  /* "hdbscan/_hdbscan_boruvka.pyx":1618
  *         self.node_children_start_arr = np.empty(num_nodes, dtype=np.intp)
  *         self.node_parent_arr = np.empty(num_nodes, dtype=np.intp)
  *         self.node_is_leaf_arr = np.empty(num_nodes, dtype=np.int8)             # <<<<<<<<<<<<<<
@@ -36867,16 +37057,16 @@ static PyObject *__pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm
  * 
 */
   __pyx_t_1 = NULL;
-  __Pyx_GetModuleGlobalName(__pyx_t_5, __pyx_mstate_global->__pyx_n_u_np); if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 1615, __pyx_L1_error)
+  __Pyx_GetModuleGlobalName(__pyx_t_5, __pyx_mstate_global->__pyx_n_u_np); if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 1618, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_5);
-  __pyx_t_6 = __Pyx_PyObject_GetAttrStr(__pyx_t_5, __pyx_mstate_global->__pyx_n_u_empty); if (unlikely(!__pyx_t_6)) __PYX_ERR(0, 1615, __pyx_L1_error)
+  __pyx_t_6 = __Pyx_PyObject_GetAttrStr(__pyx_t_5, __pyx_mstate_global->__pyx_n_u_empty); if (unlikely(!__pyx_t_6)) __PYX_ERR(0, 1618, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_6);
   __Pyx_DECREF(__pyx_t_5); __pyx_t_5 = 0;
-  __pyx_t_5 = __Pyx_PyLong_From_npy_intp(__pyx_v_num_nodes); if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 1615, __pyx_L1_error)
+  __pyx_t_5 = __Pyx_PyLong_From_npy_intp(__pyx_v_num_nodes); if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 1618, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_5);
-  __Pyx_GetModuleGlobalName(__pyx_t_7, __pyx_mstate_global->__pyx_n_u_np); if (unlikely(!__pyx_t_7)) __PYX_ERR(0, 1615, __pyx_L1_error)
+  __Pyx_GetModuleGlobalName(__pyx_t_7, __pyx_mstate_global->__pyx_n_u_np); if (unlikely(!__pyx_t_7)) __PYX_ERR(0, 1618, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_7);
-  __pyx_t_8 = __Pyx_PyObject_GetAttrStr(__pyx_t_7, __pyx_mstate_global->__pyx_n_u_int8); if (unlikely(!__pyx_t_8)) __PYX_ERR(0, 1615, __pyx_L1_error)
+  __pyx_t_8 = __Pyx_PyObject_GetAttrStr(__pyx_t_7, __pyx_mstate_global->__pyx_n_u_int8); if (unlikely(!__pyx_t_8)) __PYX_ERR(0, 1618, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_8);
   __Pyx_DECREF(__pyx_t_7); __pyx_t_7 = 0;
   __pyx_t_9 = 1;
@@ -36893,26 +37083,26 @@ static PyObject *__pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm
   #endif
   {
     PyObject *__pyx_callargs[2 + ((CYTHON_VECTORCALL) ? 1 : 0)] = {__pyx_t_1, __pyx_t_5};
-    __pyx_t_7 = __Pyx_MakeVectorcallBuilderKwds(1); if (unlikely(!__pyx_t_7)) __PYX_ERR(0, 1615, __pyx_L1_error)
+    __pyx_t_7 = __Pyx_MakeVectorcallBuilderKwds(1); if (unlikely(!__pyx_t_7)) __PYX_ERR(0, 1618, __pyx_L1_error)
     __Pyx_GOTREF(__pyx_t_7);
-    if (__Pyx_VectorcallBuilder_AddArg(__pyx_mstate_global->__pyx_n_u_dtype, __pyx_t_8, __pyx_t_7, __pyx_callargs+2, 0) < (0)) __PYX_ERR(0, 1615, __pyx_L1_error)
+    if (__Pyx_VectorcallBuilder_AddArg(__pyx_mstate_global->__pyx_n_u_dtype, __pyx_t_8, __pyx_t_7, __pyx_callargs+2, 0) < (0)) __PYX_ERR(0, 1618, __pyx_L1_error)
     __pyx_t_3 = __Pyx_Object_Vectorcall_CallFromBuilder((PyObject*)__pyx_t_6, __pyx_callargs+__pyx_t_9, (2-__pyx_t_9) | (__pyx_t_9*__Pyx_PY_VECTORCALL_ARGUMENTS_OFFSET), __pyx_t_7);
     __Pyx_XDECREF(__pyx_t_1); __pyx_t_1 = 0;
     __Pyx_DECREF(__pyx_t_5); __pyx_t_5 = 0;
     __Pyx_DECREF(__pyx_t_8); __pyx_t_8 = 0;
     __Pyx_DECREF(__pyx_t_7); __pyx_t_7 = 0;
     __Pyx_DECREF(__pyx_t_6); __pyx_t_6 = 0;
-    if (unlikely(!__pyx_t_3)) __PYX_ERR(0, 1615, __pyx_L1_error)
+    if (unlikely(!__pyx_t_3)) __PYX_ERR(0, 1618, __pyx_L1_error)
     __Pyx_GOTREF(__pyx_t_3);
   }
-  if (!(likely(((__pyx_t_3) == Py_None) || likely(__Pyx_TypeTest(__pyx_t_3, __pyx_mstate_global->__pyx_ptype_5numpy_ndarray))))) __PYX_ERR(0, 1615, __pyx_L1_error)
+  if (!(likely(((__pyx_t_3) == Py_None) || likely(__Pyx_TypeTest(__pyx_t_3, __pyx_mstate_global->__pyx_ptype_5numpy_ndarray))))) __PYX_ERR(0, 1618, __pyx_L1_error)
   __Pyx_GIVEREF(__pyx_t_3);
   __Pyx_GOTREF((PyObject *)__pyx_v_self->node_is_leaf_arr);
   __Pyx_DECREF((PyObject *)__pyx_v_self->node_is_leaf_arr);
   __pyx_v_self->node_is_leaf_arr = ((PyArrayObject *)__pyx_t_3);
   __pyx_t_3 = 0;
 
-  /* "hdbscan/_hdbscan_boruvka.pyx":1616
+  /* "hdbscan/_hdbscan_boruvka.pyx":1619
  *         self.node_parent_arr = np.empty(num_nodes, dtype=np.intp)
  *         self.node_is_leaf_arr = np.empty(num_nodes, dtype=np.int8)
  *         self.node_max_core_dist_arr = np.zeros(num_nodes, dtype=np.double)             # <<<<<<<<<<<<<<
@@ -36920,16 +37110,16 @@ static PyObject *__pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm
  *         self.node_point_index = (<np.intp_t[:num_nodes:1]> (<np.intp_t *> self.node_point_index_arr.data))
 */
   __pyx_t_6 = NULL;
-  __Pyx_GetModuleGlobalName(__pyx_t_7, __pyx_mstate_global->__pyx_n_u_np); if (unlikely(!__pyx_t_7)) __PYX_ERR(0, 1616, __pyx_L1_error)
+  __Pyx_GetModuleGlobalName(__pyx_t_7, __pyx_mstate_global->__pyx_n_u_np); if (unlikely(!__pyx_t_7)) __PYX_ERR(0, 1619, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_7);
-  __pyx_t_8 = __Pyx_PyObject_GetAttrStr(__pyx_t_7, __pyx_mstate_global->__pyx_n_u_zeros); if (unlikely(!__pyx_t_8)) __PYX_ERR(0, 1616, __pyx_L1_error)
+  __pyx_t_8 = __Pyx_PyObject_GetAttrStr(__pyx_t_7, __pyx_mstate_global->__pyx_n_u_zeros); if (unlikely(!__pyx_t_8)) __PYX_ERR(0, 1619, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_8);
   __Pyx_DECREF(__pyx_t_7); __pyx_t_7 = 0;
-  __pyx_t_7 = __Pyx_PyLong_From_npy_intp(__pyx_v_num_nodes); if (unlikely(!__pyx_t_7)) __PYX_ERR(0, 1616, __pyx_L1_error)
+  __pyx_t_7 = __Pyx_PyLong_From_npy_intp(__pyx_v_num_nodes); if (unlikely(!__pyx_t_7)) __PYX_ERR(0, 1619, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_7);
-  __Pyx_GetModuleGlobalName(__pyx_t_5, __pyx_mstate_global->__pyx_n_u_np); if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 1616, __pyx_L1_error)
+  __Pyx_GetModuleGlobalName(__pyx_t_5, __pyx_mstate_global->__pyx_n_u_np); if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 1619, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_5);
-  __pyx_t_1 = __Pyx_PyObject_GetAttrStr(__pyx_t_5, __pyx_mstate_global->__pyx_n_u_double); if (unlikely(!__pyx_t_1)) __PYX_ERR(0, 1616, __pyx_L1_error)
+  __pyx_t_1 = __Pyx_PyObject_GetAttrStr(__pyx_t_5, __pyx_mstate_global->__pyx_n_u_double); if (unlikely(!__pyx_t_1)) __PYX_ERR(0, 1619, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_1);
   __Pyx_DECREF(__pyx_t_5); __pyx_t_5 = 0;
   __pyx_t_9 = 1;
@@ -36946,26 +37136,26 @@ static PyObject *__pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm
   #endif
   {
     PyObject *__pyx_callargs[2 + ((CYTHON_VECTORCALL) ? 1 : 0)] = {__pyx_t_6, __pyx_t_7};
-    __pyx_t_5 = __Pyx_MakeVectorcallBuilderKwds(1); if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 1616, __pyx_L1_error)
+    __pyx_t_5 = __Pyx_MakeVectorcallBuilderKwds(1); if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 1619, __pyx_L1_error)
     __Pyx_GOTREF(__pyx_t_5);
-    if (__Pyx_VectorcallBuilder_AddArg(__pyx_mstate_global->__pyx_n_u_dtype, __pyx_t_1, __pyx_t_5, __pyx_callargs+2, 0) < (0)) __PYX_ERR(0, 1616, __pyx_L1_error)
+    if (__Pyx_VectorcallBuilder_AddArg(__pyx_mstate_global->__pyx_n_u_dtype, __pyx_t_1, __pyx_t_5, __pyx_callargs+2, 0) < (0)) __PYX_ERR(0, 1619, __pyx_L1_error)
     __pyx_t_3 = __Pyx_Object_Vectorcall_CallFromBuilder((PyObject*)__pyx_t_8, __pyx_callargs+__pyx_t_9, (2-__pyx_t_9) | (__pyx_t_9*__Pyx_PY_VECTORCALL_ARGUMENTS_OFFSET), __pyx_t_5);
     __Pyx_XDECREF(__pyx_t_6); __pyx_t_6 = 0;
     __Pyx_DECREF(__pyx_t_7); __pyx_t_7 = 0;
     __Pyx_DECREF(__pyx_t_1); __pyx_t_1 = 0;
     __Pyx_DECREF(__pyx_t_5); __pyx_t_5 = 0;
     __Pyx_DECREF(__pyx_t_8); __pyx_t_8 = 0;
-    if (unlikely(!__pyx_t_3)) __PYX_ERR(0, 1616, __pyx_L1_error)
+    if (unlikely(!__pyx_t_3)) __PYX_ERR(0, 1619, __pyx_L1_error)
     __Pyx_GOTREF(__pyx_t_3);
   }
-  if (!(likely(((__pyx_t_3) == Py_None) || likely(__Pyx_TypeTest(__pyx_t_3, __pyx_mstate_global->__pyx_ptype_5numpy_ndarray))))) __PYX_ERR(0, 1616, __pyx_L1_error)
+  if (!(likely(((__pyx_t_3) == Py_None) || likely(__Pyx_TypeTest(__pyx_t_3, __pyx_mstate_global->__pyx_ptype_5numpy_ndarray))))) __PYX_ERR(0, 1619, __pyx_L1_error)
   __Pyx_GIVEREF(__pyx_t_3);
   __Pyx_GOTREF((PyObject *)__pyx_v_self->node_max_core_dist_arr);
   __Pyx_DECREF((PyObject *)__pyx_v_self->node_max_core_dist_arr);
   __pyx_v_self->node_max_core_dist_arr = ((PyArrayObject *)__pyx_t_3);
   __pyx_t_3 = 0;
 
-  /* "hdbscan/_hdbscan_boruvka.pyx":1618
+  /* "hdbscan/_hdbscan_boruvka.pyx":1621
  *         self.node_max_core_dist_arr = np.zeros(num_nodes, dtype=np.double)
  * 
  *         self.node_point_index = (<np.intp_t[:num_nodes:1]> (<np.intp_t *> self.node_point_index_arr.data))             # <<<<<<<<<<<<<<
@@ -36978,29 +37168,29 @@ static PyObject *__pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm
   __Pyx_DECREF(__pyx_t_3); __pyx_t_3 = 0;
   if (!__pyx_t_10) {
     PyErr_SetString(PyExc_ValueError,"Cannot create cython.array from NULL pointer");
-    __PYX_ERR(0, 1618, __pyx_L1_error)
+    __PYX_ERR(0, 1621, __pyx_L1_error)
   }
-  __pyx_t_8 = __pyx_format_from_typeinfo(&__Pyx_TypeInfo_nn___pyx_t_5numpy_intp_t); if (unlikely(!__pyx_t_8)) __PYX_ERR(0, 1618, __pyx_L1_error)
+  __pyx_t_8 = __pyx_format_from_typeinfo(&__Pyx_TypeInfo_nn___pyx_t_5numpy_intp_t); if (unlikely(!__pyx_t_8)) __PYX_ERR(0, 1621, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_8);
-  __pyx_t_3 = Py_BuildValue("("  __PYX_BUILD_PY_SSIZE_T  ")", ((Py_ssize_t)__pyx_v_num_nodes)); if (unlikely(!__pyx_t_3)) __PYX_ERR(0, 1618, __pyx_L1_error)
+  __pyx_t_3 = Py_BuildValue("("  __PYX_BUILD_PY_SSIZE_T  ")", ((Py_ssize_t)__pyx_v_num_nodes)); if (unlikely(!__pyx_t_3)) __PYX_ERR(0, 1621, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_3);
   #if CYTHON_COMPILING_IN_LIMITED_API
-  __pyx_t_12 = PyBytes_AsString(__pyx_t_8); if (unlikely(!__pyx_t_12)) __PYX_ERR(0, 1618, __pyx_L1_error)
+  __pyx_t_12 = PyBytes_AsString(__pyx_t_8); if (unlikely(!__pyx_t_12)) __PYX_ERR(0, 1621, __pyx_L1_error)
   #else
   __pyx_t_12 = PyBytes_AS_STRING(__pyx_t_8);
   #endif
-  __pyx_t_11 = __pyx_array_new(__pyx_t_3, sizeof(__pyx_t_5numpy_intp_t), __pyx_t_12, "fortran", (char *) __pyx_t_10); if (unlikely(!__pyx_t_11)) __PYX_ERR(0, 1618, __pyx_L1_error)
+  __pyx_t_11 = __pyx_array_new(__pyx_t_3, sizeof(__pyx_t_5numpy_intp_t), __pyx_t_12, "fortran", (char *) __pyx_t_10); if (unlikely(!__pyx_t_11)) __PYX_ERR(0, 1621, __pyx_L1_error)
   __Pyx_GOTREF((PyObject *)__pyx_t_11);
   __Pyx_DECREF(__pyx_t_3); __pyx_t_3 = 0;
   __Pyx_DECREF(__pyx_t_8); __pyx_t_8 = 0;
-  __pyx_t_13 = __Pyx_PyObject_to_MemoryviewSlice_dc_nn___pyx_t_5numpy_intp_t(((PyObject *)__pyx_t_11), PyBUF_WRITABLE); if (unlikely(!__pyx_t_13.memview)) __PYX_ERR(0, 1618, __pyx_L1_error)
+  __pyx_t_13 = __Pyx_PyObject_to_MemoryviewSlice_dc_nn___pyx_t_5numpy_intp_t(((PyObject *)__pyx_t_11), PyBUF_WRITABLE); if (unlikely(!__pyx_t_13.memview)) __PYX_ERR(0, 1621, __pyx_L1_error)
   __Pyx_DECREF((PyObject *)__pyx_t_11); __pyx_t_11 = 0;
   __PYX_XCLEAR_MEMVIEW(&__pyx_v_self->node_point_index, 0);
   __pyx_v_self->node_point_index = __pyx_t_13;
   __pyx_t_13.memview = NULL;
   __pyx_t_13.data = NULL;
 
-  /* "hdbscan/_hdbscan_boruvka.pyx":1619
+  /* "hdbscan/_hdbscan_boruvka.pyx":1622
  * 
  *         self.node_point_index = (<np.intp_t[:num_nodes:1]> (<np.intp_t *> self.node_point_index_arr.data))
  *         self.node_level = (<int[:num_nodes:1]> (<int *> self.node_level_arr.data))             # <<<<<<<<<<<<<<
@@ -37013,29 +37203,29 @@ static PyObject *__pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm
   __Pyx_DECREF(__pyx_t_8); __pyx_t_8 = 0;
   if (!__pyx_t_14) {
     PyErr_SetString(PyExc_ValueError,"Cannot create cython.array from NULL pointer");
-    __PYX_ERR(0, 1619, __pyx_L1_error)
+    __PYX_ERR(0, 1622, __pyx_L1_error)
   }
-  __pyx_t_3 = __pyx_format_from_typeinfo(&__Pyx_TypeInfo_int); if (unlikely(!__pyx_t_3)) __PYX_ERR(0, 1619, __pyx_L1_error)
+  __pyx_t_3 = __pyx_format_from_typeinfo(&__Pyx_TypeInfo_int); if (unlikely(!__pyx_t_3)) __PYX_ERR(0, 1622, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_3);
-  __pyx_t_8 = Py_BuildValue("("  __PYX_BUILD_PY_SSIZE_T  ")", ((Py_ssize_t)__pyx_v_num_nodes)); if (unlikely(!__pyx_t_8)) __PYX_ERR(0, 1619, __pyx_L1_error)
+  __pyx_t_8 = Py_BuildValue("("  __PYX_BUILD_PY_SSIZE_T  ")", ((Py_ssize_t)__pyx_v_num_nodes)); if (unlikely(!__pyx_t_8)) __PYX_ERR(0, 1622, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_8);
   #if CYTHON_COMPILING_IN_LIMITED_API
-  __pyx_t_12 = PyBytes_AsString(__pyx_t_3); if (unlikely(!__pyx_t_12)) __PYX_ERR(0, 1619, __pyx_L1_error)
+  __pyx_t_12 = PyBytes_AsString(__pyx_t_3); if (unlikely(!__pyx_t_12)) __PYX_ERR(0, 1622, __pyx_L1_error)
   #else
   __pyx_t_12 = PyBytes_AS_STRING(__pyx_t_3);
   #endif
-  __pyx_t_11 = __pyx_array_new(__pyx_t_8, sizeof(int), __pyx_t_12, "fortran", (char *) __pyx_t_14); if (unlikely(!__pyx_t_11)) __PYX_ERR(0, 1619, __pyx_L1_error)
+  __pyx_t_11 = __pyx_array_new(__pyx_t_8, sizeof(int), __pyx_t_12, "fortran", (char *) __pyx_t_14); if (unlikely(!__pyx_t_11)) __PYX_ERR(0, 1622, __pyx_L1_error)
   __Pyx_GOTREF((PyObject *)__pyx_t_11);
   __Pyx_DECREF(__pyx_t_8); __pyx_t_8 = 0;
   __Pyx_DECREF(__pyx_t_3); __pyx_t_3 = 0;
-  __pyx_t_15 = __Pyx_PyObject_to_MemoryviewSlice_dc_int(((PyObject *)__pyx_t_11), PyBUF_WRITABLE); if (unlikely(!__pyx_t_15.memview)) __PYX_ERR(0, 1619, __pyx_L1_error)
+  __pyx_t_15 = __Pyx_PyObject_to_MemoryviewSlice_dc_int(((PyObject *)__pyx_t_11), PyBUF_WRITABLE); if (unlikely(!__pyx_t_15.memview)) __PYX_ERR(0, 1622, __pyx_L1_error)
   __Pyx_DECREF((PyObject *)__pyx_t_11); __pyx_t_11 = 0;
   __PYX_XCLEAR_MEMVIEW(&__pyx_v_self->node_level, 0);
   __pyx_v_self->node_level = __pyx_t_15;
   __pyx_t_15.memview = NULL;
   __pyx_t_15.data = NULL;
 
-  /* "hdbscan/_hdbscan_boruvka.pyx":1620
+  /* "hdbscan/_hdbscan_boruvka.pyx":1623
  *         self.node_point_index = (<np.intp_t[:num_nodes:1]> (<np.intp_t *> self.node_point_index_arr.data))
  *         self.node_level = (<int[:num_nodes:1]> (<int *> self.node_level_arr.data))
  *         self.node_max_dist = (<np.double_t[:num_nodes:1]> (<np.double_t *> self.node_max_dist_arr.data))             # <<<<<<<<<<<<<<
@@ -37048,29 +37238,29 @@ static PyObject *__pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm
   __Pyx_DECREF(__pyx_t_3); __pyx_t_3 = 0;
   if (!__pyx_t_16) {
     PyErr_SetString(PyExc_ValueError,"Cannot create cython.array from NULL pointer");
-    __PYX_ERR(0, 1620, __pyx_L1_error)
+    __PYX_ERR(0, 1623, __pyx_L1_error)
   }
-  __pyx_t_8 = __pyx_format_from_typeinfo(&__Pyx_TypeInfo_nn___pyx_t_5numpy_double_t); if (unlikely(!__pyx_t_8)) __PYX_ERR(0, 1620, __pyx_L1_error)
+  __pyx_t_8 = __pyx_format_from_typeinfo(&__Pyx_TypeInfo_nn___pyx_t_5numpy_double_t); if (unlikely(!__pyx_t_8)) __PYX_ERR(0, 1623, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_8);
-  __pyx_t_3 = Py_BuildValue("("  __PYX_BUILD_PY_SSIZE_T  ")", ((Py_ssize_t)__pyx_v_num_nodes)); if (unlikely(!__pyx_t_3)) __PYX_ERR(0, 1620, __pyx_L1_error)
+  __pyx_t_3 = Py_BuildValue("("  __PYX_BUILD_PY_SSIZE_T  ")", ((Py_ssize_t)__pyx_v_num_nodes)); if (unlikely(!__pyx_t_3)) __PYX_ERR(0, 1623, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_3);
   #if CYTHON_COMPILING_IN_LIMITED_API
-  __pyx_t_12 = PyBytes_AsString(__pyx_t_8); if (unlikely(!__pyx_t_12)) __PYX_ERR(0, 1620, __pyx_L1_error)
+  __pyx_t_12 = PyBytes_AsString(__pyx_t_8); if (unlikely(!__pyx_t_12)) __PYX_ERR(0, 1623, __pyx_L1_error)
   #else
   __pyx_t_12 = PyBytes_AS_STRING(__pyx_t_8);
   #endif
-  __pyx_t_11 = __pyx_array_new(__pyx_t_3, sizeof(__pyx_t_5numpy_double_t), __pyx_t_12, "fortran", (char *) __pyx_t_16); if (unlikely(!__pyx_t_11)) __PYX_ERR(0, 1620, __pyx_L1_error)
+  __pyx_t_11 = __pyx_array_new(__pyx_t_3, sizeof(__pyx_t_5numpy_double_t), __pyx_t_12, "fortran", (char *) __pyx_t_16); if (unlikely(!__pyx_t_11)) __PYX_ERR(0, 1623, __pyx_L1_error)
   __Pyx_GOTREF((PyObject *)__pyx_t_11);
   __Pyx_DECREF(__pyx_t_3); __pyx_t_3 = 0;
   __Pyx_DECREF(__pyx_t_8); __pyx_t_8 = 0;
-  __pyx_t_17 = __Pyx_PyObject_to_MemoryviewSlice_dc_nn___pyx_t_5numpy_double_t(((PyObject *)__pyx_t_11), PyBUF_WRITABLE); if (unlikely(!__pyx_t_17.memview)) __PYX_ERR(0, 1620, __pyx_L1_error)
+  __pyx_t_17 = __Pyx_PyObject_to_MemoryviewSlice_dc_nn___pyx_t_5numpy_double_t(((PyObject *)__pyx_t_11), PyBUF_WRITABLE); if (unlikely(!__pyx_t_17.memview)) __PYX_ERR(0, 1623, __pyx_L1_error)
   __Pyx_DECREF((PyObject *)__pyx_t_11); __pyx_t_11 = 0;
   __PYX_XCLEAR_MEMVIEW(&__pyx_v_self->node_max_dist, 0);
   __pyx_v_self->node_max_dist = __pyx_t_17;
   __pyx_t_17.memview = NULL;
   __pyx_t_17.data = NULL;
 
-  /* "hdbscan/_hdbscan_boruvka.pyx":1621
+  /* "hdbscan/_hdbscan_boruvka.pyx":1624
  *         self.node_level = (<int[:num_nodes:1]> (<int *> self.node_level_arr.data))
  *         self.node_max_dist = (<np.double_t[:num_nodes:1]> (<np.double_t *> self.node_max_dist_arr.data))
  *         self.node_num_children = (<np.intp_t[:num_nodes:1]> (<np.intp_t *> self.node_num_children_arr.data))             # <<<<<<<<<<<<<<
@@ -37083,29 +37273,29 @@ static PyObject *__pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm
   __Pyx_DECREF(__pyx_t_8); __pyx_t_8 = 0;
   if (!__pyx_t_10) {
     PyErr_SetString(PyExc_ValueError,"Cannot create cython.array from NULL pointer");
-    __PYX_ERR(0, 1621, __pyx_L1_error)
+    __PYX_ERR(0, 1624, __pyx_L1_error)
   }
-  __pyx_t_3 = __pyx_format_from_typeinfo(&__Pyx_TypeInfo_nn___pyx_t_5numpy_intp_t); if (unlikely(!__pyx_t_3)) __PYX_ERR(0, 1621, __pyx_L1_error)
+  __pyx_t_3 = __pyx_format_from_typeinfo(&__Pyx_TypeInfo_nn___pyx_t_5numpy_intp_t); if (unlikely(!__pyx_t_3)) __PYX_ERR(0, 1624, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_3);
-  __pyx_t_8 = Py_BuildValue("("  __PYX_BUILD_PY_SSIZE_T  ")", ((Py_ssize_t)__pyx_v_num_nodes)); if (unlikely(!__pyx_t_8)) __PYX_ERR(0, 1621, __pyx_L1_error)
+  __pyx_t_8 = Py_BuildValue("("  __PYX_BUILD_PY_SSIZE_T  ")", ((Py_ssize_t)__pyx_v_num_nodes)); if (unlikely(!__pyx_t_8)) __PYX_ERR(0, 1624, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_8);
   #if CYTHON_COMPILING_IN_LIMITED_API
-  __pyx_t_12 = PyBytes_AsString(__pyx_t_3); if (unlikely(!__pyx_t_12)) __PYX_ERR(0, 1621, __pyx_L1_error)
+  __pyx_t_12 = PyBytes_AsString(__pyx_t_3); if (unlikely(!__pyx_t_12)) __PYX_ERR(0, 1624, __pyx_L1_error)
   #else
   __pyx_t_12 = PyBytes_AS_STRING(__pyx_t_3);
   #endif
-  __pyx_t_11 = __pyx_array_new(__pyx_t_8, sizeof(__pyx_t_5numpy_intp_t), __pyx_t_12, "fortran", (char *) __pyx_t_10); if (unlikely(!__pyx_t_11)) __PYX_ERR(0, 1621, __pyx_L1_error)
+  __pyx_t_11 = __pyx_array_new(__pyx_t_8, sizeof(__pyx_t_5numpy_intp_t), __pyx_t_12, "fortran", (char *) __pyx_t_10); if (unlikely(!__pyx_t_11)) __PYX_ERR(0, 1624, __pyx_L1_error)
   __Pyx_GOTREF((PyObject *)__pyx_t_11);
   __Pyx_DECREF(__pyx_t_8); __pyx_t_8 = 0;
   __Pyx_DECREF(__pyx_t_3); __pyx_t_3 = 0;
-  __pyx_t_13 = __Pyx_PyObject_to_MemoryviewSlice_dc_nn___pyx_t_5numpy_intp_t(((PyObject *)__pyx_t_11), PyBUF_WRITABLE); if (unlikely(!__pyx_t_13.memview)) __PYX_ERR(0, 1621, __pyx_L1_error)
+  __pyx_t_13 = __Pyx_PyObject_to_MemoryviewSlice_dc_nn___pyx_t_5numpy_intp_t(((PyObject *)__pyx_t_11), PyBUF_WRITABLE); if (unlikely(!__pyx_t_13.memview)) __PYX_ERR(0, 1624, __pyx_L1_error)
   __Pyx_DECREF((PyObject *)__pyx_t_11); __pyx_t_11 = 0;
   __PYX_XCLEAR_MEMVIEW(&__pyx_v_self->node_num_children, 0);
   __pyx_v_self->node_num_children = __pyx_t_13;
   __pyx_t_13.memview = NULL;
   __pyx_t_13.data = NULL;
 
-  /* "hdbscan/_hdbscan_boruvka.pyx":1622
+  /* "hdbscan/_hdbscan_boruvka.pyx":1625
  *         self.node_max_dist = (<np.double_t[:num_nodes:1]> (<np.double_t *> self.node_max_dist_arr.data))
  *         self.node_num_children = (<np.intp_t[:num_nodes:1]> (<np.intp_t *> self.node_num_children_arr.data))
  *         self.node_children_start = (<np.intp_t[:num_nodes:1]> (<np.intp_t *> self.node_children_start_arr.data))             # <<<<<<<<<<<<<<
@@ -37118,29 +37308,29 @@ static PyObject *__pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm
   __Pyx_DECREF(__pyx_t_3); __pyx_t_3 = 0;
   if (!__pyx_t_10) {
     PyErr_SetString(PyExc_ValueError,"Cannot create cython.array from NULL pointer");
-    __PYX_ERR(0, 1622, __pyx_L1_error)
+    __PYX_ERR(0, 1625, __pyx_L1_error)
   }
-  __pyx_t_8 = __pyx_format_from_typeinfo(&__Pyx_TypeInfo_nn___pyx_t_5numpy_intp_t); if (unlikely(!__pyx_t_8)) __PYX_ERR(0, 1622, __pyx_L1_error)
+  __pyx_t_8 = __pyx_format_from_typeinfo(&__Pyx_TypeInfo_nn___pyx_t_5numpy_intp_t); if (unlikely(!__pyx_t_8)) __PYX_ERR(0, 1625, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_8);
-  __pyx_t_3 = Py_BuildValue("("  __PYX_BUILD_PY_SSIZE_T  ")", ((Py_ssize_t)__pyx_v_num_nodes)); if (unlikely(!__pyx_t_3)) __PYX_ERR(0, 1622, __pyx_L1_error)
+  __pyx_t_3 = Py_BuildValue("("  __PYX_BUILD_PY_SSIZE_T  ")", ((Py_ssize_t)__pyx_v_num_nodes)); if (unlikely(!__pyx_t_3)) __PYX_ERR(0, 1625, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_3);
   #if CYTHON_COMPILING_IN_LIMITED_API
-  __pyx_t_12 = PyBytes_AsString(__pyx_t_8); if (unlikely(!__pyx_t_12)) __PYX_ERR(0, 1622, __pyx_L1_error)
+  __pyx_t_12 = PyBytes_AsString(__pyx_t_8); if (unlikely(!__pyx_t_12)) __PYX_ERR(0, 1625, __pyx_L1_error)
   #else
   __pyx_t_12 = PyBytes_AS_STRING(__pyx_t_8);
   #endif
-  __pyx_t_11 = __pyx_array_new(__pyx_t_3, sizeof(__pyx_t_5numpy_intp_t), __pyx_t_12, "fortran", (char *) __pyx_t_10); if (unlikely(!__pyx_t_11)) __PYX_ERR(0, 1622, __pyx_L1_error)
+  __pyx_t_11 = __pyx_array_new(__pyx_t_3, sizeof(__pyx_t_5numpy_intp_t), __pyx_t_12, "fortran", (char *) __pyx_t_10); if (unlikely(!__pyx_t_11)) __PYX_ERR(0, 1625, __pyx_L1_error)
   __Pyx_GOTREF((PyObject *)__pyx_t_11);
   __Pyx_DECREF(__pyx_t_3); __pyx_t_3 = 0;
   __Pyx_DECREF(__pyx_t_8); __pyx_t_8 = 0;
-  __pyx_t_13 = __Pyx_PyObject_to_MemoryviewSlice_dc_nn___pyx_t_5numpy_intp_t(((PyObject *)__pyx_t_11), PyBUF_WRITABLE); if (unlikely(!__pyx_t_13.memview)) __PYX_ERR(0, 1622, __pyx_L1_error)
+  __pyx_t_13 = __Pyx_PyObject_to_MemoryviewSlice_dc_nn___pyx_t_5numpy_intp_t(((PyObject *)__pyx_t_11), PyBUF_WRITABLE); if (unlikely(!__pyx_t_13.memview)) __PYX_ERR(0, 1625, __pyx_L1_error)
   __Pyx_DECREF((PyObject *)__pyx_t_11); __pyx_t_11 = 0;
   __PYX_XCLEAR_MEMVIEW(&__pyx_v_self->node_children_start, 0);
   __pyx_v_self->node_children_start = __pyx_t_13;
   __pyx_t_13.memview = NULL;
   __pyx_t_13.data = NULL;
 
-  /* "hdbscan/_hdbscan_boruvka.pyx":1623
+  /* "hdbscan/_hdbscan_boruvka.pyx":1626
  *         self.node_num_children = (<np.intp_t[:num_nodes:1]> (<np.intp_t *> self.node_num_children_arr.data))
  *         self.node_children_start = (<np.intp_t[:num_nodes:1]> (<np.intp_t *> self.node_children_start_arr.data))
  *         self.node_parent = (<np.intp_t[:num_nodes:1]> (<np.intp_t *> self.node_parent_arr.data))             # <<<<<<<<<<<<<<
@@ -37153,29 +37343,29 @@ static PyObject *__pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm
   __Pyx_DECREF(__pyx_t_8); __pyx_t_8 = 0;
   if (!__pyx_t_10) {
     PyErr_SetString(PyExc_ValueError,"Cannot create cython.array from NULL pointer");
-    __PYX_ERR(0, 1623, __pyx_L1_error)
+    __PYX_ERR(0, 1626, __pyx_L1_error)
   }
-  __pyx_t_3 = __pyx_format_from_typeinfo(&__Pyx_TypeInfo_nn___pyx_t_5numpy_intp_t); if (unlikely(!__pyx_t_3)) __PYX_ERR(0, 1623, __pyx_L1_error)
+  __pyx_t_3 = __pyx_format_from_typeinfo(&__Pyx_TypeInfo_nn___pyx_t_5numpy_intp_t); if (unlikely(!__pyx_t_3)) __PYX_ERR(0, 1626, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_3);
-  __pyx_t_8 = Py_BuildValue("("  __PYX_BUILD_PY_SSIZE_T  ")", ((Py_ssize_t)__pyx_v_num_nodes)); if (unlikely(!__pyx_t_8)) __PYX_ERR(0, 1623, __pyx_L1_error)
+  __pyx_t_8 = Py_BuildValue("("  __PYX_BUILD_PY_SSIZE_T  ")", ((Py_ssize_t)__pyx_v_num_nodes)); if (unlikely(!__pyx_t_8)) __PYX_ERR(0, 1626, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_8);
   #if CYTHON_COMPILING_IN_LIMITED_API
-  __pyx_t_12 = PyBytes_AsString(__pyx_t_3); if (unlikely(!__pyx_t_12)) __PYX_ERR(0, 1623, __pyx_L1_error)
+  __pyx_t_12 = PyBytes_AsString(__pyx_t_3); if (unlikely(!__pyx_t_12)) __PYX_ERR(0, 1626, __pyx_L1_error)
   #else
   __pyx_t_12 = PyBytes_AS_STRING(__pyx_t_3);
   #endif
-  __pyx_t_11 = __pyx_array_new(__pyx_t_8, sizeof(__pyx_t_5numpy_intp_t), __pyx_t_12, "fortran", (char *) __pyx_t_10); if (unlikely(!__pyx_t_11)) __PYX_ERR(0, 1623, __pyx_L1_error)
+  __pyx_t_11 = __pyx_array_new(__pyx_t_8, sizeof(__pyx_t_5numpy_intp_t), __pyx_t_12, "fortran", (char *) __pyx_t_10); if (unlikely(!__pyx_t_11)) __PYX_ERR(0, 1626, __pyx_L1_error)
   __Pyx_GOTREF((PyObject *)__pyx_t_11);
   __Pyx_DECREF(__pyx_t_8); __pyx_t_8 = 0;
   __Pyx_DECREF(__pyx_t_3); __pyx_t_3 = 0;
-  __pyx_t_13 = __Pyx_PyObject_to_MemoryviewSlice_dc_nn___pyx_t_5numpy_intp_t(((PyObject *)__pyx_t_11), PyBUF_WRITABLE); if (unlikely(!__pyx_t_13.memview)) __PYX_ERR(0, 1623, __pyx_L1_error)
+  __pyx_t_13 = __Pyx_PyObject_to_MemoryviewSlice_dc_nn___pyx_t_5numpy_intp_t(((PyObject *)__pyx_t_11), PyBUF_WRITABLE); if (unlikely(!__pyx_t_13.memview)) __PYX_ERR(0, 1626, __pyx_L1_error)
   __Pyx_DECREF((PyObject *)__pyx_t_11); __pyx_t_11 = 0;
   __PYX_XCLEAR_MEMVIEW(&__pyx_v_self->node_parent, 0);
   __pyx_v_self->node_parent = __pyx_t_13;
   __pyx_t_13.memview = NULL;
   __pyx_t_13.data = NULL;
 
-  /* "hdbscan/_hdbscan_boruvka.pyx":1624
+  /* "hdbscan/_hdbscan_boruvka.pyx":1627
  *         self.node_children_start = (<np.intp_t[:num_nodes:1]> (<np.intp_t *> self.node_children_start_arr.data))
  *         self.node_parent = (<np.intp_t[:num_nodes:1]> (<np.intp_t *> self.node_parent_arr.data))
  *         self.node_is_leaf = (<np.int8_t[:num_nodes:1]> (<np.int8_t *> self.node_is_leaf_arr.data))             # <<<<<<<<<<<<<<
@@ -37187,30 +37377,30 @@ static PyObject *__pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm
   __pyx_t_18 = ((__pyx_t_5numpy_int8_t *)__pyx_f_5numpy_7ndarray_4data_data(((PyArrayObject *)__pyx_t_3)));
   if (!__pyx_t_18) {
     PyErr_SetString(PyExc_ValueError,"Cannot create cython.array from NULL pointer");
-    __PYX_ERR(0, 1624, __pyx_L1_error)
+    __PYX_ERR(0, 1627, __pyx_L1_error)
   }
-  __pyx_t_5 = __pyx_format_from_typeinfo(&__Pyx_TypeInfo_nn___pyx_t_5numpy_int8_t); if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 1624, __pyx_L1_error)
+  __pyx_t_5 = __pyx_format_from_typeinfo(&__Pyx_TypeInfo_nn___pyx_t_5numpy_int8_t); if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 1627, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_5);
-  __pyx_t_8 = Py_BuildValue("("  __PYX_BUILD_PY_SSIZE_T  ")", ((Py_ssize_t)__pyx_v_num_nodes)); if (unlikely(!__pyx_t_8)) __PYX_ERR(0, 1624, __pyx_L1_error)
+  __pyx_t_8 = Py_BuildValue("("  __PYX_BUILD_PY_SSIZE_T  ")", ((Py_ssize_t)__pyx_v_num_nodes)); if (unlikely(!__pyx_t_8)) __PYX_ERR(0, 1627, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_8);
   #if CYTHON_COMPILING_IN_LIMITED_API
-  __pyx_t_12 = PyBytes_AsString(__pyx_t_5); if (unlikely(!__pyx_t_12)) __PYX_ERR(0, 1624, __pyx_L1_error)
+  __pyx_t_12 = PyBytes_AsString(__pyx_t_5); if (unlikely(!__pyx_t_12)) __PYX_ERR(0, 1627, __pyx_L1_error)
   #else
   __pyx_t_12 = PyBytes_AS_STRING(__pyx_t_5);
   #endif
-  __pyx_t_11 = __pyx_array_new(__pyx_t_8, sizeof(__pyx_t_5numpy_int8_t), __pyx_t_12, "fortran", (char *) __pyx_t_18); if (unlikely(!__pyx_t_11)) __PYX_ERR(0, 1624, __pyx_L1_error)
+  __pyx_t_11 = __pyx_array_new(__pyx_t_8, sizeof(__pyx_t_5numpy_int8_t), __pyx_t_12, "fortran", (char *) __pyx_t_18); if (unlikely(!__pyx_t_11)) __PYX_ERR(0, 1627, __pyx_L1_error)
   __Pyx_GOTREF((PyObject *)__pyx_t_11);
   __Pyx_DECREF(__pyx_t_8); __pyx_t_8 = 0;
   __Pyx_DECREF(__pyx_t_5); __pyx_t_5 = 0;
   __Pyx_DECREF(__pyx_t_3); __pyx_t_3 = 0;
-  __pyx_t_19 = __Pyx_PyObject_to_MemoryviewSlice_dc_nn___pyx_t_5numpy_int8_t(((PyObject *)__pyx_t_11), PyBUF_WRITABLE); if (unlikely(!__pyx_t_19.memview)) __PYX_ERR(0, 1624, __pyx_L1_error)
+  __pyx_t_19 = __Pyx_PyObject_to_MemoryviewSlice_dc_nn___pyx_t_5numpy_int8_t(((PyObject *)__pyx_t_11), PyBUF_WRITABLE); if (unlikely(!__pyx_t_19.memview)) __PYX_ERR(0, 1627, __pyx_L1_error)
   __Pyx_DECREF((PyObject *)__pyx_t_11); __pyx_t_11 = 0;
   __PYX_XCLEAR_MEMVIEW(&__pyx_v_self->node_is_leaf, 0);
   __pyx_v_self->node_is_leaf = __pyx_t_19;
   __pyx_t_19.memview = NULL;
   __pyx_t_19.data = NULL;
 
-  /* "hdbscan/_hdbscan_boruvka.pyx":1625
+  /* "hdbscan/_hdbscan_boruvka.pyx":1628
  *         self.node_parent = (<np.intp_t[:num_nodes:1]> (<np.intp_t *> self.node_parent_arr.data))
  *         self.node_is_leaf = (<np.int8_t[:num_nodes:1]> (<np.int8_t *> self.node_is_leaf_arr.data))
  *         self.node_max_core_dist = (<np.double_t[:num_nodes:1]> (<np.double_t *> self.node_max_core_dist_arr.data))             # <<<<<<<<<<<<<<
@@ -37223,41 +37413,41 @@ static PyObject *__pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm
   __Pyx_DECREF(__pyx_t_3); __pyx_t_3 = 0;
   if (!__pyx_t_16) {
     PyErr_SetString(PyExc_ValueError,"Cannot create cython.array from NULL pointer");
-    __PYX_ERR(0, 1625, __pyx_L1_error)
+    __PYX_ERR(0, 1628, __pyx_L1_error)
   }
-  __pyx_t_5 = __pyx_format_from_typeinfo(&__Pyx_TypeInfo_nn___pyx_t_5numpy_double_t); if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 1625, __pyx_L1_error)
+  __pyx_t_5 = __pyx_format_from_typeinfo(&__Pyx_TypeInfo_nn___pyx_t_5numpy_double_t); if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 1628, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_5);
-  __pyx_t_3 = Py_BuildValue("("  __PYX_BUILD_PY_SSIZE_T  ")", ((Py_ssize_t)__pyx_v_num_nodes)); if (unlikely(!__pyx_t_3)) __PYX_ERR(0, 1625, __pyx_L1_error)
+  __pyx_t_3 = Py_BuildValue("("  __PYX_BUILD_PY_SSIZE_T  ")", ((Py_ssize_t)__pyx_v_num_nodes)); if (unlikely(!__pyx_t_3)) __PYX_ERR(0, 1628, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_3);
   #if CYTHON_COMPILING_IN_LIMITED_API
-  __pyx_t_12 = PyBytes_AsString(__pyx_t_5); if (unlikely(!__pyx_t_12)) __PYX_ERR(0, 1625, __pyx_L1_error)
+  __pyx_t_12 = PyBytes_AsString(__pyx_t_5); if (unlikely(!__pyx_t_12)) __PYX_ERR(0, 1628, __pyx_L1_error)
   #else
   __pyx_t_12 = PyBytes_AS_STRING(__pyx_t_5);
   #endif
-  __pyx_t_11 = __pyx_array_new(__pyx_t_3, sizeof(__pyx_t_5numpy_double_t), __pyx_t_12, "fortran", (char *) __pyx_t_16); if (unlikely(!__pyx_t_11)) __PYX_ERR(0, 1625, __pyx_L1_error)
+  __pyx_t_11 = __pyx_array_new(__pyx_t_3, sizeof(__pyx_t_5numpy_double_t), __pyx_t_12, "fortran", (char *) __pyx_t_16); if (unlikely(!__pyx_t_11)) __PYX_ERR(0, 1628, __pyx_L1_error)
   __Pyx_GOTREF((PyObject *)__pyx_t_11);
   __Pyx_DECREF(__pyx_t_3); __pyx_t_3 = 0;
   __Pyx_DECREF(__pyx_t_5); __pyx_t_5 = 0;
-  __pyx_t_17 = __Pyx_PyObject_to_MemoryviewSlice_dc_nn___pyx_t_5numpy_double_t(((PyObject *)__pyx_t_11), PyBUF_WRITABLE); if (unlikely(!__pyx_t_17.memview)) __PYX_ERR(0, 1625, __pyx_L1_error)
+  __pyx_t_17 = __Pyx_PyObject_to_MemoryviewSlice_dc_nn___pyx_t_5numpy_double_t(((PyObject *)__pyx_t_11), PyBUF_WRITABLE); if (unlikely(!__pyx_t_17.memview)) __PYX_ERR(0, 1628, __pyx_L1_error)
   __Pyx_DECREF((PyObject *)__pyx_t_11); __pyx_t_11 = 0;
   __PYX_XCLEAR_MEMVIEW(&__pyx_v_self->node_max_core_dist, 0);
   __pyx_v_self->node_max_core_dist = __pyx_t_17;
   __pyx_t_17.memview = NULL;
   __pyx_t_17.data = NULL;
 
-  /* "hdbscan/_hdbscan_boruvka.pyx":1627
+  /* "hdbscan/_hdbscan_boruvka.pyx":1630
  *         self.node_max_core_dist = (<np.double_t[:num_nodes:1]> (<np.double_t *> self.node_max_core_dist_arr.data))
  * 
  *         cdef dict node_to_id = {}             # <<<<<<<<<<<<<<
  *         cdef np.intp_t idx
  *         cdef CoverTreeNode node
 */
-  __pyx_t_5 = __Pyx_PyDict_NewPresized(0); if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 1627, __pyx_L1_error)
+  __pyx_t_5 = __Pyx_PyDict_NewPresized(0); if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 1630, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_5);
   __pyx_v_node_to_id = ((PyObject*)__pyx_t_5);
   __pyx_t_5 = 0;
 
-  /* "hdbscan/_hdbscan_boruvka.pyx":1632
+  /* "hdbscan/_hdbscan_boruvka.pyx":1635
  *         cdef bint is_synthetic
  * 
  *         for idx in range(num_nodes):             # <<<<<<<<<<<<<<
@@ -37269,7 +37459,7 @@ static PyObject *__pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm
   for (__pyx_t_22 = 0; __pyx_t_22 < __pyx_t_21; __pyx_t_22+=1) {
     __pyx_v_idx = __pyx_t_22;
 
-    /* "hdbscan/_hdbscan_boruvka.pyx":1633
+    /* "hdbscan/_hdbscan_boruvka.pyx":1636
  * 
  *         for idx in range(num_nodes):
  *             node, is_synthetic = flat_list[idx]             # <<<<<<<<<<<<<<
@@ -37284,7 +37474,7 @@ static PyObject *__pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm
       if (unlikely(size != 2)) {
         if (size > 2) __Pyx_RaiseTooManyValuesError(2);
         else if (size >= 0) __Pyx_RaiseNeedMoreValuesError(size);
-        __PYX_ERR(0, 1633, __pyx_L1_error)
+        __PYX_ERR(0, 1636, __pyx_L1_error)
       }
       #if CYTHON_ASSUME_SAFE_MACROS && !CYTHON_AVOID_BORROWED_REFS
       if (likely(PyTuple_CheckExact(sequence))) {
@@ -37294,22 +37484,22 @@ static PyObject *__pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm
         __Pyx_INCREF(__pyx_t_8);
       } else {
         __pyx_t_3 = __Pyx_PyList_GetItemRefFast(sequence, 0, __Pyx_ReferenceSharing_SharedReference);
-        if (unlikely(!__pyx_t_3)) __PYX_ERR(0, 1633, __pyx_L1_error)
+        if (unlikely(!__pyx_t_3)) __PYX_ERR(0, 1636, __pyx_L1_error)
         __Pyx_XGOTREF(__pyx_t_3);
         __pyx_t_8 = __Pyx_PyList_GetItemRefFast(sequence, 1, __Pyx_ReferenceSharing_SharedReference);
-        if (unlikely(!__pyx_t_8)) __PYX_ERR(0, 1633, __pyx_L1_error)
+        if (unlikely(!__pyx_t_8)) __PYX_ERR(0, 1636, __pyx_L1_error)
         __Pyx_XGOTREF(__pyx_t_8);
       }
       #else
-      __pyx_t_3 = __Pyx_PySequence_ITEM(sequence, 0); if (unlikely(!__pyx_t_3)) __PYX_ERR(0, 1633, __pyx_L1_error)
+      __pyx_t_3 = __Pyx_PySequence_ITEM(sequence, 0); if (unlikely(!__pyx_t_3)) __PYX_ERR(0, 1636, __pyx_L1_error)
       __Pyx_GOTREF(__pyx_t_3);
-      __pyx_t_8 = __Pyx_PySequence_ITEM(sequence, 1); if (unlikely(!__pyx_t_8)) __PYX_ERR(0, 1633, __pyx_L1_error)
+      __pyx_t_8 = __Pyx_PySequence_ITEM(sequence, 1); if (unlikely(!__pyx_t_8)) __PYX_ERR(0, 1636, __pyx_L1_error)
       __Pyx_GOTREF(__pyx_t_8);
       #endif
       __Pyx_DECREF(__pyx_t_5); __pyx_t_5 = 0;
     } else {
       Py_ssize_t index = -1;
-      __pyx_t_1 = PyObject_GetIter(__pyx_t_5); if (unlikely(!__pyx_t_1)) __PYX_ERR(0, 1633, __pyx_L1_error)
+      __pyx_t_1 = PyObject_GetIter(__pyx_t_5); if (unlikely(!__pyx_t_1)) __PYX_ERR(0, 1636, __pyx_L1_error)
       __Pyx_GOTREF(__pyx_t_1);
       __Pyx_DECREF(__pyx_t_5); __pyx_t_5 = 0;
       __pyx_t_23 = (CYTHON_COMPILING_IN_LIMITED_API) ? PyIter_Next : __Pyx_PyObject_GetIterNextFunc(__pyx_t_1);
@@ -37317,7 +37507,7 @@ static PyObject *__pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm
       __Pyx_GOTREF(__pyx_t_3);
       index = 1; __pyx_t_8 = __pyx_t_23(__pyx_t_1); if (unlikely(!__pyx_t_8)) goto __pyx_L6_unpacking_failed;
       __Pyx_GOTREF(__pyx_t_8);
-      if (__Pyx_IternextUnpackEndCheck(__pyx_t_23(__pyx_t_1), 2) < (0)) __PYX_ERR(0, 1633, __pyx_L1_error)
+      if (__Pyx_IternextUnpackEndCheck(__pyx_t_23(__pyx_t_1), 2) < (0)) __PYX_ERR(0, 1636, __pyx_L1_error)
       __pyx_t_23 = NULL;
       __Pyx_DECREF(__pyx_t_1); __pyx_t_1 = 0;
       goto __pyx_L7_unpacking_done;
@@ -37325,24 +37515,24 @@ static PyObject *__pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm
       __Pyx_DECREF(__pyx_t_1); __pyx_t_1 = 0;
       __pyx_t_23 = NULL;
       if (__Pyx_IterFinish() == 0) __Pyx_RaiseNeedMoreValuesError(index);
-      __PYX_ERR(0, 1633, __pyx_L1_error)
+      __PYX_ERR(0, 1636, __pyx_L1_error)
       __pyx_L7_unpacking_done:;
     }
-    if (!(likely(((__pyx_t_3) == Py_None) || likely(__Pyx_TypeTest(__pyx_t_3, __pyx_mstate_global->__pyx_ptype_9CoverTree_11_cover_tree_CoverTreeNode))))) __PYX_ERR(0, 1633, __pyx_L1_error)
-    __pyx_t_2 = __Pyx_PyObject_IsTrue(__pyx_t_8); if (unlikely((__pyx_t_2 == (int)-1) && PyErr_Occurred())) __PYX_ERR(0, 1633, __pyx_L1_error)
+    if (!(likely(((__pyx_t_3) == Py_None) || likely(__Pyx_TypeTest(__pyx_t_3, __pyx_mstate_global->__pyx_ptype_9CoverTree_11_cover_tree_CoverTreeNode))))) __PYX_ERR(0, 1636, __pyx_L1_error)
+    __pyx_t_2 = __Pyx_PyObject_IsTrue(__pyx_t_8); if (unlikely((__pyx_t_2 == (int)-1) && PyErr_Occurred())) __PYX_ERR(0, 1636, __pyx_L1_error)
     __Pyx_DECREF(__pyx_t_8); __pyx_t_8 = 0;
     __Pyx_XDECREF_SET(__pyx_v_node, ((struct __pyx_obj_9CoverTree_11_cover_tree_CoverTreeNode *)__pyx_t_3));
     __pyx_t_3 = 0;
     __pyx_v_is_synthetic = __pyx_t_2;
 
-    /* "hdbscan/_hdbscan_boruvka.pyx":1634
+    /* "hdbscan/_hdbscan_boruvka.pyx":1637
  *         for idx in range(num_nodes):
  *             node, is_synthetic = flat_list[idx]
  *             node_to_id[(id(node), is_synthetic)] = idx             # <<<<<<<<<<<<<<
  * 
  *         cdef list children_lists = [[] for _ in range(num_nodes)]
 */
-    __pyx_t_5 = __Pyx_PyLong_From_npy_intp(__pyx_v_idx); if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 1634, __pyx_L1_error)
+    __pyx_t_5 = __Pyx_PyLong_From_npy_intp(__pyx_v_idx); if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 1637, __pyx_L1_error)
     __Pyx_GOTREF(__pyx_t_5);
     __pyx_t_3 = NULL;
     __pyx_t_9 = 1;
@@ -37350,25 +37540,25 @@ static PyObject *__pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm
       PyObject *__pyx_callargs[2] = {__pyx_t_3, ((PyObject *)__pyx_v_node)};
       __pyx_t_8 = __Pyx_PyObject_FastCall((PyObject*)__pyx_builtin_id, __pyx_callargs+__pyx_t_9, (2-__pyx_t_9) | (__pyx_t_9*__Pyx_PY_VECTORCALL_ARGUMENTS_OFFSET));
       __Pyx_XDECREF(__pyx_t_3); __pyx_t_3 = 0;
-      if (unlikely(!__pyx_t_8)) __PYX_ERR(0, 1634, __pyx_L1_error)
+      if (unlikely(!__pyx_t_8)) __PYX_ERR(0, 1637, __pyx_L1_error)
       __Pyx_GOTREF(__pyx_t_8);
     }
-    __pyx_t_3 = __Pyx_PyBool_FromLong(__pyx_v_is_synthetic); if (unlikely(!__pyx_t_3)) __PYX_ERR(0, 1634, __pyx_L1_error)
+    __pyx_t_3 = __Pyx_PyBool_FromLong(__pyx_v_is_synthetic); if (unlikely(!__pyx_t_3)) __PYX_ERR(0, 1637, __pyx_L1_error)
     __Pyx_GOTREF(__pyx_t_3);
-    __pyx_t_1 = PyTuple_New(2); if (unlikely(!__pyx_t_1)) __PYX_ERR(0, 1634, __pyx_L1_error)
+    __pyx_t_1 = PyTuple_New(2); if (unlikely(!__pyx_t_1)) __PYX_ERR(0, 1637, __pyx_L1_error)
     __Pyx_GOTREF(__pyx_t_1);
     __Pyx_GIVEREF(__pyx_t_8);
-    if (__Pyx_PyTuple_SET_ITEM(__pyx_t_1, 0, __pyx_t_8) != (0)) __PYX_ERR(0, 1634, __pyx_L1_error);
+    if (__Pyx_PyTuple_SET_ITEM(__pyx_t_1, 0, __pyx_t_8) != (0)) __PYX_ERR(0, 1637, __pyx_L1_error);
     __Pyx_GIVEREF(__pyx_t_3);
-    if (__Pyx_PyTuple_SET_ITEM(__pyx_t_1, 1, __pyx_t_3) != (0)) __PYX_ERR(0, 1634, __pyx_L1_error);
+    if (__Pyx_PyTuple_SET_ITEM(__pyx_t_1, 1, __pyx_t_3) != (0)) __PYX_ERR(0, 1637, __pyx_L1_error);
     __pyx_t_8 = 0;
     __pyx_t_3 = 0;
-    if (unlikely((PyDict_SetItem(__pyx_v_node_to_id, __pyx_t_1, __pyx_t_5) < 0))) __PYX_ERR(0, 1634, __pyx_L1_error)
+    if (unlikely((PyDict_SetItem(__pyx_v_node_to_id, __pyx_t_1, __pyx_t_5) < 0))) __PYX_ERR(0, 1637, __pyx_L1_error)
     __Pyx_DECREF(__pyx_t_1); __pyx_t_1 = 0;
     __Pyx_DECREF(__pyx_t_5); __pyx_t_5 = 0;
   }
 
-  /* "hdbscan/_hdbscan_boruvka.pyx":1636
+  /* "hdbscan/_hdbscan_boruvka.pyx":1639
  *             node_to_id[(id(node), is_synthetic)] = idx
  * 
  *         cdef list children_lists = [[] for _ in range(num_nodes)]             # <<<<<<<<<<<<<<
@@ -37376,22 +37566,22 @@ static PyObject *__pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm
  *         for idx in range(num_nodes):
 */
   { /* enter inner scope */
-    __pyx_t_5 = PyList_New(0); if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 1636, __pyx_L1_error)
+    __pyx_t_5 = PyList_New(0); if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 1639, __pyx_L1_error)
     __Pyx_GOTREF(__pyx_t_5);
     __pyx_t_20 = __pyx_v_num_nodes;
     __pyx_t_21 = __pyx_t_20;
     for (__pyx_t_22 = 0; __pyx_t_22 < __pyx_t_21; __pyx_t_22+=1) {
       __pyx_8genexpr6__pyx_v__ = __pyx_t_22;
-      __pyx_t_1 = PyList_New(0); if (unlikely(!__pyx_t_1)) __PYX_ERR(0, 1636, __pyx_L1_error)
+      __pyx_t_1 = PyList_New(0); if (unlikely(!__pyx_t_1)) __PYX_ERR(0, 1639, __pyx_L1_error)
       __Pyx_GOTREF(__pyx_t_1);
-      if (unlikely(__Pyx_ListComp_Append(__pyx_t_5, (PyObject*)__pyx_t_1))) __PYX_ERR(0, 1636, __pyx_L1_error)
+      if (unlikely(__Pyx_ListComp_Append(__pyx_t_5, (PyObject*)__pyx_t_1))) __PYX_ERR(0, 1639, __pyx_L1_error)
       __Pyx_DECREF(__pyx_t_1); __pyx_t_1 = 0;
     }
   } /* exit inner scope */
   __pyx_v_children_lists = ((PyObject*)__pyx_t_5);
   __pyx_t_5 = 0;
 
-  /* "hdbscan/_hdbscan_boruvka.pyx":1638
+  /* "hdbscan/_hdbscan_boruvka.pyx":1641
  *         cdef list children_lists = [[] for _ in range(num_nodes)]
  * 
  *         for idx in range(num_nodes):             # <<<<<<<<<<<<<<
@@ -37403,7 +37593,7 @@ static PyObject *__pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm
   for (__pyx_t_22 = 0; __pyx_t_22 < __pyx_t_21; __pyx_t_22+=1) {
     __pyx_v_idx = __pyx_t_22;
 
-    /* "hdbscan/_hdbscan_boruvka.pyx":1639
+    /* "hdbscan/_hdbscan_boruvka.pyx":1642
  * 
  *         for idx in range(num_nodes):
  *             self.node_parent[idx] = -1             # <<<<<<<<<<<<<<
@@ -37414,7 +37604,7 @@ static PyObject *__pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm
     *((__pyx_t_5numpy_intp_t *) ( /* dim=0 */ ((char *) (((__pyx_t_5numpy_intp_t *) __pyx_v_self->node_parent.data) + __pyx_t_24)) )) = -1L;
   }
 
-  /* "hdbscan/_hdbscan_boruvka.pyx":1643
+  /* "hdbscan/_hdbscan_boruvka.pyx":1646
  *         cdef CoverTreeNode child_node
  *         cdef np.intp_t child_id
  *         for idx in range(num_nodes):             # <<<<<<<<<<<<<<
@@ -37426,7 +37616,7 @@ static PyObject *__pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm
   for (__pyx_t_22 = 0; __pyx_t_22 < __pyx_t_21; __pyx_t_22+=1) {
     __pyx_v_idx = __pyx_t_22;
 
-    /* "hdbscan/_hdbscan_boruvka.pyx":1644
+    /* "hdbscan/_hdbscan_boruvka.pyx":1647
  *         cdef np.intp_t child_id
  *         for idx in range(num_nodes):
  *             node, is_synthetic = flat_list[idx]             # <<<<<<<<<<<<<<
@@ -37441,7 +37631,7 @@ static PyObject *__pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm
       if (unlikely(size != 2)) {
         if (size > 2) __Pyx_RaiseTooManyValuesError(2);
         else if (size >= 0) __Pyx_RaiseNeedMoreValuesError(size);
-        __PYX_ERR(0, 1644, __pyx_L1_error)
+        __PYX_ERR(0, 1647, __pyx_L1_error)
       }
       #if CYTHON_ASSUME_SAFE_MACROS && !CYTHON_AVOID_BORROWED_REFS
       if (likely(PyTuple_CheckExact(sequence))) {
@@ -37451,22 +37641,22 @@ static PyObject *__pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm
         __Pyx_INCREF(__pyx_t_3);
       } else {
         __pyx_t_1 = __Pyx_PyList_GetItemRefFast(sequence, 0, __Pyx_ReferenceSharing_SharedReference);
-        if (unlikely(!__pyx_t_1)) __PYX_ERR(0, 1644, __pyx_L1_error)
+        if (unlikely(!__pyx_t_1)) __PYX_ERR(0, 1647, __pyx_L1_error)
         __Pyx_XGOTREF(__pyx_t_1);
         __pyx_t_3 = __Pyx_PyList_GetItemRefFast(sequence, 1, __Pyx_ReferenceSharing_SharedReference);
-        if (unlikely(!__pyx_t_3)) __PYX_ERR(0, 1644, __pyx_L1_error)
+        if (unlikely(!__pyx_t_3)) __PYX_ERR(0, 1647, __pyx_L1_error)
         __Pyx_XGOTREF(__pyx_t_3);
       }
       #else
-      __pyx_t_1 = __Pyx_PySequence_ITEM(sequence, 0); if (unlikely(!__pyx_t_1)) __PYX_ERR(0, 1644, __pyx_L1_error)
+      __pyx_t_1 = __Pyx_PySequence_ITEM(sequence, 0); if (unlikely(!__pyx_t_1)) __PYX_ERR(0, 1647, __pyx_L1_error)
       __Pyx_GOTREF(__pyx_t_1);
-      __pyx_t_3 = __Pyx_PySequence_ITEM(sequence, 1); if (unlikely(!__pyx_t_3)) __PYX_ERR(0, 1644, __pyx_L1_error)
+      __pyx_t_3 = __Pyx_PySequence_ITEM(sequence, 1); if (unlikely(!__pyx_t_3)) __PYX_ERR(0, 1647, __pyx_L1_error)
       __Pyx_GOTREF(__pyx_t_3);
       #endif
       __Pyx_DECREF(__pyx_t_5); __pyx_t_5 = 0;
     } else {
       Py_ssize_t index = -1;
-      __pyx_t_8 = PyObject_GetIter(__pyx_t_5); if (unlikely(!__pyx_t_8)) __PYX_ERR(0, 1644, __pyx_L1_error)
+      __pyx_t_8 = PyObject_GetIter(__pyx_t_5); if (unlikely(!__pyx_t_8)) __PYX_ERR(0, 1647, __pyx_L1_error)
       __Pyx_GOTREF(__pyx_t_8);
       __Pyx_DECREF(__pyx_t_5); __pyx_t_5 = 0;
       __pyx_t_23 = (CYTHON_COMPILING_IN_LIMITED_API) ? PyIter_Next : __Pyx_PyObject_GetIterNextFunc(__pyx_t_8);
@@ -37474,7 +37664,7 @@ static PyObject *__pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm
       __Pyx_GOTREF(__pyx_t_1);
       index = 1; __pyx_t_3 = __pyx_t_23(__pyx_t_8); if (unlikely(!__pyx_t_3)) goto __pyx_L14_unpacking_failed;
       __Pyx_GOTREF(__pyx_t_3);
-      if (__Pyx_IternextUnpackEndCheck(__pyx_t_23(__pyx_t_8), 2) < (0)) __PYX_ERR(0, 1644, __pyx_L1_error)
+      if (__Pyx_IternextUnpackEndCheck(__pyx_t_23(__pyx_t_8), 2) < (0)) __PYX_ERR(0, 1647, __pyx_L1_error)
       __pyx_t_23 = NULL;
       __Pyx_DECREF(__pyx_t_8); __pyx_t_8 = 0;
       goto __pyx_L15_unpacking_done;
@@ -37482,17 +37672,17 @@ static PyObject *__pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm
       __Pyx_DECREF(__pyx_t_8); __pyx_t_8 = 0;
       __pyx_t_23 = NULL;
       if (__Pyx_IterFinish() == 0) __Pyx_RaiseNeedMoreValuesError(index);
-      __PYX_ERR(0, 1644, __pyx_L1_error)
+      __PYX_ERR(0, 1647, __pyx_L1_error)
       __pyx_L15_unpacking_done:;
     }
-    if (!(likely(((__pyx_t_1) == Py_None) || likely(__Pyx_TypeTest(__pyx_t_1, __pyx_mstate_global->__pyx_ptype_9CoverTree_11_cover_tree_CoverTreeNode))))) __PYX_ERR(0, 1644, __pyx_L1_error)
-    __pyx_t_2 = __Pyx_PyObject_IsTrue(__pyx_t_3); if (unlikely((__pyx_t_2 == (int)-1) && PyErr_Occurred())) __PYX_ERR(0, 1644, __pyx_L1_error)
+    if (!(likely(((__pyx_t_1) == Py_None) || likely(__Pyx_TypeTest(__pyx_t_1, __pyx_mstate_global->__pyx_ptype_9CoverTree_11_cover_tree_CoverTreeNode))))) __PYX_ERR(0, 1647, __pyx_L1_error)
+    __pyx_t_2 = __Pyx_PyObject_IsTrue(__pyx_t_3); if (unlikely((__pyx_t_2 == (int)-1) && PyErr_Occurred())) __PYX_ERR(0, 1647, __pyx_L1_error)
     __Pyx_DECREF(__pyx_t_3); __pyx_t_3 = 0;
     __Pyx_XDECREF_SET(__pyx_v_node, ((struct __pyx_obj_9CoverTree_11_cover_tree_CoverTreeNode *)__pyx_t_1));
     __pyx_t_1 = 0;
     __pyx_v_is_synthetic = __pyx_t_2;
 
-    /* "hdbscan/_hdbscan_boruvka.pyx":1645
+    /* "hdbscan/_hdbscan_boruvka.pyx":1648
  *         for idx in range(num_nodes):
  *             node, is_synthetic = flat_list[idx]
  *             if is_synthetic:             # <<<<<<<<<<<<<<
@@ -37501,7 +37691,7 @@ static PyObject *__pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm
 */
     if (__pyx_v_is_synthetic) {
 
-      /* "hdbscan/_hdbscan_boruvka.pyx":1646
+      /* "hdbscan/_hdbscan_boruvka.pyx":1649
  *             node, is_synthetic = flat_list[idx]
  *             if is_synthetic:
  *                 self.node_point_index[idx] = node.point_index             # <<<<<<<<<<<<<<
@@ -37512,7 +37702,7 @@ static PyObject *__pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm
       __pyx_t_24 = __pyx_v_idx;
       *((__pyx_t_5numpy_intp_t *) ( /* dim=0 */ ((char *) (((__pyx_t_5numpy_intp_t *) __pyx_v_self->node_point_index.data) + __pyx_t_24)) )) = __pyx_t_4;
 
-      /* "hdbscan/_hdbscan_boruvka.pyx":1647
+      /* "hdbscan/_hdbscan_boruvka.pyx":1650
  *             if is_synthetic:
  *                 self.node_point_index[idx] = node.point_index
  *                 self.node_level[idx] = node.level - 1             # <<<<<<<<<<<<<<
@@ -37522,7 +37712,7 @@ static PyObject *__pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm
       __pyx_t_24 = __pyx_v_idx;
       *((int *) ( /* dim=0 */ ((char *) (((int *) __pyx_v_self->node_level.data) + __pyx_t_24)) )) = (__pyx_v_node->level - 1);
 
-      /* "hdbscan/_hdbscan_boruvka.pyx":1648
+      /* "hdbscan/_hdbscan_boruvka.pyx":1651
  *                 self.node_point_index[idx] = node.point_index
  *                 self.node_level[idx] = node.level - 1
  *                 self.node_max_dist[idx] = 0.0             # <<<<<<<<<<<<<<
@@ -37532,7 +37722,7 @@ static PyObject *__pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm
       __pyx_t_24 = __pyx_v_idx;
       *((__pyx_t_5numpy_double_t *) ( /* dim=0 */ ((char *) (((__pyx_t_5numpy_double_t *) __pyx_v_self->node_max_dist.data) + __pyx_t_24)) )) = 0.0;
 
-      /* "hdbscan/_hdbscan_boruvka.pyx":1649
+      /* "hdbscan/_hdbscan_boruvka.pyx":1652
  *                 self.node_level[idx] = node.level - 1
  *                 self.node_max_dist[idx] = 0.0
  *                 self.node_is_leaf[idx] = 1             # <<<<<<<<<<<<<<
@@ -37542,7 +37732,7 @@ static PyObject *__pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm
       __pyx_t_24 = __pyx_v_idx;
       *((__pyx_t_5numpy_int8_t *) ( /* dim=0 */ ((char *) (((__pyx_t_5numpy_int8_t *) __pyx_v_self->node_is_leaf.data) + __pyx_t_24)) )) = 1;
 
-      /* "hdbscan/_hdbscan_boruvka.pyx":1651
+      /* "hdbscan/_hdbscan_boruvka.pyx":1654
  *                 self.node_is_leaf[idx] = 1
  * 
  *                 self.node_parent[idx] = idx - 1             # <<<<<<<<<<<<<<
@@ -37552,7 +37742,7 @@ static PyObject *__pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm
       __pyx_t_24 = __pyx_v_idx;
       *((__pyx_t_5numpy_intp_t *) ( /* dim=0 */ ((char *) (((__pyx_t_5numpy_intp_t *) __pyx_v_self->node_parent.data) + __pyx_t_24)) )) = (__pyx_v_idx - 1);
 
-      /* "hdbscan/_hdbscan_boruvka.pyx":1652
+      /* "hdbscan/_hdbscan_boruvka.pyx":1655
  * 
  *                 self.node_parent[idx] = idx - 1
  *                 children_lists[idx - 1].append(idx)             # <<<<<<<<<<<<<<
@@ -37560,12 +37750,12 @@ static PyObject *__pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm
  *                 self.node_point_index[idx] = node.point_index
 */
       __pyx_t_25 = (__pyx_v_idx - 1);
-      __pyx_t_5 = __Pyx_PyLong_From_npy_intp(__pyx_v_idx); if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 1652, __pyx_L1_error)
+      __pyx_t_5 = __Pyx_PyLong_From_npy_intp(__pyx_v_idx); if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 1655, __pyx_L1_error)
       __Pyx_GOTREF(__pyx_t_5);
-      __pyx_t_26 = __Pyx_PyObject_Append(__Pyx_PyList_GET_ITEM(__pyx_v_children_lists, __pyx_t_25), __pyx_t_5); if (unlikely(__pyx_t_26 == ((int)-1))) __PYX_ERR(0, 1652, __pyx_L1_error)
+      __pyx_t_26 = __Pyx_PyObject_Append(__Pyx_PyList_GET_ITEM(__pyx_v_children_lists, __pyx_t_25), __pyx_t_5); if (unlikely(__pyx_t_26 == ((int)-1))) __PYX_ERR(0, 1655, __pyx_L1_error)
       __Pyx_DECREF(__pyx_t_5); __pyx_t_5 = 0;
 
-      /* "hdbscan/_hdbscan_boruvka.pyx":1645
+      /* "hdbscan/_hdbscan_boruvka.pyx":1648
  *         for idx in range(num_nodes):
  *             node, is_synthetic = flat_list[idx]
  *             if is_synthetic:             # <<<<<<<<<<<<<<
@@ -37575,7 +37765,7 @@ static PyObject *__pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm
       goto __pyx_L16;
     }
 
-    /* "hdbscan/_hdbscan_boruvka.pyx":1654
+    /* "hdbscan/_hdbscan_boruvka.pyx":1657
  *                 children_lists[idx - 1].append(idx)
  *             else:
  *                 self.node_point_index[idx] = node.point_index             # <<<<<<<<<<<<<<
@@ -37587,7 +37777,7 @@ static PyObject *__pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm
       __pyx_t_24 = __pyx_v_idx;
       *((__pyx_t_5numpy_intp_t *) ( /* dim=0 */ ((char *) (((__pyx_t_5numpy_intp_t *) __pyx_v_self->node_point_index.data) + __pyx_t_24)) )) = __pyx_t_4;
 
-      /* "hdbscan/_hdbscan_boruvka.pyx":1655
+      /* "hdbscan/_hdbscan_boruvka.pyx":1658
  *             else:
  *                 self.node_point_index[idx] = node.point_index
  *                 self.node_level[idx] = node.level             # <<<<<<<<<<<<<<
@@ -37598,7 +37788,7 @@ static PyObject *__pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm
       __pyx_t_24 = __pyx_v_idx;
       *((int *) ( /* dim=0 */ ((char *) (((int *) __pyx_v_self->node_level.data) + __pyx_t_24)) )) = __pyx_t_27;
 
-      /* "hdbscan/_hdbscan_boruvka.pyx":1656
+      /* "hdbscan/_hdbscan_boruvka.pyx":1659
  *                 self.node_point_index[idx] = node.point_index
  *                 self.node_level[idx] = node.level
  *                 self.node_max_dist[idx] = node.max_dist             # <<<<<<<<<<<<<<
@@ -37609,17 +37799,17 @@ static PyObject *__pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm
       __pyx_t_24 = __pyx_v_idx;
       *((__pyx_t_5numpy_double_t *) ( /* dim=0 */ ((char *) (((__pyx_t_5numpy_double_t *) __pyx_v_self->node_max_dist.data) + __pyx_t_24)) )) = __pyx_t_28;
 
-      /* "hdbscan/_hdbscan_boruvka.pyx":1658
+      /* "hdbscan/_hdbscan_boruvka.pyx":1661
  *                 self.node_max_dist[idx] = node.max_dist
  * 
  *                 if node._is_leaf():             # <<<<<<<<<<<<<<
  *                     self.node_is_leaf[idx] = 1
  *                 else:
 */
-      __pyx_t_2 = ((struct __pyx_vtabstruct_9CoverTree_11_cover_tree_CoverTreeNode *)__pyx_v_node->__pyx_vtab)->_is_leaf(__pyx_v_node); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 1658, __pyx_L1_error)
+      __pyx_t_2 = ((struct __pyx_vtabstruct_9CoverTree_11_cover_tree_CoverTreeNode *)__pyx_v_node->__pyx_vtab)->_is_leaf(__pyx_v_node); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 1661, __pyx_L1_error)
       if (__pyx_t_2) {
 
-        /* "hdbscan/_hdbscan_boruvka.pyx":1659
+        /* "hdbscan/_hdbscan_boruvka.pyx":1662
  * 
  *                 if node._is_leaf():
  *                     self.node_is_leaf[idx] = 1             # <<<<<<<<<<<<<<
@@ -37629,7 +37819,7 @@ static PyObject *__pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm
         __pyx_t_24 = __pyx_v_idx;
         *((__pyx_t_5numpy_int8_t *) ( /* dim=0 */ ((char *) (((__pyx_t_5numpy_int8_t *) __pyx_v_self->node_is_leaf.data) + __pyx_t_24)) )) = 1;
 
-        /* "hdbscan/_hdbscan_boruvka.pyx":1658
+        /* "hdbscan/_hdbscan_boruvka.pyx":1661
  *                 self.node_max_dist[idx] = node.max_dist
  * 
  *                 if node._is_leaf():             # <<<<<<<<<<<<<<
@@ -37639,7 +37829,7 @@ static PyObject *__pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm
         goto __pyx_L17;
       }
 
-      /* "hdbscan/_hdbscan_boruvka.pyx":1661
+      /* "hdbscan/_hdbscan_boruvka.pyx":1664
  *                     self.node_is_leaf[idx] = 1
  *                 else:
  *                     self.node_is_leaf[idx] = 0             # <<<<<<<<<<<<<<
@@ -37650,31 +37840,31 @@ static PyObject *__pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm
         __pyx_t_24 = __pyx_v_idx;
         *((__pyx_t_5numpy_int8_t *) ( /* dim=0 */ ((char *) (((__pyx_t_5numpy_int8_t *) __pyx_v_self->node_is_leaf.data) + __pyx_t_24)) )) = 0;
 
-        /* "hdbscan/_hdbscan_boruvka.pyx":1662
+        /* "hdbscan/_hdbscan_boruvka.pyx":1665
  *                 else:
  *                     self.node_is_leaf[idx] = 0
  *                     for i in range(node._n_children()):             # <<<<<<<<<<<<<<
  *                         child_node = node._child(i)
  *                         child_id = node_to_id[(id(child_node), False)]
 */
-        __pyx_t_4 = ((struct __pyx_vtabstruct_9CoverTree_11_cover_tree_CoverTreeNode *)__pyx_v_node->__pyx_vtab)->_n_children(__pyx_v_node); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 1662, __pyx_L1_error)
+        __pyx_t_4 = ((struct __pyx_vtabstruct_9CoverTree_11_cover_tree_CoverTreeNode *)__pyx_v_node->__pyx_vtab)->_n_children(__pyx_v_node); if (unlikely(PyErr_Occurred())) __PYX_ERR(0, 1665, __pyx_L1_error)
         __pyx_t_29 = __pyx_t_4;
         for (__pyx_t_30 = 0; __pyx_t_30 < __pyx_t_29; __pyx_t_30+=1) {
           __pyx_v_i = __pyx_t_30;
 
-          /* "hdbscan/_hdbscan_boruvka.pyx":1663
+          /* "hdbscan/_hdbscan_boruvka.pyx":1666
  *                     self.node_is_leaf[idx] = 0
  *                     for i in range(node._n_children()):
  *                         child_node = node._child(i)             # <<<<<<<<<<<<<<
  *                         child_id = node_to_id[(id(child_node), False)]
  *                         children_lists[idx].append(child_id)
 */
-          __pyx_t_5 = ((PyObject *)((struct __pyx_vtabstruct_9CoverTree_11_cover_tree_CoverTreeNode *)__pyx_v_node->__pyx_vtab)->_child(__pyx_v_node, __pyx_v_i)); if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 1663, __pyx_L1_error)
+          __pyx_t_5 = ((PyObject *)((struct __pyx_vtabstruct_9CoverTree_11_cover_tree_CoverTreeNode *)__pyx_v_node->__pyx_vtab)->_child(__pyx_v_node, __pyx_v_i)); if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 1666, __pyx_L1_error)
           __Pyx_GOTREF(__pyx_t_5);
           __Pyx_XDECREF_SET(__pyx_v_child_node, ((struct __pyx_obj_9CoverTree_11_cover_tree_CoverTreeNode *)__pyx_t_5));
           __pyx_t_5 = 0;
 
-          /* "hdbscan/_hdbscan_boruvka.pyx":1664
+          /* "hdbscan/_hdbscan_boruvka.pyx":1667
  *                     for i in range(node._n_children()):
  *                         child_node = node._child(i)
  *                         child_id = node_to_id[(id(child_node), False)]             # <<<<<<<<<<<<<<
@@ -37687,37 +37877,37 @@ static PyObject *__pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm
             PyObject *__pyx_callargs[2] = {__pyx_t_3, ((PyObject *)__pyx_v_child_node)};
             __pyx_t_5 = __Pyx_PyObject_FastCall((PyObject*)__pyx_builtin_id, __pyx_callargs+__pyx_t_9, (2-__pyx_t_9) | (__pyx_t_9*__Pyx_PY_VECTORCALL_ARGUMENTS_OFFSET));
             __Pyx_XDECREF(__pyx_t_3); __pyx_t_3 = 0;
-            if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 1664, __pyx_L1_error)
+            if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 1667, __pyx_L1_error)
             __Pyx_GOTREF(__pyx_t_5);
           }
-          __pyx_t_3 = PyTuple_New(2); if (unlikely(!__pyx_t_3)) __PYX_ERR(0, 1664, __pyx_L1_error)
+          __pyx_t_3 = PyTuple_New(2); if (unlikely(!__pyx_t_3)) __PYX_ERR(0, 1667, __pyx_L1_error)
           __Pyx_GOTREF(__pyx_t_3);
           __Pyx_GIVEREF(__pyx_t_5);
-          if (__Pyx_PyTuple_SET_ITEM(__pyx_t_3, 0, __pyx_t_5) != (0)) __PYX_ERR(0, 1664, __pyx_L1_error);
+          if (__Pyx_PyTuple_SET_ITEM(__pyx_t_3, 0, __pyx_t_5) != (0)) __PYX_ERR(0, 1667, __pyx_L1_error);
           __Pyx_INCREF(Py_False);
           __Pyx_GIVEREF(Py_False);
-          if (__Pyx_PyTuple_SET_ITEM(__pyx_t_3, 1, Py_False) != (0)) __PYX_ERR(0, 1664, __pyx_L1_error);
+          if (__Pyx_PyTuple_SET_ITEM(__pyx_t_3, 1, Py_False) != (0)) __PYX_ERR(0, 1667, __pyx_L1_error);
           __pyx_t_5 = 0;
-          __pyx_t_5 = __Pyx_PyDict_GetItem(__pyx_v_node_to_id, __pyx_t_3); if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 1664, __pyx_L1_error)
+          __pyx_t_5 = __Pyx_PyDict_GetItem(__pyx_v_node_to_id, __pyx_t_3); if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 1667, __pyx_L1_error)
           __Pyx_GOTREF(__pyx_t_5);
           __Pyx_DECREF(__pyx_t_3); __pyx_t_3 = 0;
-          __pyx_t_25 = __Pyx_PyLong_As_npy_intp(__pyx_t_5); if (unlikely((__pyx_t_25 == ((npy_intp)-1)) && PyErr_Occurred())) __PYX_ERR(0, 1664, __pyx_L1_error)
+          __pyx_t_25 = __Pyx_PyLong_As_npy_intp(__pyx_t_5); if (unlikely((__pyx_t_25 == ((npy_intp)-1)) && PyErr_Occurred())) __PYX_ERR(0, 1667, __pyx_L1_error)
           __Pyx_DECREF(__pyx_t_5); __pyx_t_5 = 0;
           __pyx_v_child_id = __pyx_t_25;
 
-          /* "hdbscan/_hdbscan_boruvka.pyx":1665
+          /* "hdbscan/_hdbscan_boruvka.pyx":1668
  *                         child_node = node._child(i)
  *                         child_id = node_to_id[(id(child_node), False)]
  *                         children_lists[idx].append(child_id)             # <<<<<<<<<<<<<<
  *                         self.node_parent[child_id] = idx
  * 
 */
-          __pyx_t_5 = __Pyx_PyLong_From_npy_intp(__pyx_v_child_id); if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 1665, __pyx_L1_error)
+          __pyx_t_5 = __Pyx_PyLong_From_npy_intp(__pyx_v_child_id); if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 1668, __pyx_L1_error)
           __Pyx_GOTREF(__pyx_t_5);
-          __pyx_t_26 = __Pyx_PyObject_Append(__Pyx_PyList_GET_ITEM(__pyx_v_children_lists, __pyx_v_idx), __pyx_t_5); if (unlikely(__pyx_t_26 == ((int)-1))) __PYX_ERR(0, 1665, __pyx_L1_error)
+          __pyx_t_26 = __Pyx_PyObject_Append(__Pyx_PyList_GET_ITEM(__pyx_v_children_lists, __pyx_v_idx), __pyx_t_5); if (unlikely(__pyx_t_26 == ((int)-1))) __PYX_ERR(0, 1668, __pyx_L1_error)
           __Pyx_DECREF(__pyx_t_5); __pyx_t_5 = 0;
 
-          /* "hdbscan/_hdbscan_boruvka.pyx":1666
+          /* "hdbscan/_hdbscan_boruvka.pyx":1669
  *                         child_id = node_to_id[(id(child_node), False)]
  *                         children_lists[idx].append(child_id)
  *                         self.node_parent[child_id] = idx             # <<<<<<<<<<<<<<
@@ -37733,19 +37923,19 @@ static PyObject *__pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm
     __pyx_L16:;
   }
 
-  /* "hdbscan/_hdbscan_boruvka.pyx":1668
+  /* "hdbscan/_hdbscan_boruvka.pyx":1671
  *                         self.node_parent[child_id] = idx
  * 
  *         cdef list children_flat_list = []             # <<<<<<<<<<<<<<
  *         for idx in range(num_nodes):
  *             ch_list = children_lists[idx]
 */
-  __pyx_t_5 = PyList_New(0); if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 1668, __pyx_L1_error)
+  __pyx_t_5 = PyList_New(0); if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 1671, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_5);
   __pyx_v_children_flat_list = ((PyObject*)__pyx_t_5);
   __pyx_t_5 = 0;
 
-  /* "hdbscan/_hdbscan_boruvka.pyx":1669
+  /* "hdbscan/_hdbscan_boruvka.pyx":1672
  * 
  *         cdef list children_flat_list = []
  *         for idx in range(num_nodes):             # <<<<<<<<<<<<<<
@@ -37757,7 +37947,7 @@ static PyObject *__pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm
   for (__pyx_t_22 = 0; __pyx_t_22 < __pyx_t_21; __pyx_t_22+=1) {
     __pyx_v_idx = __pyx_t_22;
 
-    /* "hdbscan/_hdbscan_boruvka.pyx":1670
+    /* "hdbscan/_hdbscan_boruvka.pyx":1673
  *         cdef list children_flat_list = []
  *         for idx in range(num_nodes):
  *             ch_list = children_lists[idx]             # <<<<<<<<<<<<<<
@@ -37769,49 +37959,49 @@ static PyObject *__pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm
     __Pyx_XDECREF_SET(__pyx_v_ch_list, __pyx_t_5);
     __pyx_t_5 = 0;
 
-    /* "hdbscan/_hdbscan_boruvka.pyx":1671
+    /* "hdbscan/_hdbscan_boruvka.pyx":1674
  *         for idx in range(num_nodes):
  *             ch_list = children_lists[idx]
  *             self.node_num_children[idx] = len(ch_list)             # <<<<<<<<<<<<<<
  *             if len(ch_list) > 0:
  *                 self.node_children_start[idx] = len(children_flat_list)
 */
-    __pyx_t_4 = PyObject_Length(__pyx_v_ch_list); if (unlikely(__pyx_t_4 == ((Py_ssize_t)-1))) __PYX_ERR(0, 1671, __pyx_L1_error)
+    __pyx_t_4 = PyObject_Length(__pyx_v_ch_list); if (unlikely(__pyx_t_4 == ((Py_ssize_t)-1))) __PYX_ERR(0, 1674, __pyx_L1_error)
     __pyx_t_24 = __pyx_v_idx;
     *((__pyx_t_5numpy_intp_t *) ( /* dim=0 */ ((char *) (((__pyx_t_5numpy_intp_t *) __pyx_v_self->node_num_children.data) + __pyx_t_24)) )) = __pyx_t_4;
 
-    /* "hdbscan/_hdbscan_boruvka.pyx":1672
+    /* "hdbscan/_hdbscan_boruvka.pyx":1675
  *             ch_list = children_lists[idx]
  *             self.node_num_children[idx] = len(ch_list)
  *             if len(ch_list) > 0:             # <<<<<<<<<<<<<<
  *                 self.node_children_start[idx] = len(children_flat_list)
  *                 children_flat_list.extend(ch_list)
 */
-    __pyx_t_4 = PyObject_Length(__pyx_v_ch_list); if (unlikely(__pyx_t_4 == ((Py_ssize_t)-1))) __PYX_ERR(0, 1672, __pyx_L1_error)
+    __pyx_t_4 = PyObject_Length(__pyx_v_ch_list); if (unlikely(__pyx_t_4 == ((Py_ssize_t)-1))) __PYX_ERR(0, 1675, __pyx_L1_error)
     __pyx_t_2 = (__pyx_t_4 > 0);
     if (__pyx_t_2) {
 
-      /* "hdbscan/_hdbscan_boruvka.pyx":1673
+      /* "hdbscan/_hdbscan_boruvka.pyx":1676
  *             self.node_num_children[idx] = len(ch_list)
  *             if len(ch_list) > 0:
  *                 self.node_children_start[idx] = len(children_flat_list)             # <<<<<<<<<<<<<<
  *                 children_flat_list.extend(ch_list)
  *             else:
 */
-      __pyx_t_4 = __Pyx_PyList_GET_SIZE(__pyx_v_children_flat_list); if (unlikely(__pyx_t_4 == ((Py_ssize_t)-1))) __PYX_ERR(0, 1673, __pyx_L1_error)
+      __pyx_t_4 = __Pyx_PyList_GET_SIZE(__pyx_v_children_flat_list); if (unlikely(__pyx_t_4 == ((Py_ssize_t)-1))) __PYX_ERR(0, 1676, __pyx_L1_error)
       __pyx_t_24 = __pyx_v_idx;
       *((__pyx_t_5numpy_intp_t *) ( /* dim=0 */ ((char *) (((__pyx_t_5numpy_intp_t *) __pyx_v_self->node_children_start.data) + __pyx_t_24)) )) = __pyx_t_4;
 
-      /* "hdbscan/_hdbscan_boruvka.pyx":1674
+      /* "hdbscan/_hdbscan_boruvka.pyx":1677
  *             if len(ch_list) > 0:
  *                 self.node_children_start[idx] = len(children_flat_list)
  *                 children_flat_list.extend(ch_list)             # <<<<<<<<<<<<<<
  *             else:
  *                 self.node_children_start[idx] = -1
 */
-      __pyx_t_26 = __Pyx_PyList_Extend(__pyx_v_children_flat_list, __pyx_v_ch_list); if (unlikely(__pyx_t_26 == ((int)-1))) __PYX_ERR(0, 1674, __pyx_L1_error)
+      __pyx_t_26 = __Pyx_PyList_Extend(__pyx_v_children_flat_list, __pyx_v_ch_list); if (unlikely(__pyx_t_26 == ((int)-1))) __PYX_ERR(0, 1677, __pyx_L1_error)
 
-      /* "hdbscan/_hdbscan_boruvka.pyx":1672
+      /* "hdbscan/_hdbscan_boruvka.pyx":1675
  *             ch_list = children_lists[idx]
  *             self.node_num_children[idx] = len(ch_list)
  *             if len(ch_list) > 0:             # <<<<<<<<<<<<<<
@@ -37821,7 +38011,7 @@ static PyObject *__pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm
       goto __pyx_L22;
     }
 
-    /* "hdbscan/_hdbscan_boruvka.pyx":1676
+    /* "hdbscan/_hdbscan_boruvka.pyx":1679
  *                 children_flat_list.extend(ch_list)
  *             else:
  *                 self.node_children_start[idx] = -1             # <<<<<<<<<<<<<<
@@ -37835,17 +38025,17 @@ static PyObject *__pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm
     __pyx_L22:;
   }
 
-  /* "hdbscan/_hdbscan_boruvka.pyx":1678
+  /* "hdbscan/_hdbscan_boruvka.pyx":1681
  *                 self.node_children_start[idx] = -1
  * 
  *         cdef np.intp_t total_children = len(children_flat_list)             # <<<<<<<<<<<<<<
  *         self.children_val_arr = np.empty(total_children, dtype=np.intp)
  *         self.children_val = (<np.intp_t[:total_children:1]> (<np.intp_t *> self.children_val_arr.data))
 */
-  __pyx_t_4 = __Pyx_PyList_GET_SIZE(__pyx_v_children_flat_list); if (unlikely(__pyx_t_4 == ((Py_ssize_t)-1))) __PYX_ERR(0, 1678, __pyx_L1_error)
+  __pyx_t_4 = __Pyx_PyList_GET_SIZE(__pyx_v_children_flat_list); if (unlikely(__pyx_t_4 == ((Py_ssize_t)-1))) __PYX_ERR(0, 1681, __pyx_L1_error)
   __pyx_v_total_children = __pyx_t_4;
 
-  /* "hdbscan/_hdbscan_boruvka.pyx":1679
+  /* "hdbscan/_hdbscan_boruvka.pyx":1682
  * 
  *         cdef np.intp_t total_children = len(children_flat_list)
  *         self.children_val_arr = np.empty(total_children, dtype=np.intp)             # <<<<<<<<<<<<<<
@@ -37853,16 +38043,16 @@ static PyObject *__pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm
  *         for idx in range(total_children):
 */
   __pyx_t_3 = NULL;
-  __Pyx_GetModuleGlobalName(__pyx_t_1, __pyx_mstate_global->__pyx_n_u_np); if (unlikely(!__pyx_t_1)) __PYX_ERR(0, 1679, __pyx_L1_error)
+  __Pyx_GetModuleGlobalName(__pyx_t_1, __pyx_mstate_global->__pyx_n_u_np); if (unlikely(!__pyx_t_1)) __PYX_ERR(0, 1682, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_1);
-  __pyx_t_8 = __Pyx_PyObject_GetAttrStr(__pyx_t_1, __pyx_mstate_global->__pyx_n_u_empty); if (unlikely(!__pyx_t_8)) __PYX_ERR(0, 1679, __pyx_L1_error)
+  __pyx_t_8 = __Pyx_PyObject_GetAttrStr(__pyx_t_1, __pyx_mstate_global->__pyx_n_u_empty); if (unlikely(!__pyx_t_8)) __PYX_ERR(0, 1682, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_8);
   __Pyx_DECREF(__pyx_t_1); __pyx_t_1 = 0;
-  __pyx_t_1 = __Pyx_PyLong_From_npy_intp(__pyx_v_total_children); if (unlikely(!__pyx_t_1)) __PYX_ERR(0, 1679, __pyx_L1_error)
+  __pyx_t_1 = __Pyx_PyLong_From_npy_intp(__pyx_v_total_children); if (unlikely(!__pyx_t_1)) __PYX_ERR(0, 1682, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_1);
-  __Pyx_GetModuleGlobalName(__pyx_t_7, __pyx_mstate_global->__pyx_n_u_np); if (unlikely(!__pyx_t_7)) __PYX_ERR(0, 1679, __pyx_L1_error)
+  __Pyx_GetModuleGlobalName(__pyx_t_7, __pyx_mstate_global->__pyx_n_u_np); if (unlikely(!__pyx_t_7)) __PYX_ERR(0, 1682, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_7);
-  __pyx_t_6 = __Pyx_PyObject_GetAttrStr(__pyx_t_7, __pyx_mstate_global->__pyx_n_u_intp); if (unlikely(!__pyx_t_6)) __PYX_ERR(0, 1679, __pyx_L1_error)
+  __pyx_t_6 = __Pyx_PyObject_GetAttrStr(__pyx_t_7, __pyx_mstate_global->__pyx_n_u_intp); if (unlikely(!__pyx_t_6)) __PYX_ERR(0, 1682, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_6);
   __Pyx_DECREF(__pyx_t_7); __pyx_t_7 = 0;
   __pyx_t_9 = 1;
@@ -37879,26 +38069,26 @@ static PyObject *__pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm
   #endif
   {
     PyObject *__pyx_callargs[2 + ((CYTHON_VECTORCALL) ? 1 : 0)] = {__pyx_t_3, __pyx_t_1};
-    __pyx_t_7 = __Pyx_MakeVectorcallBuilderKwds(1); if (unlikely(!__pyx_t_7)) __PYX_ERR(0, 1679, __pyx_L1_error)
+    __pyx_t_7 = __Pyx_MakeVectorcallBuilderKwds(1); if (unlikely(!__pyx_t_7)) __PYX_ERR(0, 1682, __pyx_L1_error)
     __Pyx_GOTREF(__pyx_t_7);
-    if (__Pyx_VectorcallBuilder_AddArg(__pyx_mstate_global->__pyx_n_u_dtype, __pyx_t_6, __pyx_t_7, __pyx_callargs+2, 0) < (0)) __PYX_ERR(0, 1679, __pyx_L1_error)
+    if (__Pyx_VectorcallBuilder_AddArg(__pyx_mstate_global->__pyx_n_u_dtype, __pyx_t_6, __pyx_t_7, __pyx_callargs+2, 0) < (0)) __PYX_ERR(0, 1682, __pyx_L1_error)
     __pyx_t_5 = __Pyx_Object_Vectorcall_CallFromBuilder((PyObject*)__pyx_t_8, __pyx_callargs+__pyx_t_9, (2-__pyx_t_9) | (__pyx_t_9*__Pyx_PY_VECTORCALL_ARGUMENTS_OFFSET), __pyx_t_7);
     __Pyx_XDECREF(__pyx_t_3); __pyx_t_3 = 0;
     __Pyx_DECREF(__pyx_t_1); __pyx_t_1 = 0;
     __Pyx_DECREF(__pyx_t_6); __pyx_t_6 = 0;
     __Pyx_DECREF(__pyx_t_7); __pyx_t_7 = 0;
     __Pyx_DECREF(__pyx_t_8); __pyx_t_8 = 0;
-    if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 1679, __pyx_L1_error)
+    if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 1682, __pyx_L1_error)
     __Pyx_GOTREF(__pyx_t_5);
   }
-  if (!(likely(((__pyx_t_5) == Py_None) || likely(__Pyx_TypeTest(__pyx_t_5, __pyx_mstate_global->__pyx_ptype_5numpy_ndarray))))) __PYX_ERR(0, 1679, __pyx_L1_error)
+  if (!(likely(((__pyx_t_5) == Py_None) || likely(__Pyx_TypeTest(__pyx_t_5, __pyx_mstate_global->__pyx_ptype_5numpy_ndarray))))) __PYX_ERR(0, 1682, __pyx_L1_error)
   __Pyx_GIVEREF(__pyx_t_5);
   __Pyx_GOTREF((PyObject *)__pyx_v_self->children_val_arr);
   __Pyx_DECREF((PyObject *)__pyx_v_self->children_val_arr);
   __pyx_v_self->children_val_arr = ((PyArrayObject *)__pyx_t_5);
   __pyx_t_5 = 0;
 
-  /* "hdbscan/_hdbscan_boruvka.pyx":1680
+  /* "hdbscan/_hdbscan_boruvka.pyx":1683
  *         cdef np.intp_t total_children = len(children_flat_list)
  *         self.children_val_arr = np.empty(total_children, dtype=np.intp)
  *         self.children_val = (<np.intp_t[:total_children:1]> (<np.intp_t *> self.children_val_arr.data))             # <<<<<<<<<<<<<<
@@ -37911,29 +38101,29 @@ static PyObject *__pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm
   __Pyx_DECREF(__pyx_t_5); __pyx_t_5 = 0;
   if (!__pyx_t_10) {
     PyErr_SetString(PyExc_ValueError,"Cannot create cython.array from NULL pointer");
-    __PYX_ERR(0, 1680, __pyx_L1_error)
+    __PYX_ERR(0, 1683, __pyx_L1_error)
   }
-  __pyx_t_8 = __pyx_format_from_typeinfo(&__Pyx_TypeInfo_nn___pyx_t_5numpy_intp_t); if (unlikely(!__pyx_t_8)) __PYX_ERR(0, 1680, __pyx_L1_error)
+  __pyx_t_8 = __pyx_format_from_typeinfo(&__Pyx_TypeInfo_nn___pyx_t_5numpy_intp_t); if (unlikely(!__pyx_t_8)) __PYX_ERR(0, 1683, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_8);
-  __pyx_t_5 = Py_BuildValue("("  __PYX_BUILD_PY_SSIZE_T  ")", ((Py_ssize_t)__pyx_v_total_children)); if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 1680, __pyx_L1_error)
+  __pyx_t_5 = Py_BuildValue("("  __PYX_BUILD_PY_SSIZE_T  ")", ((Py_ssize_t)__pyx_v_total_children)); if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 1683, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_5);
   #if CYTHON_COMPILING_IN_LIMITED_API
-  __pyx_t_12 = PyBytes_AsString(__pyx_t_8); if (unlikely(!__pyx_t_12)) __PYX_ERR(0, 1680, __pyx_L1_error)
+  __pyx_t_12 = PyBytes_AsString(__pyx_t_8); if (unlikely(!__pyx_t_12)) __PYX_ERR(0, 1683, __pyx_L1_error)
   #else
   __pyx_t_12 = PyBytes_AS_STRING(__pyx_t_8);
   #endif
-  __pyx_t_11 = __pyx_array_new(__pyx_t_5, sizeof(__pyx_t_5numpy_intp_t), __pyx_t_12, "fortran", (char *) __pyx_t_10); if (unlikely(!__pyx_t_11)) __PYX_ERR(0, 1680, __pyx_L1_error)
+  __pyx_t_11 = __pyx_array_new(__pyx_t_5, sizeof(__pyx_t_5numpy_intp_t), __pyx_t_12, "fortran", (char *) __pyx_t_10); if (unlikely(!__pyx_t_11)) __PYX_ERR(0, 1683, __pyx_L1_error)
   __Pyx_GOTREF((PyObject *)__pyx_t_11);
   __Pyx_DECREF(__pyx_t_5); __pyx_t_5 = 0;
   __Pyx_DECREF(__pyx_t_8); __pyx_t_8 = 0;
-  __pyx_t_13 = __Pyx_PyObject_to_MemoryviewSlice_dc_nn___pyx_t_5numpy_intp_t(((PyObject *)__pyx_t_11), PyBUF_WRITABLE); if (unlikely(!__pyx_t_13.memview)) __PYX_ERR(0, 1680, __pyx_L1_error)
+  __pyx_t_13 = __Pyx_PyObject_to_MemoryviewSlice_dc_nn___pyx_t_5numpy_intp_t(((PyObject *)__pyx_t_11), PyBUF_WRITABLE); if (unlikely(!__pyx_t_13.memview)) __PYX_ERR(0, 1683, __pyx_L1_error)
   __Pyx_DECREF((PyObject *)__pyx_t_11); __pyx_t_11 = 0;
   __PYX_XCLEAR_MEMVIEW(&__pyx_v_self->children_val, 0);
   __pyx_v_self->children_val = __pyx_t_13;
   __pyx_t_13.memview = NULL;
   __pyx_t_13.data = NULL;
 
-  /* "hdbscan/_hdbscan_boruvka.pyx":1681
+  /* "hdbscan/_hdbscan_boruvka.pyx":1684
  *         self.children_val_arr = np.empty(total_children, dtype=np.intp)
  *         self.children_val = (<np.intp_t[:total_children:1]> (<np.intp_t *> self.children_val_arr.data))
  *         for idx in range(total_children):             # <<<<<<<<<<<<<<
@@ -37945,19 +38135,19 @@ static PyObject *__pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm
   for (__pyx_t_22 = 0; __pyx_t_22 < __pyx_t_21; __pyx_t_22+=1) {
     __pyx_v_idx = __pyx_t_22;
 
-    /* "hdbscan/_hdbscan_boruvka.pyx":1682
+    /* "hdbscan/_hdbscan_boruvka.pyx":1685
  *         self.children_val = (<np.intp_t[:total_children:1]> (<np.intp_t *> self.children_val_arr.data))
  *         for idx in range(total_children):
  *             self.children_val[idx] = children_flat_list[idx]             # <<<<<<<<<<<<<<
  * 
  *     cdef _compute_bounds(self):
 */
-    __pyx_t_25 = __Pyx_PyLong_As_npy_intp(__Pyx_PyList_GET_ITEM(__pyx_v_children_flat_list, __pyx_v_idx)); if (unlikely((__pyx_t_25 == ((npy_intp)-1)) && PyErr_Occurred())) __PYX_ERR(0, 1682, __pyx_L1_error)
+    __pyx_t_25 = __Pyx_PyLong_As_npy_intp(__Pyx_PyList_GET_ITEM(__pyx_v_children_flat_list, __pyx_v_idx)); if (unlikely((__pyx_t_25 == ((npy_intp)-1)) && PyErr_Occurred())) __PYX_ERR(0, 1685, __pyx_L1_error)
     __pyx_t_24 = __pyx_v_idx;
     *((__pyx_t_5numpy_intp_t *) ( /* dim=0 */ ((char *) (((__pyx_t_5numpy_intp_t *) __pyx_v_self->children_val.data) + __pyx_t_24)) )) = __pyx_t_25;
   }
 
-  /* "hdbscan/_hdbscan_boruvka.pyx":1601
+  /* "hdbscan/_hdbscan_boruvka.pyx":1604
  *             self._collect_flat_nodes(ch, flat_list)
  * 
  *     cdef _flatten_tree(self):             # <<<<<<<<<<<<<<
@@ -37995,7 +38185,7 @@ static PyObject *__pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm
   return __pyx_r;
 }
 
-/* "hdbscan/_hdbscan_boruvka.pyx":1684
+/* "hdbscan/_hdbscan_boruvka.pyx":1687
  *             self.children_val[idx] = children_flat_list[idx]
  * 
  *     cdef _compute_bounds(self):             # <<<<<<<<<<<<<<
@@ -38058,28 +38248,29 @@ static PyObject *__pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm
   __pyx_pybuffernd_knn_dist.data = NULL;
   __pyx_pybuffernd_knn_dist.rcbuffer = &__pyx_pybuffer_knn_dist;
 
-  /* "hdbscan/_hdbscan_boruvka.pyx":1692
+  /* "hdbscan/_hdbscan_boruvka.pyx":1695
  *         cdef np.ndarray[np.double_t, ndim=2] knn_dist
  * 
- *         knn_indices, knn_dist = self.tree.find_all_k_nearest_neighbors(k=self.min_samples)             # <<<<<<<<<<<<<<
+ *         knn_indices, knn_dist = self.tree.find_all_k_nearest_neighbors(k=self.min_samples, algorithm=self.cover_tree_query_algorithm)             # <<<<<<<<<<<<<<
  * 
  *         self.neighbor_arr = knn_indices
 */
   __pyx_t_2 = __pyx_v_self->tree;
   __Pyx_INCREF(__pyx_t_2);
-  __pyx_t_3 = __Pyx_PyLong_From_npy_intp(__pyx_v_self->min_samples); if (unlikely(!__pyx_t_3)) __PYX_ERR(0, 1692, __pyx_L1_error)
+  __pyx_t_3 = __Pyx_PyLong_From_npy_intp(__pyx_v_self->min_samples); if (unlikely(!__pyx_t_3)) __PYX_ERR(0, 1695, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_3);
   __pyx_t_4 = 0;
   {
-    PyObject *__pyx_callargs[2 + ((CYTHON_VECTORCALL) ? 1 : 0)] = {__pyx_t_2, NULL};
-    __pyx_t_5 = __Pyx_MakeVectorcallBuilderKwds(1); if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 1692, __pyx_L1_error)
+    PyObject *__pyx_callargs[2 + ((CYTHON_VECTORCALL) ? 2 : 0)] = {__pyx_t_2, NULL};
+    __pyx_t_5 = __Pyx_MakeVectorcallBuilderKwds(2); if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 1695, __pyx_L1_error)
     __Pyx_GOTREF(__pyx_t_5);
-    if (__Pyx_VectorcallBuilder_AddArg(__pyx_mstate_global->__pyx_n_u_k, __pyx_t_3, __pyx_t_5, __pyx_callargs+1, 0) < (0)) __PYX_ERR(0, 1692, __pyx_L1_error)
+    if (__Pyx_VectorcallBuilder_AddArg(__pyx_mstate_global->__pyx_n_u_k, __pyx_t_3, __pyx_t_5, __pyx_callargs+1, 0) < (0)) __PYX_ERR(0, 1695, __pyx_L1_error)
+    if (__Pyx_VectorcallBuilder_AddArg(__pyx_mstate_global->__pyx_n_u_algorithm, __pyx_v_self->cover_tree_query_algorithm, __pyx_t_5, __pyx_callargs+1, 1) < (0)) __PYX_ERR(0, 1695, __pyx_L1_error)
     __pyx_t_1 = __Pyx_Object_VectorcallMethod_CallFromBuilder((PyObject*)__pyx_mstate_global->__pyx_n_u_find_all_k_nearest_neighbors, __pyx_callargs+__pyx_t_4, (1-__pyx_t_4) | (1*__Pyx_PY_VECTORCALL_ARGUMENTS_OFFSET), __pyx_t_5);
     __Pyx_XDECREF(__pyx_t_2); __pyx_t_2 = 0;
     __Pyx_DECREF(__pyx_t_3); __pyx_t_3 = 0;
     __Pyx_DECREF(__pyx_t_5); __pyx_t_5 = 0;
-    if (unlikely(!__pyx_t_1)) __PYX_ERR(0, 1692, __pyx_L1_error)
+    if (unlikely(!__pyx_t_1)) __PYX_ERR(0, 1695, __pyx_L1_error)
     __Pyx_GOTREF(__pyx_t_1);
   }
   if ((likely(PyTuple_CheckExact(__pyx_t_1))) || (PyList_CheckExact(__pyx_t_1))) {
@@ -38088,7 +38279,7 @@ static PyObject *__pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm
     if (unlikely(size != 2)) {
       if (size > 2) __Pyx_RaiseTooManyValuesError(2);
       else if (size >= 0) __Pyx_RaiseNeedMoreValuesError(size);
-      __PYX_ERR(0, 1692, __pyx_L1_error)
+      __PYX_ERR(0, 1695, __pyx_L1_error)
     }
     #if CYTHON_ASSUME_SAFE_MACROS && !CYTHON_AVOID_BORROWED_REFS
     if (likely(PyTuple_CheckExact(sequence))) {
@@ -38098,22 +38289,22 @@ static PyObject *__pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm
       __Pyx_INCREF(__pyx_t_3);
     } else {
       __pyx_t_5 = __Pyx_PyList_GetItemRefFast(sequence, 0, __Pyx_ReferenceSharing_SharedReference);
-      if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 1692, __pyx_L1_error)
+      if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 1695, __pyx_L1_error)
       __Pyx_XGOTREF(__pyx_t_5);
       __pyx_t_3 = __Pyx_PyList_GetItemRefFast(sequence, 1, __Pyx_ReferenceSharing_SharedReference);
-      if (unlikely(!__pyx_t_3)) __PYX_ERR(0, 1692, __pyx_L1_error)
+      if (unlikely(!__pyx_t_3)) __PYX_ERR(0, 1695, __pyx_L1_error)
       __Pyx_XGOTREF(__pyx_t_3);
     }
     #else
-    __pyx_t_5 = __Pyx_PySequence_ITEM(sequence, 0); if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 1692, __pyx_L1_error)
+    __pyx_t_5 = __Pyx_PySequence_ITEM(sequence, 0); if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 1695, __pyx_L1_error)
     __Pyx_GOTREF(__pyx_t_5);
-    __pyx_t_3 = __Pyx_PySequence_ITEM(sequence, 1); if (unlikely(!__pyx_t_3)) __PYX_ERR(0, 1692, __pyx_L1_error)
+    __pyx_t_3 = __Pyx_PySequence_ITEM(sequence, 1); if (unlikely(!__pyx_t_3)) __PYX_ERR(0, 1695, __pyx_L1_error)
     __Pyx_GOTREF(__pyx_t_3);
     #endif
     __Pyx_DECREF(__pyx_t_1); __pyx_t_1 = 0;
   } else {
     Py_ssize_t index = -1;
-    __pyx_t_2 = PyObject_GetIter(__pyx_t_1); if (unlikely(!__pyx_t_2)) __PYX_ERR(0, 1692, __pyx_L1_error)
+    __pyx_t_2 = PyObject_GetIter(__pyx_t_1); if (unlikely(!__pyx_t_2)) __PYX_ERR(0, 1695, __pyx_L1_error)
     __Pyx_GOTREF(__pyx_t_2);
     __Pyx_DECREF(__pyx_t_1); __pyx_t_1 = 0;
     __pyx_t_6 = (CYTHON_COMPILING_IN_LIMITED_API) ? PyIter_Next : __Pyx_PyObject_GetIterNextFunc(__pyx_t_2);
@@ -38121,7 +38312,7 @@ static PyObject *__pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm
     __Pyx_GOTREF(__pyx_t_5);
     index = 1; __pyx_t_3 = __pyx_t_6(__pyx_t_2); if (unlikely(!__pyx_t_3)) goto __pyx_L3_unpacking_failed;
     __Pyx_GOTREF(__pyx_t_3);
-    if (__Pyx_IternextUnpackEndCheck(__pyx_t_6(__pyx_t_2), 2) < (0)) __PYX_ERR(0, 1692, __pyx_L1_error)
+    if (__Pyx_IternextUnpackEndCheck(__pyx_t_6(__pyx_t_2), 2) < (0)) __PYX_ERR(0, 1695, __pyx_L1_error)
     __pyx_t_6 = NULL;
     __Pyx_DECREF(__pyx_t_2); __pyx_t_2 = 0;
     goto __pyx_L4_unpacking_done;
@@ -38129,11 +38320,11 @@ static PyObject *__pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm
     __Pyx_DECREF(__pyx_t_2); __pyx_t_2 = 0;
     __pyx_t_6 = NULL;
     if (__Pyx_IterFinish() == 0) __Pyx_RaiseNeedMoreValuesError(index);
-    __PYX_ERR(0, 1692, __pyx_L1_error)
+    __PYX_ERR(0, 1695, __pyx_L1_error)
     __pyx_L4_unpacking_done:;
   }
-  if (!(likely(((__pyx_t_5) == Py_None) || likely(__Pyx_TypeTest(__pyx_t_5, __pyx_mstate_global->__pyx_ptype_5numpy_ndarray))))) __PYX_ERR(0, 1692, __pyx_L1_error)
-  if (!(likely(((__pyx_t_3) == Py_None) || likely(__Pyx_TypeTest(__pyx_t_3, __pyx_mstate_global->__pyx_ptype_5numpy_ndarray))))) __PYX_ERR(0, 1692, __pyx_L1_error)
+  if (!(likely(((__pyx_t_5) == Py_None) || likely(__Pyx_TypeTest(__pyx_t_5, __pyx_mstate_global->__pyx_ptype_5numpy_ndarray))))) __PYX_ERR(0, 1695, __pyx_L1_error)
+  if (!(likely(((__pyx_t_3) == Py_None) || likely(__Pyx_TypeTest(__pyx_t_3, __pyx_mstate_global->__pyx_ptype_5numpy_ndarray))))) __PYX_ERR(0, 1695, __pyx_L1_error)
   {
     __Pyx_BufFmt_StackElem __pyx_stack[1];
     __Pyx_SafeReleaseBuffer(&__pyx_pybuffernd_knn_indices.rcbuffer->pybuffer);
@@ -38149,7 +38340,7 @@ static PyObject *__pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm
       __pyx_t_8 = __pyx_t_9 = __pyx_t_10 = 0;
     }
     __pyx_pybuffernd_knn_indices.diminfo[0].strides = __pyx_pybuffernd_knn_indices.rcbuffer->pybuffer.strides[0]; __pyx_pybuffernd_knn_indices.diminfo[0].shape = __pyx_pybuffernd_knn_indices.rcbuffer->pybuffer.shape[0]; __pyx_pybuffernd_knn_indices.diminfo[1].strides = __pyx_pybuffernd_knn_indices.rcbuffer->pybuffer.strides[1]; __pyx_pybuffernd_knn_indices.diminfo[1].shape = __pyx_pybuffernd_knn_indices.rcbuffer->pybuffer.shape[1];
-    if (unlikely((__pyx_t_7 < 0))) __PYX_ERR(0, 1692, __pyx_L1_error)
+    if (unlikely((__pyx_t_7 < 0))) __PYX_ERR(0, 1695, __pyx_L1_error)
   }
   __pyx_v_knn_indices = ((PyArrayObject *)__pyx_t_5);
   __pyx_t_5 = 0;
@@ -38168,13 +38359,13 @@ static PyObject *__pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm
       __pyx_t_10 = __pyx_t_9 = __pyx_t_8 = 0;
     }
     __pyx_pybuffernd_knn_dist.diminfo[0].strides = __pyx_pybuffernd_knn_dist.rcbuffer->pybuffer.strides[0]; __pyx_pybuffernd_knn_dist.diminfo[0].shape = __pyx_pybuffernd_knn_dist.rcbuffer->pybuffer.shape[0]; __pyx_pybuffernd_knn_dist.diminfo[1].strides = __pyx_pybuffernd_knn_dist.rcbuffer->pybuffer.strides[1]; __pyx_pybuffernd_knn_dist.diminfo[1].shape = __pyx_pybuffernd_knn_dist.rcbuffer->pybuffer.shape[1];
-    if (unlikely((__pyx_t_7 < 0))) __PYX_ERR(0, 1692, __pyx_L1_error)
+    if (unlikely((__pyx_t_7 < 0))) __PYX_ERR(0, 1695, __pyx_L1_error)
   }
   __pyx_v_knn_dist = ((PyArrayObject *)__pyx_t_3);
   __pyx_t_3 = 0;
 
-  /* "hdbscan/_hdbscan_boruvka.pyx":1694
- *         knn_indices, knn_dist = self.tree.find_all_k_nearest_neighbors(k=self.min_samples)
+  /* "hdbscan/_hdbscan_boruvka.pyx":1697
+ *         knn_indices, knn_dist = self.tree.find_all_k_nearest_neighbors(k=self.min_samples, algorithm=self.cover_tree_query_algorithm)
  * 
  *         self.neighbor_arr = knn_indices             # <<<<<<<<<<<<<<
  *         self.core_distance_arr = knn_dist[:, self.min_samples - 1].copy()
@@ -38186,24 +38377,24 @@ static PyObject *__pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm
   __Pyx_DECREF((PyObject *)__pyx_v_self->neighbor_arr);
   __pyx_v_self->neighbor_arr = ((PyArrayObject *)__pyx_v_knn_indices);
 
-  /* "hdbscan/_hdbscan_boruvka.pyx":1695
+  /* "hdbscan/_hdbscan_boruvka.pyx":1698
  * 
  *         self.neighbor_arr = knn_indices
  *         self.core_distance_arr = knn_dist[:, self.min_samples - 1].copy()             # <<<<<<<<<<<<<<
  *         self.core_distance = (<np.double_t[:self.num_points:1]> (
  *             <np.double_t *> self.core_distance_arr.data))
 */
-  __pyx_t_5 = __Pyx_PyLong_From_npy_intp((__pyx_v_self->min_samples - 1)); if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 1695, __pyx_L1_error)
+  __pyx_t_5 = __Pyx_PyLong_From_npy_intp((__pyx_v_self->min_samples - 1)); if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 1698, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_5);
-  __pyx_t_2 = PyTuple_New(2); if (unlikely(!__pyx_t_2)) __PYX_ERR(0, 1695, __pyx_L1_error)
+  __pyx_t_2 = PyTuple_New(2); if (unlikely(!__pyx_t_2)) __PYX_ERR(0, 1698, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_2);
   __Pyx_INCREF(__pyx_mstate_global->__pyx_slice[0]);
   __Pyx_GIVEREF(__pyx_mstate_global->__pyx_slice[0]);
-  if (__Pyx_PyTuple_SET_ITEM(__pyx_t_2, 0, __pyx_mstate_global->__pyx_slice[0]) != (0)) __PYX_ERR(0, 1695, __pyx_L1_error);
+  if (__Pyx_PyTuple_SET_ITEM(__pyx_t_2, 0, __pyx_mstate_global->__pyx_slice[0]) != (0)) __PYX_ERR(0, 1698, __pyx_L1_error);
   __Pyx_GIVEREF(__pyx_t_5);
-  if (__Pyx_PyTuple_SET_ITEM(__pyx_t_2, 1, __pyx_t_5) != (0)) __PYX_ERR(0, 1695, __pyx_L1_error);
+  if (__Pyx_PyTuple_SET_ITEM(__pyx_t_2, 1, __pyx_t_5) != (0)) __PYX_ERR(0, 1698, __pyx_L1_error);
   __pyx_t_5 = 0;
-  __pyx_t_5 = __Pyx_PyObject_GetItem(((PyObject *)__pyx_v_knn_dist), __pyx_t_2); if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 1695, __pyx_L1_error)
+  __pyx_t_5 = __Pyx_PyObject_GetItem(((PyObject *)__pyx_v_knn_dist), __pyx_t_2); if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 1698, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_5);
   __Pyx_DECREF(__pyx_t_2); __pyx_t_2 = 0;
   __pyx_t_3 = __pyx_t_5;
@@ -38214,17 +38405,17 @@ static PyObject *__pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm
     __pyx_t_1 = __Pyx_PyObject_FastCallMethod((PyObject*)__pyx_mstate_global->__pyx_n_u_copy, __pyx_callargs+__pyx_t_4, (1-__pyx_t_4) | (1*__Pyx_PY_VECTORCALL_ARGUMENTS_OFFSET));
     __Pyx_XDECREF(__pyx_t_3); __pyx_t_3 = 0;
     __Pyx_DECREF(__pyx_t_5); __pyx_t_5 = 0;
-    if (unlikely(!__pyx_t_1)) __PYX_ERR(0, 1695, __pyx_L1_error)
+    if (unlikely(!__pyx_t_1)) __PYX_ERR(0, 1698, __pyx_L1_error)
     __Pyx_GOTREF(__pyx_t_1);
   }
-  if (!(likely(((__pyx_t_1) == Py_None) || likely(__Pyx_TypeTest(__pyx_t_1, __pyx_mstate_global->__pyx_ptype_5numpy_ndarray))))) __PYX_ERR(0, 1695, __pyx_L1_error)
+  if (!(likely(((__pyx_t_1) == Py_None) || likely(__Pyx_TypeTest(__pyx_t_1, __pyx_mstate_global->__pyx_ptype_5numpy_ndarray))))) __PYX_ERR(0, 1698, __pyx_L1_error)
   __Pyx_GIVEREF(__pyx_t_1);
   __Pyx_GOTREF((PyObject *)__pyx_v_self->core_distance_arr);
   __Pyx_DECREF((PyObject *)__pyx_v_self->core_distance_arr);
   __pyx_v_self->core_distance_arr = ((PyArrayObject *)__pyx_t_1);
   __pyx_t_1 = 0;
 
-  /* "hdbscan/_hdbscan_boruvka.pyx":1697
+  /* "hdbscan/_hdbscan_boruvka.pyx":1700
  *         self.core_distance_arr = knn_dist[:, self.min_samples - 1].copy()
  *         self.core_distance = (<np.double_t[:self.num_points:1]> (
  *             <np.double_t *> self.core_distance_arr.data))             # <<<<<<<<<<<<<<
@@ -38236,7 +38427,7 @@ static PyObject *__pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm
   __pyx_t_11 = ((__pyx_t_5numpy_double_t *)__pyx_f_5numpy_7ndarray_4data_data(((PyArrayObject *)__pyx_t_1)));
   __Pyx_DECREF(__pyx_t_1); __pyx_t_1 = 0;
 
-  /* "hdbscan/_hdbscan_boruvka.pyx":1696
+  /* "hdbscan/_hdbscan_boruvka.pyx":1699
  *         self.neighbor_arr = knn_indices
  *         self.core_distance_arr = knn_dist[:, self.min_samples - 1].copy()
  *         self.core_distance = (<np.double_t[:self.num_points:1]> (             # <<<<<<<<<<<<<<
@@ -38245,29 +38436,29 @@ static PyObject *__pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm
 */
   if (!__pyx_t_11) {
     PyErr_SetString(PyExc_ValueError,"Cannot create cython.array from NULL pointer");
-    __PYX_ERR(0, 1697, __pyx_L1_error)
+    __PYX_ERR(0, 1700, __pyx_L1_error)
   }
-  __pyx_t_5 = __pyx_format_from_typeinfo(&__Pyx_TypeInfo_nn___pyx_t_5numpy_double_t); if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 1696, __pyx_L1_error)
+  __pyx_t_5 = __pyx_format_from_typeinfo(&__Pyx_TypeInfo_nn___pyx_t_5numpy_double_t); if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 1699, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_5);
-  __pyx_t_1 = Py_BuildValue("("  __PYX_BUILD_PY_SSIZE_T  ")", ((Py_ssize_t)__pyx_v_self->num_points)); if (unlikely(!__pyx_t_1)) __PYX_ERR(0, 1696, __pyx_L1_error)
+  __pyx_t_1 = Py_BuildValue("("  __PYX_BUILD_PY_SSIZE_T  ")", ((Py_ssize_t)__pyx_v_self->num_points)); if (unlikely(!__pyx_t_1)) __PYX_ERR(0, 1699, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_1);
   #if CYTHON_COMPILING_IN_LIMITED_API
-  __pyx_t_13 = PyBytes_AsString(__pyx_t_5); if (unlikely(!__pyx_t_13)) __PYX_ERR(0, 1696, __pyx_L1_error)
+  __pyx_t_13 = PyBytes_AsString(__pyx_t_5); if (unlikely(!__pyx_t_13)) __PYX_ERR(0, 1699, __pyx_L1_error)
   #else
   __pyx_t_13 = PyBytes_AS_STRING(__pyx_t_5);
   #endif
-  __pyx_t_12 = __pyx_array_new(__pyx_t_1, sizeof(__pyx_t_5numpy_double_t), __pyx_t_13, "fortran", (char *) __pyx_t_11); if (unlikely(!__pyx_t_12)) __PYX_ERR(0, 1696, __pyx_L1_error)
+  __pyx_t_12 = __pyx_array_new(__pyx_t_1, sizeof(__pyx_t_5numpy_double_t), __pyx_t_13, "fortran", (char *) __pyx_t_11); if (unlikely(!__pyx_t_12)) __PYX_ERR(0, 1699, __pyx_L1_error)
   __Pyx_GOTREF((PyObject *)__pyx_t_12);
   __Pyx_DECREF(__pyx_t_1); __pyx_t_1 = 0;
   __Pyx_DECREF(__pyx_t_5); __pyx_t_5 = 0;
-  __pyx_t_14 = __Pyx_PyObject_to_MemoryviewSlice_dc_nn___pyx_t_5numpy_double_t(((PyObject *)__pyx_t_12), PyBUF_WRITABLE); if (unlikely(!__pyx_t_14.memview)) __PYX_ERR(0, 1696, __pyx_L1_error)
+  __pyx_t_14 = __Pyx_PyObject_to_MemoryviewSlice_dc_nn___pyx_t_5numpy_double_t(((PyObject *)__pyx_t_12), PyBUF_WRITABLE); if (unlikely(!__pyx_t_14.memview)) __PYX_ERR(0, 1699, __pyx_L1_error)
   __Pyx_DECREF((PyObject *)__pyx_t_12); __pyx_t_12 = 0;
   __PYX_XCLEAR_MEMVIEW(&__pyx_v_self->core_distance, 0);
   __pyx_v_self->core_distance = __pyx_t_14;
   __pyx_t_14.memview = NULL;
   __pyx_t_14.data = NULL;
 
-  /* "hdbscan/_hdbscan_boruvka.pyx":1699
+  /* "hdbscan/_hdbscan_boruvka.pyx":1702
  *             <np.double_t *> self.core_distance_arr.data))
  * 
  *         for n in range(self.num_points):             # <<<<<<<<<<<<<<
@@ -38279,7 +38470,7 @@ static PyObject *__pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm
   for (__pyx_t_17 = 0; __pyx_t_17 < __pyx_t_16; __pyx_t_17+=1) {
     __pyx_v_n = __pyx_t_17;
 
-    /* "hdbscan/_hdbscan_boruvka.pyx":1700
+    /* "hdbscan/_hdbscan_boruvka.pyx":1703
  * 
  *         for n in range(self.num_points):
  *             for i in range(self.min_samples):             # <<<<<<<<<<<<<<
@@ -38291,7 +38482,7 @@ static PyObject *__pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm
     for (__pyx_t_20 = 0; __pyx_t_20 < __pyx_t_19; __pyx_t_20+=1) {
       __pyx_v_i = __pyx_t_20;
 
-      /* "hdbscan/_hdbscan_boruvka.pyx":1701
+      /* "hdbscan/_hdbscan_boruvka.pyx":1704
  *         for n in range(self.num_points):
  *             for i in range(self.min_samples):
  *                 m = knn_indices[n, i]             # <<<<<<<<<<<<<<
@@ -38302,7 +38493,7 @@ static PyObject *__pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm
       __pyx_t_22 = __pyx_v_i;
       __pyx_v_m = (*__Pyx_BufPtrStrided2d(__pyx_t_5numpy_intp_t *, __pyx_pybuffernd_knn_indices.rcbuffer->pybuffer.buf, __pyx_t_21, __pyx_pybuffernd_knn_indices.diminfo[0].strides, __pyx_t_22, __pyx_pybuffernd_knn_indices.diminfo[1].strides));
 
-      /* "hdbscan/_hdbscan_boruvka.pyx":1702
+      /* "hdbscan/_hdbscan_boruvka.pyx":1705
  *             for i in range(self.min_samples):
  *                 m = knn_indices[n, i]
  *                 if n == m:             # <<<<<<<<<<<<<<
@@ -38312,7 +38503,7 @@ static PyObject *__pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm
       __pyx_t_23 = (__pyx_v_n == __pyx_v_m);
       if (__pyx_t_23) {
 
-        /* "hdbscan/_hdbscan_boruvka.pyx":1703
+        /* "hdbscan/_hdbscan_boruvka.pyx":1706
  *                 m = knn_indices[n, i]
  *                 if n == m:
  *                     continue             # <<<<<<<<<<<<<<
@@ -38321,7 +38512,7 @@ static PyObject *__pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm
 */
         goto __pyx_L7_continue;
 
-        /* "hdbscan/_hdbscan_boruvka.pyx":1702
+        /* "hdbscan/_hdbscan_boruvka.pyx":1705
  *             for i in range(self.min_samples):
  *                 m = knn_indices[n, i]
  *                 if n == m:             # <<<<<<<<<<<<<<
@@ -38330,7 +38521,7 @@ static PyObject *__pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm
 */
       }
 
-      /* "hdbscan/_hdbscan_boruvka.pyx":1704
+      /* "hdbscan/_hdbscan_boruvka.pyx":1707
  *                 if n == m:
  *                     continue
  *                 if self.core_distance[m] <= self.core_distance[n]:             # <<<<<<<<<<<<<<
@@ -38342,7 +38533,7 @@ static PyObject *__pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm
       __pyx_t_23 = ((*((__pyx_t_5numpy_double_t *) ( /* dim=0 */ ((char *) (((__pyx_t_5numpy_double_t *) __pyx_v_self->core_distance.data) + __pyx_t_22)) ))) <= (*((__pyx_t_5numpy_double_t *) ( /* dim=0 */ ((char *) (((__pyx_t_5numpy_double_t *) __pyx_v_self->core_distance.data) + __pyx_t_21)) ))));
       if (__pyx_t_23) {
 
-        /* "hdbscan/_hdbscan_boruvka.pyx":1705
+        /* "hdbscan/_hdbscan_boruvka.pyx":1708
  *                     continue
  *                 if self.core_distance[m] <= self.core_distance[n]:
  *                     self.candidate_point[n] = n             # <<<<<<<<<<<<<<
@@ -38352,7 +38543,7 @@ static PyObject *__pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm
         __pyx_t_21 = __pyx_v_n;
         *((__pyx_t_5numpy_intp_t *) ( /* dim=0 */ ((char *) (((__pyx_t_5numpy_intp_t *) __pyx_v_self->candidate_point.data) + __pyx_t_21)) )) = __pyx_v_n;
 
-        /* "hdbscan/_hdbscan_boruvka.pyx":1706
+        /* "hdbscan/_hdbscan_boruvka.pyx":1709
  *                 if self.core_distance[m] <= self.core_distance[n]:
  *                     self.candidate_point[n] = n
  *                     self.candidate_neighbor[n] = m             # <<<<<<<<<<<<<<
@@ -38362,7 +38553,7 @@ static PyObject *__pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm
         __pyx_t_21 = __pyx_v_n;
         *((__pyx_t_5numpy_intp_t *) ( /* dim=0 */ ((char *) (((__pyx_t_5numpy_intp_t *) __pyx_v_self->candidate_neighbor.data) + __pyx_t_21)) )) = __pyx_v_m;
 
-        /* "hdbscan/_hdbscan_boruvka.pyx":1707
+        /* "hdbscan/_hdbscan_boruvka.pyx":1710
  *                     self.candidate_point[n] = n
  *                     self.candidate_neighbor[n] = m
  *                     self.candidate_distance[n] = self.core_distance[n]             # <<<<<<<<<<<<<<
@@ -38373,7 +38564,7 @@ static PyObject *__pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm
         __pyx_t_22 = __pyx_v_n;
         *((__pyx_t_5numpy_double_t *) ( /* dim=0 */ ((char *) (((__pyx_t_5numpy_double_t *) __pyx_v_self->candidate_distance.data) + __pyx_t_22)) )) = (*((__pyx_t_5numpy_double_t *) ( /* dim=0 */ ((char *) (((__pyx_t_5numpy_double_t *) __pyx_v_self->core_distance.data) + __pyx_t_21)) )));
 
-        /* "hdbscan/_hdbscan_boruvka.pyx":1708
+        /* "hdbscan/_hdbscan_boruvka.pyx":1711
  *                     self.candidate_neighbor[n] = m
  *                     self.candidate_distance[n] = self.core_distance[n]
  *                     break             # <<<<<<<<<<<<<<
@@ -38382,7 +38573,7 @@ static PyObject *__pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm
 */
         goto __pyx_L8_break;
 
-        /* "hdbscan/_hdbscan_boruvka.pyx":1704
+        /* "hdbscan/_hdbscan_boruvka.pyx":1707
  *                 if n == m:
  *                     continue
  *                 if self.core_distance[m] <= self.core_distance[n]:             # <<<<<<<<<<<<<<
@@ -38395,16 +38586,16 @@ static PyObject *__pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm
     __pyx_L8_break:;
   }
 
-  /* "hdbscan/_hdbscan_boruvka.pyx":1710
+  /* "hdbscan/_hdbscan_boruvka.pyx":1713
  *                     break
  * 
  *         self.update_components()             # <<<<<<<<<<<<<<
  * 
  *         # Compute node_max_core_dist bottom-up
 */
-  __pyx_t_7 = ((struct __pyx_vtabstruct_7hdbscan_16_hdbscan_boruvka_CoverTreeBoruvkaAlgorithm *)__pyx_v_self->__pyx_vtab)->update_components(__pyx_v_self); if (unlikely(__pyx_t_7 == ((int)-1))) __PYX_ERR(0, 1710, __pyx_L1_error)
+  __pyx_t_7 = ((struct __pyx_vtabstruct_7hdbscan_16_hdbscan_boruvka_CoverTreeBoruvkaAlgorithm *)__pyx_v_self->__pyx_vtab)->update_components(__pyx_v_self); if (unlikely(__pyx_t_7 == ((int)-1))) __PYX_ERR(0, 1713, __pyx_L1_error)
 
-  /* "hdbscan/_hdbscan_boruvka.pyx":1713
+  /* "hdbscan/_hdbscan_boruvka.pyx":1716
  * 
  *         # Compute node_max_core_dist bottom-up
  *         for n in range(self.num_nodes - 1, -1, -1):             # <<<<<<<<<<<<<<
@@ -38414,7 +38605,7 @@ static PyObject *__pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm
   for (__pyx_t_15 = (__pyx_v_self->num_nodes - 1); __pyx_t_15 > -1L; __pyx_t_15-=1) {
     __pyx_v_n = __pyx_t_15;
 
-    /* "hdbscan/_hdbscan_boruvka.pyx":1714
+    /* "hdbscan/_hdbscan_boruvka.pyx":1717
  *         # Compute node_max_core_dist bottom-up
  *         for n in range(self.num_nodes - 1, -1, -1):
  *             p = self.node_point_index[n]             # <<<<<<<<<<<<<<
@@ -38424,7 +38615,7 @@ static PyObject *__pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm
     __pyx_t_21 = __pyx_v_n;
     __pyx_v_p = (*((__pyx_t_5numpy_intp_t *) ( /* dim=0 */ ((char *) (((__pyx_t_5numpy_intp_t *) __pyx_v_self->node_point_index.data) + __pyx_t_21)) )));
 
-    /* "hdbscan/_hdbscan_boruvka.pyx":1715
+    /* "hdbscan/_hdbscan_boruvka.pyx":1718
  *         for n in range(self.num_nodes - 1, -1, -1):
  *             p = self.node_point_index[n]
  *             val = self.core_distance[p]             # <<<<<<<<<<<<<<
@@ -38432,12 +38623,12 @@ static PyObject *__pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm
  *             if num_ch > 0:
 */
     __pyx_t_21 = __pyx_v_p;
-    __pyx_t_5 = PyFloat_FromDouble((*((__pyx_t_5numpy_double_t *) ( /* dim=0 */ ((char *) (((__pyx_t_5numpy_double_t *) __pyx_v_self->core_distance.data) + __pyx_t_21)) )))); if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 1715, __pyx_L1_error)
+    __pyx_t_5 = PyFloat_FromDouble((*((__pyx_t_5numpy_double_t *) ( /* dim=0 */ ((char *) (((__pyx_t_5numpy_double_t *) __pyx_v_self->core_distance.data) + __pyx_t_21)) )))); if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 1718, __pyx_L1_error)
     __Pyx_GOTREF(__pyx_t_5);
     __Pyx_XDECREF_SET(__pyx_v_val, __pyx_t_5);
     __pyx_t_5 = 0;
 
-    /* "hdbscan/_hdbscan_boruvka.pyx":1716
+    /* "hdbscan/_hdbscan_boruvka.pyx":1719
  *             p = self.node_point_index[n]
  *             val = self.core_distance[p]
  *             num_ch = self.node_num_children[n]             # <<<<<<<<<<<<<<
@@ -38447,7 +38638,7 @@ static PyObject *__pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm
     __pyx_t_21 = __pyx_v_n;
     __pyx_v_num_ch = (*((__pyx_t_5numpy_intp_t *) ( /* dim=0 */ ((char *) (((__pyx_t_5numpy_intp_t *) __pyx_v_self->node_num_children.data) + __pyx_t_21)) )));
 
-    /* "hdbscan/_hdbscan_boruvka.pyx":1717
+    /* "hdbscan/_hdbscan_boruvka.pyx":1720
  *             val = self.core_distance[p]
  *             num_ch = self.node_num_children[n]
  *             if num_ch > 0:             # <<<<<<<<<<<<<<
@@ -38457,7 +38648,7 @@ static PyObject *__pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm
     __pyx_t_23 = (__pyx_v_num_ch > 0);
     if (__pyx_t_23) {
 
-      /* "hdbscan/_hdbscan_boruvka.pyx":1718
+      /* "hdbscan/_hdbscan_boruvka.pyx":1721
  *             num_ch = self.node_num_children[n]
  *             if num_ch > 0:
  *                 start = self.node_children_start[n]             # <<<<<<<<<<<<<<
@@ -38465,12 +38656,12 @@ static PyObject *__pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm
  *                     child_id = self.children_val[start + i]
 */
       __pyx_t_21 = __pyx_v_n;
-      __pyx_t_5 = __Pyx_PyLong_From_npy_intp((*((__pyx_t_5numpy_intp_t *) ( /* dim=0 */ ((char *) (((__pyx_t_5numpy_intp_t *) __pyx_v_self->node_children_start.data) + __pyx_t_21)) )))); if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 1718, __pyx_L1_error)
+      __pyx_t_5 = __Pyx_PyLong_From_npy_intp((*((__pyx_t_5numpy_intp_t *) ( /* dim=0 */ ((char *) (((__pyx_t_5numpy_intp_t *) __pyx_v_self->node_children_start.data) + __pyx_t_21)) )))); if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 1721, __pyx_L1_error)
       __Pyx_GOTREF(__pyx_t_5);
       __Pyx_XDECREF_SET(__pyx_v_start, __pyx_t_5);
       __pyx_t_5 = 0;
 
-      /* "hdbscan/_hdbscan_boruvka.pyx":1719
+      /* "hdbscan/_hdbscan_boruvka.pyx":1722
  *             if num_ch > 0:
  *                 start = self.node_children_start[n]
  *                 for i in range(num_ch):             # <<<<<<<<<<<<<<
@@ -38482,58 +38673,58 @@ static PyObject *__pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm
       for (__pyx_t_18 = 0; __pyx_t_18 < __pyx_t_17; __pyx_t_18+=1) {
         __pyx_v_i = __pyx_t_18;
 
-        /* "hdbscan/_hdbscan_boruvka.pyx":1720
+        /* "hdbscan/_hdbscan_boruvka.pyx":1723
  *                 start = self.node_children_start[n]
  *                 for i in range(num_ch):
  *                     child_id = self.children_val[start + i]             # <<<<<<<<<<<<<<
  *                     if self.node_max_core_dist[child_id] > val:
  *                         val = self.node_max_core_dist[child_id]
 */
-        __pyx_t_5 = __Pyx_PyLong_From_npy_intp(__pyx_v_i); if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 1720, __pyx_L1_error)
+        __pyx_t_5 = __Pyx_PyLong_From_npy_intp(__pyx_v_i); if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 1723, __pyx_L1_error)
         __Pyx_GOTREF(__pyx_t_5);
-        __pyx_t_1 = PyNumber_Add(__pyx_v_start, __pyx_t_5); if (unlikely(!__pyx_t_1)) __PYX_ERR(0, 1720, __pyx_L1_error)
+        __pyx_t_1 = PyNumber_Add(__pyx_v_start, __pyx_t_5); if (unlikely(!__pyx_t_1)) __PYX_ERR(0, 1723, __pyx_L1_error)
         __Pyx_GOTREF(__pyx_t_1);
         __Pyx_DECREF(__pyx_t_5); __pyx_t_5 = 0;
-        __pyx_t_24 = __Pyx_PyIndex_AsSsize_t(__pyx_t_1); if (unlikely((__pyx_t_24 == (Py_ssize_t)-1) && PyErr_Occurred())) __PYX_ERR(0, 1720, __pyx_L1_error)
+        __pyx_t_24 = __Pyx_PyIndex_AsSsize_t(__pyx_t_1); if (unlikely((__pyx_t_24 == (Py_ssize_t)-1) && PyErr_Occurred())) __PYX_ERR(0, 1723, __pyx_L1_error)
         __Pyx_DECREF(__pyx_t_1); __pyx_t_1 = 0;
         __pyx_t_21 = __pyx_t_24;
-        __pyx_t_1 = __Pyx_PyLong_From_npy_intp((*((__pyx_t_5numpy_intp_t *) ( /* dim=0 */ ((char *) (((__pyx_t_5numpy_intp_t *) __pyx_v_self->children_val.data) + __pyx_t_21)) )))); if (unlikely(!__pyx_t_1)) __PYX_ERR(0, 1720, __pyx_L1_error)
+        __pyx_t_1 = __Pyx_PyLong_From_npy_intp((*((__pyx_t_5numpy_intp_t *) ( /* dim=0 */ ((char *) (((__pyx_t_5numpy_intp_t *) __pyx_v_self->children_val.data) + __pyx_t_21)) )))); if (unlikely(!__pyx_t_1)) __PYX_ERR(0, 1723, __pyx_L1_error)
         __Pyx_GOTREF(__pyx_t_1);
         __Pyx_XDECREF_SET(__pyx_v_child_id, __pyx_t_1);
         __pyx_t_1 = 0;
 
-        /* "hdbscan/_hdbscan_boruvka.pyx":1721
+        /* "hdbscan/_hdbscan_boruvka.pyx":1724
  *                 for i in range(num_ch):
  *                     child_id = self.children_val[start + i]
  *                     if self.node_max_core_dist[child_id] > val:             # <<<<<<<<<<<<<<
  *                         val = self.node_max_core_dist[child_id]
  *             self.node_max_core_dist[n] = val
 */
-        __pyx_t_24 = __Pyx_PyIndex_AsSsize_t(__pyx_v_child_id); if (unlikely((__pyx_t_24 == (Py_ssize_t)-1) && PyErr_Occurred())) __PYX_ERR(0, 1721, __pyx_L1_error)
+        __pyx_t_24 = __Pyx_PyIndex_AsSsize_t(__pyx_v_child_id); if (unlikely((__pyx_t_24 == (Py_ssize_t)-1) && PyErr_Occurred())) __PYX_ERR(0, 1724, __pyx_L1_error)
         __pyx_t_21 = __pyx_t_24;
-        __pyx_t_1 = PyFloat_FromDouble((*((__pyx_t_5numpy_double_t *) ( /* dim=0 */ ((char *) (((__pyx_t_5numpy_double_t *) __pyx_v_self->node_max_core_dist.data) + __pyx_t_21)) )))); if (unlikely(!__pyx_t_1)) __PYX_ERR(0, 1721, __pyx_L1_error)
+        __pyx_t_1 = PyFloat_FromDouble((*((__pyx_t_5numpy_double_t *) ( /* dim=0 */ ((char *) (((__pyx_t_5numpy_double_t *) __pyx_v_self->node_max_core_dist.data) + __pyx_t_21)) )))); if (unlikely(!__pyx_t_1)) __PYX_ERR(0, 1724, __pyx_L1_error)
         __Pyx_GOTREF(__pyx_t_1);
-        __pyx_t_5 = PyObject_RichCompare(__pyx_t_1, __pyx_v_val, Py_GT); __Pyx_XGOTREF(__pyx_t_5); if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 1721, __pyx_L1_error)
+        __pyx_t_5 = PyObject_RichCompare(__pyx_t_1, __pyx_v_val, Py_GT); __Pyx_XGOTREF(__pyx_t_5); if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 1724, __pyx_L1_error)
         __Pyx_DECREF(__pyx_t_1); __pyx_t_1 = 0;
-        __pyx_t_23 = __Pyx_PyObject_IsTrue(__pyx_t_5); if (unlikely((__pyx_t_23 < 0))) __PYX_ERR(0, 1721, __pyx_L1_error)
+        __pyx_t_23 = __Pyx_PyObject_IsTrue(__pyx_t_5); if (unlikely((__pyx_t_23 < 0))) __PYX_ERR(0, 1724, __pyx_L1_error)
         __Pyx_DECREF(__pyx_t_5); __pyx_t_5 = 0;
         if (__pyx_t_23) {
 
-          /* "hdbscan/_hdbscan_boruvka.pyx":1722
+          /* "hdbscan/_hdbscan_boruvka.pyx":1725
  *                     child_id = self.children_val[start + i]
  *                     if self.node_max_core_dist[child_id] > val:
  *                         val = self.node_max_core_dist[child_id]             # <<<<<<<<<<<<<<
  *             self.node_max_core_dist[n] = val
  * 
 */
-          __pyx_t_24 = __Pyx_PyIndex_AsSsize_t(__pyx_v_child_id); if (unlikely((__pyx_t_24 == (Py_ssize_t)-1) && PyErr_Occurred())) __PYX_ERR(0, 1722, __pyx_L1_error)
+          __pyx_t_24 = __Pyx_PyIndex_AsSsize_t(__pyx_v_child_id); if (unlikely((__pyx_t_24 == (Py_ssize_t)-1) && PyErr_Occurred())) __PYX_ERR(0, 1725, __pyx_L1_error)
           __pyx_t_21 = __pyx_t_24;
-          __pyx_t_5 = PyFloat_FromDouble((*((__pyx_t_5numpy_double_t *) ( /* dim=0 */ ((char *) (((__pyx_t_5numpy_double_t *) __pyx_v_self->node_max_core_dist.data) + __pyx_t_21)) )))); if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 1722, __pyx_L1_error)
+          __pyx_t_5 = PyFloat_FromDouble((*((__pyx_t_5numpy_double_t *) ( /* dim=0 */ ((char *) (((__pyx_t_5numpy_double_t *) __pyx_v_self->node_max_core_dist.data) + __pyx_t_21)) )))); if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 1725, __pyx_L1_error)
           __Pyx_GOTREF(__pyx_t_5);
           __Pyx_DECREF_SET(__pyx_v_val, __pyx_t_5);
           __pyx_t_5 = 0;
 
-          /* "hdbscan/_hdbscan_boruvka.pyx":1721
+          /* "hdbscan/_hdbscan_boruvka.pyx":1724
  *                 for i in range(num_ch):
  *                     child_id = self.children_val[start + i]
  *                     if self.node_max_core_dist[child_id] > val:             # <<<<<<<<<<<<<<
@@ -38543,7 +38734,7 @@ static PyObject *__pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm
         }
       }
 
-      /* "hdbscan/_hdbscan_boruvka.pyx":1717
+      /* "hdbscan/_hdbscan_boruvka.pyx":1720
  *             val = self.core_distance[p]
  *             num_ch = self.node_num_children[n]
  *             if num_ch > 0:             # <<<<<<<<<<<<<<
@@ -38552,19 +38743,19 @@ static PyObject *__pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm
 */
     }
 
-    /* "hdbscan/_hdbscan_boruvka.pyx":1723
+    /* "hdbscan/_hdbscan_boruvka.pyx":1726
  *                     if self.node_max_core_dist[child_id] > val:
  *                         val = self.node_max_core_dist[child_id]
  *             self.node_max_core_dist[n] = val             # <<<<<<<<<<<<<<
  * 
  *         for n in range(self.num_nodes):
 */
-    __pyx_t_25 = __Pyx_PyFloat_AsDouble(__pyx_v_val); if (unlikely((__pyx_t_25 == ((npy_double)-1)) && PyErr_Occurred())) __PYX_ERR(0, 1723, __pyx_L1_error)
+    __pyx_t_25 = __Pyx_PyFloat_AsDouble(__pyx_v_val); if (unlikely((__pyx_t_25 == ((npy_double)-1)) && PyErr_Occurred())) __PYX_ERR(0, 1726, __pyx_L1_error)
     __pyx_t_21 = __pyx_v_n;
     *((__pyx_t_5numpy_double_t *) ( /* dim=0 */ ((char *) (((__pyx_t_5numpy_double_t *) __pyx_v_self->node_max_core_dist.data) + __pyx_t_21)) )) = __pyx_t_25;
   }
 
-  /* "hdbscan/_hdbscan_boruvka.pyx":1725
+  /* "hdbscan/_hdbscan_boruvka.pyx":1728
  *             self.node_max_core_dist[n] = val
  * 
  *         for n in range(self.num_nodes):             # <<<<<<<<<<<<<<
@@ -38576,20 +38767,20 @@ static PyObject *__pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm
   for (__pyx_t_17 = 0; __pyx_t_17 < __pyx_t_16; __pyx_t_17+=1) {
     __pyx_v_n = __pyx_t_17;
 
-    /* "hdbscan/_hdbscan_boruvka.pyx":1726
+    /* "hdbscan/_hdbscan_boruvka.pyx":1729
  * 
  *         for n in range(self.num_nodes):
  *             self.bounds_arr[n] = <np.double_t> DBL_MAX             # <<<<<<<<<<<<<<
  * 
  *     cdef _initialize_components(self):
 */
-    __pyx_t_5 = PyFloat_FromDouble(((__pyx_t_5numpy_double_t)DBL_MAX)); if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 1726, __pyx_L1_error)
+    __pyx_t_5 = PyFloat_FromDouble(((__pyx_t_5numpy_double_t)DBL_MAX)); if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 1729, __pyx_L1_error)
     __Pyx_GOTREF(__pyx_t_5);
-    if (unlikely((__Pyx_SetItemInt(((PyObject *)__pyx_v_self->bounds_arr), __pyx_v_n, __pyx_t_5, __pyx_t_5numpy_intp_t, 1, __Pyx_PyLong_From_npy_intp, 0, 0, 0, 1, __Pyx_ReferenceSharing_SharedReference) < 0))) __PYX_ERR(0, 1726, __pyx_L1_error)
+    if (unlikely((__Pyx_SetItemInt(((PyObject *)__pyx_v_self->bounds_arr), __pyx_v_n, __pyx_t_5, __pyx_t_5numpy_intp_t, 1, __Pyx_PyLong_From_npy_intp, 0, 0, 0, 1, __Pyx_ReferenceSharing_SharedReference) < 0))) __PYX_ERR(0, 1729, __pyx_L1_error)
     __Pyx_DECREF(__pyx_t_5); __pyx_t_5 = 0;
   }
 
-  /* "hdbscan/_hdbscan_boruvka.pyx":1684
+  /* "hdbscan/_hdbscan_boruvka.pyx":1687
  *             self.children_val[idx] = children_flat_list[idx]
  * 
  *     cdef _compute_bounds(self):             # <<<<<<<<<<<<<<
@@ -38631,7 +38822,7 @@ static PyObject *__pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm
   return __pyx_r;
 }
 
-/* "hdbscan/_hdbscan_boruvka.pyx":1728
+/* "hdbscan/_hdbscan_boruvka.pyx":1731
  *             self.bounds_arr[n] = <np.double_t> DBL_MAX
  * 
  *     cdef _initialize_components(self):             # <<<<<<<<<<<<<<
@@ -38649,7 +38840,7 @@ static PyObject *__pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm
   Py_ssize_t __pyx_t_4;
   __Pyx_RefNannySetupContext("_initialize_components", 0);
 
-  /* "hdbscan/_hdbscan_boruvka.pyx":1730
+  /* "hdbscan/_hdbscan_boruvka.pyx":1733
  *     cdef _initialize_components(self):
  *         cdef np.intp_t n
  *         for n in range(self.num_points):             # <<<<<<<<<<<<<<
@@ -38661,7 +38852,7 @@ static PyObject *__pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm
   for (__pyx_t_3 = 0; __pyx_t_3 < __pyx_t_2; __pyx_t_3+=1) {
     __pyx_v_n = __pyx_t_3;
 
-    /* "hdbscan/_hdbscan_boruvka.pyx":1731
+    /* "hdbscan/_hdbscan_boruvka.pyx":1734
  *         cdef np.intp_t n
  *         for n in range(self.num_points):
  *             self.component_of_point[n] = n             # <<<<<<<<<<<<<<
@@ -38671,7 +38862,7 @@ static PyObject *__pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm
     __pyx_t_4 = __pyx_v_n;
     *((__pyx_t_5numpy_intp_t *) ( /* dim=0 */ ((char *) (((__pyx_t_5numpy_intp_t *) __pyx_v_self->component_of_point.data) + __pyx_t_4)) )) = __pyx_v_n;
 
-    /* "hdbscan/_hdbscan_boruvka.pyx":1732
+    /* "hdbscan/_hdbscan_boruvka.pyx":1735
  *         for n in range(self.num_points):
  *             self.component_of_point[n] = n
  *             self.candidate_neighbor[n] = -1             # <<<<<<<<<<<<<<
@@ -38681,7 +38872,7 @@ static PyObject *__pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm
     __pyx_t_4 = __pyx_v_n;
     *((__pyx_t_5numpy_intp_t *) ( /* dim=0 */ ((char *) (((__pyx_t_5numpy_intp_t *) __pyx_v_self->candidate_neighbor.data) + __pyx_t_4)) )) = -1L;
 
-    /* "hdbscan/_hdbscan_boruvka.pyx":1733
+    /* "hdbscan/_hdbscan_boruvka.pyx":1736
  *             self.component_of_point[n] = n
  *             self.candidate_neighbor[n] = -1
  *             self.candidate_point[n] = -1             # <<<<<<<<<<<<<<
@@ -38691,7 +38882,7 @@ static PyObject *__pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm
     __pyx_t_4 = __pyx_v_n;
     *((__pyx_t_5numpy_intp_t *) ( /* dim=0 */ ((char *) (((__pyx_t_5numpy_intp_t *) __pyx_v_self->candidate_point.data) + __pyx_t_4)) )) = -1L;
 
-    /* "hdbscan/_hdbscan_boruvka.pyx":1734
+    /* "hdbscan/_hdbscan_boruvka.pyx":1737
  *             self.candidate_neighbor[n] = -1
  *             self.candidate_point[n] = -1
  *             self.candidate_distance[n] = DBL_MAX             # <<<<<<<<<<<<<<
@@ -38702,7 +38893,7 @@ static PyObject *__pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm
     *((__pyx_t_5numpy_double_t *) ( /* dim=0 */ ((char *) (((__pyx_t_5numpy_double_t *) __pyx_v_self->candidate_distance.data) + __pyx_t_4)) )) = DBL_MAX;
   }
 
-  /* "hdbscan/_hdbscan_boruvka.pyx":1736
+  /* "hdbscan/_hdbscan_boruvka.pyx":1739
  *             self.candidate_distance[n] = DBL_MAX
  * 
  *         for n in range(self.num_nodes):             # <<<<<<<<<<<<<<
@@ -38714,7 +38905,7 @@ static PyObject *__pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm
   for (__pyx_t_3 = 0; __pyx_t_3 < __pyx_t_2; __pyx_t_3+=1) {
     __pyx_v_n = __pyx_t_3;
 
-    /* "hdbscan/_hdbscan_boruvka.pyx":1737
+    /* "hdbscan/_hdbscan_boruvka.pyx":1740
  * 
  *         for n in range(self.num_nodes):
  *             self.component_of_node[n] = -(n+1)             # <<<<<<<<<<<<<<
@@ -38725,7 +38916,7 @@ static PyObject *__pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm
     *((__pyx_t_5numpy_intp_t *) ( /* dim=0 */ ((char *) (((__pyx_t_5numpy_intp_t *) __pyx_v_self->component_of_node.data) + __pyx_t_4)) )) = (-(__pyx_v_n + 1));
   }
 
-  /* "hdbscan/_hdbscan_boruvka.pyx":1728
+  /* "hdbscan/_hdbscan_boruvka.pyx":1731
  *             self.bounds_arr[n] = <np.double_t> DBL_MAX
  * 
  *     cdef _initialize_components(self):             # <<<<<<<<<<<<<<
@@ -38740,7 +38931,7 @@ static PyObject *__pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm
   return __pyx_r;
 }
 
-/* "hdbscan/_hdbscan_boruvka.pyx":1739
+/* "hdbscan/_hdbscan_boruvka.pyx":1742
  *             self.component_of_node[n] = -(n+1)
  * 
  *     cdef int update_components(self) except -1:             # <<<<<<<<<<<<<<
@@ -38784,7 +38975,7 @@ static int __pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm_updat
   int __pyx_clineno = 0;
   __Pyx_RefNannySetupContext("update_components", 0);
 
-  /* "hdbscan/_hdbscan_boruvka.pyx":1753
+  /* "hdbscan/_hdbscan_boruvka.pyx":1756
  *         cdef np.intp_t start, num_ch
  * 
  *         for c in range(self.components.shape[0]):             # <<<<<<<<<<<<<<
@@ -38799,20 +38990,20 @@ static int __pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm_updat
   for (__pyx_t_4 = 0; __pyx_t_4 < __pyx_t_3; __pyx_t_4+=1) {
     __pyx_v_c = __pyx_t_4;
 
-    /* "hdbscan/_hdbscan_boruvka.pyx":1754
+    /* "hdbscan/_hdbscan_boruvka.pyx":1757
  * 
  *         for c in range(self.components.shape[0]):
  *             component = self.components[c]             # <<<<<<<<<<<<<<
  *             source = self.candidate_point[component]
  *             sink = self.candidate_neighbor[component]
 */
-    __pyx_t_1 = __Pyx_GetItemInt(((PyObject *)__pyx_v_self->components), __pyx_v_c, __pyx_t_5numpy_intp_t, 1, __Pyx_PyLong_From_npy_intp, 0, 0, 0, 1, __Pyx_ReferenceSharing_SharedReference); if (unlikely(!__pyx_t_1)) __PYX_ERR(0, 1754, __pyx_L1_error)
+    __pyx_t_1 = __Pyx_GetItemInt(((PyObject *)__pyx_v_self->components), __pyx_v_c, __pyx_t_5numpy_intp_t, 1, __Pyx_PyLong_From_npy_intp, 0, 0, 0, 1, __Pyx_ReferenceSharing_SharedReference); if (unlikely(!__pyx_t_1)) __PYX_ERR(0, 1757, __pyx_L1_error)
     __Pyx_GOTREF(__pyx_t_1);
-    __pyx_t_5 = __Pyx_PyLong_As_npy_intp(__pyx_t_1); if (unlikely((__pyx_t_5 == ((npy_intp)-1)) && PyErr_Occurred())) __PYX_ERR(0, 1754, __pyx_L1_error)
+    __pyx_t_5 = __Pyx_PyLong_As_npy_intp(__pyx_t_1); if (unlikely((__pyx_t_5 == ((npy_intp)-1)) && PyErr_Occurred())) __PYX_ERR(0, 1757, __pyx_L1_error)
     __Pyx_DECREF(__pyx_t_1); __pyx_t_1 = 0;
     __pyx_v_component = __pyx_t_5;
 
-    /* "hdbscan/_hdbscan_boruvka.pyx":1755
+    /* "hdbscan/_hdbscan_boruvka.pyx":1758
  *         for c in range(self.components.shape[0]):
  *             component = self.components[c]
  *             source = self.candidate_point[component]             # <<<<<<<<<<<<<<
@@ -38822,7 +39013,7 @@ static int __pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm_updat
     __pyx_t_6 = __pyx_v_component;
     __pyx_v_source = (*((__pyx_t_5numpy_intp_t *) ( /* dim=0 */ ((char *) (((__pyx_t_5numpy_intp_t *) __pyx_v_self->candidate_point.data) + __pyx_t_6)) )));
 
-    /* "hdbscan/_hdbscan_boruvka.pyx":1756
+    /* "hdbscan/_hdbscan_boruvka.pyx":1759
  *             component = self.components[c]
  *             source = self.candidate_point[component]
  *             sink = self.candidate_neighbor[component]             # <<<<<<<<<<<<<<
@@ -38832,7 +39023,7 @@ static int __pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm_updat
     __pyx_t_6 = __pyx_v_component;
     __pyx_v_sink = (*((__pyx_t_5numpy_intp_t *) ( /* dim=0 */ ((char *) (((__pyx_t_5numpy_intp_t *) __pyx_v_self->candidate_neighbor.data) + __pyx_t_6)) )));
 
-    /* "hdbscan/_hdbscan_boruvka.pyx":1757
+    /* "hdbscan/_hdbscan_boruvka.pyx":1760
  *             source = self.candidate_point[component]
  *             sink = self.candidate_neighbor[component]
  *             if source == -1 or sink == -1:             # <<<<<<<<<<<<<<
@@ -38850,7 +39041,7 @@ static int __pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm_updat
     __pyx_L6_bool_binop_done:;
     if (__pyx_t_7) {
 
-      /* "hdbscan/_hdbscan_boruvka.pyx":1758
+      /* "hdbscan/_hdbscan_boruvka.pyx":1761
  *             sink = self.candidate_neighbor[component]
  *             if source == -1 or sink == -1:
  *                 continue             # <<<<<<<<<<<<<<
@@ -38859,7 +39050,7 @@ static int __pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm_updat
 */
       goto __pyx_L3_continue;
 
-      /* "hdbscan/_hdbscan_boruvka.pyx":1757
+      /* "hdbscan/_hdbscan_boruvka.pyx":1760
  *             source = self.candidate_point[component]
  *             sink = self.candidate_neighbor[component]
  *             if source == -1 or sink == -1:             # <<<<<<<<<<<<<<
@@ -38868,27 +39059,27 @@ static int __pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm_updat
 */
     }
 
-    /* "hdbscan/_hdbscan_boruvka.pyx":1760
+    /* "hdbscan/_hdbscan_boruvka.pyx":1763
  *                 continue
  * 
  *             current_source_component = self.component_union_find.find(source)             # <<<<<<<<<<<<<<
  *             current_sink_component = self.component_union_find.find(sink)
  *             if current_source_component == current_sink_component:
 */
-    __pyx_t_5 = ((struct __pyx_vtabstruct_7hdbscan_16_hdbscan_boruvka_BoruvkaUnionFind *)__pyx_v_self->component_union_find->__pyx_vtab)->find(__pyx_v_self->component_union_find, __pyx_v_source); if (unlikely(__pyx_t_5 == ((__pyx_t_5numpy_intp_t)-1L))) __PYX_ERR(0, 1760, __pyx_L1_error)
+    __pyx_t_5 = ((struct __pyx_vtabstruct_7hdbscan_16_hdbscan_boruvka_BoruvkaUnionFind *)__pyx_v_self->component_union_find->__pyx_vtab)->find(__pyx_v_self->component_union_find, __pyx_v_source); if (unlikely(__pyx_t_5 == ((__pyx_t_5numpy_intp_t)-1L))) __PYX_ERR(0, 1763, __pyx_L1_error)
     __pyx_v_current_source_component = __pyx_t_5;
 
-    /* "hdbscan/_hdbscan_boruvka.pyx":1761
+    /* "hdbscan/_hdbscan_boruvka.pyx":1764
  * 
  *             current_source_component = self.component_union_find.find(source)
  *             current_sink_component = self.component_union_find.find(sink)             # <<<<<<<<<<<<<<
  *             if current_source_component == current_sink_component:
  *                 self.candidate_point[component] = -1
 */
-    __pyx_t_5 = ((struct __pyx_vtabstruct_7hdbscan_16_hdbscan_boruvka_BoruvkaUnionFind *)__pyx_v_self->component_union_find->__pyx_vtab)->find(__pyx_v_self->component_union_find, __pyx_v_sink); if (unlikely(__pyx_t_5 == ((__pyx_t_5numpy_intp_t)-1L))) __PYX_ERR(0, 1761, __pyx_L1_error)
+    __pyx_t_5 = ((struct __pyx_vtabstruct_7hdbscan_16_hdbscan_boruvka_BoruvkaUnionFind *)__pyx_v_self->component_union_find->__pyx_vtab)->find(__pyx_v_self->component_union_find, __pyx_v_sink); if (unlikely(__pyx_t_5 == ((__pyx_t_5numpy_intp_t)-1L))) __PYX_ERR(0, 1764, __pyx_L1_error)
     __pyx_v_current_sink_component = __pyx_t_5;
 
-    /* "hdbscan/_hdbscan_boruvka.pyx":1762
+    /* "hdbscan/_hdbscan_boruvka.pyx":1765
  *             current_source_component = self.component_union_find.find(source)
  *             current_sink_component = self.component_union_find.find(sink)
  *             if current_source_component == current_sink_component:             # <<<<<<<<<<<<<<
@@ -38898,7 +39089,7 @@ static int __pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm_updat
     __pyx_t_7 = (__pyx_v_current_source_component == __pyx_v_current_sink_component);
     if (__pyx_t_7) {
 
-      /* "hdbscan/_hdbscan_boruvka.pyx":1763
+      /* "hdbscan/_hdbscan_boruvka.pyx":1766
  *             current_sink_component = self.component_union_find.find(sink)
  *             if current_source_component == current_sink_component:
  *                 self.candidate_point[component] = -1             # <<<<<<<<<<<<<<
@@ -38908,7 +39099,7 @@ static int __pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm_updat
       __pyx_t_6 = __pyx_v_component;
       *((__pyx_t_5numpy_intp_t *) ( /* dim=0 */ ((char *) (((__pyx_t_5numpy_intp_t *) __pyx_v_self->candidate_point.data) + __pyx_t_6)) )) = -1L;
 
-      /* "hdbscan/_hdbscan_boruvka.pyx":1764
+      /* "hdbscan/_hdbscan_boruvka.pyx":1767
  *             if current_source_component == current_sink_component:
  *                 self.candidate_point[component] = -1
  *                 self.candidate_neighbor[component] = -1             # <<<<<<<<<<<<<<
@@ -38918,7 +39109,7 @@ static int __pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm_updat
       __pyx_t_6 = __pyx_v_component;
       *((__pyx_t_5numpy_intp_t *) ( /* dim=0 */ ((char *) (((__pyx_t_5numpy_intp_t *) __pyx_v_self->candidate_neighbor.data) + __pyx_t_6)) )) = -1L;
 
-      /* "hdbscan/_hdbscan_boruvka.pyx":1765
+      /* "hdbscan/_hdbscan_boruvka.pyx":1768
  *                 self.candidate_point[component] = -1
  *                 self.candidate_neighbor[component] = -1
  *                 self.candidate_distance[component] = DBL_MAX             # <<<<<<<<<<<<<<
@@ -38928,7 +39119,7 @@ static int __pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm_updat
       __pyx_t_6 = __pyx_v_component;
       *((__pyx_t_5numpy_double_t *) ( /* dim=0 */ ((char *) (((__pyx_t_5numpy_double_t *) __pyx_v_self->candidate_distance.data) + __pyx_t_6)) )) = DBL_MAX;
 
-      /* "hdbscan/_hdbscan_boruvka.pyx":1766
+      /* "hdbscan/_hdbscan_boruvka.pyx":1769
  *                 self.candidate_neighbor[component] = -1
  *                 self.candidate_distance[component] = DBL_MAX
  *                 continue             # <<<<<<<<<<<<<<
@@ -38937,7 +39128,7 @@ static int __pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm_updat
 */
       goto __pyx_L3_continue;
 
-      /* "hdbscan/_hdbscan_boruvka.pyx":1762
+      /* "hdbscan/_hdbscan_boruvka.pyx":1765
  *             current_source_component = self.component_union_find.find(source)
  *             current_sink_component = self.component_union_find.find(sink)
  *             if current_source_component == current_sink_component:             # <<<<<<<<<<<<<<
@@ -38946,53 +39137,53 @@ static int __pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm_updat
 */
     }
 
-    /* "hdbscan/_hdbscan_boruvka.pyx":1768
+    /* "hdbscan/_hdbscan_boruvka.pyx":1771
  *                 continue
  * 
  *             self.edges[self.num_edges, 0] = source             # <<<<<<<<<<<<<<
  *             self.edges[self.num_edges, 1] = sink
  *             self.edges[self.num_edges, 2] = self.candidate_distance[component]
 */
-    __pyx_t_1 = __Pyx_PyLong_From_npy_intp(__pyx_v_source); if (unlikely(!__pyx_t_1)) __PYX_ERR(0, 1768, __pyx_L1_error)
+    __pyx_t_1 = __Pyx_PyLong_From_npy_intp(__pyx_v_source); if (unlikely(!__pyx_t_1)) __PYX_ERR(0, 1771, __pyx_L1_error)
     __Pyx_GOTREF(__pyx_t_1);
-    __pyx_t_9 = __Pyx_PyLong_From_npy_intp(__pyx_v_self->num_edges); if (unlikely(!__pyx_t_9)) __PYX_ERR(0, 1768, __pyx_L1_error)
+    __pyx_t_9 = __Pyx_PyLong_From_npy_intp(__pyx_v_self->num_edges); if (unlikely(!__pyx_t_9)) __PYX_ERR(0, 1771, __pyx_L1_error)
     __Pyx_GOTREF(__pyx_t_9);
-    __pyx_t_10 = PyTuple_New(2); if (unlikely(!__pyx_t_10)) __PYX_ERR(0, 1768, __pyx_L1_error)
+    __pyx_t_10 = PyTuple_New(2); if (unlikely(!__pyx_t_10)) __PYX_ERR(0, 1771, __pyx_L1_error)
     __Pyx_GOTREF(__pyx_t_10);
     __Pyx_GIVEREF(__pyx_t_9);
-    if (__Pyx_PyTuple_SET_ITEM(__pyx_t_10, 0, __pyx_t_9) != (0)) __PYX_ERR(0, 1768, __pyx_L1_error);
+    if (__Pyx_PyTuple_SET_ITEM(__pyx_t_10, 0, __pyx_t_9) != (0)) __PYX_ERR(0, 1771, __pyx_L1_error);
     __Pyx_INCREF(__pyx_mstate_global->__pyx_int_0);
     __Pyx_GIVEREF(__pyx_mstate_global->__pyx_int_0);
-    if (__Pyx_PyTuple_SET_ITEM(__pyx_t_10, 1, __pyx_mstate_global->__pyx_int_0) != (0)) __PYX_ERR(0, 1768, __pyx_L1_error);
+    if (__Pyx_PyTuple_SET_ITEM(__pyx_t_10, 1, __pyx_mstate_global->__pyx_int_0) != (0)) __PYX_ERR(0, 1771, __pyx_L1_error);
     __pyx_t_9 = 0;
-    if (unlikely((PyObject_SetItem(((PyObject *)__pyx_v_self->edges), __pyx_t_10, __pyx_t_1) < 0))) __PYX_ERR(0, 1768, __pyx_L1_error)
+    if (unlikely((PyObject_SetItem(((PyObject *)__pyx_v_self->edges), __pyx_t_10, __pyx_t_1) < 0))) __PYX_ERR(0, 1771, __pyx_L1_error)
     __Pyx_DECREF(__pyx_t_10); __pyx_t_10 = 0;
     __Pyx_DECREF(__pyx_t_1); __pyx_t_1 = 0;
 
-    /* "hdbscan/_hdbscan_boruvka.pyx":1769
+    /* "hdbscan/_hdbscan_boruvka.pyx":1772
  * 
  *             self.edges[self.num_edges, 0] = source
  *             self.edges[self.num_edges, 1] = sink             # <<<<<<<<<<<<<<
  *             self.edges[self.num_edges, 2] = self.candidate_distance[component]
  *             self.num_edges += 1
 */
-    __pyx_t_1 = __Pyx_PyLong_From_npy_intp(__pyx_v_sink); if (unlikely(!__pyx_t_1)) __PYX_ERR(0, 1769, __pyx_L1_error)
+    __pyx_t_1 = __Pyx_PyLong_From_npy_intp(__pyx_v_sink); if (unlikely(!__pyx_t_1)) __PYX_ERR(0, 1772, __pyx_L1_error)
     __Pyx_GOTREF(__pyx_t_1);
-    __pyx_t_10 = __Pyx_PyLong_From_npy_intp(__pyx_v_self->num_edges); if (unlikely(!__pyx_t_10)) __PYX_ERR(0, 1769, __pyx_L1_error)
+    __pyx_t_10 = __Pyx_PyLong_From_npy_intp(__pyx_v_self->num_edges); if (unlikely(!__pyx_t_10)) __PYX_ERR(0, 1772, __pyx_L1_error)
     __Pyx_GOTREF(__pyx_t_10);
-    __pyx_t_9 = PyTuple_New(2); if (unlikely(!__pyx_t_9)) __PYX_ERR(0, 1769, __pyx_L1_error)
+    __pyx_t_9 = PyTuple_New(2); if (unlikely(!__pyx_t_9)) __PYX_ERR(0, 1772, __pyx_L1_error)
     __Pyx_GOTREF(__pyx_t_9);
     __Pyx_GIVEREF(__pyx_t_10);
-    if (__Pyx_PyTuple_SET_ITEM(__pyx_t_9, 0, __pyx_t_10) != (0)) __PYX_ERR(0, 1769, __pyx_L1_error);
+    if (__Pyx_PyTuple_SET_ITEM(__pyx_t_9, 0, __pyx_t_10) != (0)) __PYX_ERR(0, 1772, __pyx_L1_error);
     __Pyx_INCREF(__pyx_mstate_global->__pyx_int_1);
     __Pyx_GIVEREF(__pyx_mstate_global->__pyx_int_1);
-    if (__Pyx_PyTuple_SET_ITEM(__pyx_t_9, 1, __pyx_mstate_global->__pyx_int_1) != (0)) __PYX_ERR(0, 1769, __pyx_L1_error);
+    if (__Pyx_PyTuple_SET_ITEM(__pyx_t_9, 1, __pyx_mstate_global->__pyx_int_1) != (0)) __PYX_ERR(0, 1772, __pyx_L1_error);
     __pyx_t_10 = 0;
-    if (unlikely((PyObject_SetItem(((PyObject *)__pyx_v_self->edges), __pyx_t_9, __pyx_t_1) < 0))) __PYX_ERR(0, 1769, __pyx_L1_error)
+    if (unlikely((PyObject_SetItem(((PyObject *)__pyx_v_self->edges), __pyx_t_9, __pyx_t_1) < 0))) __PYX_ERR(0, 1772, __pyx_L1_error)
     __Pyx_DECREF(__pyx_t_9); __pyx_t_9 = 0;
     __Pyx_DECREF(__pyx_t_1); __pyx_t_1 = 0;
 
-    /* "hdbscan/_hdbscan_boruvka.pyx":1770
+    /* "hdbscan/_hdbscan_boruvka.pyx":1773
  *             self.edges[self.num_edges, 0] = source
  *             self.edges[self.num_edges, 1] = sink
  *             self.edges[self.num_edges, 2] = self.candidate_distance[component]             # <<<<<<<<<<<<<<
@@ -39000,23 +39191,23 @@ static int __pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm_updat
  * 
 */
     __pyx_t_6 = __pyx_v_component;
-    __pyx_t_1 = PyFloat_FromDouble((*((__pyx_t_5numpy_double_t *) ( /* dim=0 */ ((char *) (((__pyx_t_5numpy_double_t *) __pyx_v_self->candidate_distance.data) + __pyx_t_6)) )))); if (unlikely(!__pyx_t_1)) __PYX_ERR(0, 1770, __pyx_L1_error)
+    __pyx_t_1 = PyFloat_FromDouble((*((__pyx_t_5numpy_double_t *) ( /* dim=0 */ ((char *) (((__pyx_t_5numpy_double_t *) __pyx_v_self->candidate_distance.data) + __pyx_t_6)) )))); if (unlikely(!__pyx_t_1)) __PYX_ERR(0, 1773, __pyx_L1_error)
     __Pyx_GOTREF(__pyx_t_1);
-    __pyx_t_9 = __Pyx_PyLong_From_npy_intp(__pyx_v_self->num_edges); if (unlikely(!__pyx_t_9)) __PYX_ERR(0, 1770, __pyx_L1_error)
+    __pyx_t_9 = __Pyx_PyLong_From_npy_intp(__pyx_v_self->num_edges); if (unlikely(!__pyx_t_9)) __PYX_ERR(0, 1773, __pyx_L1_error)
     __Pyx_GOTREF(__pyx_t_9);
-    __pyx_t_10 = PyTuple_New(2); if (unlikely(!__pyx_t_10)) __PYX_ERR(0, 1770, __pyx_L1_error)
+    __pyx_t_10 = PyTuple_New(2); if (unlikely(!__pyx_t_10)) __PYX_ERR(0, 1773, __pyx_L1_error)
     __Pyx_GOTREF(__pyx_t_10);
     __Pyx_GIVEREF(__pyx_t_9);
-    if (__Pyx_PyTuple_SET_ITEM(__pyx_t_10, 0, __pyx_t_9) != (0)) __PYX_ERR(0, 1770, __pyx_L1_error);
+    if (__Pyx_PyTuple_SET_ITEM(__pyx_t_10, 0, __pyx_t_9) != (0)) __PYX_ERR(0, 1773, __pyx_L1_error);
     __Pyx_INCREF(__pyx_mstate_global->__pyx_int_2);
     __Pyx_GIVEREF(__pyx_mstate_global->__pyx_int_2);
-    if (__Pyx_PyTuple_SET_ITEM(__pyx_t_10, 1, __pyx_mstate_global->__pyx_int_2) != (0)) __PYX_ERR(0, 1770, __pyx_L1_error);
+    if (__Pyx_PyTuple_SET_ITEM(__pyx_t_10, 1, __pyx_mstate_global->__pyx_int_2) != (0)) __PYX_ERR(0, 1773, __pyx_L1_error);
     __pyx_t_9 = 0;
-    if (unlikely((PyObject_SetItem(((PyObject *)__pyx_v_self->edges), __pyx_t_10, __pyx_t_1) < 0))) __PYX_ERR(0, 1770, __pyx_L1_error)
+    if (unlikely((PyObject_SetItem(((PyObject *)__pyx_v_self->edges), __pyx_t_10, __pyx_t_1) < 0))) __PYX_ERR(0, 1773, __pyx_L1_error)
     __Pyx_DECREF(__pyx_t_10); __pyx_t_10 = 0;
     __Pyx_DECREF(__pyx_t_1); __pyx_t_1 = 0;
 
-    /* "hdbscan/_hdbscan_boruvka.pyx":1771
+    /* "hdbscan/_hdbscan_boruvka.pyx":1774
  *             self.edges[self.num_edges, 1] = sink
  *             self.edges[self.num_edges, 2] = self.candidate_distance[component]
  *             self.num_edges += 1             # <<<<<<<<<<<<<<
@@ -39025,16 +39216,16 @@ static int __pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm_updat
 */
     __pyx_v_self->num_edges = (__pyx_v_self->num_edges + 1);
 
-    /* "hdbscan/_hdbscan_boruvka.pyx":1773
+    /* "hdbscan/_hdbscan_boruvka.pyx":1776
  *             self.num_edges += 1
  * 
  *             self.component_union_find.union_(source, sink)             # <<<<<<<<<<<<<<
  * 
  *             self.candidate_distance[component] = DBL_MAX
 */
-    __pyx_t_11 = ((struct __pyx_vtabstruct_7hdbscan_16_hdbscan_boruvka_BoruvkaUnionFind *)__pyx_v_self->component_union_find->__pyx_vtab)->union_(__pyx_v_self->component_union_find, __pyx_v_source, __pyx_v_sink); if (unlikely(__pyx_t_11 == ((int)-1))) __PYX_ERR(0, 1773, __pyx_L1_error)
+    __pyx_t_11 = ((struct __pyx_vtabstruct_7hdbscan_16_hdbscan_boruvka_BoruvkaUnionFind *)__pyx_v_self->component_union_find->__pyx_vtab)->union_(__pyx_v_self->component_union_find, __pyx_v_source, __pyx_v_sink); if (unlikely(__pyx_t_11 == ((int)-1))) __PYX_ERR(0, 1776, __pyx_L1_error)
 
-    /* "hdbscan/_hdbscan_boruvka.pyx":1775
+    /* "hdbscan/_hdbscan_boruvka.pyx":1778
  *             self.component_union_find.union_(source, sink)
  * 
  *             self.candidate_distance[component] = DBL_MAX             # <<<<<<<<<<<<<<
@@ -39044,7 +39235,7 @@ static int __pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm_updat
     __pyx_t_6 = __pyx_v_component;
     *((__pyx_t_5numpy_double_t *) ( /* dim=0 */ ((char *) (((__pyx_t_5numpy_double_t *) __pyx_v_self->candidate_distance.data) + __pyx_t_6)) )) = DBL_MAX;
 
-    /* "hdbscan/_hdbscan_boruvka.pyx":1776
+    /* "hdbscan/_hdbscan_boruvka.pyx":1779
  * 
  *             self.candidate_distance[component] = DBL_MAX
  *             if self.num_edges == self.num_points - 1:             # <<<<<<<<<<<<<<
@@ -39054,14 +39245,14 @@ static int __pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm_updat
     __pyx_t_7 = (__pyx_v_self->num_edges == (__pyx_v_self->num_points - 1));
     if (__pyx_t_7) {
 
-      /* "hdbscan/_hdbscan_boruvka.pyx":1777
+      /* "hdbscan/_hdbscan_boruvka.pyx":1780
  *             self.candidate_distance[component] = DBL_MAX
  *             if self.num_edges == self.num_points - 1:
  *                 self.components = self.component_union_find.components()             # <<<<<<<<<<<<<<
  *                 return self.components.shape[0]
  * 
 */
-      __pyx_t_1 = ((PyObject *)((struct __pyx_vtabstruct_7hdbscan_16_hdbscan_boruvka_BoruvkaUnionFind *)__pyx_v_self->component_union_find->__pyx_vtab)->components(__pyx_v_self->component_union_find)); if (unlikely(!__pyx_t_1)) __PYX_ERR(0, 1777, __pyx_L1_error)
+      __pyx_t_1 = ((PyObject *)((struct __pyx_vtabstruct_7hdbscan_16_hdbscan_boruvka_BoruvkaUnionFind *)__pyx_v_self->component_union_find->__pyx_vtab)->components(__pyx_v_self->component_union_find)); if (unlikely(!__pyx_t_1)) __PYX_ERR(0, 1780, __pyx_L1_error)
       __Pyx_GOTREF(__pyx_t_1);
       __Pyx_GIVEREF(__pyx_t_1);
       __Pyx_GOTREF((PyObject *)__pyx_v_self->components);
@@ -39069,7 +39260,7 @@ static int __pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm_updat
       __pyx_v_self->components = ((PyArrayObject *)__pyx_t_1);
       __pyx_t_1 = 0;
 
-      /* "hdbscan/_hdbscan_boruvka.pyx":1778
+      /* "hdbscan/_hdbscan_boruvka.pyx":1781
  *             if self.num_edges == self.num_points - 1:
  *                 self.components = self.component_union_find.components()
  *                 return self.components.shape[0]             # <<<<<<<<<<<<<<
@@ -39082,7 +39273,7 @@ static int __pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm_updat
       __Pyx_DECREF(__pyx_t_1); __pyx_t_1 = 0;
       goto __pyx_L0;
 
-      /* "hdbscan/_hdbscan_boruvka.pyx":1776
+      /* "hdbscan/_hdbscan_boruvka.pyx":1779
  * 
  *             self.candidate_distance[component] = DBL_MAX
  *             if self.num_edges == self.num_points - 1:             # <<<<<<<<<<<<<<
@@ -39093,7 +39284,7 @@ static int __pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm_updat
     __pyx_L3_continue:;
   }
 
-  /* "hdbscan/_hdbscan_boruvka.pyx":1780
+  /* "hdbscan/_hdbscan_boruvka.pyx":1783
  *                 return self.components.shape[0]
  * 
  *         for n in range(self.num_points):             # <<<<<<<<<<<<<<
@@ -39105,19 +39296,19 @@ static int __pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm_updat
   for (__pyx_t_12 = 0; __pyx_t_12 < __pyx_t_5; __pyx_t_12+=1) {
     __pyx_v_n = __pyx_t_12;
 
-    /* "hdbscan/_hdbscan_boruvka.pyx":1781
+    /* "hdbscan/_hdbscan_boruvka.pyx":1784
  * 
  *         for n in range(self.num_points):
  *             self.component_of_point[n] = self.component_union_find.find(n)             # <<<<<<<<<<<<<<
  * 
  *         # Update component_of_node bottom-up
 */
-    __pyx_t_13 = ((struct __pyx_vtabstruct_7hdbscan_16_hdbscan_boruvka_BoruvkaUnionFind *)__pyx_v_self->component_union_find->__pyx_vtab)->find(__pyx_v_self->component_union_find, __pyx_v_n); if (unlikely(__pyx_t_13 == ((__pyx_t_5numpy_intp_t)-1L))) __PYX_ERR(0, 1781, __pyx_L1_error)
+    __pyx_t_13 = ((struct __pyx_vtabstruct_7hdbscan_16_hdbscan_boruvka_BoruvkaUnionFind *)__pyx_v_self->component_union_find->__pyx_vtab)->find(__pyx_v_self->component_union_find, __pyx_v_n); if (unlikely(__pyx_t_13 == ((__pyx_t_5numpy_intp_t)-1L))) __PYX_ERR(0, 1784, __pyx_L1_error)
     __pyx_t_6 = __pyx_v_n;
     *((__pyx_t_5numpy_intp_t *) ( /* dim=0 */ ((char *) (((__pyx_t_5numpy_intp_t *) __pyx_v_self->component_of_point.data) + __pyx_t_6)) )) = __pyx_t_13;
   }
 
-  /* "hdbscan/_hdbscan_boruvka.pyx":1784
+  /* "hdbscan/_hdbscan_boruvka.pyx":1787
  * 
  *         # Update component_of_node bottom-up
  *         for n in range(self.num_nodes - 1, -1, -1):             # <<<<<<<<<<<<<<
@@ -39127,7 +39318,7 @@ static int __pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm_updat
   for (__pyx_t_4 = (__pyx_v_self->num_nodes - 1); __pyx_t_4 > -1L; __pyx_t_4-=1) {
     __pyx_v_n = __pyx_t_4;
 
-    /* "hdbscan/_hdbscan_boruvka.pyx":1785
+    /* "hdbscan/_hdbscan_boruvka.pyx":1788
  *         # Update component_of_node bottom-up
  *         for n in range(self.num_nodes - 1, -1, -1):
  *             if self.node_is_leaf[n]:             # <<<<<<<<<<<<<<
@@ -39138,7 +39329,7 @@ static int __pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm_updat
     __pyx_t_7 = ((*((__pyx_t_5numpy_int8_t *) ( /* dim=0 */ ((char *) (((__pyx_t_5numpy_int8_t *) __pyx_v_self->node_is_leaf.data) + __pyx_t_6)) ))) != 0);
     if (__pyx_t_7) {
 
-      /* "hdbscan/_hdbscan_boruvka.pyx":1786
+      /* "hdbscan/_hdbscan_boruvka.pyx":1789
  *         for n in range(self.num_nodes - 1, -1, -1):
  *             if self.node_is_leaf[n]:
  *                 self.component_of_node[n] = self.component_of_point[self.node_point_index[n]]             # <<<<<<<<<<<<<<
@@ -39150,7 +39341,7 @@ static int __pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm_updat
       __pyx_t_15 = __pyx_v_n;
       *((__pyx_t_5numpy_intp_t *) ( /* dim=0 */ ((char *) (((__pyx_t_5numpy_intp_t *) __pyx_v_self->component_of_node.data) + __pyx_t_15)) )) = (*((__pyx_t_5numpy_intp_t *) ( /* dim=0 */ ((char *) (((__pyx_t_5numpy_intp_t *) __pyx_v_self->component_of_point.data) + __pyx_t_14)) )));
 
-      /* "hdbscan/_hdbscan_boruvka.pyx":1785
+      /* "hdbscan/_hdbscan_boruvka.pyx":1788
  *         # Update component_of_node bottom-up
  *         for n in range(self.num_nodes - 1, -1, -1):
  *             if self.node_is_leaf[n]:             # <<<<<<<<<<<<<<
@@ -39160,7 +39351,7 @@ static int __pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm_updat
       goto __pyx_L14;
     }
 
-    /* "hdbscan/_hdbscan_boruvka.pyx":1788
+    /* "hdbscan/_hdbscan_boruvka.pyx":1791
  *                 self.component_of_node[n] = self.component_of_point[self.node_point_index[n]]
  *             else:
  *                 current_component = self.component_of_point[self.node_point_index[n]]             # <<<<<<<<<<<<<<
@@ -39172,7 +39363,7 @@ static int __pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm_updat
       __pyx_t_14 = (*((__pyx_t_5numpy_intp_t *) ( /* dim=0 */ ((char *) (((__pyx_t_5numpy_intp_t *) __pyx_v_self->node_point_index.data) + __pyx_t_6)) )));
       __pyx_v_current_component = (*((__pyx_t_5numpy_intp_t *) ( /* dim=0 */ ((char *) (((__pyx_t_5numpy_intp_t *) __pyx_v_self->component_of_point.data) + __pyx_t_14)) )));
 
-      /* "hdbscan/_hdbscan_boruvka.pyx":1789
+      /* "hdbscan/_hdbscan_boruvka.pyx":1792
  *             else:
  *                 current_component = self.component_of_point[self.node_point_index[n]]
  *                 num_ch = self.node_num_children[n]             # <<<<<<<<<<<<<<
@@ -39182,7 +39373,7 @@ static int __pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm_updat
       __pyx_t_6 = __pyx_v_n;
       __pyx_v_num_ch = (*((__pyx_t_5numpy_intp_t *) ( /* dim=0 */ ((char *) (((__pyx_t_5numpy_intp_t *) __pyx_v_self->node_num_children.data) + __pyx_t_6)) )));
 
-      /* "hdbscan/_hdbscan_boruvka.pyx":1790
+      /* "hdbscan/_hdbscan_boruvka.pyx":1793
  *                 current_component = self.component_of_point[self.node_point_index[n]]
  *                 num_ch = self.node_num_children[n]
  *                 start = self.node_children_start[n]             # <<<<<<<<<<<<<<
@@ -39192,7 +39383,7 @@ static int __pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm_updat
       __pyx_t_6 = __pyx_v_n;
       __pyx_v_start = (*((__pyx_t_5numpy_intp_t *) ( /* dim=0 */ ((char *) (((__pyx_t_5numpy_intp_t *) __pyx_v_self->node_children_start.data) + __pyx_t_6)) )));
 
-      /* "hdbscan/_hdbscan_boruvka.pyx":1791
+      /* "hdbscan/_hdbscan_boruvka.pyx":1794
  *                 num_ch = self.node_num_children[n]
  *                 start = self.node_children_start[n]
  *                 for i in range(num_ch):             # <<<<<<<<<<<<<<
@@ -39204,7 +39395,7 @@ static int __pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm_updat
       for (__pyx_t_13 = 0; __pyx_t_13 < __pyx_t_12; __pyx_t_13+=1) {
         __pyx_v_i = __pyx_t_13;
 
-        /* "hdbscan/_hdbscan_boruvka.pyx":1792
+        /* "hdbscan/_hdbscan_boruvka.pyx":1795
  *                 start = self.node_children_start[n]
  *                 for i in range(num_ch):
  *                     child_id = self.children_val[start + i]             # <<<<<<<<<<<<<<
@@ -39214,7 +39405,7 @@ static int __pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm_updat
         __pyx_t_6 = (__pyx_v_start + __pyx_v_i);
         __pyx_v_child_id = (*((__pyx_t_5numpy_intp_t *) ( /* dim=0 */ ((char *) (((__pyx_t_5numpy_intp_t *) __pyx_v_self->children_val.data) + __pyx_t_6)) )));
 
-        /* "hdbscan/_hdbscan_boruvka.pyx":1793
+        /* "hdbscan/_hdbscan_boruvka.pyx":1796
  *                 for i in range(num_ch):
  *                     child_id = self.children_val[start + i]
  *                     if self.component_of_node[child_id] != current_component:             # <<<<<<<<<<<<<<
@@ -39225,7 +39416,7 @@ static int __pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm_updat
         __pyx_t_7 = ((*((__pyx_t_5numpy_intp_t *) ( /* dim=0 */ ((char *) (((__pyx_t_5numpy_intp_t *) __pyx_v_self->component_of_node.data) + __pyx_t_6)) ))) != __pyx_v_current_component);
         if (__pyx_t_7) {
 
-          /* "hdbscan/_hdbscan_boruvka.pyx":1794
+          /* "hdbscan/_hdbscan_boruvka.pyx":1797
  *                     child_id = self.children_val[start + i]
  *                     if self.component_of_node[child_id] != current_component:
  *                         self.component_of_node[n] = -1             # <<<<<<<<<<<<<<
@@ -39235,7 +39426,7 @@ static int __pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm_updat
           __pyx_t_6 = __pyx_v_n;
           *((__pyx_t_5numpy_intp_t *) ( /* dim=0 */ ((char *) (((__pyx_t_5numpy_intp_t *) __pyx_v_self->component_of_node.data) + __pyx_t_6)) )) = -1L;
 
-          /* "hdbscan/_hdbscan_boruvka.pyx":1795
+          /* "hdbscan/_hdbscan_boruvka.pyx":1798
  *                     if self.component_of_node[child_id] != current_component:
  *                         self.component_of_node[n] = -1
  *                         break             # <<<<<<<<<<<<<<
@@ -39244,7 +39435,7 @@ static int __pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm_updat
 */
           goto __pyx_L16_break;
 
-          /* "hdbscan/_hdbscan_boruvka.pyx":1793
+          /* "hdbscan/_hdbscan_boruvka.pyx":1796
  *                 for i in range(num_ch):
  *                     child_id = self.children_val[start + i]
  *                     if self.component_of_node[child_id] != current_component:             # <<<<<<<<<<<<<<
@@ -39255,7 +39446,7 @@ static int __pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm_updat
       }
       /*else*/ {
 
-        /* "hdbscan/_hdbscan_boruvka.pyx":1797
+        /* "hdbscan/_hdbscan_boruvka.pyx":1800
  *                         break
  *                 else:
  *                     self.component_of_node[n] = current_component             # <<<<<<<<<<<<<<
@@ -39270,7 +39461,7 @@ static int __pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm_updat
     __pyx_L14:;
   }
 
-  /* "hdbscan/_hdbscan_boruvka.pyx":1799
+  /* "hdbscan/_hdbscan_boruvka.pyx":1802
  *                     self.component_of_node[n] = current_component
  * 
  *         if self.approx_min_span_tree:             # <<<<<<<<<<<<<<
@@ -39280,7 +39471,7 @@ static int __pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm_updat
   __pyx_t_7 = (__pyx_v_self->approx_min_span_tree != 0);
   if (__pyx_t_7) {
 
-    /* "hdbscan/_hdbscan_boruvka.pyx":1800
+    /* "hdbscan/_hdbscan_boruvka.pyx":1803
  * 
  *         if self.approx_min_span_tree:
  *             last_num_components = self.components.shape[0]             # <<<<<<<<<<<<<<
@@ -39292,14 +39483,14 @@ static int __pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm_updat
     __pyx_v_last_num_components = (__pyx_f_5numpy_7ndarray_5shape_shape(((PyArrayObject *)__pyx_t_1))[0]);
     __Pyx_DECREF(__pyx_t_1); __pyx_t_1 = 0;
 
-    /* "hdbscan/_hdbscan_boruvka.pyx":1801
+    /* "hdbscan/_hdbscan_boruvka.pyx":1804
  *         if self.approx_min_span_tree:
  *             last_num_components = self.components.shape[0]
  *             self.components = self.component_union_find.components()             # <<<<<<<<<<<<<<
  *             if self.components.shape[0] == last_num_components:
  *                 for n in range(self.num_nodes):
 */
-    __pyx_t_1 = ((PyObject *)((struct __pyx_vtabstruct_7hdbscan_16_hdbscan_boruvka_BoruvkaUnionFind *)__pyx_v_self->component_union_find->__pyx_vtab)->components(__pyx_v_self->component_union_find)); if (unlikely(!__pyx_t_1)) __PYX_ERR(0, 1801, __pyx_L1_error)
+    __pyx_t_1 = ((PyObject *)((struct __pyx_vtabstruct_7hdbscan_16_hdbscan_boruvka_BoruvkaUnionFind *)__pyx_v_self->component_union_find->__pyx_vtab)->components(__pyx_v_self->component_union_find)); if (unlikely(!__pyx_t_1)) __PYX_ERR(0, 1804, __pyx_L1_error)
     __Pyx_GOTREF(__pyx_t_1);
     __Pyx_GIVEREF(__pyx_t_1);
     __Pyx_GOTREF((PyObject *)__pyx_v_self->components);
@@ -39307,7 +39498,7 @@ static int __pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm_updat
     __pyx_v_self->components = ((PyArrayObject *)__pyx_t_1);
     __pyx_t_1 = 0;
 
-    /* "hdbscan/_hdbscan_boruvka.pyx":1802
+    /* "hdbscan/_hdbscan_boruvka.pyx":1805
  *             last_num_components = self.components.shape[0]
  *             self.components = self.component_union_find.components()
  *             if self.components.shape[0] == last_num_components:             # <<<<<<<<<<<<<<
@@ -39320,7 +39511,7 @@ static int __pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm_updat
     __Pyx_DECREF(__pyx_t_1); __pyx_t_1 = 0;
     if (__pyx_t_7) {
 
-      /* "hdbscan/_hdbscan_boruvka.pyx":1803
+      /* "hdbscan/_hdbscan_boruvka.pyx":1806
  *             self.components = self.component_union_find.components()
  *             if self.components.shape[0] == last_num_components:
  *                 for n in range(self.num_nodes):             # <<<<<<<<<<<<<<
@@ -39332,7 +39523,7 @@ static int __pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm_updat
       for (__pyx_t_12 = 0; __pyx_t_12 < __pyx_t_5; __pyx_t_12+=1) {
         __pyx_v_n = __pyx_t_12;
 
-        /* "hdbscan/_hdbscan_boruvka.pyx":1804
+        /* "hdbscan/_hdbscan_boruvka.pyx":1807
  *             if self.components.shape[0] == last_num_components:
  *                 for n in range(self.num_nodes):
  *                     self.bounds[n] = <np.double_t> DBL_MAX             # <<<<<<<<<<<<<<
@@ -39343,7 +39534,7 @@ static int __pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm_updat
         *((__pyx_t_5numpy_double_t *) ( /* dim=0 */ ((char *) (((__pyx_t_5numpy_double_t *) __pyx_v_self->bounds.data) + __pyx_t_6)) )) = ((__pyx_t_5numpy_double_t)DBL_MAX);
       }
 
-      /* "hdbscan/_hdbscan_boruvka.pyx":1802
+      /* "hdbscan/_hdbscan_boruvka.pyx":1805
  *             last_num_components = self.components.shape[0]
  *             self.components = self.component_union_find.components()
  *             if self.components.shape[0] == last_num_components:             # <<<<<<<<<<<<<<
@@ -39352,7 +39543,7 @@ static int __pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm_updat
 */
     }
 
-    /* "hdbscan/_hdbscan_boruvka.pyx":1799
+    /* "hdbscan/_hdbscan_boruvka.pyx":1802
  *                     self.component_of_node[n] = current_component
  * 
  *         if self.approx_min_span_tree:             # <<<<<<<<<<<<<<
@@ -39362,7 +39553,7 @@ static int __pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm_updat
     goto __pyx_L18;
   }
 
-  /* "hdbscan/_hdbscan_boruvka.pyx":1806
+  /* "hdbscan/_hdbscan_boruvka.pyx":1809
  *                     self.bounds[n] = <np.double_t> DBL_MAX
  *         else:
  *             self.components = self.component_union_find.components()             # <<<<<<<<<<<<<<
@@ -39370,7 +39561,7 @@ static int __pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm_updat
  *                 self.bounds[n] = <np.double_t> DBL_MAX
 */
   /*else*/ {
-    __pyx_t_1 = ((PyObject *)((struct __pyx_vtabstruct_7hdbscan_16_hdbscan_boruvka_BoruvkaUnionFind *)__pyx_v_self->component_union_find->__pyx_vtab)->components(__pyx_v_self->component_union_find)); if (unlikely(!__pyx_t_1)) __PYX_ERR(0, 1806, __pyx_L1_error)
+    __pyx_t_1 = ((PyObject *)((struct __pyx_vtabstruct_7hdbscan_16_hdbscan_boruvka_BoruvkaUnionFind *)__pyx_v_self->component_union_find->__pyx_vtab)->components(__pyx_v_self->component_union_find)); if (unlikely(!__pyx_t_1)) __PYX_ERR(0, 1809, __pyx_L1_error)
     __Pyx_GOTREF(__pyx_t_1);
     __Pyx_GIVEREF(__pyx_t_1);
     __Pyx_GOTREF((PyObject *)__pyx_v_self->components);
@@ -39378,7 +39569,7 @@ static int __pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm_updat
     __pyx_v_self->components = ((PyArrayObject *)__pyx_t_1);
     __pyx_t_1 = 0;
 
-    /* "hdbscan/_hdbscan_boruvka.pyx":1807
+    /* "hdbscan/_hdbscan_boruvka.pyx":1810
  *         else:
  *             self.components = self.component_union_find.components()
  *             for n in range(self.num_nodes):             # <<<<<<<<<<<<<<
@@ -39390,7 +39581,7 @@ static int __pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm_updat
     for (__pyx_t_12 = 0; __pyx_t_12 < __pyx_t_5; __pyx_t_12+=1) {
       __pyx_v_n = __pyx_t_12;
 
-      /* "hdbscan/_hdbscan_boruvka.pyx":1808
+      /* "hdbscan/_hdbscan_boruvka.pyx":1811
  *             self.components = self.component_union_find.components()
  *             for n in range(self.num_nodes):
  *                 self.bounds[n] = <np.double_t> DBL_MAX             # <<<<<<<<<<<<<<
@@ -39403,7 +39594,7 @@ static int __pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm_updat
   }
   __pyx_L18:;
 
-  /* "hdbscan/_hdbscan_boruvka.pyx":1810
+  /* "hdbscan/_hdbscan_boruvka.pyx":1813
  *                 self.bounds[n] = <np.double_t> DBL_MAX
  * 
  *         return self.components.shape[0]             # <<<<<<<<<<<<<<
@@ -39416,7 +39607,7 @@ static int __pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm_updat
   __Pyx_DECREF(__pyx_t_1); __pyx_t_1 = 0;
   goto __pyx_L0;
 
-  /* "hdbscan/_hdbscan_boruvka.pyx":1739
+  /* "hdbscan/_hdbscan_boruvka.pyx":1742
  *             self.component_of_node[n] = -(n+1)
  * 
  *     cdef int update_components(self) except -1:             # <<<<<<<<<<<<<<
@@ -39436,7 +39627,7 @@ static int __pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm_updat
   return __pyx_r;
 }
 
-/* "hdbscan/_hdbscan_boruvka.pyx":1812
+/* "hdbscan/_hdbscan_boruvka.pyx":1815
  *         return self.components.shape[0]
  * 
  *     cdef int dual_tree_traversal(self, np.intp_t node1, np.intp_t node2) except -1:             # <<<<<<<<<<<<<<
@@ -39494,7 +39685,7 @@ static int __pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm_dual_
   const char *__pyx_filename = NULL;
   int __pyx_clineno = 0;
 
-  /* "hdbscan/_hdbscan_boruvka.pyx":1814
+  /* "hdbscan/_hdbscan_boruvka.pyx":1817
  *     cdef int dual_tree_traversal(self, np.intp_t node1, np.intp_t node2) except -1:
  *         cdef double node_dist
  *         cdef double q_max_dist = self.node_max_dist[node1]             # <<<<<<<<<<<<<<
@@ -39504,7 +39695,7 @@ static int __pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm_dual_
   __pyx_t_1 = __pyx_v_node1;
   __pyx_v_q_max_dist = (*((__pyx_t_5numpy_double_t *) ( /* dim=0 */ ((char *) (((__pyx_t_5numpy_double_t *) __pyx_v_self->node_max_dist.data) + __pyx_t_1)) )));
 
-  /* "hdbscan/_hdbscan_boruvka.pyx":1815
+  /* "hdbscan/_hdbscan_boruvka.pyx":1818
  *         cdef double node_dist
  *         cdef double q_max_dist = self.node_max_dist[node1]
  *         cdef double r_max_dist = self.node_max_dist[node2]             # <<<<<<<<<<<<<<
@@ -39514,7 +39705,7 @@ static int __pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm_dual_
   __pyx_t_1 = __pyx_v_node2;
   __pyx_v_r_max_dist = (*((__pyx_t_5numpy_double_t *) ( /* dim=0 */ ((char *) (((__pyx_t_5numpy_double_t *) __pyx_v_self->node_max_dist.data) + __pyx_t_1)) )));
 
-  /* "hdbscan/_hdbscan_boruvka.pyx":1816
+  /* "hdbscan/_hdbscan_boruvka.pyx":1819
  *         cdef double q_max_dist = self.node_max_dist[node1]
  *         cdef double r_max_dist = self.node_max_dist[node2]
  *         cdef np.intp_t p = self.node_point_index[node1]             # <<<<<<<<<<<<<<
@@ -39524,7 +39715,7 @@ static int __pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm_dual_
   __pyx_t_1 = __pyx_v_node1;
   __pyx_v_p = (*((__pyx_t_5numpy_intp_t *) ( /* dim=0 */ ((char *) (((__pyx_t_5numpy_intp_t *) __pyx_v_self->node_point_index.data) + __pyx_t_1)) )));
 
-  /* "hdbscan/_hdbscan_boruvka.pyx":1817
+  /* "hdbscan/_hdbscan_boruvka.pyx":1820
  *         cdef double r_max_dist = self.node_max_dist[node2]
  *         cdef np.intp_t p = self.node_point_index[node1]
  *         cdef np.intp_t q = self.node_point_index[node2]             # <<<<<<<<<<<<<<
@@ -39534,17 +39725,17 @@ static int __pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm_dual_
   __pyx_t_1 = __pyx_v_node2;
   __pyx_v_q = (*((__pyx_t_5numpy_intp_t *) ( /* dim=0 */ ((char *) (((__pyx_t_5numpy_intp_t *) __pyx_v_self->node_point_index.data) + __pyx_t_1)) )));
 
-  /* "hdbscan/_hdbscan_boruvka.pyx":1820
+  /* "hdbscan/_hdbscan_boruvka.pyx":1823
  * 
  *         # 1. Distance-based prune: min possible distance between subtrees
  *         cdef double d_pivots = self.dist.dist(&self.raw_data_ptr[self.num_features * p],             # <<<<<<<<<<<<<<
  *                                               &self.raw_data_ptr[self.num_features * q],
  *                                               self.num_features)
 */
-  __pyx_t_2 = ((struct __pyx_vtabstruct_7hdbscan_12dist_metrics_DistanceMetric *)__pyx_v_self->dist->__pyx_vtab)->dist(__pyx_v_self->dist, (&(__pyx_v_self->raw_data_ptr[(__pyx_v_self->num_features * __pyx_v_p)])), (&(__pyx_v_self->raw_data_ptr[(__pyx_v_self->num_features * __pyx_v_q)])), __pyx_v_self->num_features); if (unlikely(__pyx_t_2 == ((__pyx_t_7hdbscan_12dist_metrics_DTYPE_t)-1.0))) __PYX_ERR(0, 1820, __pyx_L1_error)
+  __pyx_t_2 = ((struct __pyx_vtabstruct_7hdbscan_12dist_metrics_DistanceMetric *)__pyx_v_self->dist->__pyx_vtab)->dist(__pyx_v_self->dist, (&(__pyx_v_self->raw_data_ptr[(__pyx_v_self->num_features * __pyx_v_p)])), (&(__pyx_v_self->raw_data_ptr[(__pyx_v_self->num_features * __pyx_v_q)])), __pyx_v_self->num_features); if (unlikely(__pyx_t_2 == ((__pyx_t_7hdbscan_12dist_metrics_DTYPE_t)-1.0))) __PYX_ERR(0, 1823, __pyx_L1_error)
   __pyx_v_d_pivots = __pyx_t_2;
 
-  /* "hdbscan/_hdbscan_boruvka.pyx":1824
+  /* "hdbscan/_hdbscan_boruvka.pyx":1827
  *                                               self.num_features)
  * 
  *         node_dist = d_pivots - q_max_dist - r_max_dist             # <<<<<<<<<<<<<<
@@ -39553,7 +39744,7 @@ static int __pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm_dual_
 */
   __pyx_v_node_dist = ((__pyx_v_d_pivots - __pyx_v_q_max_dist) - __pyx_v_r_max_dist);
 
-  /* "hdbscan/_hdbscan_boruvka.pyx":1825
+  /* "hdbscan/_hdbscan_boruvka.pyx":1828
  * 
  *         node_dist = d_pivots - q_max_dist - r_max_dist
  *         if node_dist < 0.0:             # <<<<<<<<<<<<<<
@@ -39563,7 +39754,7 @@ static int __pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm_dual_
   __pyx_t_3 = (__pyx_v_node_dist < 0.0);
   if (__pyx_t_3) {
 
-    /* "hdbscan/_hdbscan_boruvka.pyx":1826
+    /* "hdbscan/_hdbscan_boruvka.pyx":1829
  *         node_dist = d_pivots - q_max_dist - r_max_dist
  *         if node_dist < 0.0:
  *             node_dist = 0.0             # <<<<<<<<<<<<<<
@@ -39572,7 +39763,7 @@ static int __pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm_dual_
 */
     __pyx_v_node_dist = 0.0;
 
-    /* "hdbscan/_hdbscan_boruvka.pyx":1825
+    /* "hdbscan/_hdbscan_boruvka.pyx":1828
  * 
  *         node_dist = d_pivots - q_max_dist - r_max_dist
  *         if node_dist < 0.0:             # <<<<<<<<<<<<<<
@@ -39581,7 +39772,7 @@ static int __pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm_dual_
 */
   }
 
-  /* "hdbscan/_hdbscan_boruvka.pyx":1828
+  /* "hdbscan/_hdbscan_boruvka.pyx":1831
  *             node_dist = 0.0
  * 
  *         if node_dist >= self.bounds[node1]:             # <<<<<<<<<<<<<<
@@ -39592,7 +39783,7 @@ static int __pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm_dual_
   __pyx_t_3 = (__pyx_v_node_dist >= (*((__pyx_t_5numpy_double_t *) ( /* dim=0 */ ((char *) (((__pyx_t_5numpy_double_t *) __pyx_v_self->bounds.data) + __pyx_t_1)) ))));
   if (__pyx_t_3) {
 
-    /* "hdbscan/_hdbscan_boruvka.pyx":1829
+    /* "hdbscan/_hdbscan_boruvka.pyx":1832
  * 
  *         if node_dist >= self.bounds[node1]:
  *             return 0             # <<<<<<<<<<<<<<
@@ -39602,7 +39793,7 @@ static int __pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm_dual_
     __pyx_r = 0;
     goto __pyx_L0;
 
-    /* "hdbscan/_hdbscan_boruvka.pyx":1828
+    /* "hdbscan/_hdbscan_boruvka.pyx":1831
  *             node_dist = 0.0
  * 
  *         if node_dist >= self.bounds[node1]:             # <<<<<<<<<<<<<<
@@ -39611,7 +39802,7 @@ static int __pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm_dual_
 */
   }
 
-  /* "hdbscan/_hdbscan_boruvka.pyx":1832
+  /* "hdbscan/_hdbscan_boruvka.pyx":1835
  * 
  *         # 2. Component-based prune
  *         if (self.component_of_node[node1] == self.component_of_node[node2] and             # <<<<<<<<<<<<<<
@@ -39627,7 +39818,7 @@ static int __pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm_dual_
     goto __pyx_L6_bool_binop_done;
   }
 
-  /* "hdbscan/_hdbscan_boruvka.pyx":1833
+  /* "hdbscan/_hdbscan_boruvka.pyx":1836
  *         # 2. Component-based prune
  *         if (self.component_of_node[node1] == self.component_of_node[node2] and
  *                 self.component_of_node[node1] >= 0):             # <<<<<<<<<<<<<<
@@ -39639,7 +39830,7 @@ static int __pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm_dual_
   __pyx_t_3 = __pyx_t_5;
   __pyx_L6_bool_binop_done:;
 
-  /* "hdbscan/_hdbscan_boruvka.pyx":1832
+  /* "hdbscan/_hdbscan_boruvka.pyx":1835
  * 
  *         # 2. Component-based prune
  *         if (self.component_of_node[node1] == self.component_of_node[node2] and             # <<<<<<<<<<<<<<
@@ -39648,7 +39839,7 @@ static int __pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm_dual_
 */
   if (__pyx_t_3) {
 
-    /* "hdbscan/_hdbscan_boruvka.pyx":1834
+    /* "hdbscan/_hdbscan_boruvka.pyx":1837
  *         if (self.component_of_node[node1] == self.component_of_node[node2] and
  *                 self.component_of_node[node1] >= 0):
  *             return 0             # <<<<<<<<<<<<<<
@@ -39658,7 +39849,7 @@ static int __pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm_dual_
     __pyx_r = 0;
     goto __pyx_L0;
 
-    /* "hdbscan/_hdbscan_boruvka.pyx":1832
+    /* "hdbscan/_hdbscan_boruvka.pyx":1835
  * 
  *         # 2. Component-based prune
  *         if (self.component_of_node[node1] == self.component_of_node[node2] and             # <<<<<<<<<<<<<<
@@ -39667,7 +39858,7 @@ static int __pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm_dual_
 */
   }
 
-  /* "hdbscan/_hdbscan_boruvka.pyx":1843
+  /* "hdbscan/_hdbscan_boruvka.pyx":1846
  *         cdef np.intp_t ch_start, ch_num, ch_idx
  * 
  *         if self.node_is_leaf[node1] and self.node_is_leaf[node2]:             # <<<<<<<<<<<<<<
@@ -39687,7 +39878,7 @@ static int __pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm_dual_
   __pyx_L9_bool_binop_done:;
   if (__pyx_t_3) {
 
-    /* "hdbscan/_hdbscan_boruvka.pyx":1844
+    /* "hdbscan/_hdbscan_boruvka.pyx":1847
  * 
  *         if self.node_is_leaf[node1] and self.node_is_leaf[node2]:
  *             if p == q:             # <<<<<<<<<<<<<<
@@ -39697,7 +39888,7 @@ static int __pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm_dual_
     __pyx_t_3 = (__pyx_v_p == __pyx_v_q);
     if (__pyx_t_3) {
 
-      /* "hdbscan/_hdbscan_boruvka.pyx":1845
+      /* "hdbscan/_hdbscan_boruvka.pyx":1848
  *         if self.node_is_leaf[node1] and self.node_is_leaf[node2]:
  *             if p == q:
  *                 return 0             # <<<<<<<<<<<<<<
@@ -39707,7 +39898,7 @@ static int __pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm_dual_
       __pyx_r = 0;
       goto __pyx_L0;
 
-      /* "hdbscan/_hdbscan_boruvka.pyx":1844
+      /* "hdbscan/_hdbscan_boruvka.pyx":1847
  * 
  *         if self.node_is_leaf[node1] and self.node_is_leaf[node2]:
  *             if p == q:             # <<<<<<<<<<<<<<
@@ -39716,7 +39907,7 @@ static int __pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm_dual_
 */
     }
 
-    /* "hdbscan/_hdbscan_boruvka.pyx":1847
+    /* "hdbscan/_hdbscan_boruvka.pyx":1850
  *                 return 0
  * 
  *             component1 = self.component_of_point[p]             # <<<<<<<<<<<<<<
@@ -39726,7 +39917,7 @@ static int __pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm_dual_
     __pyx_t_4 = __pyx_v_p;
     __pyx_v_component1 = (*((__pyx_t_5numpy_intp_t *) ( /* dim=0 */ ((char *) (((__pyx_t_5numpy_intp_t *) __pyx_v_self->component_of_point.data) + __pyx_t_4)) )));
 
-    /* "hdbscan/_hdbscan_boruvka.pyx":1848
+    /* "hdbscan/_hdbscan_boruvka.pyx":1851
  * 
  *             component1 = self.component_of_point[p]
  *             component2 = self.component_of_point[q]             # <<<<<<<<<<<<<<
@@ -39736,7 +39927,7 @@ static int __pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm_dual_
     __pyx_t_4 = __pyx_v_q;
     __pyx_v_component2 = (*((__pyx_t_5numpy_intp_t *) ( /* dim=0 */ ((char *) (((__pyx_t_5numpy_intp_t *) __pyx_v_self->component_of_point.data) + __pyx_t_4)) )));
 
-    /* "hdbscan/_hdbscan_boruvka.pyx":1850
+    /* "hdbscan/_hdbscan_boruvka.pyx":1853
  *             component2 = self.component_of_point[q]
  * 
  *             if self.core_distance[p] > self.candidate_distance[component1]:             # <<<<<<<<<<<<<<
@@ -39748,7 +39939,7 @@ static int __pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm_dual_
     __pyx_t_3 = ((*((__pyx_t_5numpy_double_t *) ( /* dim=0 */ ((char *) (((__pyx_t_5numpy_double_t *) __pyx_v_self->core_distance.data) + __pyx_t_4)) ))) > (*((__pyx_t_5numpy_double_t *) ( /* dim=0 */ ((char *) (((__pyx_t_5numpy_double_t *) __pyx_v_self->candidate_distance.data) + __pyx_t_1)) ))));
     if (__pyx_t_3) {
 
-      /* "hdbscan/_hdbscan_boruvka.pyx":1851
+      /* "hdbscan/_hdbscan_boruvka.pyx":1854
  * 
  *             if self.core_distance[p] > self.candidate_distance[component1]:
  *                 return 0             # <<<<<<<<<<<<<<
@@ -39758,7 +39949,7 @@ static int __pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm_dual_
       __pyx_r = 0;
       goto __pyx_L0;
 
-      /* "hdbscan/_hdbscan_boruvka.pyx":1850
+      /* "hdbscan/_hdbscan_boruvka.pyx":1853
  *             component2 = self.component_of_point[q]
  * 
  *             if self.core_distance[p] > self.candidate_distance[component1]:             # <<<<<<<<<<<<<<
@@ -39767,7 +39958,7 @@ static int __pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm_dual_
 */
     }
 
-    /* "hdbscan/_hdbscan_boruvka.pyx":1852
+    /* "hdbscan/_hdbscan_boruvka.pyx":1855
  *             if self.core_distance[p] > self.candidate_distance[component1]:
  *                 return 0
  *             if self.core_distance[q] > self.candidate_distance[component1]:             # <<<<<<<<<<<<<<
@@ -39779,7 +39970,7 @@ static int __pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm_dual_
     __pyx_t_3 = ((*((__pyx_t_5numpy_double_t *) ( /* dim=0 */ ((char *) (((__pyx_t_5numpy_double_t *) __pyx_v_self->core_distance.data) + __pyx_t_1)) ))) > (*((__pyx_t_5numpy_double_t *) ( /* dim=0 */ ((char *) (((__pyx_t_5numpy_double_t *) __pyx_v_self->candidate_distance.data) + __pyx_t_4)) ))));
     if (__pyx_t_3) {
 
-      /* "hdbscan/_hdbscan_boruvka.pyx":1853
+      /* "hdbscan/_hdbscan_boruvka.pyx":1856
  *                 return 0
  *             if self.core_distance[q] > self.candidate_distance[component1]:
  *                 return 0             # <<<<<<<<<<<<<<
@@ -39789,7 +39980,7 @@ static int __pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm_dual_
       __pyx_r = 0;
       goto __pyx_L0;
 
-      /* "hdbscan/_hdbscan_boruvka.pyx":1852
+      /* "hdbscan/_hdbscan_boruvka.pyx":1855
  *             if self.core_distance[p] > self.candidate_distance[component1]:
  *                 return 0
  *             if self.core_distance[q] > self.candidate_distance[component1]:             # <<<<<<<<<<<<<<
@@ -39798,7 +39989,7 @@ static int __pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm_dual_
 */
     }
 
-    /* "hdbscan/_hdbscan_boruvka.pyx":1855
+    /* "hdbscan/_hdbscan_boruvka.pyx":1858
  *                 return 0
  * 
  *             if component1 != component2:             # <<<<<<<<<<<<<<
@@ -39808,17 +39999,17 @@ static int __pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm_dual_
     __pyx_t_3 = (__pyx_v_component1 != __pyx_v_component2);
     if (__pyx_t_3) {
 
-      /* "hdbscan/_hdbscan_boruvka.pyx":1856
+      /* "hdbscan/_hdbscan_boruvka.pyx":1859
  * 
  *             if component1 != component2:
  *                 d = self.dist.dist(&self.raw_data_ptr[self.num_features * p],             # <<<<<<<<<<<<<<
  *                                    &self.raw_data_ptr[self.num_features * q],
  *                                    self.num_features)
 */
-      __pyx_t_2 = ((struct __pyx_vtabstruct_7hdbscan_12dist_metrics_DistanceMetric *)__pyx_v_self->dist->__pyx_vtab)->dist(__pyx_v_self->dist, (&(__pyx_v_self->raw_data_ptr[(__pyx_v_self->num_features * __pyx_v_p)])), (&(__pyx_v_self->raw_data_ptr[(__pyx_v_self->num_features * __pyx_v_q)])), __pyx_v_self->num_features); if (unlikely(__pyx_t_2 == ((__pyx_t_7hdbscan_12dist_metrics_DTYPE_t)-1.0))) __PYX_ERR(0, 1856, __pyx_L1_error)
+      __pyx_t_2 = ((struct __pyx_vtabstruct_7hdbscan_12dist_metrics_DistanceMetric *)__pyx_v_self->dist->__pyx_vtab)->dist(__pyx_v_self->dist, (&(__pyx_v_self->raw_data_ptr[(__pyx_v_self->num_features * __pyx_v_p)])), (&(__pyx_v_self->raw_data_ptr[(__pyx_v_self->num_features * __pyx_v_q)])), __pyx_v_self->num_features); if (unlikely(__pyx_t_2 == ((__pyx_t_7hdbscan_12dist_metrics_DTYPE_t)-1.0))) __PYX_ERR(0, 1859, __pyx_L1_error)
       __pyx_v_d = __pyx_t_2;
 
-      /* "hdbscan/_hdbscan_boruvka.pyx":1860
+      /* "hdbscan/_hdbscan_boruvka.pyx":1863
  *                                    self.num_features)
  * 
  *                 if self.alpha != 1.0:             # <<<<<<<<<<<<<<
@@ -39828,7 +40019,7 @@ static int __pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm_dual_
       __pyx_t_3 = (__pyx_v_self->alpha != 1.0);
       if (__pyx_t_3) {
 
-        /* "hdbscan/_hdbscan_boruvka.pyx":1861
+        /* "hdbscan/_hdbscan_boruvka.pyx":1864
  * 
  *                 if self.alpha != 1.0:
  *                     mr_dist = max(d / self.alpha, self.core_distance[p], self.core_distance[q])             # <<<<<<<<<<<<<<
@@ -39841,7 +40032,7 @@ static int __pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm_dual_
         __pyx_t_7 = (*((__pyx_t_5numpy_double_t *) ( /* dim=0 */ ((char *) (((__pyx_t_5numpy_double_t *) __pyx_v_self->core_distance.data) + __pyx_t_4)) )));
         if (unlikely(__pyx_v_self->alpha == 0)) {
           PyErr_SetString(PyExc_ZeroDivisionError, "float division");
-          __PYX_ERR(0, 1861, __pyx_L1_error)
+          __PYX_ERR(0, 1864, __pyx_L1_error)
         }
         __pyx_t_8 = (((__pyx_t_5numpy_double_t)__pyx_v_d) / __pyx_v_self->alpha);
         __pyx_t_3 = (__pyx_t_6 > __pyx_t_8);
@@ -39859,7 +40050,7 @@ static int __pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm_dual_
         }
         __pyx_v_mr_dist = __pyx_t_9;
 
-        /* "hdbscan/_hdbscan_boruvka.pyx":1860
+        /* "hdbscan/_hdbscan_boruvka.pyx":1863
  *                                    self.num_features)
  * 
  *                 if self.alpha != 1.0:             # <<<<<<<<<<<<<<
@@ -39869,7 +40060,7 @@ static int __pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm_dual_
         goto __pyx_L15;
       }
 
-      /* "hdbscan/_hdbscan_boruvka.pyx":1863
+      /* "hdbscan/_hdbscan_boruvka.pyx":1866
  *                     mr_dist = max(d / self.alpha, self.core_distance[p], self.core_distance[q])
  *                 else:
  *                     mr_dist = max(d, self.core_distance[p], self.core_distance[q])             # <<<<<<<<<<<<<<
@@ -39899,7 +40090,7 @@ static int __pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm_dual_
       }
       __pyx_L15:;
 
-      /* "hdbscan/_hdbscan_boruvka.pyx":1865
+      /* "hdbscan/_hdbscan_boruvka.pyx":1868
  *                     mr_dist = max(d, self.core_distance[p], self.core_distance[q])
  * 
  *                 if mr_dist < self.candidate_distance[component1]:             # <<<<<<<<<<<<<<
@@ -39910,7 +40101,7 @@ static int __pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm_dual_
       __pyx_t_3 = (__pyx_v_mr_dist < (*((__pyx_t_5numpy_double_t *) ( /* dim=0 */ ((char *) (((__pyx_t_5numpy_double_t *) __pyx_v_self->candidate_distance.data) + __pyx_t_4)) ))));
       if (__pyx_t_3) {
 
-        /* "hdbscan/_hdbscan_boruvka.pyx":1866
+        /* "hdbscan/_hdbscan_boruvka.pyx":1869
  * 
  *                 if mr_dist < self.candidate_distance[component1]:
  *                     self.candidate_distance[component1] = mr_dist             # <<<<<<<<<<<<<<
@@ -39920,7 +40111,7 @@ static int __pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm_dual_
         __pyx_t_4 = __pyx_v_component1;
         *((__pyx_t_5numpy_double_t *) ( /* dim=0 */ ((char *) (((__pyx_t_5numpy_double_t *) __pyx_v_self->candidate_distance.data) + __pyx_t_4)) )) = __pyx_v_mr_dist;
 
-        /* "hdbscan/_hdbscan_boruvka.pyx":1867
+        /* "hdbscan/_hdbscan_boruvka.pyx":1870
  *                 if mr_dist < self.candidate_distance[component1]:
  *                     self.candidate_distance[component1] = mr_dist
  *                     self.candidate_neighbor[component1] = q             # <<<<<<<<<<<<<<
@@ -39930,7 +40121,7 @@ static int __pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm_dual_
         __pyx_t_4 = __pyx_v_component1;
         *((__pyx_t_5numpy_intp_t *) ( /* dim=0 */ ((char *) (((__pyx_t_5numpy_intp_t *) __pyx_v_self->candidate_neighbor.data) + __pyx_t_4)) )) = __pyx_v_q;
 
-        /* "hdbscan/_hdbscan_boruvka.pyx":1868
+        /* "hdbscan/_hdbscan_boruvka.pyx":1871
  *                     self.candidate_distance[component1] = mr_dist
  *                     self.candidate_neighbor[component1] = q
  *                     self.candidate_point[component1] = p             # <<<<<<<<<<<<<<
@@ -39940,7 +40131,7 @@ static int __pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm_dual_
         __pyx_t_4 = __pyx_v_component1;
         *((__pyx_t_5numpy_intp_t *) ( /* dim=0 */ ((char *) (((__pyx_t_5numpy_intp_t *) __pyx_v_self->candidate_point.data) + __pyx_t_4)) )) = __pyx_v_p;
 
-        /* "hdbscan/_hdbscan_boruvka.pyx":1865
+        /* "hdbscan/_hdbscan_boruvka.pyx":1868
  *                     mr_dist = max(d, self.core_distance[p], self.core_distance[q])
  * 
  *                 if mr_dist < self.candidate_distance[component1]:             # <<<<<<<<<<<<<<
@@ -39949,7 +40140,7 @@ static int __pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm_dual_
 */
       }
 
-      /* "hdbscan/_hdbscan_boruvka.pyx":1870
+      /* "hdbscan/_hdbscan_boruvka.pyx":1873
  *                     self.candidate_point[component1] = p
  * 
  *                 if mr_dist < self.candidate_distance[component2]:             # <<<<<<<<<<<<<<
@@ -39960,7 +40151,7 @@ static int __pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm_dual_
       __pyx_t_3 = (__pyx_v_mr_dist < (*((__pyx_t_5numpy_double_t *) ( /* dim=0 */ ((char *) (((__pyx_t_5numpy_double_t *) __pyx_v_self->candidate_distance.data) + __pyx_t_4)) ))));
       if (__pyx_t_3) {
 
-        /* "hdbscan/_hdbscan_boruvka.pyx":1871
+        /* "hdbscan/_hdbscan_boruvka.pyx":1874
  * 
  *                 if mr_dist < self.candidate_distance[component2]:
  *                     self.candidate_distance[component2] = mr_dist             # <<<<<<<<<<<<<<
@@ -39970,7 +40161,7 @@ static int __pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm_dual_
         __pyx_t_4 = __pyx_v_component2;
         *((__pyx_t_5numpy_double_t *) ( /* dim=0 */ ((char *) (((__pyx_t_5numpy_double_t *) __pyx_v_self->candidate_distance.data) + __pyx_t_4)) )) = __pyx_v_mr_dist;
 
-        /* "hdbscan/_hdbscan_boruvka.pyx":1872
+        /* "hdbscan/_hdbscan_boruvka.pyx":1875
  *                 if mr_dist < self.candidate_distance[component2]:
  *                     self.candidate_distance[component2] = mr_dist
  *                     self.candidate_neighbor[component2] = p             # <<<<<<<<<<<<<<
@@ -39980,7 +40171,7 @@ static int __pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm_dual_
         __pyx_t_4 = __pyx_v_component2;
         *((__pyx_t_5numpy_intp_t *) ( /* dim=0 */ ((char *) (((__pyx_t_5numpy_intp_t *) __pyx_v_self->candidate_neighbor.data) + __pyx_t_4)) )) = __pyx_v_p;
 
-        /* "hdbscan/_hdbscan_boruvka.pyx":1873
+        /* "hdbscan/_hdbscan_boruvka.pyx":1876
  *                     self.candidate_distance[component2] = mr_dist
  *                     self.candidate_neighbor[component2] = p
  *                     self.candidate_point[component2] = q             # <<<<<<<<<<<<<<
@@ -39990,7 +40181,7 @@ static int __pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm_dual_
         __pyx_t_4 = __pyx_v_component2;
         *((__pyx_t_5numpy_intp_t *) ( /* dim=0 */ ((char *) (((__pyx_t_5numpy_intp_t *) __pyx_v_self->candidate_point.data) + __pyx_t_4)) )) = __pyx_v_q;
 
-        /* "hdbscan/_hdbscan_boruvka.pyx":1870
+        /* "hdbscan/_hdbscan_boruvka.pyx":1873
  *                     self.candidate_point[component1] = p
  * 
  *                 if mr_dist < self.candidate_distance[component2]:             # <<<<<<<<<<<<<<
@@ -39999,7 +40190,7 @@ static int __pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm_dual_
 */
       }
 
-      /* "hdbscan/_hdbscan_boruvka.pyx":1855
+      /* "hdbscan/_hdbscan_boruvka.pyx":1858
  *                 return 0
  * 
  *             if component1 != component2:             # <<<<<<<<<<<<<<
@@ -40008,7 +40199,7 @@ static int __pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm_dual_
 */
     }
 
-    /* "hdbscan/_hdbscan_boruvka.pyx":1875
+    /* "hdbscan/_hdbscan_boruvka.pyx":1878
  *                     self.candidate_point[component2] = q
  * 
  *             curr_node = node1             # <<<<<<<<<<<<<<
@@ -40017,7 +40208,7 @@ static int __pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm_dual_
 */
     __pyx_v_curr_node = __pyx_v_node1;
 
-    /* "hdbscan/_hdbscan_boruvka.pyx":1876
+    /* "hdbscan/_hdbscan_boruvka.pyx":1879
  * 
  *             curr_node = node1
  *             if self.candidate_distance[component1] < self.bounds[curr_node]:             # <<<<<<<<<<<<<<
@@ -40029,7 +40220,7 @@ static int __pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm_dual_
     __pyx_t_3 = ((*((__pyx_t_5numpy_double_t *) ( /* dim=0 */ ((char *) (((__pyx_t_5numpy_double_t *) __pyx_v_self->candidate_distance.data) + __pyx_t_4)) ))) < (*((__pyx_t_5numpy_double_t *) ( /* dim=0 */ ((char *) (((__pyx_t_5numpy_double_t *) __pyx_v_self->bounds.data) + __pyx_t_1)) ))));
     if (__pyx_t_3) {
 
-      /* "hdbscan/_hdbscan_boruvka.pyx":1877
+      /* "hdbscan/_hdbscan_boruvka.pyx":1880
  *             curr_node = node1
  *             if self.candidate_distance[component1] < self.bounds[curr_node]:
  *                 self.bounds[curr_node] = self.candidate_distance[component1]             # <<<<<<<<<<<<<<
@@ -40040,7 +40231,7 @@ static int __pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm_dual_
       __pyx_t_4 = __pyx_v_curr_node;
       *((__pyx_t_5numpy_double_t *) ( /* dim=0 */ ((char *) (((__pyx_t_5numpy_double_t *) __pyx_v_self->bounds.data) + __pyx_t_4)) )) = (*((__pyx_t_5numpy_double_t *) ( /* dim=0 */ ((char *) (((__pyx_t_5numpy_double_t *) __pyx_v_self->candidate_distance.data) + __pyx_t_1)) )));
 
-      /* "hdbscan/_hdbscan_boruvka.pyx":1879
+      /* "hdbscan/_hdbscan_boruvka.pyx":1882
  *                 self.bounds[curr_node] = self.candidate_distance[component1]
  * 
  *                 parent_node = self.node_parent[curr_node]             # <<<<<<<<<<<<<<
@@ -40050,7 +40241,7 @@ static int __pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm_dual_
       __pyx_t_1 = __pyx_v_curr_node;
       __pyx_v_parent_node = (*((__pyx_t_5numpy_intp_t *) ( /* dim=0 */ ((char *) (((__pyx_t_5numpy_intp_t *) __pyx_v_self->node_parent.data) + __pyx_t_1)) )));
 
-      /* "hdbscan/_hdbscan_boruvka.pyx":1880
+      /* "hdbscan/_hdbscan_boruvka.pyx":1883
  * 
  *                 parent_node = self.node_parent[curr_node]
  *                 while parent_node != -1:             # <<<<<<<<<<<<<<
@@ -40061,7 +40252,7 @@ static int __pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm_dual_
         __pyx_t_3 = (__pyx_v_parent_node != -1L);
         if (!__pyx_t_3) break;
 
-        /* "hdbscan/_hdbscan_boruvka.pyx":1881
+        /* "hdbscan/_hdbscan_boruvka.pyx":1884
  *                 parent_node = self.node_parent[curr_node]
  *                 while parent_node != -1:
  *                     max_ch_bound = 0.0             # <<<<<<<<<<<<<<
@@ -40070,7 +40261,7 @@ static int __pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm_dual_
 */
         __pyx_v_max_ch_bound = 0.0;
 
-        /* "hdbscan/_hdbscan_boruvka.pyx":1882
+        /* "hdbscan/_hdbscan_boruvka.pyx":1885
  *                 while parent_node != -1:
  *                     max_ch_bound = 0.0
  *                     ch_start = self.node_children_start[parent_node]             # <<<<<<<<<<<<<<
@@ -40080,7 +40271,7 @@ static int __pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm_dual_
         __pyx_t_1 = __pyx_v_parent_node;
         __pyx_v_ch_start = (*((__pyx_t_5numpy_intp_t *) ( /* dim=0 */ ((char *) (((__pyx_t_5numpy_intp_t *) __pyx_v_self->node_children_start.data) + __pyx_t_1)) )));
 
-        /* "hdbscan/_hdbscan_boruvka.pyx":1883
+        /* "hdbscan/_hdbscan_boruvka.pyx":1886
  *                     max_ch_bound = 0.0
  *                     ch_start = self.node_children_start[parent_node]
  *                     ch_num = self.node_num_children[parent_node]             # <<<<<<<<<<<<<<
@@ -40090,7 +40281,7 @@ static int __pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm_dual_
         __pyx_t_1 = __pyx_v_parent_node;
         __pyx_v_ch_num = (*((__pyx_t_5numpy_intp_t *) ( /* dim=0 */ ((char *) (((__pyx_t_5numpy_intp_t *) __pyx_v_self->node_num_children.data) + __pyx_t_1)) )));
 
-        /* "hdbscan/_hdbscan_boruvka.pyx":1884
+        /* "hdbscan/_hdbscan_boruvka.pyx":1887
  *                     ch_start = self.node_children_start[parent_node]
  *                     ch_num = self.node_num_children[parent_node]
  *                     for ch_idx in range(ch_num):             # <<<<<<<<<<<<<<
@@ -40102,7 +40293,7 @@ static int __pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm_dual_
         for (__pyx_t_13 = 0; __pyx_t_13 < __pyx_t_12; __pyx_t_13+=1) {
           __pyx_v_ch_idx = __pyx_t_13;
 
-          /* "hdbscan/_hdbscan_boruvka.pyx":1885
+          /* "hdbscan/_hdbscan_boruvka.pyx":1888
  *                     ch_num = self.node_num_children[parent_node]
  *                     for ch_idx in range(ch_num):
  *                         c_id = self.children_val[ch_start + ch_idx]             # <<<<<<<<<<<<<<
@@ -40112,7 +40303,7 @@ static int __pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm_dual_
           __pyx_t_1 = (__pyx_v_ch_start + __pyx_v_ch_idx);
           __pyx_v_c_id = (*((__pyx_t_5numpy_intp_t *) ( /* dim=0 */ ((char *) (((__pyx_t_5numpy_intp_t *) __pyx_v_self->children_val.data) + __pyx_t_1)) )));
 
-          /* "hdbscan/_hdbscan_boruvka.pyx":1886
+          /* "hdbscan/_hdbscan_boruvka.pyx":1889
  *                     for ch_idx in range(ch_num):
  *                         c_id = self.children_val[ch_start + ch_idx]
  *                         if self.bounds[c_id] > max_ch_bound:             # <<<<<<<<<<<<<<
@@ -40123,7 +40314,7 @@ static int __pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm_dual_
           __pyx_t_3 = ((*((__pyx_t_5numpy_double_t *) ( /* dim=0 */ ((char *) (((__pyx_t_5numpy_double_t *) __pyx_v_self->bounds.data) + __pyx_t_1)) ))) > __pyx_v_max_ch_bound);
           if (__pyx_t_3) {
 
-            /* "hdbscan/_hdbscan_boruvka.pyx":1887
+            /* "hdbscan/_hdbscan_boruvka.pyx":1890
  *                         c_id = self.children_val[ch_start + ch_idx]
  *                         if self.bounds[c_id] > max_ch_bound:
  *                             max_ch_bound = self.bounds[c_id]             # <<<<<<<<<<<<<<
@@ -40133,7 +40324,7 @@ static int __pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm_dual_
             __pyx_t_1 = __pyx_v_c_id;
             __pyx_v_max_ch_bound = (*((__pyx_t_5numpy_double_t *) ( /* dim=0 */ ((char *) (((__pyx_t_5numpy_double_t *) __pyx_v_self->bounds.data) + __pyx_t_1)) )));
 
-            /* "hdbscan/_hdbscan_boruvka.pyx":1886
+            /* "hdbscan/_hdbscan_boruvka.pyx":1889
  *                     for ch_idx in range(ch_num):
  *                         c_id = self.children_val[ch_start + ch_idx]
  *                         if self.bounds[c_id] > max_ch_bound:             # <<<<<<<<<<<<<<
@@ -40143,7 +40334,7 @@ static int __pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm_dual_
           }
         }
 
-        /* "hdbscan/_hdbscan_boruvka.pyx":1889
+        /* "hdbscan/_hdbscan_boruvka.pyx":1892
  *                             max_ch_bound = self.bounds[c_id]
  * 
  *                     if max_ch_bound < self.bounds[parent_node]:             # <<<<<<<<<<<<<<
@@ -40154,7 +40345,7 @@ static int __pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm_dual_
         __pyx_t_3 = (__pyx_v_max_ch_bound < (*((__pyx_t_5numpy_double_t *) ( /* dim=0 */ ((char *) (((__pyx_t_5numpy_double_t *) __pyx_v_self->bounds.data) + __pyx_t_1)) ))));
         if (__pyx_t_3) {
 
-          /* "hdbscan/_hdbscan_boruvka.pyx":1890
+          /* "hdbscan/_hdbscan_boruvka.pyx":1893
  * 
  *                     if max_ch_bound < self.bounds[parent_node]:
  *                         self.bounds[parent_node] = max_ch_bound             # <<<<<<<<<<<<<<
@@ -40164,7 +40355,7 @@ static int __pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm_dual_
           __pyx_t_1 = __pyx_v_parent_node;
           *((__pyx_t_5numpy_double_t *) ( /* dim=0 */ ((char *) (((__pyx_t_5numpy_double_t *) __pyx_v_self->bounds.data) + __pyx_t_1)) )) = __pyx_v_max_ch_bound;
 
-          /* "hdbscan/_hdbscan_boruvka.pyx":1891
+          /* "hdbscan/_hdbscan_boruvka.pyx":1894
  *                     if max_ch_bound < self.bounds[parent_node]:
  *                         self.bounds[parent_node] = max_ch_bound
  *                         curr_node = parent_node             # <<<<<<<<<<<<<<
@@ -40173,7 +40364,7 @@ static int __pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm_dual_
 */
           __pyx_v_curr_node = __pyx_v_parent_node;
 
-          /* "hdbscan/_hdbscan_boruvka.pyx":1892
+          /* "hdbscan/_hdbscan_boruvka.pyx":1895
  *                         self.bounds[parent_node] = max_ch_bound
  *                         curr_node = parent_node
  *                         parent_node = self.node_parent[curr_node]             # <<<<<<<<<<<<<<
@@ -40183,7 +40374,7 @@ static int __pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm_dual_
           __pyx_t_1 = __pyx_v_curr_node;
           __pyx_v_parent_node = (*((__pyx_t_5numpy_intp_t *) ( /* dim=0 */ ((char *) (((__pyx_t_5numpy_intp_t *) __pyx_v_self->node_parent.data) + __pyx_t_1)) )));
 
-          /* "hdbscan/_hdbscan_boruvka.pyx":1889
+          /* "hdbscan/_hdbscan_boruvka.pyx":1892
  *                             max_ch_bound = self.bounds[c_id]
  * 
  *                     if max_ch_bound < self.bounds[parent_node]:             # <<<<<<<<<<<<<<
@@ -40193,7 +40384,7 @@ static int __pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm_dual_
           goto __pyx_L24;
         }
 
-        /* "hdbscan/_hdbscan_boruvka.pyx":1894
+        /* "hdbscan/_hdbscan_boruvka.pyx":1897
  *                         parent_node = self.node_parent[curr_node]
  *                     else:
  *                         break             # <<<<<<<<<<<<<<
@@ -40207,7 +40398,7 @@ static int __pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm_dual_
       }
       __pyx_L20_break:;
 
-      /* "hdbscan/_hdbscan_boruvka.pyx":1876
+      /* "hdbscan/_hdbscan_boruvka.pyx":1879
  * 
  *             curr_node = node1
  *             if self.candidate_distance[component1] < self.bounds[curr_node]:             # <<<<<<<<<<<<<<
@@ -40216,7 +40407,7 @@ static int __pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm_dual_
 */
     }
 
-    /* "hdbscan/_hdbscan_boruvka.pyx":1895
+    /* "hdbscan/_hdbscan_boruvka.pyx":1898
  *                     else:
  *                         break
  *             return 0             # <<<<<<<<<<<<<<
@@ -40226,7 +40417,7 @@ static int __pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm_dual_
     __pyx_r = 0;
     goto __pyx_L0;
 
-    /* "hdbscan/_hdbscan_boruvka.pyx":1843
+    /* "hdbscan/_hdbscan_boruvka.pyx":1846
  *         cdef np.intp_t ch_start, ch_num, ch_idx
  * 
  *         if self.node_is_leaf[node1] and self.node_is_leaf[node2]:             # <<<<<<<<<<<<<<
@@ -40235,7 +40426,7 @@ static int __pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm_dual_
 */
   }
 
-  /* "hdbscan/_hdbscan_boruvka.pyx":1900
+  /* "hdbscan/_hdbscan_boruvka.pyx":1903
  *         cdef np.intp_t children_ids[256]
  *         cdef double children_dists[256]
  *         cdef np.intp_t* c_ids = children_ids             # <<<<<<<<<<<<<<
@@ -40244,7 +40435,7 @@ static int __pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm_dual_
 */
   __pyx_v_c_ids = __pyx_v_children_ids;
 
-  /* "hdbscan/_hdbscan_boruvka.pyx":1901
+  /* "hdbscan/_hdbscan_boruvka.pyx":1904
  *         cdef double children_dists[256]
  *         cdef np.intp_t* c_ids = children_ids
  *         cdef double* c_dists = children_dists             # <<<<<<<<<<<<<<
@@ -40253,7 +40444,7 @@ static int __pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm_dual_
 */
   __pyx_v_c_dists = __pyx_v_children_dists;
 
-  /* "hdbscan/_hdbscan_boruvka.pyx":1902
+  /* "hdbscan/_hdbscan_boruvka.pyx":1905
  *         cdef np.intp_t* c_ids = children_ids
  *         cdef double* c_dists = children_dists
  *         cdef bint temp_alloc = False             # <<<<<<<<<<<<<<
@@ -40262,7 +40453,7 @@ static int __pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm_dual_
 */
   __pyx_v_temp_alloc = 0;
 
-  /* "hdbscan/_hdbscan_boruvka.pyx":1908
+  /* "hdbscan/_hdbscan_boruvka.pyx":1911
  *         cdef double tmp_dist
  * 
  *         if self.node_is_leaf[node1] or (not self.node_is_leaf[node2] and             # <<<<<<<<<<<<<<
@@ -40284,7 +40475,7 @@ static int __pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm_dual_
     goto __pyx_L26_bool_binop_done;
   }
 
-  /* "hdbscan/_hdbscan_boruvka.pyx":1909
+  /* "hdbscan/_hdbscan_boruvka.pyx":1912
  * 
  *         if self.node_is_leaf[node1] or (not self.node_is_leaf[node2] and
  *                                         self.node_max_dist[node2] > self.node_max_dist[node1]):             # <<<<<<<<<<<<<<
@@ -40297,7 +40488,7 @@ static int __pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm_dual_
   __pyx_t_3 = __pyx_t_5;
   __pyx_L26_bool_binop_done:;
 
-  /* "hdbscan/_hdbscan_boruvka.pyx":1908
+  /* "hdbscan/_hdbscan_boruvka.pyx":1911
  *         cdef double tmp_dist
  * 
  *         if self.node_is_leaf[node1] or (not self.node_is_leaf[node2] and             # <<<<<<<<<<<<<<
@@ -40306,7 +40497,7 @@ static int __pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm_dual_
 */
   if (__pyx_t_3) {
 
-    /* "hdbscan/_hdbscan_boruvka.pyx":1911
+    /* "hdbscan/_hdbscan_boruvka.pyx":1914
  *                                         self.node_max_dist[node2] > self.node_max_dist[node1]):
  *             # Descend node2 (reference tree)
  *             num_ch = self.node_num_children[node2]             # <<<<<<<<<<<<<<
@@ -40316,7 +40507,7 @@ static int __pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm_dual_
     __pyx_t_4 = __pyx_v_node2;
     __pyx_v_num_ch = (*((__pyx_t_5numpy_intp_t *) ( /* dim=0 */ ((char *) (((__pyx_t_5numpy_intp_t *) __pyx_v_self->node_num_children.data) + __pyx_t_4)) )));
 
-    /* "hdbscan/_hdbscan_boruvka.pyx":1912
+    /* "hdbscan/_hdbscan_boruvka.pyx":1915
  *             # Descend node2 (reference tree)
  *             num_ch = self.node_num_children[node2]
  *             start = self.node_children_start[node2]             # <<<<<<<<<<<<<<
@@ -40326,7 +40517,7 @@ static int __pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm_dual_
     __pyx_t_4 = __pyx_v_node2;
     __pyx_v_start = (*((__pyx_t_5numpy_intp_t *) ( /* dim=0 */ ((char *) (((__pyx_t_5numpy_intp_t *) __pyx_v_self->node_children_start.data) + __pyx_t_4)) )));
 
-    /* "hdbscan/_hdbscan_boruvka.pyx":1914
+    /* "hdbscan/_hdbscan_boruvka.pyx":1917
  *             start = self.node_children_start[node2]
  * 
  *             if num_ch > 256:             # <<<<<<<<<<<<<<
@@ -40336,7 +40527,7 @@ static int __pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm_dual_
     __pyx_t_3 = (__pyx_v_num_ch > 0x100);
     if (__pyx_t_3) {
 
-      /* "hdbscan/_hdbscan_boruvka.pyx":1915
+      /* "hdbscan/_hdbscan_boruvka.pyx":1918
  * 
  *             if num_ch > 256:
  *                 c_ids = <np.intp_t*> malloc(num_ch * sizeof(np.intp_t))             # <<<<<<<<<<<<<<
@@ -40345,7 +40536,7 @@ static int __pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm_dual_
 */
       __pyx_v_c_ids = ((__pyx_t_5numpy_intp_t *)malloc((__pyx_v_num_ch * (sizeof(__pyx_t_5numpy_intp_t)))));
 
-      /* "hdbscan/_hdbscan_boruvka.pyx":1916
+      /* "hdbscan/_hdbscan_boruvka.pyx":1919
  *             if num_ch > 256:
  *                 c_ids = <np.intp_t*> malloc(num_ch * sizeof(np.intp_t))
  *                 c_dists = <double*> malloc(num_ch * sizeof(double))             # <<<<<<<<<<<<<<
@@ -40354,7 +40545,7 @@ static int __pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm_dual_
 */
       __pyx_v_c_dists = ((double *)malloc((__pyx_v_num_ch * (sizeof(double)))));
 
-      /* "hdbscan/_hdbscan_boruvka.pyx":1917
+      /* "hdbscan/_hdbscan_boruvka.pyx":1920
  *                 c_ids = <np.intp_t*> malloc(num_ch * sizeof(np.intp_t))
  *                 c_dists = <double*> malloc(num_ch * sizeof(double))
  *                 temp_alloc = True             # <<<<<<<<<<<<<<
@@ -40363,7 +40554,7 @@ static int __pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm_dual_
 */
       __pyx_v_temp_alloc = 1;
 
-      /* "hdbscan/_hdbscan_boruvka.pyx":1914
+      /* "hdbscan/_hdbscan_boruvka.pyx":1917
  *             start = self.node_children_start[node2]
  * 
  *             if num_ch > 256:             # <<<<<<<<<<<<<<
@@ -40372,7 +40563,7 @@ static int __pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm_dual_
 */
     }
 
-    /* "hdbscan/_hdbscan_boruvka.pyx":1919
+    /* "hdbscan/_hdbscan_boruvka.pyx":1922
  *                 temp_alloc = True
  * 
  *             for idx in range(num_ch):             # <<<<<<<<<<<<<<
@@ -40384,7 +40575,7 @@ static int __pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm_dual_
     for (__pyx_t_13 = 0; __pyx_t_13 < __pyx_t_12; __pyx_t_13+=1) {
       __pyx_v_idx = __pyx_t_13;
 
-      /* "hdbscan/_hdbscan_boruvka.pyx":1920
+      /* "hdbscan/_hdbscan_boruvka.pyx":1923
  * 
  *             for idx in range(num_ch):
  *                 c_id = self.children_val[start + idx]             # <<<<<<<<<<<<<<
@@ -40394,7 +40585,7 @@ static int __pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm_dual_
       __pyx_t_4 = (__pyx_v_start + __pyx_v_idx);
       __pyx_v_c_id = (*((__pyx_t_5numpy_intp_t *) ( /* dim=0 */ ((char *) (((__pyx_t_5numpy_intp_t *) __pyx_v_self->children_val.data) + __pyx_t_4)) )));
 
-      /* "hdbscan/_hdbscan_boruvka.pyx":1921
+      /* "hdbscan/_hdbscan_boruvka.pyx":1924
  *             for idx in range(num_ch):
  *                 c_id = self.children_val[start + idx]
  *                 pt_c = self.node_point_index[c_id]             # <<<<<<<<<<<<<<
@@ -40404,7 +40595,7 @@ static int __pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm_dual_
       __pyx_t_4 = __pyx_v_c_id;
       __pyx_v_pt_c = (*((__pyx_t_5numpy_intp_t *) ( /* dim=0 */ ((char *) (((__pyx_t_5numpy_intp_t *) __pyx_v_self->node_point_index.data) + __pyx_t_4)) )));
 
-      /* "hdbscan/_hdbscan_boruvka.pyx":1922
+      /* "hdbscan/_hdbscan_boruvka.pyx":1925
  *                 c_id = self.children_val[start + idx]
  *                 pt_c = self.node_point_index[c_id]
  *                 c_ids[idx] = c_id             # <<<<<<<<<<<<<<
@@ -40413,18 +40604,18 @@ static int __pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm_dual_
 */
       (__pyx_v_c_ids[__pyx_v_idx]) = __pyx_v_c_id;
 
-      /* "hdbscan/_hdbscan_boruvka.pyx":1923
+      /* "hdbscan/_hdbscan_boruvka.pyx":1926
  *                 pt_c = self.node_point_index[c_id]
  *                 c_ids[idx] = c_id
  *                 c_dists[idx] = self.dist.dist(&self.raw_data_ptr[self.num_features * p],             # <<<<<<<<<<<<<<
  *                                               &self.raw_data_ptr[self.num_features * pt_c],
  *                                               self.num_features)
 */
-      __pyx_t_2 = ((struct __pyx_vtabstruct_7hdbscan_12dist_metrics_DistanceMetric *)__pyx_v_self->dist->__pyx_vtab)->dist(__pyx_v_self->dist, (&(__pyx_v_self->raw_data_ptr[(__pyx_v_self->num_features * __pyx_v_p)])), (&(__pyx_v_self->raw_data_ptr[(__pyx_v_self->num_features * __pyx_v_pt_c)])), __pyx_v_self->num_features); if (unlikely(__pyx_t_2 == ((__pyx_t_7hdbscan_12dist_metrics_DTYPE_t)-1.0))) __PYX_ERR(0, 1923, __pyx_L1_error)
+      __pyx_t_2 = ((struct __pyx_vtabstruct_7hdbscan_12dist_metrics_DistanceMetric *)__pyx_v_self->dist->__pyx_vtab)->dist(__pyx_v_self->dist, (&(__pyx_v_self->raw_data_ptr[(__pyx_v_self->num_features * __pyx_v_p)])), (&(__pyx_v_self->raw_data_ptr[(__pyx_v_self->num_features * __pyx_v_pt_c)])), __pyx_v_self->num_features); if (unlikely(__pyx_t_2 == ((__pyx_t_7hdbscan_12dist_metrics_DTYPE_t)-1.0))) __PYX_ERR(0, 1926, __pyx_L1_error)
       (__pyx_v_c_dists[__pyx_v_idx]) = __pyx_t_2;
     }
 
-    /* "hdbscan/_hdbscan_boruvka.pyx":1927
+    /* "hdbscan/_hdbscan_boruvka.pyx":1930
  *                                               self.num_features)
  * 
  *             for i_sort in range(1, num_ch):             # <<<<<<<<<<<<<<
@@ -40436,7 +40627,7 @@ static int __pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm_dual_
     for (__pyx_t_13 = 1; __pyx_t_13 < __pyx_t_12; __pyx_t_13+=1) {
       __pyx_v_i_sort = __pyx_t_13;
 
-      /* "hdbscan/_hdbscan_boruvka.pyx":1928
+      /* "hdbscan/_hdbscan_boruvka.pyx":1931
  * 
  *             for i_sort in range(1, num_ch):
  *                 j_sort = i_sort             # <<<<<<<<<<<<<<
@@ -40445,7 +40636,7 @@ static int __pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm_dual_
 */
       __pyx_v_j_sort = __pyx_v_i_sort;
 
-      /* "hdbscan/_hdbscan_boruvka.pyx":1929
+      /* "hdbscan/_hdbscan_boruvka.pyx":1932
  *             for i_sort in range(1, num_ch):
  *                 j_sort = i_sort
  *                 while j_sort > 0 and c_dists[j_sort] < c_dists[j_sort - 1]:             # <<<<<<<<<<<<<<
@@ -40464,7 +40655,7 @@ static int __pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm_dual_
         __pyx_L36_bool_binop_done:;
         if (!__pyx_t_3) break;
 
-        /* "hdbscan/_hdbscan_boruvka.pyx":1930
+        /* "hdbscan/_hdbscan_boruvka.pyx":1933
  *                 j_sort = i_sort
  *                 while j_sort > 0 and c_dists[j_sort] < c_dists[j_sort - 1]:
  *                     tmp_id = c_ids[j_sort]             # <<<<<<<<<<<<<<
@@ -40473,7 +40664,7 @@ static int __pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm_dual_
 */
         __pyx_v_tmp_id = (__pyx_v_c_ids[__pyx_v_j_sort]);
 
-        /* "hdbscan/_hdbscan_boruvka.pyx":1931
+        /* "hdbscan/_hdbscan_boruvka.pyx":1934
  *                 while j_sort > 0 and c_dists[j_sort] < c_dists[j_sort - 1]:
  *                     tmp_id = c_ids[j_sort]
  *                     c_ids[j_sort] = c_ids[j_sort - 1]             # <<<<<<<<<<<<<<
@@ -40482,7 +40673,7 @@ static int __pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm_dual_
 */
         (__pyx_v_c_ids[__pyx_v_j_sort]) = (__pyx_v_c_ids[(__pyx_v_j_sort - 1)]);
 
-        /* "hdbscan/_hdbscan_boruvka.pyx":1932
+        /* "hdbscan/_hdbscan_boruvka.pyx":1935
  *                     tmp_id = c_ids[j_sort]
  *                     c_ids[j_sort] = c_ids[j_sort - 1]
  *                     c_ids[j_sort - 1] = tmp_id             # <<<<<<<<<<<<<<
@@ -40491,7 +40682,7 @@ static int __pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm_dual_
 */
         (__pyx_v_c_ids[(__pyx_v_j_sort - 1)]) = __pyx_v_tmp_id;
 
-        /* "hdbscan/_hdbscan_boruvka.pyx":1934
+        /* "hdbscan/_hdbscan_boruvka.pyx":1937
  *                     c_ids[j_sort - 1] = tmp_id
  * 
  *                     tmp_dist = c_dists[j_sort]             # <<<<<<<<<<<<<<
@@ -40500,7 +40691,7 @@ static int __pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm_dual_
 */
         __pyx_v_tmp_dist = (__pyx_v_c_dists[__pyx_v_j_sort]);
 
-        /* "hdbscan/_hdbscan_boruvka.pyx":1935
+        /* "hdbscan/_hdbscan_boruvka.pyx":1938
  * 
  *                     tmp_dist = c_dists[j_sort]
  *                     c_dists[j_sort] = c_dists[j_sort - 1]             # <<<<<<<<<<<<<<
@@ -40509,7 +40700,7 @@ static int __pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm_dual_
 */
         (__pyx_v_c_dists[__pyx_v_j_sort]) = (__pyx_v_c_dists[(__pyx_v_j_sort - 1)]);
 
-        /* "hdbscan/_hdbscan_boruvka.pyx":1936
+        /* "hdbscan/_hdbscan_boruvka.pyx":1939
  *                     tmp_dist = c_dists[j_sort]
  *                     c_dists[j_sort] = c_dists[j_sort - 1]
  *                     c_dists[j_sort - 1] = tmp_dist             # <<<<<<<<<<<<<<
@@ -40518,7 +40709,7 @@ static int __pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm_dual_
 */
         (__pyx_v_c_dists[(__pyx_v_j_sort - 1)]) = __pyx_v_tmp_dist;
 
-        /* "hdbscan/_hdbscan_boruvka.pyx":1938
+        /* "hdbscan/_hdbscan_boruvka.pyx":1941
  *                     c_dists[j_sort - 1] = tmp_dist
  * 
  *                     j_sort -= 1             # <<<<<<<<<<<<<<
@@ -40529,7 +40720,7 @@ static int __pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm_dual_
       }
     }
 
-    /* "hdbscan/_hdbscan_boruvka.pyx":1940
+    /* "hdbscan/_hdbscan_boruvka.pyx":1943
  *                     j_sort -= 1
  * 
  *             for idx in range(num_ch):             # <<<<<<<<<<<<<<
@@ -40541,17 +40732,17 @@ static int __pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm_dual_
     for (__pyx_t_13 = 0; __pyx_t_13 < __pyx_t_12; __pyx_t_13+=1) {
       __pyx_v_idx = __pyx_t_13;
 
-      /* "hdbscan/_hdbscan_boruvka.pyx":1941
+      /* "hdbscan/_hdbscan_boruvka.pyx":1944
  * 
  *             for idx in range(num_ch):
  *                 self.dual_tree_traversal(node1, c_ids[idx])             # <<<<<<<<<<<<<<
  * 
  *         else:
 */
-      __pyx_t_14 = ((struct __pyx_vtabstruct_7hdbscan_16_hdbscan_boruvka_CoverTreeBoruvkaAlgorithm *)__pyx_v_self->__pyx_vtab)->dual_tree_traversal(__pyx_v_self, __pyx_v_node1, (__pyx_v_c_ids[__pyx_v_idx])); if (unlikely(__pyx_t_14 == ((int)-1))) __PYX_ERR(0, 1941, __pyx_L1_error)
+      __pyx_t_14 = ((struct __pyx_vtabstruct_7hdbscan_16_hdbscan_boruvka_CoverTreeBoruvkaAlgorithm *)__pyx_v_self->__pyx_vtab)->dual_tree_traversal(__pyx_v_self, __pyx_v_node1, (__pyx_v_c_ids[__pyx_v_idx])); if (unlikely(__pyx_t_14 == ((int)-1))) __PYX_ERR(0, 1944, __pyx_L1_error)
     }
 
-    /* "hdbscan/_hdbscan_boruvka.pyx":1908
+    /* "hdbscan/_hdbscan_boruvka.pyx":1911
  *         cdef double tmp_dist
  * 
  *         if self.node_is_leaf[node1] or (not self.node_is_leaf[node2] and             # <<<<<<<<<<<<<<
@@ -40561,7 +40752,7 @@ static int __pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm_dual_
     goto __pyx_L25;
   }
 
-  /* "hdbscan/_hdbscan_boruvka.pyx":1945
+  /* "hdbscan/_hdbscan_boruvka.pyx":1948
  *         else:
  *             # Descend node1 (query tree)
  *             num_ch = self.node_num_children[node1]             # <<<<<<<<<<<<<<
@@ -40572,7 +40763,7 @@ static int __pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm_dual_
     __pyx_t_4 = __pyx_v_node1;
     __pyx_v_num_ch = (*((__pyx_t_5numpy_intp_t *) ( /* dim=0 */ ((char *) (((__pyx_t_5numpy_intp_t *) __pyx_v_self->node_num_children.data) + __pyx_t_4)) )));
 
-    /* "hdbscan/_hdbscan_boruvka.pyx":1946
+    /* "hdbscan/_hdbscan_boruvka.pyx":1949
  *             # Descend node1 (query tree)
  *             num_ch = self.node_num_children[node1]
  *             start = self.node_children_start[node1]             # <<<<<<<<<<<<<<
@@ -40582,7 +40773,7 @@ static int __pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm_dual_
     __pyx_t_4 = __pyx_v_node1;
     __pyx_v_start = (*((__pyx_t_5numpy_intp_t *) ( /* dim=0 */ ((char *) (((__pyx_t_5numpy_intp_t *) __pyx_v_self->node_children_start.data) + __pyx_t_4)) )));
 
-    /* "hdbscan/_hdbscan_boruvka.pyx":1948
+    /* "hdbscan/_hdbscan_boruvka.pyx":1951
  *             start = self.node_children_start[node1]
  * 
  *             if num_ch > 256:             # <<<<<<<<<<<<<<
@@ -40592,7 +40783,7 @@ static int __pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm_dual_
     __pyx_t_3 = (__pyx_v_num_ch > 0x100);
     if (__pyx_t_3) {
 
-      /* "hdbscan/_hdbscan_boruvka.pyx":1949
+      /* "hdbscan/_hdbscan_boruvka.pyx":1952
  * 
  *             if num_ch > 256:
  *                 c_ids = <np.intp_t*> malloc(num_ch * sizeof(np.intp_t))             # <<<<<<<<<<<<<<
@@ -40601,7 +40792,7 @@ static int __pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm_dual_
 */
       __pyx_v_c_ids = ((__pyx_t_5numpy_intp_t *)malloc((__pyx_v_num_ch * (sizeof(__pyx_t_5numpy_intp_t)))));
 
-      /* "hdbscan/_hdbscan_boruvka.pyx":1950
+      /* "hdbscan/_hdbscan_boruvka.pyx":1953
  *             if num_ch > 256:
  *                 c_ids = <np.intp_t*> malloc(num_ch * sizeof(np.intp_t))
  *                 c_dists = <double*> malloc(num_ch * sizeof(double))             # <<<<<<<<<<<<<<
@@ -40610,7 +40801,7 @@ static int __pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm_dual_
 */
       __pyx_v_c_dists = ((double *)malloc((__pyx_v_num_ch * (sizeof(double)))));
 
-      /* "hdbscan/_hdbscan_boruvka.pyx":1951
+      /* "hdbscan/_hdbscan_boruvka.pyx":1954
  *                 c_ids = <np.intp_t*> malloc(num_ch * sizeof(np.intp_t))
  *                 c_dists = <double*> malloc(num_ch * sizeof(double))
  *                 temp_alloc = True             # <<<<<<<<<<<<<<
@@ -40619,7 +40810,7 @@ static int __pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm_dual_
 */
       __pyx_v_temp_alloc = 1;
 
-      /* "hdbscan/_hdbscan_boruvka.pyx":1948
+      /* "hdbscan/_hdbscan_boruvka.pyx":1951
  *             start = self.node_children_start[node1]
  * 
  *             if num_ch > 256:             # <<<<<<<<<<<<<<
@@ -40628,7 +40819,7 @@ static int __pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm_dual_
 */
     }
 
-    /* "hdbscan/_hdbscan_boruvka.pyx":1953
+    /* "hdbscan/_hdbscan_boruvka.pyx":1956
  *                 temp_alloc = True
  * 
  *             for idx in range(num_ch):             # <<<<<<<<<<<<<<
@@ -40640,7 +40831,7 @@ static int __pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm_dual_
     for (__pyx_t_13 = 0; __pyx_t_13 < __pyx_t_12; __pyx_t_13+=1) {
       __pyx_v_idx = __pyx_t_13;
 
-      /* "hdbscan/_hdbscan_boruvka.pyx":1954
+      /* "hdbscan/_hdbscan_boruvka.pyx":1957
  * 
  *             for idx in range(num_ch):
  *                 c_id = self.children_val[start + idx]             # <<<<<<<<<<<<<<
@@ -40650,7 +40841,7 @@ static int __pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm_dual_
       __pyx_t_4 = (__pyx_v_start + __pyx_v_idx);
       __pyx_v_c_id = (*((__pyx_t_5numpy_intp_t *) ( /* dim=0 */ ((char *) (((__pyx_t_5numpy_intp_t *) __pyx_v_self->children_val.data) + __pyx_t_4)) )));
 
-      /* "hdbscan/_hdbscan_boruvka.pyx":1955
+      /* "hdbscan/_hdbscan_boruvka.pyx":1958
  *             for idx in range(num_ch):
  *                 c_id = self.children_val[start + idx]
  *                 pt_c = self.node_point_index[c_id]             # <<<<<<<<<<<<<<
@@ -40660,7 +40851,7 @@ static int __pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm_dual_
       __pyx_t_4 = __pyx_v_c_id;
       __pyx_v_pt_c = (*((__pyx_t_5numpy_intp_t *) ( /* dim=0 */ ((char *) (((__pyx_t_5numpy_intp_t *) __pyx_v_self->node_point_index.data) + __pyx_t_4)) )));
 
-      /* "hdbscan/_hdbscan_boruvka.pyx":1956
+      /* "hdbscan/_hdbscan_boruvka.pyx":1959
  *                 c_id = self.children_val[start + idx]
  *                 pt_c = self.node_point_index[c_id]
  *                 c_ids[idx] = c_id             # <<<<<<<<<<<<<<
@@ -40669,18 +40860,18 @@ static int __pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm_dual_
 */
       (__pyx_v_c_ids[__pyx_v_idx]) = __pyx_v_c_id;
 
-      /* "hdbscan/_hdbscan_boruvka.pyx":1957
+      /* "hdbscan/_hdbscan_boruvka.pyx":1960
  *                 pt_c = self.node_point_index[c_id]
  *                 c_ids[idx] = c_id
  *                 c_dists[idx] = self.dist.dist(&self.raw_data_ptr[self.num_features * pt_c],             # <<<<<<<<<<<<<<
  *                                               &self.raw_data_ptr[self.num_features * q],
  *                                               self.num_features)
 */
-      __pyx_t_2 = ((struct __pyx_vtabstruct_7hdbscan_12dist_metrics_DistanceMetric *)__pyx_v_self->dist->__pyx_vtab)->dist(__pyx_v_self->dist, (&(__pyx_v_self->raw_data_ptr[(__pyx_v_self->num_features * __pyx_v_pt_c)])), (&(__pyx_v_self->raw_data_ptr[(__pyx_v_self->num_features * __pyx_v_q)])), __pyx_v_self->num_features); if (unlikely(__pyx_t_2 == ((__pyx_t_7hdbscan_12dist_metrics_DTYPE_t)-1.0))) __PYX_ERR(0, 1957, __pyx_L1_error)
+      __pyx_t_2 = ((struct __pyx_vtabstruct_7hdbscan_12dist_metrics_DistanceMetric *)__pyx_v_self->dist->__pyx_vtab)->dist(__pyx_v_self->dist, (&(__pyx_v_self->raw_data_ptr[(__pyx_v_self->num_features * __pyx_v_pt_c)])), (&(__pyx_v_self->raw_data_ptr[(__pyx_v_self->num_features * __pyx_v_q)])), __pyx_v_self->num_features); if (unlikely(__pyx_t_2 == ((__pyx_t_7hdbscan_12dist_metrics_DTYPE_t)-1.0))) __PYX_ERR(0, 1960, __pyx_L1_error)
       (__pyx_v_c_dists[__pyx_v_idx]) = __pyx_t_2;
     }
 
-    /* "hdbscan/_hdbscan_boruvka.pyx":1961
+    /* "hdbscan/_hdbscan_boruvka.pyx":1964
  *                                               self.num_features)
  * 
  *             for i_sort in range(1, num_ch):             # <<<<<<<<<<<<<<
@@ -40692,7 +40883,7 @@ static int __pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm_dual_
     for (__pyx_t_13 = 1; __pyx_t_13 < __pyx_t_12; __pyx_t_13+=1) {
       __pyx_v_i_sort = __pyx_t_13;
 
-      /* "hdbscan/_hdbscan_boruvka.pyx":1962
+      /* "hdbscan/_hdbscan_boruvka.pyx":1965
  * 
  *             for i_sort in range(1, num_ch):
  *                 j_sort = i_sort             # <<<<<<<<<<<<<<
@@ -40701,7 +40892,7 @@ static int __pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm_dual_
 */
       __pyx_v_j_sort = __pyx_v_i_sort;
 
-      /* "hdbscan/_hdbscan_boruvka.pyx":1963
+      /* "hdbscan/_hdbscan_boruvka.pyx":1966
  *             for i_sort in range(1, num_ch):
  *                 j_sort = i_sort
  *                 while j_sort > 0 and c_dists[j_sort] < c_dists[j_sort - 1]:             # <<<<<<<<<<<<<<
@@ -40720,7 +40911,7 @@ static int __pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm_dual_
         __pyx_L47_bool_binop_done:;
         if (!__pyx_t_3) break;
 
-        /* "hdbscan/_hdbscan_boruvka.pyx":1964
+        /* "hdbscan/_hdbscan_boruvka.pyx":1967
  *                 j_sort = i_sort
  *                 while j_sort > 0 and c_dists[j_sort] < c_dists[j_sort - 1]:
  *                     tmp_id = c_ids[j_sort]             # <<<<<<<<<<<<<<
@@ -40729,7 +40920,7 @@ static int __pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm_dual_
 */
         __pyx_v_tmp_id = (__pyx_v_c_ids[__pyx_v_j_sort]);
 
-        /* "hdbscan/_hdbscan_boruvka.pyx":1965
+        /* "hdbscan/_hdbscan_boruvka.pyx":1968
  *                 while j_sort > 0 and c_dists[j_sort] < c_dists[j_sort - 1]:
  *                     tmp_id = c_ids[j_sort]
  *                     c_ids[j_sort] = c_ids[j_sort - 1]             # <<<<<<<<<<<<<<
@@ -40738,7 +40929,7 @@ static int __pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm_dual_
 */
         (__pyx_v_c_ids[__pyx_v_j_sort]) = (__pyx_v_c_ids[(__pyx_v_j_sort - 1)]);
 
-        /* "hdbscan/_hdbscan_boruvka.pyx":1966
+        /* "hdbscan/_hdbscan_boruvka.pyx":1969
  *                     tmp_id = c_ids[j_sort]
  *                     c_ids[j_sort] = c_ids[j_sort - 1]
  *                     c_ids[j_sort - 1] = tmp_id             # <<<<<<<<<<<<<<
@@ -40747,7 +40938,7 @@ static int __pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm_dual_
 */
         (__pyx_v_c_ids[(__pyx_v_j_sort - 1)]) = __pyx_v_tmp_id;
 
-        /* "hdbscan/_hdbscan_boruvka.pyx":1968
+        /* "hdbscan/_hdbscan_boruvka.pyx":1971
  *                     c_ids[j_sort - 1] = tmp_id
  * 
  *                     tmp_dist = c_dists[j_sort]             # <<<<<<<<<<<<<<
@@ -40756,7 +40947,7 @@ static int __pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm_dual_
 */
         __pyx_v_tmp_dist = (__pyx_v_c_dists[__pyx_v_j_sort]);
 
-        /* "hdbscan/_hdbscan_boruvka.pyx":1969
+        /* "hdbscan/_hdbscan_boruvka.pyx":1972
  * 
  *                     tmp_dist = c_dists[j_sort]
  *                     c_dists[j_sort] = c_dists[j_sort - 1]             # <<<<<<<<<<<<<<
@@ -40765,7 +40956,7 @@ static int __pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm_dual_
 */
         (__pyx_v_c_dists[__pyx_v_j_sort]) = (__pyx_v_c_dists[(__pyx_v_j_sort - 1)]);
 
-        /* "hdbscan/_hdbscan_boruvka.pyx":1970
+        /* "hdbscan/_hdbscan_boruvka.pyx":1973
  *                     tmp_dist = c_dists[j_sort]
  *                     c_dists[j_sort] = c_dists[j_sort - 1]
  *                     c_dists[j_sort - 1] = tmp_dist             # <<<<<<<<<<<<<<
@@ -40774,7 +40965,7 @@ static int __pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm_dual_
 */
         (__pyx_v_c_dists[(__pyx_v_j_sort - 1)]) = __pyx_v_tmp_dist;
 
-        /* "hdbscan/_hdbscan_boruvka.pyx":1972
+        /* "hdbscan/_hdbscan_boruvka.pyx":1975
  *                     c_dists[j_sort - 1] = tmp_dist
  * 
  *                     j_sort -= 1             # <<<<<<<<<<<<<<
@@ -40785,7 +40976,7 @@ static int __pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm_dual_
       }
     }
 
-    /* "hdbscan/_hdbscan_boruvka.pyx":1974
+    /* "hdbscan/_hdbscan_boruvka.pyx":1977
  *                     j_sort -= 1
  * 
  *             for idx in range(num_ch):             # <<<<<<<<<<<<<<
@@ -40797,19 +40988,19 @@ static int __pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm_dual_
     for (__pyx_t_13 = 0; __pyx_t_13 < __pyx_t_12; __pyx_t_13+=1) {
       __pyx_v_idx = __pyx_t_13;
 
-      /* "hdbscan/_hdbscan_boruvka.pyx":1975
+      /* "hdbscan/_hdbscan_boruvka.pyx":1978
  * 
  *             for idx in range(num_ch):
  *                 self.dual_tree_traversal(c_ids[idx], node2)             # <<<<<<<<<<<<<<
  * 
  *         if temp_alloc:
 */
-      __pyx_t_14 = ((struct __pyx_vtabstruct_7hdbscan_16_hdbscan_boruvka_CoverTreeBoruvkaAlgorithm *)__pyx_v_self->__pyx_vtab)->dual_tree_traversal(__pyx_v_self, (__pyx_v_c_ids[__pyx_v_idx]), __pyx_v_node2); if (unlikely(__pyx_t_14 == ((int)-1))) __PYX_ERR(0, 1975, __pyx_L1_error)
+      __pyx_t_14 = ((struct __pyx_vtabstruct_7hdbscan_16_hdbscan_boruvka_CoverTreeBoruvkaAlgorithm *)__pyx_v_self->__pyx_vtab)->dual_tree_traversal(__pyx_v_self, (__pyx_v_c_ids[__pyx_v_idx]), __pyx_v_node2); if (unlikely(__pyx_t_14 == ((int)-1))) __PYX_ERR(0, 1978, __pyx_L1_error)
     }
   }
   __pyx_L25:;
 
-  /* "hdbscan/_hdbscan_boruvka.pyx":1977
+  /* "hdbscan/_hdbscan_boruvka.pyx":1980
  *                 self.dual_tree_traversal(c_ids[idx], node2)
  * 
  *         if temp_alloc:             # <<<<<<<<<<<<<<
@@ -40818,7 +41009,7 @@ static int __pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm_dual_
 */
   if (__pyx_v_temp_alloc) {
 
-    /* "hdbscan/_hdbscan_boruvka.pyx":1978
+    /* "hdbscan/_hdbscan_boruvka.pyx":1981
  * 
  *         if temp_alloc:
  *             free(c_ids)             # <<<<<<<<<<<<<<
@@ -40827,7 +41018,7 @@ static int __pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm_dual_
 */
     free(__pyx_v_c_ids);
 
-    /* "hdbscan/_hdbscan_boruvka.pyx":1979
+    /* "hdbscan/_hdbscan_boruvka.pyx":1982
  *         if temp_alloc:
  *             free(c_ids)
  *             free(c_dists)             # <<<<<<<<<<<<<<
@@ -40836,7 +41027,7 @@ static int __pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm_dual_
 */
     free(__pyx_v_c_dists);
 
-    /* "hdbscan/_hdbscan_boruvka.pyx":1977
+    /* "hdbscan/_hdbscan_boruvka.pyx":1980
  *                 self.dual_tree_traversal(c_ids[idx], node2)
  * 
  *         if temp_alloc:             # <<<<<<<<<<<<<<
@@ -40845,7 +41036,7 @@ static int __pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm_dual_
 */
   }
 
-  /* "hdbscan/_hdbscan_boruvka.pyx":1981
+  /* "hdbscan/_hdbscan_boruvka.pyx":1984
  *             free(c_dists)
  * 
  *         return 0             # <<<<<<<<<<<<<<
@@ -40855,7 +41046,7 @@ static int __pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm_dual_
   __pyx_r = 0;
   goto __pyx_L0;
 
-  /* "hdbscan/_hdbscan_boruvka.pyx":1812
+  /* "hdbscan/_hdbscan_boruvka.pyx":1815
  *         return self.components.shape[0]
  * 
  *     cdef int dual_tree_traversal(self, np.intp_t node1, np.intp_t node2) except -1:             # <<<<<<<<<<<<<<
@@ -40871,7 +41062,7 @@ static int __pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm_dual_
   return __pyx_r;
 }
 
-/* "hdbscan/_hdbscan_boruvka.pyx":1983
+/* "hdbscan/_hdbscan_boruvka.pyx":1986
  *         return 0
  * 
  *     cpdef spanning_tree(self):             # <<<<<<<<<<<<<<
@@ -40918,7 +41109,7 @@ static PyObject *__pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm
     if (unlikely(!__Pyx_object_dict_version_matches(((PyObject *)__pyx_v_self), __pyx_tp_dict_version, __pyx_obj_dict_version))) {
       PY_UINT64_T __pyx_typedict_guard = __Pyx_get_tp_dict_version(((PyObject *)__pyx_v_self));
       #endif
-      __pyx_t_1 = __Pyx_PyObject_GetAttrStr(((PyObject *)__pyx_v_self), __pyx_mstate_global->__pyx_n_u_spanning_tree); if (unlikely(!__pyx_t_1)) __PYX_ERR(0, 1983, __pyx_L1_error)
+      __pyx_t_1 = __Pyx_PyObject_GetAttrStr(((PyObject *)__pyx_v_self), __pyx_mstate_global->__pyx_n_u_spanning_tree); if (unlikely(!__pyx_t_1)) __PYX_ERR(0, 1986, __pyx_L1_error)
       __Pyx_GOTREF(__pyx_t_1);
       if (!__Pyx_IsSameCFunction(__pyx_t_1, (void(*)(void)) __pyx_pw_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm_3spanning_tree)) {
         __Pyx_XDECREF(__pyx_r);
@@ -40942,7 +41133,7 @@ static PyObject *__pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm
           __pyx_t_2 = __Pyx_PyObject_FastCall((PyObject*)__pyx_t_4, __pyx_callargs+__pyx_t_5, (1-__pyx_t_5) | (__pyx_t_5*__Pyx_PY_VECTORCALL_ARGUMENTS_OFFSET));
           __Pyx_XDECREF(__pyx_t_3); __pyx_t_3 = 0;
           __Pyx_DECREF(__pyx_t_4); __pyx_t_4 = 0;
-          if (unlikely(!__pyx_t_2)) __PYX_ERR(0, 1983, __pyx_L1_error)
+          if (unlikely(!__pyx_t_2)) __PYX_ERR(0, 1986, __pyx_L1_error)
           __Pyx_GOTREF(__pyx_t_2);
         }
         __pyx_r = __pyx_t_2;
@@ -40963,7 +41154,7 @@ static PyObject *__pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm
     #endif
   }
 
-  /* "hdbscan/_hdbscan_boruvka.pyx":1985
+  /* "hdbscan/_hdbscan_boruvka.pyx":1988
  *     cpdef spanning_tree(self):
  *         cdef np.intp_t num_components
  *         num_components = self.num_points             # <<<<<<<<<<<<<<
@@ -40973,7 +41164,7 @@ static PyObject *__pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm
   __pyx_t_6 = __pyx_v_self->num_points;
   __pyx_v_num_components = __pyx_t_6;
 
-  /* "hdbscan/_hdbscan_boruvka.pyx":1986
+  /* "hdbscan/_hdbscan_boruvka.pyx":1989
  *         cdef np.intp_t num_components
  *         num_components = self.num_points
  *         while num_components > 1:             # <<<<<<<<<<<<<<
@@ -40984,27 +41175,27 @@ static PyObject *__pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm
     __pyx_t_7 = (__pyx_v_num_components > 1);
     if (!__pyx_t_7) break;
 
-    /* "hdbscan/_hdbscan_boruvka.pyx":1987
+    /* "hdbscan/_hdbscan_boruvka.pyx":1990
  *         num_components = self.num_points
  *         while num_components > 1:
  *             self.dual_tree_traversal(0, 0)             # <<<<<<<<<<<<<<
  *             num_components = self.update_components()
  * 
 */
-    __pyx_t_8 = ((struct __pyx_vtabstruct_7hdbscan_16_hdbscan_boruvka_CoverTreeBoruvkaAlgorithm *)__pyx_v_self->__pyx_vtab)->dual_tree_traversal(__pyx_v_self, 0, 0); if (unlikely(__pyx_t_8 == ((int)-1))) __PYX_ERR(0, 1987, __pyx_L1_error)
+    __pyx_t_8 = ((struct __pyx_vtabstruct_7hdbscan_16_hdbscan_boruvka_CoverTreeBoruvkaAlgorithm *)__pyx_v_self->__pyx_vtab)->dual_tree_traversal(__pyx_v_self, 0, 0); if (unlikely(__pyx_t_8 == ((int)-1))) __PYX_ERR(0, 1990, __pyx_L1_error)
 
-    /* "hdbscan/_hdbscan_boruvka.pyx":1988
+    /* "hdbscan/_hdbscan_boruvka.pyx":1991
  *         while num_components > 1:
  *             self.dual_tree_traversal(0, 0)
  *             num_components = self.update_components()             # <<<<<<<<<<<<<<
  * 
  *         return self.edges
 */
-    __pyx_t_8 = ((struct __pyx_vtabstruct_7hdbscan_16_hdbscan_boruvka_CoverTreeBoruvkaAlgorithm *)__pyx_v_self->__pyx_vtab)->update_components(__pyx_v_self); if (unlikely(__pyx_t_8 == ((int)-1))) __PYX_ERR(0, 1988, __pyx_L1_error)
+    __pyx_t_8 = ((struct __pyx_vtabstruct_7hdbscan_16_hdbscan_boruvka_CoverTreeBoruvkaAlgorithm *)__pyx_v_self->__pyx_vtab)->update_components(__pyx_v_self); if (unlikely(__pyx_t_8 == ((int)-1))) __PYX_ERR(0, 1991, __pyx_L1_error)
     __pyx_v_num_components = __pyx_t_8;
   }
 
-  /* "hdbscan/_hdbscan_boruvka.pyx":1990
+  /* "hdbscan/_hdbscan_boruvka.pyx":1993
  *             num_components = self.update_components()
  * 
  *         return self.edges             # <<<<<<<<<<<<<<
@@ -41014,7 +41205,7 @@ static PyObject *__pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm
   __pyx_r = ((PyObject *)__pyx_v_self->edges);
   goto __pyx_L0;
 
-  /* "hdbscan/_hdbscan_boruvka.pyx":1983
+  /* "hdbscan/_hdbscan_boruvka.pyx":1986
  *         return 0
  * 
  *     cpdef spanning_tree(self):             # <<<<<<<<<<<<<<
@@ -41087,7 +41278,7 @@ static PyObject *__pyx_pf_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorith
   int __pyx_clineno = 0;
   __Pyx_RefNannySetupContext("spanning_tree", 0);
   __Pyx_XDECREF(__pyx_r);
-  __pyx_t_1 = __pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm_spanning_tree(__pyx_v_self, 1); if (unlikely(!__pyx_t_1)) __PYX_ERR(0, 1983, __pyx_L1_error)
+  __pyx_t_1 = __pyx_f_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm_spanning_tree(__pyx_v_self, 1); if (unlikely(!__pyx_t_1)) __PYX_ERR(0, 1986, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_1);
   __pyx_r = __pyx_t_1;
   __pyx_t_1 = 0;
@@ -41104,7 +41295,7 @@ static PyObject *__pyx_pf_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorith
   return __pyx_r;
 }
 
-/* "hdbscan/_hdbscan_boruvka.pyx":1481
+/* "hdbscan/_hdbscan_boruvka.pyx":1482
  *     cdef np.intp_t num_features
  * 
  *     cdef public np.double_t[::1] core_distance             # <<<<<<<<<<<<<<
@@ -41136,7 +41327,7 @@ static PyObject *__pyx_pf_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorith
   int __pyx_clineno = 0;
   __Pyx_RefNannySetupContext("__get__", 0);
   __Pyx_XDECREF(__pyx_r);
-  __pyx_t_1 = __pyx_memoryview_fromslice(__pyx_v_self->core_distance, 1, (PyObject *(*)(char *)) __pyx_memview_get_nn___pyx_t_5numpy_double_t, (int (*)(char *, PyObject *)) __pyx_memview_set_nn___pyx_t_5numpy_double_t, 0);; if (unlikely(!__pyx_t_1)) __PYX_ERR(0, 1481, __pyx_L1_error)
+  __pyx_t_1 = __pyx_memoryview_fromslice(__pyx_v_self->core_distance, 1, (PyObject *(*)(char *)) __pyx_memview_get_nn___pyx_t_5numpy_double_t, (int (*)(char *, PyObject *)) __pyx_memview_set_nn___pyx_t_5numpy_double_t, 0);; if (unlikely(!__pyx_t_1)) __PYX_ERR(0, 1482, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_1);
   __pyx_r = __pyx_t_1;
   __pyx_t_1 = 0;
@@ -41174,7 +41365,7 @@ static int __pyx_pf_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm_13co
   int __pyx_lineno = 0;
   const char *__pyx_filename = NULL;
   int __pyx_clineno = 0;
-  __pyx_t_1 = __Pyx_PyObject_to_MemoryviewSlice_dc_nn___pyx_t_5numpy_double_t(__pyx_v_value, PyBUF_WRITABLE); if (unlikely(!__pyx_t_1.memview)) __PYX_ERR(0, 1481, __pyx_L1_error)
+  __pyx_t_1 = __Pyx_PyObject_to_MemoryviewSlice_dc_nn___pyx_t_5numpy_double_t(__pyx_v_value, PyBUF_WRITABLE); if (unlikely(!__pyx_t_1.memview)) __PYX_ERR(0, 1482, __pyx_L1_error)
   __PYX_XCLEAR_MEMVIEW(&__pyx_v_self->core_distance, 0);
   __pyx_v_self->core_distance = __pyx_t_1;
   __pyx_t_1.memview = NULL;
@@ -41191,7 +41382,7 @@ static int __pyx_pf_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm_13co
   return __pyx_r;
 }
 
-/* "hdbscan/_hdbscan_boruvka.pyx":1482
+/* "hdbscan/_hdbscan_boruvka.pyx":1483
  * 
  *     cdef public np.double_t[::1] core_distance
  *     cdef public np.double_t[::1] bounds             # <<<<<<<<<<<<<<
@@ -41223,7 +41414,7 @@ static PyObject *__pyx_pf_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorith
   int __pyx_clineno = 0;
   __Pyx_RefNannySetupContext("__get__", 0);
   __Pyx_XDECREF(__pyx_r);
-  __pyx_t_1 = __pyx_memoryview_fromslice(__pyx_v_self->bounds, 1, (PyObject *(*)(char *)) __pyx_memview_get_nn___pyx_t_5numpy_double_t, (int (*)(char *, PyObject *)) __pyx_memview_set_nn___pyx_t_5numpy_double_t, 0);; if (unlikely(!__pyx_t_1)) __PYX_ERR(0, 1482, __pyx_L1_error)
+  __pyx_t_1 = __pyx_memoryview_fromslice(__pyx_v_self->bounds, 1, (PyObject *(*)(char *)) __pyx_memview_get_nn___pyx_t_5numpy_double_t, (int (*)(char *, PyObject *)) __pyx_memview_set_nn___pyx_t_5numpy_double_t, 0);; if (unlikely(!__pyx_t_1)) __PYX_ERR(0, 1483, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_1);
   __pyx_r = __pyx_t_1;
   __pyx_t_1 = 0;
@@ -41261,7 +41452,7 @@ static int __pyx_pf_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm_6bou
   int __pyx_lineno = 0;
   const char *__pyx_filename = NULL;
   int __pyx_clineno = 0;
-  __pyx_t_1 = __Pyx_PyObject_to_MemoryviewSlice_dc_nn___pyx_t_5numpy_double_t(__pyx_v_value, PyBUF_WRITABLE); if (unlikely(!__pyx_t_1.memview)) __PYX_ERR(0, 1482, __pyx_L1_error)
+  __pyx_t_1 = __Pyx_PyObject_to_MemoryviewSlice_dc_nn___pyx_t_5numpy_double_t(__pyx_v_value, PyBUF_WRITABLE); if (unlikely(!__pyx_t_1.memview)) __PYX_ERR(0, 1483, __pyx_L1_error)
   __PYX_XCLEAR_MEMVIEW(&__pyx_v_self->bounds, 0);
   __pyx_v_self->bounds = __pyx_t_1;
   __pyx_t_1.memview = NULL;
@@ -41278,7 +41469,7 @@ static int __pyx_pf_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm_6bou
   return __pyx_r;
 }
 
-/* "hdbscan/_hdbscan_boruvka.pyx":1483
+/* "hdbscan/_hdbscan_boruvka.pyx":1484
  *     cdef public np.double_t[::1] core_distance
  *     cdef public np.double_t[::1] bounds
  *     cdef public np.intp_t[::1] component_of_point             # <<<<<<<<<<<<<<
@@ -41310,7 +41501,7 @@ static PyObject *__pyx_pf_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorith
   int __pyx_clineno = 0;
   __Pyx_RefNannySetupContext("__get__", 0);
   __Pyx_XDECREF(__pyx_r);
-  __pyx_t_1 = __pyx_memoryview_fromslice(__pyx_v_self->component_of_point, 1, (PyObject *(*)(char *)) __pyx_memview_get_nn___pyx_t_5numpy_intp_t, (int (*)(char *, PyObject *)) __pyx_memview_set_nn___pyx_t_5numpy_intp_t, 0);; if (unlikely(!__pyx_t_1)) __PYX_ERR(0, 1483, __pyx_L1_error)
+  __pyx_t_1 = __pyx_memoryview_fromslice(__pyx_v_self->component_of_point, 1, (PyObject *(*)(char *)) __pyx_memview_get_nn___pyx_t_5numpy_intp_t, (int (*)(char *, PyObject *)) __pyx_memview_set_nn___pyx_t_5numpy_intp_t, 0);; if (unlikely(!__pyx_t_1)) __PYX_ERR(0, 1484, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_1);
   __pyx_r = __pyx_t_1;
   __pyx_t_1 = 0;
@@ -41348,7 +41539,7 @@ static int __pyx_pf_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm_18co
   int __pyx_lineno = 0;
   const char *__pyx_filename = NULL;
   int __pyx_clineno = 0;
-  __pyx_t_1 = __Pyx_PyObject_to_MemoryviewSlice_dc_nn___pyx_t_5numpy_intp_t(__pyx_v_value, PyBUF_WRITABLE); if (unlikely(!__pyx_t_1.memview)) __PYX_ERR(0, 1483, __pyx_L1_error)
+  __pyx_t_1 = __Pyx_PyObject_to_MemoryviewSlice_dc_nn___pyx_t_5numpy_intp_t(__pyx_v_value, PyBUF_WRITABLE); if (unlikely(!__pyx_t_1.memview)) __PYX_ERR(0, 1484, __pyx_L1_error)
   __PYX_XCLEAR_MEMVIEW(&__pyx_v_self->component_of_point, 0);
   __pyx_v_self->component_of_point = __pyx_t_1;
   __pyx_t_1.memview = NULL;
@@ -41365,7 +41556,7 @@ static int __pyx_pf_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm_18co
   return __pyx_r;
 }
 
-/* "hdbscan/_hdbscan_boruvka.pyx":1484
+/* "hdbscan/_hdbscan_boruvka.pyx":1485
  *     cdef public np.double_t[::1] bounds
  *     cdef public np.intp_t[::1] component_of_point
  *     cdef public np.intp_t[::1] component_of_node             # <<<<<<<<<<<<<<
@@ -41397,7 +41588,7 @@ static PyObject *__pyx_pf_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorith
   int __pyx_clineno = 0;
   __Pyx_RefNannySetupContext("__get__", 0);
   __Pyx_XDECREF(__pyx_r);
-  __pyx_t_1 = __pyx_memoryview_fromslice(__pyx_v_self->component_of_node, 1, (PyObject *(*)(char *)) __pyx_memview_get_nn___pyx_t_5numpy_intp_t, (int (*)(char *, PyObject *)) __pyx_memview_set_nn___pyx_t_5numpy_intp_t, 0);; if (unlikely(!__pyx_t_1)) __PYX_ERR(0, 1484, __pyx_L1_error)
+  __pyx_t_1 = __pyx_memoryview_fromslice(__pyx_v_self->component_of_node, 1, (PyObject *(*)(char *)) __pyx_memview_get_nn___pyx_t_5numpy_intp_t, (int (*)(char *, PyObject *)) __pyx_memview_set_nn___pyx_t_5numpy_intp_t, 0);; if (unlikely(!__pyx_t_1)) __PYX_ERR(0, 1485, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_1);
   __pyx_r = __pyx_t_1;
   __pyx_t_1 = 0;
@@ -41435,7 +41626,7 @@ static int __pyx_pf_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm_17co
   int __pyx_lineno = 0;
   const char *__pyx_filename = NULL;
   int __pyx_clineno = 0;
-  __pyx_t_1 = __Pyx_PyObject_to_MemoryviewSlice_dc_nn___pyx_t_5numpy_intp_t(__pyx_v_value, PyBUF_WRITABLE); if (unlikely(!__pyx_t_1.memview)) __PYX_ERR(0, 1484, __pyx_L1_error)
+  __pyx_t_1 = __Pyx_PyObject_to_MemoryviewSlice_dc_nn___pyx_t_5numpy_intp_t(__pyx_v_value, PyBUF_WRITABLE); if (unlikely(!__pyx_t_1.memview)) __PYX_ERR(0, 1485, __pyx_L1_error)
   __PYX_XCLEAR_MEMVIEW(&__pyx_v_self->component_of_node, 0);
   __pyx_v_self->component_of_node = __pyx_t_1;
   __pyx_t_1.memview = NULL;
@@ -41452,7 +41643,7 @@ static int __pyx_pf_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm_17co
   return __pyx_r;
 }
 
-/* "hdbscan/_hdbscan_boruvka.pyx":1485
+/* "hdbscan/_hdbscan_boruvka.pyx":1486
  *     cdef public np.intp_t[::1] component_of_point
  *     cdef public np.intp_t[::1] component_of_node
  *     cdef public np.intp_t[::1] candidate_neighbor             # <<<<<<<<<<<<<<
@@ -41484,7 +41675,7 @@ static PyObject *__pyx_pf_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorith
   int __pyx_clineno = 0;
   __Pyx_RefNannySetupContext("__get__", 0);
   __Pyx_XDECREF(__pyx_r);
-  __pyx_t_1 = __pyx_memoryview_fromslice(__pyx_v_self->candidate_neighbor, 1, (PyObject *(*)(char *)) __pyx_memview_get_nn___pyx_t_5numpy_intp_t, (int (*)(char *, PyObject *)) __pyx_memview_set_nn___pyx_t_5numpy_intp_t, 0);; if (unlikely(!__pyx_t_1)) __PYX_ERR(0, 1485, __pyx_L1_error)
+  __pyx_t_1 = __pyx_memoryview_fromslice(__pyx_v_self->candidate_neighbor, 1, (PyObject *(*)(char *)) __pyx_memview_get_nn___pyx_t_5numpy_intp_t, (int (*)(char *, PyObject *)) __pyx_memview_set_nn___pyx_t_5numpy_intp_t, 0);; if (unlikely(!__pyx_t_1)) __PYX_ERR(0, 1486, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_1);
   __pyx_r = __pyx_t_1;
   __pyx_t_1 = 0;
@@ -41522,7 +41713,7 @@ static int __pyx_pf_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm_18ca
   int __pyx_lineno = 0;
   const char *__pyx_filename = NULL;
   int __pyx_clineno = 0;
-  __pyx_t_1 = __Pyx_PyObject_to_MemoryviewSlice_dc_nn___pyx_t_5numpy_intp_t(__pyx_v_value, PyBUF_WRITABLE); if (unlikely(!__pyx_t_1.memview)) __PYX_ERR(0, 1485, __pyx_L1_error)
+  __pyx_t_1 = __Pyx_PyObject_to_MemoryviewSlice_dc_nn___pyx_t_5numpy_intp_t(__pyx_v_value, PyBUF_WRITABLE); if (unlikely(!__pyx_t_1.memview)) __PYX_ERR(0, 1486, __pyx_L1_error)
   __PYX_XCLEAR_MEMVIEW(&__pyx_v_self->candidate_neighbor, 0);
   __pyx_v_self->candidate_neighbor = __pyx_t_1;
   __pyx_t_1.memview = NULL;
@@ -41539,7 +41730,7 @@ static int __pyx_pf_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm_18ca
   return __pyx_r;
 }
 
-/* "hdbscan/_hdbscan_boruvka.pyx":1486
+/* "hdbscan/_hdbscan_boruvka.pyx":1487
  *     cdef public np.intp_t[::1] component_of_node
  *     cdef public np.intp_t[::1] candidate_neighbor
  *     cdef public np.intp_t[::1] candidate_point             # <<<<<<<<<<<<<<
@@ -41571,7 +41762,7 @@ static PyObject *__pyx_pf_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorith
   int __pyx_clineno = 0;
   __Pyx_RefNannySetupContext("__get__", 0);
   __Pyx_XDECREF(__pyx_r);
-  __pyx_t_1 = __pyx_memoryview_fromslice(__pyx_v_self->candidate_point, 1, (PyObject *(*)(char *)) __pyx_memview_get_nn___pyx_t_5numpy_intp_t, (int (*)(char *, PyObject *)) __pyx_memview_set_nn___pyx_t_5numpy_intp_t, 0);; if (unlikely(!__pyx_t_1)) __PYX_ERR(0, 1486, __pyx_L1_error)
+  __pyx_t_1 = __pyx_memoryview_fromslice(__pyx_v_self->candidate_point, 1, (PyObject *(*)(char *)) __pyx_memview_get_nn___pyx_t_5numpy_intp_t, (int (*)(char *, PyObject *)) __pyx_memview_set_nn___pyx_t_5numpy_intp_t, 0);; if (unlikely(!__pyx_t_1)) __PYX_ERR(0, 1487, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_1);
   __pyx_r = __pyx_t_1;
   __pyx_t_1 = 0;
@@ -41609,7 +41800,7 @@ static int __pyx_pf_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm_15ca
   int __pyx_lineno = 0;
   const char *__pyx_filename = NULL;
   int __pyx_clineno = 0;
-  __pyx_t_1 = __Pyx_PyObject_to_MemoryviewSlice_dc_nn___pyx_t_5numpy_intp_t(__pyx_v_value, PyBUF_WRITABLE); if (unlikely(!__pyx_t_1.memview)) __PYX_ERR(0, 1486, __pyx_L1_error)
+  __pyx_t_1 = __Pyx_PyObject_to_MemoryviewSlice_dc_nn___pyx_t_5numpy_intp_t(__pyx_v_value, PyBUF_WRITABLE); if (unlikely(!__pyx_t_1.memview)) __PYX_ERR(0, 1487, __pyx_L1_error)
   __PYX_XCLEAR_MEMVIEW(&__pyx_v_self->candidate_point, 0);
   __pyx_v_self->candidate_point = __pyx_t_1;
   __pyx_t_1.memview = NULL;
@@ -41626,7 +41817,7 @@ static int __pyx_pf_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm_15ca
   return __pyx_r;
 }
 
-/* "hdbscan/_hdbscan_boruvka.pyx":1487
+/* "hdbscan/_hdbscan_boruvka.pyx":1488
  *     cdef public np.intp_t[::1] candidate_neighbor
  *     cdef public np.intp_t[::1] candidate_point
  *     cdef public np.double_t[::1] candidate_distance             # <<<<<<<<<<<<<<
@@ -41658,7 +41849,7 @@ static PyObject *__pyx_pf_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorith
   int __pyx_clineno = 0;
   __Pyx_RefNannySetupContext("__get__", 0);
   __Pyx_XDECREF(__pyx_r);
-  __pyx_t_1 = __pyx_memoryview_fromslice(__pyx_v_self->candidate_distance, 1, (PyObject *(*)(char *)) __pyx_memview_get_nn___pyx_t_5numpy_double_t, (int (*)(char *, PyObject *)) __pyx_memview_set_nn___pyx_t_5numpy_double_t, 0);; if (unlikely(!__pyx_t_1)) __PYX_ERR(0, 1487, __pyx_L1_error)
+  __pyx_t_1 = __pyx_memoryview_fromslice(__pyx_v_self->candidate_distance, 1, (PyObject *(*)(char *)) __pyx_memview_get_nn___pyx_t_5numpy_double_t, (int (*)(char *, PyObject *)) __pyx_memview_set_nn___pyx_t_5numpy_double_t, 0);; if (unlikely(!__pyx_t_1)) __PYX_ERR(0, 1488, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_1);
   __pyx_r = __pyx_t_1;
   __pyx_t_1 = 0;
@@ -41696,7 +41887,7 @@ static int __pyx_pf_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm_18ca
   int __pyx_lineno = 0;
   const char *__pyx_filename = NULL;
   int __pyx_clineno = 0;
-  __pyx_t_1 = __Pyx_PyObject_to_MemoryviewSlice_dc_nn___pyx_t_5numpy_double_t(__pyx_v_value, PyBUF_WRITABLE); if (unlikely(!__pyx_t_1.memview)) __PYX_ERR(0, 1487, __pyx_L1_error)
+  __pyx_t_1 = __Pyx_PyObject_to_MemoryviewSlice_dc_nn___pyx_t_5numpy_double_t(__pyx_v_value, PyBUF_WRITABLE); if (unlikely(!__pyx_t_1.memview)) __PYX_ERR(0, 1488, __pyx_L1_error)
   __PYX_XCLEAR_MEMVIEW(&__pyx_v_self->candidate_distance, 0);
   __pyx_v_self->candidate_distance = __pyx_t_1;
   __pyx_t_1.memview = NULL;
@@ -41713,7 +41904,7 @@ static int __pyx_pf_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm_18ca
   return __pyx_r;
 }
 
-/* "hdbscan/_hdbscan_boruvka.pyx":1494
+/* "hdbscan/_hdbscan_boruvka.pyx":1495
  *     # Flattened tree representation arrays
  *     cdef np.intp_t num_nodes
  *     cdef public np.intp_t[::1] node_point_index             # <<<<<<<<<<<<<<
@@ -41745,7 +41936,7 @@ static PyObject *__pyx_pf_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorith
   int __pyx_clineno = 0;
   __Pyx_RefNannySetupContext("__get__", 0);
   __Pyx_XDECREF(__pyx_r);
-  __pyx_t_1 = __pyx_memoryview_fromslice(__pyx_v_self->node_point_index, 1, (PyObject *(*)(char *)) __pyx_memview_get_nn___pyx_t_5numpy_intp_t, (int (*)(char *, PyObject *)) __pyx_memview_set_nn___pyx_t_5numpy_intp_t, 0);; if (unlikely(!__pyx_t_1)) __PYX_ERR(0, 1494, __pyx_L1_error)
+  __pyx_t_1 = __pyx_memoryview_fromslice(__pyx_v_self->node_point_index, 1, (PyObject *(*)(char *)) __pyx_memview_get_nn___pyx_t_5numpy_intp_t, (int (*)(char *, PyObject *)) __pyx_memview_set_nn___pyx_t_5numpy_intp_t, 0);; if (unlikely(!__pyx_t_1)) __PYX_ERR(0, 1495, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_1);
   __pyx_r = __pyx_t_1;
   __pyx_t_1 = 0;
@@ -41783,7 +41974,7 @@ static int __pyx_pf_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm_16no
   int __pyx_lineno = 0;
   const char *__pyx_filename = NULL;
   int __pyx_clineno = 0;
-  __pyx_t_1 = __Pyx_PyObject_to_MemoryviewSlice_dc_nn___pyx_t_5numpy_intp_t(__pyx_v_value, PyBUF_WRITABLE); if (unlikely(!__pyx_t_1.memview)) __PYX_ERR(0, 1494, __pyx_L1_error)
+  __pyx_t_1 = __Pyx_PyObject_to_MemoryviewSlice_dc_nn___pyx_t_5numpy_intp_t(__pyx_v_value, PyBUF_WRITABLE); if (unlikely(!__pyx_t_1.memview)) __PYX_ERR(0, 1495, __pyx_L1_error)
   __PYX_XCLEAR_MEMVIEW(&__pyx_v_self->node_point_index, 0);
   __pyx_v_self->node_point_index = __pyx_t_1;
   __pyx_t_1.memview = NULL;
@@ -41800,7 +41991,7 @@ static int __pyx_pf_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm_16no
   return __pyx_r;
 }
 
-/* "hdbscan/_hdbscan_boruvka.pyx":1495
+/* "hdbscan/_hdbscan_boruvka.pyx":1496
  *     cdef np.intp_t num_nodes
  *     cdef public np.intp_t[::1] node_point_index
  *     cdef public int[::1] node_level             # <<<<<<<<<<<<<<
@@ -41832,7 +42023,7 @@ static PyObject *__pyx_pf_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorith
   int __pyx_clineno = 0;
   __Pyx_RefNannySetupContext("__get__", 0);
   __Pyx_XDECREF(__pyx_r);
-  __pyx_t_1 = __pyx_memoryview_fromslice(__pyx_v_self->node_level, 1, (PyObject *(*)(char *)) __pyx_memview_get_int, (int (*)(char *, PyObject *)) __pyx_memview_set_int, 0);; if (unlikely(!__pyx_t_1)) __PYX_ERR(0, 1495, __pyx_L1_error)
+  __pyx_t_1 = __pyx_memoryview_fromslice(__pyx_v_self->node_level, 1, (PyObject *(*)(char *)) __pyx_memview_get_int, (int (*)(char *, PyObject *)) __pyx_memview_set_int, 0);; if (unlikely(!__pyx_t_1)) __PYX_ERR(0, 1496, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_1);
   __pyx_r = __pyx_t_1;
   __pyx_t_1 = 0;
@@ -41870,7 +42061,7 @@ static int __pyx_pf_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm_10no
   int __pyx_lineno = 0;
   const char *__pyx_filename = NULL;
   int __pyx_clineno = 0;
-  __pyx_t_1 = __Pyx_PyObject_to_MemoryviewSlice_dc_int(__pyx_v_value, PyBUF_WRITABLE); if (unlikely(!__pyx_t_1.memview)) __PYX_ERR(0, 1495, __pyx_L1_error)
+  __pyx_t_1 = __Pyx_PyObject_to_MemoryviewSlice_dc_int(__pyx_v_value, PyBUF_WRITABLE); if (unlikely(!__pyx_t_1.memview)) __PYX_ERR(0, 1496, __pyx_L1_error)
   __PYX_XCLEAR_MEMVIEW(&__pyx_v_self->node_level, 0);
   __pyx_v_self->node_level = __pyx_t_1;
   __pyx_t_1.memview = NULL;
@@ -41887,7 +42078,7 @@ static int __pyx_pf_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm_10no
   return __pyx_r;
 }
 
-/* "hdbscan/_hdbscan_boruvka.pyx":1496
+/* "hdbscan/_hdbscan_boruvka.pyx":1497
  *     cdef public np.intp_t[::1] node_point_index
  *     cdef public int[::1] node_level
  *     cdef public np.double_t[::1] node_max_dist             # <<<<<<<<<<<<<<
@@ -41919,7 +42110,7 @@ static PyObject *__pyx_pf_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorith
   int __pyx_clineno = 0;
   __Pyx_RefNannySetupContext("__get__", 0);
   __Pyx_XDECREF(__pyx_r);
-  __pyx_t_1 = __pyx_memoryview_fromslice(__pyx_v_self->node_max_dist, 1, (PyObject *(*)(char *)) __pyx_memview_get_nn___pyx_t_5numpy_double_t, (int (*)(char *, PyObject *)) __pyx_memview_set_nn___pyx_t_5numpy_double_t, 0);; if (unlikely(!__pyx_t_1)) __PYX_ERR(0, 1496, __pyx_L1_error)
+  __pyx_t_1 = __pyx_memoryview_fromslice(__pyx_v_self->node_max_dist, 1, (PyObject *(*)(char *)) __pyx_memview_get_nn___pyx_t_5numpy_double_t, (int (*)(char *, PyObject *)) __pyx_memview_set_nn___pyx_t_5numpy_double_t, 0);; if (unlikely(!__pyx_t_1)) __PYX_ERR(0, 1497, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_1);
   __pyx_r = __pyx_t_1;
   __pyx_t_1 = 0;
@@ -41957,7 +42148,7 @@ static int __pyx_pf_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm_13no
   int __pyx_lineno = 0;
   const char *__pyx_filename = NULL;
   int __pyx_clineno = 0;
-  __pyx_t_1 = __Pyx_PyObject_to_MemoryviewSlice_dc_nn___pyx_t_5numpy_double_t(__pyx_v_value, PyBUF_WRITABLE); if (unlikely(!__pyx_t_1.memview)) __PYX_ERR(0, 1496, __pyx_L1_error)
+  __pyx_t_1 = __Pyx_PyObject_to_MemoryviewSlice_dc_nn___pyx_t_5numpy_double_t(__pyx_v_value, PyBUF_WRITABLE); if (unlikely(!__pyx_t_1.memview)) __PYX_ERR(0, 1497, __pyx_L1_error)
   __PYX_XCLEAR_MEMVIEW(&__pyx_v_self->node_max_dist, 0);
   __pyx_v_self->node_max_dist = __pyx_t_1;
   __pyx_t_1.memview = NULL;
@@ -41974,7 +42165,7 @@ static int __pyx_pf_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm_13no
   return __pyx_r;
 }
 
-/* "hdbscan/_hdbscan_boruvka.pyx":1497
+/* "hdbscan/_hdbscan_boruvka.pyx":1498
  *     cdef public int[::1] node_level
  *     cdef public np.double_t[::1] node_max_dist
  *     cdef public np.intp_t[::1] node_num_children             # <<<<<<<<<<<<<<
@@ -42006,7 +42197,7 @@ static PyObject *__pyx_pf_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorith
   int __pyx_clineno = 0;
   __Pyx_RefNannySetupContext("__get__", 0);
   __Pyx_XDECREF(__pyx_r);
-  __pyx_t_1 = __pyx_memoryview_fromslice(__pyx_v_self->node_num_children, 1, (PyObject *(*)(char *)) __pyx_memview_get_nn___pyx_t_5numpy_intp_t, (int (*)(char *, PyObject *)) __pyx_memview_set_nn___pyx_t_5numpy_intp_t, 0);; if (unlikely(!__pyx_t_1)) __PYX_ERR(0, 1497, __pyx_L1_error)
+  __pyx_t_1 = __pyx_memoryview_fromslice(__pyx_v_self->node_num_children, 1, (PyObject *(*)(char *)) __pyx_memview_get_nn___pyx_t_5numpy_intp_t, (int (*)(char *, PyObject *)) __pyx_memview_set_nn___pyx_t_5numpy_intp_t, 0);; if (unlikely(!__pyx_t_1)) __PYX_ERR(0, 1498, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_1);
   __pyx_r = __pyx_t_1;
   __pyx_t_1 = 0;
@@ -42044,7 +42235,7 @@ static int __pyx_pf_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm_17no
   int __pyx_lineno = 0;
   const char *__pyx_filename = NULL;
   int __pyx_clineno = 0;
-  __pyx_t_1 = __Pyx_PyObject_to_MemoryviewSlice_dc_nn___pyx_t_5numpy_intp_t(__pyx_v_value, PyBUF_WRITABLE); if (unlikely(!__pyx_t_1.memview)) __PYX_ERR(0, 1497, __pyx_L1_error)
+  __pyx_t_1 = __Pyx_PyObject_to_MemoryviewSlice_dc_nn___pyx_t_5numpy_intp_t(__pyx_v_value, PyBUF_WRITABLE); if (unlikely(!__pyx_t_1.memview)) __PYX_ERR(0, 1498, __pyx_L1_error)
   __PYX_XCLEAR_MEMVIEW(&__pyx_v_self->node_num_children, 0);
   __pyx_v_self->node_num_children = __pyx_t_1;
   __pyx_t_1.memview = NULL;
@@ -42061,7 +42252,7 @@ static int __pyx_pf_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm_17no
   return __pyx_r;
 }
 
-/* "hdbscan/_hdbscan_boruvka.pyx":1498
+/* "hdbscan/_hdbscan_boruvka.pyx":1499
  *     cdef public np.double_t[::1] node_max_dist
  *     cdef public np.intp_t[::1] node_num_children
  *     cdef public np.intp_t[::1] node_children_start             # <<<<<<<<<<<<<<
@@ -42093,7 +42284,7 @@ static PyObject *__pyx_pf_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorith
   int __pyx_clineno = 0;
   __Pyx_RefNannySetupContext("__get__", 0);
   __Pyx_XDECREF(__pyx_r);
-  __pyx_t_1 = __pyx_memoryview_fromslice(__pyx_v_self->node_children_start, 1, (PyObject *(*)(char *)) __pyx_memview_get_nn___pyx_t_5numpy_intp_t, (int (*)(char *, PyObject *)) __pyx_memview_set_nn___pyx_t_5numpy_intp_t, 0);; if (unlikely(!__pyx_t_1)) __PYX_ERR(0, 1498, __pyx_L1_error)
+  __pyx_t_1 = __pyx_memoryview_fromslice(__pyx_v_self->node_children_start, 1, (PyObject *(*)(char *)) __pyx_memview_get_nn___pyx_t_5numpy_intp_t, (int (*)(char *, PyObject *)) __pyx_memview_set_nn___pyx_t_5numpy_intp_t, 0);; if (unlikely(!__pyx_t_1)) __PYX_ERR(0, 1499, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_1);
   __pyx_r = __pyx_t_1;
   __pyx_t_1 = 0;
@@ -42131,7 +42322,7 @@ static int __pyx_pf_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm_19no
   int __pyx_lineno = 0;
   const char *__pyx_filename = NULL;
   int __pyx_clineno = 0;
-  __pyx_t_1 = __Pyx_PyObject_to_MemoryviewSlice_dc_nn___pyx_t_5numpy_intp_t(__pyx_v_value, PyBUF_WRITABLE); if (unlikely(!__pyx_t_1.memview)) __PYX_ERR(0, 1498, __pyx_L1_error)
+  __pyx_t_1 = __Pyx_PyObject_to_MemoryviewSlice_dc_nn___pyx_t_5numpy_intp_t(__pyx_v_value, PyBUF_WRITABLE); if (unlikely(!__pyx_t_1.memview)) __PYX_ERR(0, 1499, __pyx_L1_error)
   __PYX_XCLEAR_MEMVIEW(&__pyx_v_self->node_children_start, 0);
   __pyx_v_self->node_children_start = __pyx_t_1;
   __pyx_t_1.memview = NULL;
@@ -42148,7 +42339,7 @@ static int __pyx_pf_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm_19no
   return __pyx_r;
 }
 
-/* "hdbscan/_hdbscan_boruvka.pyx":1499
+/* "hdbscan/_hdbscan_boruvka.pyx":1500
  *     cdef public np.intp_t[::1] node_num_children
  *     cdef public np.intp_t[::1] node_children_start
  *     cdef public np.intp_t[::1] node_parent             # <<<<<<<<<<<<<<
@@ -42180,7 +42371,7 @@ static PyObject *__pyx_pf_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorith
   int __pyx_clineno = 0;
   __Pyx_RefNannySetupContext("__get__", 0);
   __Pyx_XDECREF(__pyx_r);
-  __pyx_t_1 = __pyx_memoryview_fromslice(__pyx_v_self->node_parent, 1, (PyObject *(*)(char *)) __pyx_memview_get_nn___pyx_t_5numpy_intp_t, (int (*)(char *, PyObject *)) __pyx_memview_set_nn___pyx_t_5numpy_intp_t, 0);; if (unlikely(!__pyx_t_1)) __PYX_ERR(0, 1499, __pyx_L1_error)
+  __pyx_t_1 = __pyx_memoryview_fromslice(__pyx_v_self->node_parent, 1, (PyObject *(*)(char *)) __pyx_memview_get_nn___pyx_t_5numpy_intp_t, (int (*)(char *, PyObject *)) __pyx_memview_set_nn___pyx_t_5numpy_intp_t, 0);; if (unlikely(!__pyx_t_1)) __PYX_ERR(0, 1500, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_1);
   __pyx_r = __pyx_t_1;
   __pyx_t_1 = 0;
@@ -42218,7 +42409,7 @@ static int __pyx_pf_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm_11no
   int __pyx_lineno = 0;
   const char *__pyx_filename = NULL;
   int __pyx_clineno = 0;
-  __pyx_t_1 = __Pyx_PyObject_to_MemoryviewSlice_dc_nn___pyx_t_5numpy_intp_t(__pyx_v_value, PyBUF_WRITABLE); if (unlikely(!__pyx_t_1.memview)) __PYX_ERR(0, 1499, __pyx_L1_error)
+  __pyx_t_1 = __Pyx_PyObject_to_MemoryviewSlice_dc_nn___pyx_t_5numpy_intp_t(__pyx_v_value, PyBUF_WRITABLE); if (unlikely(!__pyx_t_1.memview)) __PYX_ERR(0, 1500, __pyx_L1_error)
   __PYX_XCLEAR_MEMVIEW(&__pyx_v_self->node_parent, 0);
   __pyx_v_self->node_parent = __pyx_t_1;
   __pyx_t_1.memview = NULL;
@@ -42235,7 +42426,7 @@ static int __pyx_pf_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm_11no
   return __pyx_r;
 }
 
-/* "hdbscan/_hdbscan_boruvka.pyx":1500
+/* "hdbscan/_hdbscan_boruvka.pyx":1501
  *     cdef public np.intp_t[::1] node_children_start
  *     cdef public np.intp_t[::1] node_parent
  *     cdef public np.int8_t[::1] node_is_leaf             # <<<<<<<<<<<<<<
@@ -42267,7 +42458,7 @@ static PyObject *__pyx_pf_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorith
   int __pyx_clineno = 0;
   __Pyx_RefNannySetupContext("__get__", 0);
   __Pyx_XDECREF(__pyx_r);
-  __pyx_t_1 = __pyx_memoryview_fromslice(__pyx_v_self->node_is_leaf, 1, (PyObject *(*)(char *)) __pyx_memview_get_nn___pyx_t_5numpy_int8_t, (int (*)(char *, PyObject *)) __pyx_memview_set_nn___pyx_t_5numpy_int8_t, 0);; if (unlikely(!__pyx_t_1)) __PYX_ERR(0, 1500, __pyx_L1_error)
+  __pyx_t_1 = __pyx_memoryview_fromslice(__pyx_v_self->node_is_leaf, 1, (PyObject *(*)(char *)) __pyx_memview_get_nn___pyx_t_5numpy_int8_t, (int (*)(char *, PyObject *)) __pyx_memview_set_nn___pyx_t_5numpy_int8_t, 0);; if (unlikely(!__pyx_t_1)) __PYX_ERR(0, 1501, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_1);
   __pyx_r = __pyx_t_1;
   __pyx_t_1 = 0;
@@ -42305,7 +42496,7 @@ static int __pyx_pf_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm_12no
   int __pyx_lineno = 0;
   const char *__pyx_filename = NULL;
   int __pyx_clineno = 0;
-  __pyx_t_1 = __Pyx_PyObject_to_MemoryviewSlice_dc_nn___pyx_t_5numpy_int8_t(__pyx_v_value, PyBUF_WRITABLE); if (unlikely(!__pyx_t_1.memview)) __PYX_ERR(0, 1500, __pyx_L1_error)
+  __pyx_t_1 = __Pyx_PyObject_to_MemoryviewSlice_dc_nn___pyx_t_5numpy_int8_t(__pyx_v_value, PyBUF_WRITABLE); if (unlikely(!__pyx_t_1.memview)) __PYX_ERR(0, 1501, __pyx_L1_error)
   __PYX_XCLEAR_MEMVIEW(&__pyx_v_self->node_is_leaf, 0);
   __pyx_v_self->node_is_leaf = __pyx_t_1;
   __pyx_t_1.memview = NULL;
@@ -42322,7 +42513,7 @@ static int __pyx_pf_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm_12no
   return __pyx_r;
 }
 
-/* "hdbscan/_hdbscan_boruvka.pyx":1501
+/* "hdbscan/_hdbscan_boruvka.pyx":1502
  *     cdef public np.intp_t[::1] node_parent
  *     cdef public np.int8_t[::1] node_is_leaf
  *     cdef public np.intp_t[::1] children_val             # <<<<<<<<<<<<<<
@@ -42354,7 +42545,7 @@ static PyObject *__pyx_pf_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorith
   int __pyx_clineno = 0;
   __Pyx_RefNannySetupContext("__get__", 0);
   __Pyx_XDECREF(__pyx_r);
-  __pyx_t_1 = __pyx_memoryview_fromslice(__pyx_v_self->children_val, 1, (PyObject *(*)(char *)) __pyx_memview_get_nn___pyx_t_5numpy_intp_t, (int (*)(char *, PyObject *)) __pyx_memview_set_nn___pyx_t_5numpy_intp_t, 0);; if (unlikely(!__pyx_t_1)) __PYX_ERR(0, 1501, __pyx_L1_error)
+  __pyx_t_1 = __pyx_memoryview_fromslice(__pyx_v_self->children_val, 1, (PyObject *(*)(char *)) __pyx_memview_get_nn___pyx_t_5numpy_intp_t, (int (*)(char *, PyObject *)) __pyx_memview_set_nn___pyx_t_5numpy_intp_t, 0);; if (unlikely(!__pyx_t_1)) __PYX_ERR(0, 1502, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_1);
   __pyx_r = __pyx_t_1;
   __pyx_t_1 = 0;
@@ -42392,7 +42583,7 @@ static int __pyx_pf_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm_12ch
   int __pyx_lineno = 0;
   const char *__pyx_filename = NULL;
   int __pyx_clineno = 0;
-  __pyx_t_1 = __Pyx_PyObject_to_MemoryviewSlice_dc_nn___pyx_t_5numpy_intp_t(__pyx_v_value, PyBUF_WRITABLE); if (unlikely(!__pyx_t_1.memview)) __PYX_ERR(0, 1501, __pyx_L1_error)
+  __pyx_t_1 = __Pyx_PyObject_to_MemoryviewSlice_dc_nn___pyx_t_5numpy_intp_t(__pyx_v_value, PyBUF_WRITABLE); if (unlikely(!__pyx_t_1.memview)) __PYX_ERR(0, 1502, __pyx_L1_error)
   __PYX_XCLEAR_MEMVIEW(&__pyx_v_self->children_val, 0);
   __pyx_v_self->children_val = __pyx_t_1;
   __pyx_t_1.memview = NULL;
@@ -42409,7 +42600,7 @@ static int __pyx_pf_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm_12ch
   return __pyx_r;
 }
 
-/* "hdbscan/_hdbscan_boruvka.pyx":1502
+/* "hdbscan/_hdbscan_boruvka.pyx":1503
  *     cdef public np.int8_t[::1] node_is_leaf
  *     cdef public np.intp_t[::1] children_val
  *     cdef public np.double_t[::1] node_max_core_dist             # <<<<<<<<<<<<<<
@@ -42441,7 +42632,7 @@ static PyObject *__pyx_pf_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorith
   int __pyx_clineno = 0;
   __Pyx_RefNannySetupContext("__get__", 0);
   __Pyx_XDECREF(__pyx_r);
-  __pyx_t_1 = __pyx_memoryview_fromslice(__pyx_v_self->node_max_core_dist, 1, (PyObject *(*)(char *)) __pyx_memview_get_nn___pyx_t_5numpy_double_t, (int (*)(char *, PyObject *)) __pyx_memview_set_nn___pyx_t_5numpy_double_t, 0);; if (unlikely(!__pyx_t_1)) __PYX_ERR(0, 1502, __pyx_L1_error)
+  __pyx_t_1 = __pyx_memoryview_fromslice(__pyx_v_self->node_max_core_dist, 1, (PyObject *(*)(char *)) __pyx_memview_get_nn___pyx_t_5numpy_double_t, (int (*)(char *, PyObject *)) __pyx_memview_set_nn___pyx_t_5numpy_double_t, 0);; if (unlikely(!__pyx_t_1)) __PYX_ERR(0, 1503, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_1);
   __pyx_r = __pyx_t_1;
   __pyx_t_1 = 0;
@@ -42479,7 +42670,7 @@ static int __pyx_pf_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm_18no
   int __pyx_lineno = 0;
   const char *__pyx_filename = NULL;
   int __pyx_clineno = 0;
-  __pyx_t_1 = __Pyx_PyObject_to_MemoryviewSlice_dc_nn___pyx_t_5numpy_double_t(__pyx_v_value, PyBUF_WRITABLE); if (unlikely(!__pyx_t_1.memview)) __PYX_ERR(0, 1502, __pyx_L1_error)
+  __pyx_t_1 = __Pyx_PyObject_to_MemoryviewSlice_dc_nn___pyx_t_5numpy_double_t(__pyx_v_value, PyBUF_WRITABLE); if (unlikely(!__pyx_t_1.memview)) __PYX_ERR(0, 1503, __pyx_L1_error)
   __PYX_XCLEAR_MEMVIEW(&__pyx_v_self->node_max_core_dist, 0);
   __pyx_v_self->node_max_core_dist = __pyx_t_1;
   __pyx_t_1.memview = NULL;
@@ -42496,7 +42687,7 @@ static int __pyx_pf_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm_18no
   return __pyx_r;
 }
 
-/* "hdbscan/_hdbscan_boruvka.pyx":1515
+/* "hdbscan/_hdbscan_boruvka.pyx":1516
  * 
  *     cdef np.ndarray components
  *     cdef public np.ndarray core_distance_arr             # <<<<<<<<<<<<<<
@@ -42560,7 +42751,7 @@ static int __pyx_pf_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm_17co
   __Pyx_RefNannySetupContext("__set__", 0);
   __pyx_t_1 = __pyx_v_value;
   __Pyx_INCREF(__pyx_t_1);
-  if (!(likely(((__pyx_t_1) == Py_None) || likely(__Pyx_TypeTest(__pyx_t_1, __pyx_mstate_global->__pyx_ptype_5numpy_ndarray))))) __PYX_ERR(0, 1515, __pyx_L1_error)
+  if (!(likely(((__pyx_t_1) == Py_None) || likely(__Pyx_TypeTest(__pyx_t_1, __pyx_mstate_global->__pyx_ptype_5numpy_ndarray))))) __PYX_ERR(0, 1516, __pyx_L1_error)
   __Pyx_GIVEREF(__pyx_t_1);
   __Pyx_GOTREF((PyObject *)__pyx_v_self->core_distance_arr);
   __Pyx_DECREF((PyObject *)__pyx_v_self->core_distance_arr);
@@ -42610,7 +42801,7 @@ static int __pyx_pf_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm_17co
   return __pyx_r;
 }
 
-/* "hdbscan/_hdbscan_boruvka.pyx":1516
+/* "hdbscan/_hdbscan_boruvka.pyx":1517
  *     cdef np.ndarray components
  *     cdef public np.ndarray core_distance_arr
  *     cdef public np.ndarray neighbor_arr             # <<<<<<<<<<<<<<
@@ -42674,7 +42865,7 @@ static int __pyx_pf_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm_12ne
   __Pyx_RefNannySetupContext("__set__", 0);
   __pyx_t_1 = __pyx_v_value;
   __Pyx_INCREF(__pyx_t_1);
-  if (!(likely(((__pyx_t_1) == Py_None) || likely(__Pyx_TypeTest(__pyx_t_1, __pyx_mstate_global->__pyx_ptype_5numpy_ndarray))))) __PYX_ERR(0, 1516, __pyx_L1_error)
+  if (!(likely(((__pyx_t_1) == Py_None) || likely(__Pyx_TypeTest(__pyx_t_1, __pyx_mstate_global->__pyx_ptype_5numpy_ndarray))))) __PYX_ERR(0, 1517, __pyx_L1_error)
   __Pyx_GIVEREF(__pyx_t_1);
   __Pyx_GOTREF((PyObject *)__pyx_v_self->neighbor_arr);
   __Pyx_DECREF((PyObject *)__pyx_v_self->neighbor_arr);
@@ -44452,6 +44643,7 @@ static PyObject *__pyx_tp_new_7hdbscan_16_hdbscan_boruvka_CoverTreeBoruvkaAlgori
   p = ((struct __pyx_obj_7hdbscan_16_hdbscan_boruvka_CoverTreeBoruvkaAlgorithm *)o);
   p->__pyx_vtab = __pyx_vtabptr_7hdbscan_16_hdbscan_boruvka_CoverTreeBoruvkaAlgorithm;
   p->tree = Py_None; Py_INCREF(Py_None);
+  p->cover_tree_query_algorithm = Py_None; Py_INCREF(Py_None);
   p->dist = ((struct __pyx_obj_7hdbscan_12dist_metrics_DistanceMetric *)Py_None); Py_INCREF(Py_None);
   p->_data = ((PyArrayObject *)Py_None); Py_INCREF(Py_None);
   p->component_union_find = ((struct __pyx_obj_7hdbscan_16_hdbscan_boruvka_BoruvkaUnionFind *)Py_None); Py_INCREF(Py_None);
@@ -44522,6 +44714,7 @@ static void __pyx_tp_dealloc_7hdbscan_16_hdbscan_boruvka_CoverTreeBoruvkaAlgorit
   #endif
   PyObject_GC_UnTrack(o);
   Py_CLEAR(p->tree);
+  Py_CLEAR(p->cover_tree_query_algorithm);
   Py_CLEAR(p->dist);
   Py_CLEAR(p->_data);
   Py_CLEAR(p->component_union_find);
@@ -44602,6 +44795,9 @@ static int __pyx_tp_traverse_7hdbscan_16_hdbscan_boruvka_CoverTreeBoruvkaAlgorit
   if (p->tree) {
     e = (*v)(p->tree, a); if (e) return e;
   }
+  if (p->cover_tree_query_algorithm) {
+    e = (*v)(p->cover_tree_query_algorithm, a); if (e) return e;
+  }
   if (p->dist) {
     e = (*v)(((PyObject *)p->dist), a); if (e) return e;
   }
@@ -44676,6 +44872,9 @@ static int __pyx_tp_clear_7hdbscan_16_hdbscan_boruvka_CoverTreeBoruvkaAlgorithm(
   struct __pyx_obj_7hdbscan_16_hdbscan_boruvka_CoverTreeBoruvkaAlgorithm *p = (struct __pyx_obj_7hdbscan_16_hdbscan_boruvka_CoverTreeBoruvkaAlgorithm *)o;
   tmp = ((PyObject*)p->tree);
   p->tree = Py_None; Py_INCREF(Py_None);
+  Py_XDECREF(tmp);
+  tmp = ((PyObject*)p->cover_tree_query_algorithm);
+  p->cover_tree_query_algorithm = Py_None; Py_INCREF(Py_None);
   Py_XDECREF(tmp);
   tmp = ((PyObject*)p->dist);
   p->dist = ((struct __pyx_obj_7hdbscan_12dist_metrics_DistanceMetric *)Py_None); Py_INCREF(Py_None);
@@ -47201,7 +47400,7 @@ static int __Pyx_modinit_type_import_code(__pyx_mstatetype *__pyx_mstate) {
   __Pyx_ImportType_CheckSize_Warn_3_2_8); if (!__pyx_mstate->__pyx_ptype_7hdbscan_12dist_metrics_DistanceMetric) __PYX_ERR(4, 64, __pyx_L1_error)
   __pyx_vtabptr_7hdbscan_12dist_metrics_DistanceMetric = (struct __pyx_vtabstruct_7hdbscan_12dist_metrics_DistanceMetric*)__Pyx_GetVtable(__pyx_mstate->__pyx_ptype_7hdbscan_12dist_metrics_DistanceMetric); if (unlikely(!__pyx_vtabptr_7hdbscan_12dist_metrics_DistanceMetric)) __PYX_ERR(4, 64, __pyx_L1_error)
   __Pyx_DECREF(__pyx_t_1); __pyx_t_1 = 0;
-  __pyx_t_1 = PyImport_ImportModule("CoverTree._cover_tree"); if (unlikely(!__pyx_t_1)) __PYX_ERR(5, 4, __pyx_L1_error)
+  __pyx_t_1 = PyImport_ImportModule("CoverTree._cover_tree"); if (unlikely(!__pyx_t_1)) __PYX_ERR(5, 111, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_1);
   __pyx_mstate->__pyx_ptype_9CoverTree_11_cover_tree_CoverTreeNode = __Pyx_ImportType_3_2_8(__pyx_t_1, "CoverTree._cover_tree", "CoverTreeNode",
   #if defined(PYPY_VERSION_NUM) && PYPY_VERSION_NUM < 0x050B0000
@@ -47211,8 +47410,8 @@ static int __Pyx_modinit_type_import_code(__pyx_mstatetype *__pyx_mstate) {
   #else
   sizeof(struct __pyx_obj_9CoverTree_11_cover_tree_CoverTreeNode), __PYX_GET_STRUCT_ALIGNMENT_3_2_8(struct __pyx_obj_9CoverTree_11_cover_tree_CoverTreeNode),
   #endif
-  __Pyx_ImportType_CheckSize_Warn_3_2_8); if (!__pyx_mstate->__pyx_ptype_9CoverTree_11_cover_tree_CoverTreeNode) __PYX_ERR(5, 4, __pyx_L1_error)
-  __pyx_vtabptr_9CoverTree_11_cover_tree_CoverTreeNode = (struct __pyx_vtabstruct_9CoverTree_11_cover_tree_CoverTreeNode*)__Pyx_GetVtable(__pyx_mstate->__pyx_ptype_9CoverTree_11_cover_tree_CoverTreeNode); if (unlikely(!__pyx_vtabptr_9CoverTree_11_cover_tree_CoverTreeNode)) __PYX_ERR(5, 4, __pyx_L1_error)
+  __Pyx_ImportType_CheckSize_Warn_3_2_8); if (!__pyx_mstate->__pyx_ptype_9CoverTree_11_cover_tree_CoverTreeNode) __PYX_ERR(5, 111, __pyx_L1_error)
+  __pyx_vtabptr_9CoverTree_11_cover_tree_CoverTreeNode = (struct __pyx_vtabstruct_9CoverTree_11_cover_tree_CoverTreeNode*)__Pyx_GetVtable(__pyx_mstate->__pyx_ptype_9CoverTree_11_cover_tree_CoverTreeNode); if (unlikely(!__pyx_vtabptr_9CoverTree_11_cover_tree_CoverTreeNode)) __PYX_ERR(5, 111, __pyx_L1_error)
   __pyx_mstate->__pyx_ptype_9CoverTree_11_cover_tree_CoverTree = __Pyx_ImportType_3_2_8(__pyx_t_1, "CoverTree._cover_tree", "CoverTree",
   #if defined(PYPY_VERSION_NUM) && PYPY_VERSION_NUM < 0x050B0000
   sizeof(struct __pyx_obj_9CoverTree_11_cover_tree_CoverTree), __PYX_GET_STRUCT_ALIGNMENT_3_2_8(struct __pyx_obj_9CoverTree_11_cover_tree_CoverTree),
@@ -47221,7 +47420,8 @@ static int __Pyx_modinit_type_import_code(__pyx_mstatetype *__pyx_mstate) {
   #else
   sizeof(struct __pyx_obj_9CoverTree_11_cover_tree_CoverTree), __PYX_GET_STRUCT_ALIGNMENT_3_2_8(struct __pyx_obj_9CoverTree_11_cover_tree_CoverTree),
   #endif
-  __Pyx_ImportType_CheckSize_Warn_3_2_8); if (!__pyx_mstate->__pyx_ptype_9CoverTree_11_cover_tree_CoverTree) __PYX_ERR(5, 15, __pyx_L1_error)
+  __Pyx_ImportType_CheckSize_Warn_3_2_8); if (!__pyx_mstate->__pyx_ptype_9CoverTree_11_cover_tree_CoverTree) __PYX_ERR(5, 128, __pyx_L1_error)
+  __pyx_vtabptr_9CoverTree_11_cover_tree_CoverTree = (struct __pyx_vtabstruct_9CoverTree_11_cover_tree_CoverTree*)__Pyx_GetVtable(__pyx_mstate->__pyx_ptype_9CoverTree_11_cover_tree_CoverTree); if (unlikely(!__pyx_vtabptr_9CoverTree_11_cover_tree_CoverTree)) __PYX_ERR(5, 128, __pyx_L1_error)
   __Pyx_DECREF(__pyx_t_1); __pyx_t_1 = 0;
   __Pyx_RefNannyFinishContext();
   return 0;
@@ -48258,19 +48458,19 @@ __Pyx_RefNannySetupContext("PyInit__hdbscan_boruvka", 0);
   if (PyDict_SetItem(__pyx_mstate_global->__pyx_d, __pyx_mstate_global->__pyx_n_u_setstate_cython, __pyx_t_5) < (0)) __PYX_ERR(1, 3, __pyx_L1_error)
   __Pyx_DECREF(__pyx_t_5); __pyx_t_5 = 0;
 
-  /* "hdbscan/_hdbscan_boruvka.pyx":1983
+  /* "hdbscan/_hdbscan_boruvka.pyx":1986
  *         return 0
  * 
  *     cpdef spanning_tree(self):             # <<<<<<<<<<<<<<
  *         cdef np.intp_t num_components
  *         num_components = self.num_points
 */
-  __pyx_t_5 = __Pyx_CyFunction_New(&__pyx_mdef_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm_3spanning_tree, __Pyx_CYFUNCTION_CCLASS, __pyx_mstate_global->__pyx_n_u_CoverTreeBoruvkaAlgorithm_spanni, NULL, __pyx_mstate_global->__pyx_n_u_hdbscan__hdbscan_boruvka, __pyx_mstate_global->__pyx_d, ((PyObject *)__pyx_mstate_global->__pyx_codeobj_tab[11])); if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 1983, __pyx_L1_error)
+  __pyx_t_5 = __Pyx_CyFunction_New(&__pyx_mdef_7hdbscan_16_hdbscan_boruvka_25CoverTreeBoruvkaAlgorithm_3spanning_tree, __Pyx_CYFUNCTION_CCLASS, __pyx_mstate_global->__pyx_n_u_CoverTreeBoruvkaAlgorithm_spanni, NULL, __pyx_mstate_global->__pyx_n_u_hdbscan__hdbscan_boruvka, __pyx_mstate_global->__pyx_d, ((PyObject *)__pyx_mstate_global->__pyx_codeobj_tab[11])); if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 1986, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_5);
   #if CYTHON_COMPILING_IN_CPYTHON && PY_VERSION_HEX >= 0x030E0000
   PyUnstable_Object_EnableDeferredRefcount(__pyx_t_5);
   #endif
-  if (__Pyx_SetItemOnTypeDict(__pyx_mstate_global->__pyx_ptype_7hdbscan_16_hdbscan_boruvka_CoverTreeBoruvkaAlgorithm, __pyx_mstate_global->__pyx_n_u_spanning_tree, __pyx_t_5) < (0)) __PYX_ERR(0, 1983, __pyx_L1_error)
+  if (__Pyx_SetItemOnTypeDict(__pyx_mstate_global->__pyx_ptype_7hdbscan_16_hdbscan_boruvka_CoverTreeBoruvkaAlgorithm, __pyx_mstate_global->__pyx_n_u_spanning_tree, __pyx_t_5) < (0)) __PYX_ERR(0, 1986, __pyx_L1_error)
   __Pyx_DECREF(__pyx_t_5); __pyx_t_5 = 0;
 
   /* "(tree fragment)":1
@@ -48362,7 +48562,7 @@ __Pyx_RefNannySetupContext("PyInit__hdbscan_boruvka", 0);
 
 static int __Pyx_InitCachedBuiltins(__pyx_mstatetype *__pyx_mstate) {
   CYTHON_UNUSED_VAR(__pyx_mstate);
-  __pyx_builtin_id = __Pyx_GetBuiltinName(__pyx_mstate->__pyx_n_u_id); if (!__pyx_builtin_id) __PYX_ERR(0, 1634, __pyx_L1_error)
+  __pyx_builtin_id = __Pyx_GetBuiltinName(__pyx_mstate->__pyx_n_u_id); if (!__pyx_builtin_id) __PYX_ERR(0, 1637, __pyx_L1_error)
   __pyx_builtin___import__ = __Pyx_GetBuiltinName(__pyx_mstate->__pyx_n_u_import); if (!__pyx_builtin___import__) __PYX_ERR(1, 109, __pyx_L1_error)
   __pyx_builtin_enumerate = __Pyx_GetBuiltinName(__pyx_mstate->__pyx_n_u_enumerate); if (!__pyx_builtin_enumerate) __PYX_ERR(1, 165, __pyx_L1_error)
   __pyx_builtin_Ellipsis = __Pyx_GetBuiltinName(__pyx_mstate->__pyx_n_u_Ellipsis); if (!__pyx_builtin_Ellipsis) __PYX_ERR(1, 418, __pyx_L1_error)
@@ -48480,31 +48680,31 @@ static int __Pyx_InitCachedConstants(__pyx_mstatetype *__pyx_mstate) {
 static int __Pyx_InitConstants(__pyx_mstatetype *__pyx_mstate) {
   CYTHON_UNUSED_VAR(__pyx_mstate);
   {
-    const struct { const unsigned int length: 8; } index[] = {{2},{35},{54},{37},{60},{24},{52},{26},{34},{33},{45},{22},{15},{51},{49},{49},{48},{179},{37},{32},{1},{1},{1},{1},{1},{1},{1},{8},{5},{6},{15},{23},{25},{7},{6},{2},{6},{35},{28},{9},{30},{50},{39},{34},{8},{226},{244},{20},{32},{22},{14},{30},{37},{5},{8},{24},{42},{44},{57},{38},{16},{34},{36},{9},{25},{43},{45},{39},{21},{8},{6},{22},{40},{42},{55},{36},{8},{20},{8},{15},{3},{15},{5},{12},{6},{20},{6},{5},{7},{17},{18},{4},{13},{1},{9},{17},{18},{5},{4},{16},{5},{4},{8},{7},{8},{5},{12},{6},{5},{15},{8},{5},{6},{9},{5},{9},{28},{5},{7},{6},{7},{8},{7},{10},{12},{24},{20},{2},{9},{7},{9},{10},{5},{3},{5},{4},{4},{13},{7},{5},{8},{9},{6},{4},{1},{9},{8},{10},{7},{6},{11},{4},{10},{6},{4},{8},{4},{7},{4},{11},{9},{7},{2},{14},{9},{5},{3},{4},{4},{8},{6},{3},{14},{12},{11},{10},{31},{19},{14},{12},{5},{6},{10},{17},{13},{8},{4},{4},{4},{12},{10},{12},{19},{5},{4},{17},{13},{5},{5},{4},{4},{6},{8},{5},{4},{5},{6},{6},{12},{5},{6},{6},{1},{5},{2},{1},{0},{1},{1},{25},{47},{77},{72},{9},{138},{2},{11},{58},{1}};
-    #if (CYTHON_COMPRESS_STRINGS) == 2 /* compression: bz2 (2044 bytes) */
-const char* const cstring = "BZh91AY&SYJ\312!{\000\000\335\377\377\346\375\334\362\356\357\375\377\277\253\377\275\277\377\377\377@@@@@@@@@@@@@\000@\000`\007\377^-\035\270\202(\264\rD\254\263$\314\342\031MS\322\236)\344\304\323)\204\304j='\251\3516\223LCC&\206\201\2656\2106\240\365=OP\365\001\265\006\310\324\375(2 \246\304\233T\315\245\032Cj\007\250\320\000h\r4\000\001\240\000\000\001\240\000\016\000\000\000\001\240\000\000\000\r\006\200\000\000\001\220\006\200\000\224\320\202\023D\322i\2652OFMM\000\031\003A\221\351\000\000\000\000\006\200\032\0008\000\000\000\006\200\000\000\0004\032\000\000\000\006@\032\000\002I\t\240h\002#&\221\247\252=OQ\247\244\036\240\014\324hh\r\000\000\032\000\r\250\310\310\322j\216\2729\273\2072\355\246?\320?\346\247\373$\243?z*pa0\323\221]\327\211\323\007\3369B\210Q\214\2420\205\320\032\022:\261)Q\010\033-]\372\336\t\371@9/\367\360\314b\234\223\370u\037\352\321\364\226\373\351c\014\334}5B\344\202\2754\030\243'\311\361/\215\317\336\364\036i7FL\272\237\267k\325\237\273\261\226}z\030\206\027\214\263-\2318\351\300\213;\326\026D\376\270`\325\036\331)'TS\021~xW'\311\301;\3240.\360\236\"D\310VFX[\262\233\001\246\334\345f\032\006\256\205m\235\203FAB\257\024,E\033\323\226J\324'\311\noN \341\330\254\225k\341mZ\253\331;\0032\200\371\342\305\342[\316\304\231\335\t\250P\177\027\034sY\357\001\257\332\025\017\006\256}]\343\305k\205\332l\313\324AY\373\370b\023F\226~\260Uu\0167\227\242%\203OUu\0010\030!\3337\252\353\2157\t5\345\"\242\203\004\307\354\013-8\330E7Z\370=L\331\202\313S\233[v\000L\336\237B;\254\313\215 pg=\005(\330\211\245\0365\336[Y\210\025\247\014\321H\004\033\224\203\030\224\372|{\335y}4ByUUQ\025UU\023/Yd\215\354\031\000`\237\253\327\235\226\221\207\262\241\306\273\232\220P\311\230\334\345p\237\302\006\207\243(\020h\340\354|M\275\3654@\215\003=\202\275\314\366a\344\274>\031t\003Mii\014\\\235\005s\241`\211ln\034\274^\243\031\252\211\213\013\312\202\250\371\254\364Z\237-v(jl]\235\337\263b`\3415k\213\320*T\326\362#\236Pq\n\254\316\200\307C\263J\274K@\376\001d\352\016e\232""\262\226\020b\343\014\235:f\261\247\253\372\310\215\303v&\036\031\331\201\235\035\257\360\375\005\242\253M~\273\334~\257\234X\206Z|z(L\305\231\205`<YM0F\003+<j#HCg\223R\257\035o\264\235\355R\347\232\357\324\025A\254:\326\242X\215P9\220\361^9\315\2723\350\rC\240\377Y\342\223\036\037I\202\274\266\233\305&\233\320\315\001A\207`\032\010\261\244jqDf \324\206\275\272\365i\204\317\240\271\022\025#\325\270\321x\010#f\235\240S:\001J'\332\314\274p\332\374zB\215\341\232\266\223g-A.\321\344\300\310*\3038\351\304\232\t\030\306\0012\004}tt\241\205\250L\342m\325i\266\342\260\334\356c\024\335\032AZ\333\257$\340`!\241JL\204\2311\313=\361E\225\021\302\201>\004\354\004\325T\213,\210w\030{i7\336\322\206@\357\307-4\236Us\345\033\356\303\n\342J\255\225\247\204\234\034rUR\020\222Oq\305\033u\220\206\240\261\253]\247\033\307\005\013[\000\324\362\177\"I\204\224\332#,\233X9CC\357E\325\331\231\263U\213\332N\234\023\025ci\342t\0004\352\363\2622\251\351\327F\030\333\273\013\235\222\240.\n\232\231\337\350p\271\215)4\373\220~B\324\363`\305\021f\021}a\013\\\354M\272\265YG\002\004\312\001U\001k\336\364\314&\010*\311\265\020\\\316v\013\227f\t)@\037\021\346\204X\022E$\247\270\240\016\267\r\357\262~\245)X\334\0042b\300\231\274\252\004\251:4\334\321\016\241\336\355\334\033\355\2201\254.\252N!\261\222K\234\327\030\242\240e\324\337\035\001\302g\"O\334\332\316\336\n\216\3233\014\317\220n\205\026\005\346\310\332\313\014\030#\036\002\034\201l^\301\214\347\036Y\303X3\360\340\253\263\203\303\256\323dR\022\034\315V\"*\306\322\345\033\3674:\210\371\216K]\231Um\221\225t\223\211@\213\246\016$F\231<m@\214\024\"\341o\341\210\251kf\010\331\220t\205\2638J\374%\001\353`\016A\231NF%\313C71yh3\344&S\300-\013\034\226\nU7HI\246\210_\233\235@n\2438\204\323n\261&\255_\006k\344\306\r\2650b\316\335\272\353M\254\351\t\017<\331\211HZS\260\312\035\314a\2360<\233\232-\266\212M\203\242\356\002\300\022Hq\236\235\344\205FQ\264\233Tha(\263+\310\t\033\201\230=Ri\006\313\203M\333*`\016\031\231?\243b\244$\023\326\234\014\020\2009\343e""\262\270S'\336P\033\371\314+X] \226x\005x\362\020G\021Hjgm\241P\023\342\211\3652U\305\266*\230pC\n\254Y\351\352\027\206\2735\342\332\246\334\361!\270\210b\273c4\301%\201\343\272b\006\275)\3460\242\260f\031\205\226\214\363\250Vnk\t\0351A\307T\3126\324\314\212E#\177\031@\3203\326\324m\260\025\006\325F\352\300\306\302$\202(\262\225H\245\331\267\247\002L\001TRv\034G0d\350!\346hA\367\005 )R\raA`\317\343\312\370@s9Y\272\006-B4\033\332\314\304b,\217P\002C32\"\331\276\033T\031\264\256\352FgU\350SH\244\350\336\254\022I\233\274\t\304\017v\034\030\224\022&\337\203X\212;\323\232\270iX\252\221S\200w\265\355ht\327\202N.\252\2042\220\022{Y\243\261\350\220g]\2511t\311\314K\240\322\311\276\320)\255\016J\001K\246\311#\363Lk\001\362}\001\261r\202&\355\000\210e\340\250K\230\331\303tPH\035\023\306\357\213l\336[\200\201\010B#\023zf\252cUP\354\334h\223<\010\327\202\022\260\n\355]q\010\022\014S\002T\255\214\202\265BB\024 \005\221* D\240\346.</!\242\351\220\240\227\022];\000J\305B6%w\344\001\277\014\004\23189H\222gP\t\001\002v\210Dk\302\241\304\311,\tX4\261\034\356\025\267\313\257\273=\243\334\005rF \370\247\033\016\213\021\232\352[\234\354\026\373\006\327t-\027&C\272\001\301\256\250\007<k\272\370\006\262\006\220GW\003x()\2534\263\311\304\333\234@\306z\373\276w\\3\314\r\345\253@\353S\346\267\335\021X\2011\356\322Hp7x$F\305\211\313<\312A\016\316\250\266\324\347#Sg\177s\214\032J2\000\236ht\223R}\315kR|x\002\245\017\221\371\340\027\260l(\373N\373o\375(\234r}\317<\030\245\303\310-\217\326\377\354c\363\243\375\267\207X\377J\014#w\226\351\243\351\030\261\233\206\336A||\017\363\313\343\320\250\006[Z Y\333\3602,{\376\306\326Gi\207\006\356M*\333<!\237\360bl\203+\031\221\366\0071\347\271\234q[\257\342]\214\243\245\317\356:\326[\375\353\322\223\232\206\320CP8\231\312\302?\361w$S\205\t\004\254\242\027\260";
-    PyObject *data = __Pyx_DecompressString(cstring, 2044, 2);
+    const struct { const unsigned int length: 8; } index[] = {{2},{35},{54},{37},{60},{24},{52},{26},{34},{33},{45},{22},{15},{51},{49},{49},{48},{179},{37},{32},{1},{1},{1},{1},{1},{1},{1},{8},{5},{6},{15},{23},{25},{7},{6},{2},{6},{35},{28},{9},{30},{50},{39},{34},{8},{226},{244},{20},{32},{22},{14},{30},{37},{5},{8},{24},{42},{44},{57},{38},{16},{34},{36},{9},{25},{43},{45},{39},{21},{8},{6},{22},{40},{42},{55},{36},{8},{20},{8},{15},{3},{9},{15},{5},{12},{6},{20},{6},{5},{7},{17},{18},{4},{13},{1},{9},{17},{18},{5},{4},{16},{5},{26},{4},{8},{7},{8},{5},{12},{6},{5},{15},{9},{8},{5},{6},{9},{5},{9},{28},{5},{7},{6},{7},{8},{7},{10},{12},{24},{20},{2},{9},{7},{9},{10},{5},{3},{5},{4},{4},{13},{7},{5},{8},{9},{6},{4},{1},{9},{8},{10},{7},{6},{11},{4},{10},{6},{4},{8},{4},{7},{4},{11},{9},{7},{2},{14},{9},{5},{3},{4},{4},{8},{6},{3},{14},{12},{11},{10},{31},{19},{14},{12},{5},{6},{10},{17},{13},{8},{4},{4},{4},{12},{10},{12},{19},{5},{4},{17},{13},{5},{5},{4},{4},{6},{8},{5},{4},{5},{6},{6},{12},{5},{6},{6},{1},{5},{2},{1},{0},{1},{1},{25},{47},{77},{72},{9},{138},{2},{11},{58},{1}};
+    #if (CYTHON_COMPRESS_STRINGS) == 2 /* compression: bz2 (2058 bytes) */
+const char* const cstring = "BZh91AY&SY\327?R\334\000\000\335\377\377\346\375\334\362\356\357\375\377\277\253\377\275\277\377\377\377@@@@@@@@@@@@@\000@\000`\010\037^-;\272,\226h\315J1+l\2320p\206SS*\237\212\237\211\223S)\341'\211\250\364\236\246\215\244\3651\006\215\032\036\240\315\032 z\203OS\324=CL\322\033#S\364\240\224B\006\246h\247\264S&\247\250\3104\032\0004\006@h\000\000\000\000\r\000\000\340\000\000\000\032\000\000\000\000\320h\000\000\000\031\000h\000\tM\010!\023\324\322\237\251\215S\311\242l\220\000\365\003CA\240\000\000\000\320\310\000\032\0008\000\000\000\006\200\000\000\0004\032\000\000\000\006@\032\000\002E\t\240\010\310MO#Rm\2524\321\204\036\240\006F\215\000\320\000\001\240\000hh\310(\260\353\243\263\333;+\264\231\376\001\376\272\377\242\345:\177\351\252A\211\216\222k\271\021B\201\014\243\224(\205\031\245\021\210_\001\301#\353\r*`\211\322\346\377\342\360N\024\003\212\377\217\014\266S\251?\207I\372\332>\242\337},a\245\307\332\252\027R\n\362\240\305\031>O\211|n~\367\240\363I\2722e\322\375\271<\211\373~\354\264\371\2241\014/\031i-\244\234v\260\"\316\365\205\221?\256\0305G\266JI\316)\210\277<+\223\344\340\235\352\030\027xO\021\"d+#l[\355:\003\216\275\310\334t\rZ\225\265u\r\031\005\n\273\321\262d\331S\226J\324'\311\032Z\234A\307\261iu\253\336{6[\305K\006\324\210\3236g\022\341\206E\020\343\242\245(\363\2723\322\264\360\201\247\254)\235\315,\332\266\216\365\275\327\3517\006\212\n\320\337\3030f\014\374\333!U\324=\262\227\234 \006\226\222\351\202b1G\256oU\323\035g\2115\332EL\213\004\270t\005\207\036t\"\235\255|\036\277>X\260\344\347]F\330\030\375\256\302\377\024\325^\3130\031p\263%\362]:\247q\336GO+\005\320\266&@a\247\220\223}\333\255\363r\366\215]}1u]\335\322wwt\267xv\262kj\344\0103\353\375|\335\325\216\037e\316\212\355\354ASM\232\372\220\024y\240j\2124H\223\2360\313\300\337\335\327T\211\3248\260\257q=\210y/\017\206]\000\332\255-!\213\234\312i-\265R\341\022\331`\027\305\3521\245TLX^\\\025GV\317E\233\345\252\305\014\333\027gw\354X\2309\346z\242\364\n\2255<\210\347\024\034B\2532w\003\035""\016\315*\361-\003\370\005\223\205\361\242-iXX\304\031@\307D)M\340\351\267\370\320O8\373\024\021\014\327\342i\253\355\315\314\277\362{\204e6\024L\331\217{g\022\320\216^\366y\321T\205\301H\r\0222H\022\270T\206\362yh\007d\340=0G\033`L\325zf\230\354\314\007\271j5 \2056\212\360\203DE\234\204\036\261\306\240\330BQ\364\342+\231\320\3510\267F\363\204\254\340\316\206\344)2\030\206\242l\340\035y\"t\022u\206\335\373vpJ\210\324fE\302\254jB\331\354\001A\270a`+\235H+\224wf\242v\347M>\306\001\"h\225\330\251T\265\004\270_r\206&\200\263\014\343\247\022h(1\224\002d\010\353\321\322\206\026\330\231\304\333\252\323n\025a\270\2661M\341\244\025\264\357<\223\211\200\206\207&\323\032i\235Jq\2320\260\236U\n2)h(\262\304_|\303\266\310\275\343\212\026\211\326\016\374r\323I\327]=\221\300\3540\256$\252\331Zy\204\340\343\222\252\220\204\222{\216(\334\254\2045\005\2066l\032\223x\346\320\265\260\014\336O\344I0\222\233De\223j\007(h}\221u7\0004\241\342\366\223\226\t\211P\261\215u \0132Xj\212\217j2\271]l1:\266E'\n\301\353D\315\343\347\261L\260\026l.lFO*A1<\205\245L\242\210\311&'_K\031\201\371J-\200\306(\2459\315\353J\266Y\241\354$\2730\206+\251\305\212J\351\004fD\324\213\302\344VS5d\340jg\330\332\246\322\241\022\245\316\035\025*\t\027Fp\n\r\n+YCH\377v\263\006\347\240\031\2643Yt\tq4\001\313y\214\221`5\323\334BD\004\340\213\243\257{\207\010X\177-\261\270\334\034\240\252\360\316qO\006\261\305\204\347\314%\310\020\225\252\026\314n#s\261\202\267+9\372\271M\016\232\311\022\200\244b\253\355\020}\260+S\317\257T*\237\221\004\266\337\242\314/\235\326\326R\001\"p\2409\310\235wD{\001\030\251N\002\335\216B\255\303\n\002Z\355\017\010z\357\213u\363\n\002\023\244\003\252%i\n XTS\024\271O\320a\177!B\246A\200_\004\261WX\372BN\211\206yk\210\213\206\373\032\354\025\256\3724*\325\361f\276L`\333s\006,\355\333/&mgHHy\340\230\224\205\232v\031C\271\2143\306\007\225sE\267\021I\260t]\300X\002I\0163\323\273\220\250\3126\323g\032\030J,\312\362\002F\260\322\020\233j@\255\335\205J\332+\010\r\265\036}\352\260\270)\265@\030JA\010""\217G\025\262\256\350\347*\r\332h\026\014] \273N!n\\\204\221\316+\r\216\033\352k\205\267\030\266\304\315\225W\013b\207\0040\252\305\236\236\261xk\263^-\234\333\2346.2(\236@\022\211\"\220\211\0170@\363\245M\0065Z\r\215\211\033\356\271\342U\207\030Rq\204p\303\222\230\037\031\333\262b\027>\255r(\340\3322*\350\320\\\233\353\236\000\342\2062F)\362\312\351\332\233-\236\014\315\200\316\235\233\241\343R\033\223\322K\255\342\327=D\020AA\n\342\002\210\310\364tg\224\2108+\371@d\352F\243\207i\244FB\320u\200.\033m(\323|+\317@\226\017\237 \0109\357\243\001\311\321\275X$\223K\274\t\304\017v\034\030\224\022\311\27385\010\243\2758\027>\225\212\251\0259\243\275\257kC\246\260\263\306\227\326\304k\300\312\263\035>?M\206\316\230\255e\365\242a[\350r6\271b\027f\222-\301u\365\267\002\313\230\217\244%\301-\302A\233b]\362\014H\260\351\232\2219\341\336\262\022\007D\361\273\342\333\333\026\260@\204!\021\211\262f\252c:\241\331\270\321&\234\010\325\202\022\260\n\355]Q\010\022\014S\002T\255\214\202\265BL8\201\243\026s\0062\302\220\374[\225D\215Y\221\000\n\022Tf\300\035\305E\230;\257\264\025\365\342\222\266\202\210%k\335\244-\n\322\357\232,\273(\024%k\300.\274wdB\034\325\277\307\266}\307\201\030\001m\310\310#0\201\304s\331:3V\371p\305na\276\034x\013\223A\0160\346m\262A\335\0177_\020\332H\340\004uq8B\242\271\201%\t\034kO\030\"\374z\034\277</\274\r\2175\304\036h^\366\301\221\234b4|\024H\214\000\340\335!\232\335\206\241i\215\026\220\242\230\250\324\270\026\013'v\034\0350\n\3126\000\236hu\023F}\3336\344\372n\0054>\247\355\200^\301\250\243\360;N\303\367\242q\311\300y\242\305\004|B\340\343\332\375\214~\224\207\275(vO\364\240\302697\315\037X\305\214\33572\013\343\346\177\233>z\224\300\313o8\013\032\376F\306\207\313\362m\344~\220xld\317\255\253\272\033\377\006fH2\263\2357\2669O5\336\201\305r\277\231\\\0175f\247W\300\332\250\330F1p)\242\371\025@q\250\023\213?\361w$S\205\t\rs\365-\300";
+    PyObject *data = __Pyx_DecompressString(cstring, 2058, 2);
     if (unlikely(!data)) __PYX_ERR(0, 1, __pyx_L1_error)
     const char* const bytes = __Pyx_PyBytes_AsString(data);
     #if !CYTHON_ASSUME_SAFE_MACROS
     if (likely(bytes)); else { Py_DECREF(data); __PYX_ERR(0, 1, __pyx_L1_error) }
     #endif
-    #elif (CYTHON_COMPRESS_STRINGS) != 0 /* compression: zlib (1805 bytes) */
-const char* const cstring = "x\332\325WKo\033\307\035\217\000\005V\023\303\016\032\001m\003\024\035\243\r\350\242\362\326\212\205\326M\025\025\262,\025B\321D\262\245\026I\213\016\206\273\263\344X\313\231\325\314,E\246\017\350\250#\217<\352\310#\217:\346\250#\217<\372#\344#\364\367\237]R\017J\256S\364\322\003g\347\361\177\277\371){V\244\251\264\254\255\344\021K\214tL\033\317d'7N2\347\255J\244\333\020\232\031\235uYl\245\360\222\tV/\221|Sx\246\034\213\215\366\252Q\230\3021\245YK\266\214\355F\300\"R\3029\325\320\314\033\006\344\344Q\240SB\020\313\n\250\"|d\225\027\365LV\000\245P\2515\2557\341*\235\310\016;R\276\311|7\227\254V\335{+\264\013j\\\240\224`\300PV\306\236%\252%\265SF\273\347\223\035\3738!\215\210@\t\264\331\312}\227\271\246\000i_\344\020.5\226\305]\3374:\022\326\212\356\366,\271\200\357\212<7\326\313d[\267E\246\022\3262\211\\\"\333\002X&\254\026\327\030H\325@\217d\255-\261\006\260&\300%G\230St \317\352\037\203\016\177\"\035L\312>7\014P\005<\004Z*U\240FR\301_\005\344\020\036~\253\0270hM%\035\356\274\260\276\366\235P\244N\276\003\202\343\231\024\351\333#X\221\250\302\001\036\207\020B\033\301\232d\367Df\252.-\202\001\256\246\360\203\245B\234i\266\263\271\363h\345\351\n\023:A8\274\202\r\035L\\\2173D\030\302\026V\251\027*\363\260\030\205\201\213\330v\312\272\246`ZB\020\204_\016\270\313\010\276)5s\322\323\206\325B\314\010\017\347q\240+\335\250U\376WmI\330[\"s2\372\242\360\201\221)t\002\226z\222\010\"\216%\250?\014\276\332\327!\206\201\204\274hK\213\020\365\262EgS'\261\037.\375.Z\253\375\\$\t\327d\002R\010\346a\217;\261\3112b\211\010\212D=^\275\224W\004T\n\264v\375z\022\316k\211r\304Y\006\376\215\230=\244xj\204H&)\241\024\202\317K\355C\232N\243\2255\223\272\213\205\376%\2576\274nl\321>\020Q\336\205>%\271\204tp\352k\311V?c\217gr@\033\270.\025E\346\031\347V&E,9gI\021\314\240\215~\004W\266\225\310\360\032+\255<\347\272h\345\335\210\307\306\312\250\005<\025\350\260T\250\254\364\227jQ\366\\\006+Z\002\331{\035\242\262\352\232\223Y\032\225\236\341\271\267K\341\014m\022\225 \2348\214\343\205\206X7\274i""\251\032M(}\323[n\224\366\227\036\014\230j\330\220\233\024\356K\344-O3h\366\252\010,.\253T]N\242\244\324I\260\2352\031J\255\202\241s\025\037d\360\336\377\227\206\345\265\025G\034\\\304\177\253\363j\331\203\222+\t0{G\205t\232\007W\336\257\336\302\210\246\260\261\\+\246I*\262\314\304\241\255\205\000$a\243\033^\313zL\024\253\256\030\255\277\334\330\336~\006\200=+\345\364[\246\316z\3260hf\315\326m\367\3214M\3124\342\374\r\220\250R\260\253\177\033Xr\021\212,/\303$Z%\3513\267\0265\244F\343\261\267\"\272\034\276\201y\270\277x\335\327\250\016[0\340\365\363\r\302\317B\314\010\275a\340rb>\335\\\227\342\326\207Y\206o\002\275\235\363\233\325\236\202\221\031\261\r\227\233Y\246r\247\334\037\236\323K\271^'s\363\355\254\320\267\302\315H|\033\344\177p\357-hW\264\334\021\026A 3\316w\272\035\374\236\243\307\362\317\321\030^\310\364\245<,$\362\227\346\214\350b\344@/\232\344\001/;\236\310\362\246\340\274\352\232\250\365\"\31714`\265\246\303[Js\342\031\370\201\235n\310\220\\\302U\237\213\016V]tu\254\014\325\020S\240\203KW\027N\326i\350\363M\236*\353|\214\306A\215\233\363\311\246!=\365$:\002\203+\342&bY\027\361A\234a\354\213M\336\345\323\252\304\241\230\355\3060\233\247\014\017%\t\2741o\210\256L8``\205\362\023\300[\222\206\017\227\230\202\232\037M\024a\341\030v\312*\225\024\"#\365$\315\207\260\031\n\245D\263\n\263\213\264\026|\013\010\226H\241S\344\003\207\375\370\001\312\260\260\022\324'\345\330\245\231h`1\302\377j\005e\017\r\256\232\0069O\013\r\245+\307B\331J$\272\252\202e\322\257\243\353\215{r\177Y\023\225\320`\027\314]Mx\323\331\220\363\262\223\342K\263\264\"\211\375\223O\260<\305/'\235\247\236\251\206\275r\032\250F\002|m\030\235^\231:\306\267Wh\014\007\004\304\351\221\363\226\200o\260v\270\256w\275t\030\307i\026/\345\n\241\"Z\230\253\035\215\307\2003I\221\341\2539\2509-Z\264/WL,X\345\021-\035\037ZS\231\007aK.\305\244\361\265\264F\347\360\004\237v+G'\202qa\232\200\377p\215\370\214\017r\241\354\021F\234\320\313\360g!\347\0343\017\217\2332>p@\n'x\014\363I\271\257\014O\333\020\016aW\350""\320\255\344L\025\274\366\274\251'$\333\341o\016\305\362!\302\250T/\004h9\032_\214P3%dz!;\264m\300\303\024m\306S\267\305\254\226\204bRY\014\273j*\273Tb\370\r\345&47\362\226#\307Y\035M\003\364J\351\010\321\0220\3015w\336\344\345p\3179\335`mZsD\200\005\305\016\364\206\211\213\234\206\214\302\311)\327\360'!,\256\215\213\370\240C>s{\177\377\333\247\377<\236\033\317\277\177\262r\322\356\355\366\322\376\263~k\360\233\341\326Yt>w\274\376z\341G\375\305\376\356x\341\336\211\351\277\350\037\216\357~0\372\340g\247\353\247/\007s\343\273?\356\357\215\036<\031.\277^\270\177\342{\313\307\353\337\336{\347{\037\001a\377\364\343\323\366`w \306\013\213\275\347\375w\373_]\034\327\377w\304\336\212\016\224{\357\344\027\275\335\343\271o\027\336y\367\336\311^\357\243\376J\377_\203\275\341\017\317\026\317\376z\276x\276;\236\277{\362\373\336ro\253\277t*\306\363w\216\333'\177\356m\226\212\177\277\367`\274\360\203\336\341k,\276\377\331\340\316\240\030n\014\375\331o\277i\234\357\217^\354\217\366\277\034}\331\0305\364H\033B=\034/\334\037\335_\036.\016w\207\215\263\277\234\3379\007\352\225\233\271\336\034\t\025\r\304\240=\204X\257\347\177\322?\034\261\307\303\367A\364`\264\373b<\377\341\350\303\237\236>\035,\017\326\211\344?z\277\356C\210O\206\017FO\266\276\321\243\275}\362\327\362\027\377\006\241rc\343";
-    PyObject *data = __Pyx_DecompressString(cstring, 1805, 1);
+    #elif (CYTHON_COMPRESS_STRINGS) != 0 /* compression: zlib (1818 bytes) */
+const char* const cstring = "x\332\325WKo\033\307\035\217\000\005V\023\303\016\032\001m\003\024\035\243\r\350\242\362\326\212\205\326M\025\025\262,\025B\321D\262\245\026I\213\016\206\273\263\344X\313\231\325\314,E\246\017\350\250#\217<\352\310#\217:\346\250#\217<\372#\344#\364\367\237]R\017J\256S\364\322\003g\347\361\177\277\371){V\244\251\264\254\255\344\021K\214tL\033\317d'7N2\347\255J\244\333\020\232\031\235uYl\245\360\222\tV/\221|Sx\246\034\213\215\366\252Q\230\3021\245YK\266\214\355F\300\"R\3029\325\320\314\033\006\344\344Q\240SB\020\313\n\250\"|d\225\027\365LV\000\245P\2515\2557\341*\235\310\016;R\276\311|7\227\254V\335{+\264\013j\\\240\224`\300PV\306\236%\252%\265SF\273\347\223\035\3738!\215\210@\t\264\331\312}\227\271\246\000i_\344\020.5\226\305]\3374:\022\326\212\356\366,\271\200\357\212<7\326\313d[\267E\246\022\3262\211\\\"\333\002X&\254\026\327\030H\325@\217d\255-\261\006\260&\300%G\230St \317\352\037\203\016\177\"\035L\312>7\014P\005<\004Z*U\240FR\301_\005\344\020\036~\253\0270hM%\035\356\274\260\276\366\235P\244N\276\003\202\343\231\024\351\333#X\221\250\302\001\036\207\020B\033\301\232d\367Df\252.-\202\001\256\246\360\203\245B\234i\266\263\271\363h\345\351\n\023:A8\274\202\r\035L\\\2173D\030\302\026V\251\027*\363\260\030\205\201\213\330v\312\272\246`ZB\020\204_\016\270\313\010\276)5s\322\323\206\325B\314\010\017\347q\240+\335\250U\376WmI\330[\"s2\372\242\360\201\221)t\002\226z\222\010\"\216%\250?\014\276\332\327!\206\201\204\274hK\213\020\365\262EgS'\261\037.\375.Z\253\375\\$\t\327d\002R\010\346a\217;\261\3112b\211\010\212D=^\275\224W\004T\n\264v\375z\022\316k\211r\304Y\006\376\215\230=\244xj\204H&)\241\024\202\317K\355C\232N\243\2255\223\272\213\205\376%\2576\274nl\321>\020Q\336\205>%\271\204tp\352k\311V?c\217gr@\033\270.\025E\346\031\347V&E,9gI\021\314\240\215~\004W\266\225\310\360\032+\255<\347\272h\345\335\210\307\306\312\250\005<\025\350\260T\250\254\364\227jQ\366\\\006+Z\002\331{\035\242\262\352\232\223Y\032\225\236\341\271\267K\341\014m\022\225 \2348\214\343\205\206X7\274i""\251\032M(}\323[n\224\366\227\036\014\230j\330\220\233\024\356K\344-O3h\366\252\010,.\253T]N\242\244\324I\260\2352\031J\255\202\241s\025\037d\360\336\377\227\206\345\265\025G\034\\\304\177\253\363j\331\203\222+\t0{G\205t\232\007W\336\257\336\302\210\246\260\261\\+\246I*\262\314\304\241\255\205\000$a\243\033^\313zL\024\253\256\030\255\277\334\330\336~\006\200=+\345\364[\246\316z\3260hf\315\326m\367\3214M\3124\342\374\r\220\250R\260\253\177\033Xr\021\212,/\303$Z%\3513\267\0265\244F\343\261\267\"\272\034\276\201y\270\277x\335\327\250\016[0\340\365\363\r\302\317B\314\010\275a\340rb>\335\\\227\342\326\207Y\206o\002\275\235\363\233\325\236\202\221\031\261\r\227\233Y\246r\247\334\037\236\323K\271^'s\363\355\254\320\267\302\315H|\033\344\177p\357-hW\264\334\021\026A 3\316w\272\035\374\236\243\307\362\317\321\030^\310\364\245<,$\362\227\346\214\350b\344@/\022\023b\223\204\340e\353\023Y\336\024\234W\355\023E_\3449\246\007\254\326txKiN\314\003c\360\325\r\031\262L\270\352s\321\312\252\213\256\216\225\241bb\n\264r\351\352\302\311:M\177\276\311Se\235\217\321A\250\203s>\3314\244\247\346DG`pE\334D,\353\">\2103\314\177\261\311\273|Z\23684\264\335\030\366\363\027N./\371TI*\002\241jA*\214$\242+\023\016l\030\252\374\004B-I\363\211KLA\375\221\206\216\260p\314Ce!K\n\221\005\362\264\241\257\244Y\022\366EQ\225hla\316\221\326B\264\002\262'R\350\024\271\00312~\200\222-\254\004\233I\351vi&\032X\214\360\277ZA\211D3\254&G\316\323B\303.U\020\300\036\225ltU\005\326\244\267G\327\233\374\344\376\262J*\241!0x\244\232\006\247s$\347e\327\305\227\346nE\022\373'\237`y\212_N\312O\235W\r\206\345\344P\215\017\370\3320f\2752u\214z\257\320D\016\010\210\323#\347-\001\367a\355p]\357z\3510\272\323\334^\312\025\242I\2640\203;\032\245\001g\222\"\303WsPsZ\264h_\256\230n\260\312#Z:>\264\2612g\302\226|\213\251\344ki\215\316\341\t>\355l\216N\004\343\302\344\001G\342\032!\034\037\344B\331#\214C\241\357\341\217E\3169\346#\0367e|\340\200\024N\360\030f\231r_\031\236\266!.\302\256\320\241\263\311\231\212y\355ySOH\266\303_""\"\n\367C\204Q\251^\010\327r\214\276\030\267f\312\315\364Bvh\333\200\207)\332\214\247\316\214\271.\t\205\247\262\030v\325\004w\251\034\361\033JSh\204\344-G\216\263:\232\006\350\2252\023\242%`\202k\356\274\311\313?\002\234\323\r\326\2465G\004XP\354@o\230\270\310i )\234\234r\r\177(\302\342\332\270\210\017:\3443\267\367\367\277}\372\317\343\271\361\374\373'+'\355\336n/\355?\353\267\006\277\031n\235E\347s\307\353\257\027~\324_\354\357\216\027\356\235\230\376\213\376\341\370\356\007\243\017~v\272~\372r07\276\373\343\376\336\350\301\223\341\362\353\205\373'\276\267|\274\376\355\275w\276\367\021\020\366O?>m\017v\007b\274\260\330{\336\177\267\377\325\305q\375\177G\354\255\350@\271\367N~\321\333=\236\373v\341\235w\357\235\354\365>\352\257\364\3775\330\033\376\360l\361\354\257\347\213\347\273\343\371\273'\277\357-\367\266\372K\247b<\177\347\270}\362\347\336f\251\370\367{\017\306\013?\350\035\276\306\342\373\237\r\356\014\212\341\306\320\237\375\366\233\306\371\376\350\305\376h\377\313\321\227\215QC\217\264!\324\303\361\302\375\321\375\345\341\342pw\3308\373\313\371\235s\240^\271\231\353\315\221P\321@\014\332C\210\365z\376'\375\303\021{<|\037D\017F\273/\306\363\037\216>\374\351\351\323\301\362`\235H\376\243\367\353>\204\370d\370`\364d\353\033=\332\333'\177-\177\361o3\023vH";
+    PyObject *data = __Pyx_DecompressString(cstring, 1818, 1);
     if (unlikely(!data)) __PYX_ERR(0, 1, __pyx_L1_error)
     const char* const bytes = __Pyx_PyBytes_AsString(data);
     #if !CYTHON_ASSUME_SAFE_MACROS
     if (likely(bytes)); else { Py_DECREF(data); __PYX_ERR(0, 1, __pyx_L1_error) }
     #endif
-    #else /* compression: none (4168 bytes) */
-const char* const bytes = ": Buffer view does not expose stridesCan only create a buffer that is contiguous in memory.Cannot assign to read-only memoryviewCannot create writable memory view from read-only memoryviewCannot index with type 'Cannot transpose memoryview with indirect dimensionsDimension %d is not directEmpty shape tuple for cython.arrayIndirect dimensions not supportedInvalid mode, expected 'c' or 'fortran', got Invalid shape in axis <MemoryView of No value specified for struct attribute 'idx_start'No value specified for struct attribute 'idx_end'No value specified for struct attribute 'is_leaf'No value specified for struct attribute 'radius'Note that Cython is deliberately stricter than PEP-484 and rejects subclasses of builtin types. If you need to pass subclasses then set the 'annotation_typing' directive to False.Out of bounds on buffer access (axis Unable to convert item to object(,?.>')add_note and  at 0xcollections.abc<contiguous and direct><contiguous and indirect>disableenablegc (got got differing extents in dimension hdbscan/_hdbscan_boruvka.pyxisenableditemsize <= 0 for cython.arrayno default __reduce__ due to non-trivial __cinit__numpy._core.multiarray failed to importnumpy._core.umath failed to import object>self.bounds_ptr,self.candidate_distance_ptr,self.candidate_neighbor_ptr,self.candidate_point_ptr,self.component_of_node_ptr,self.component_of_point_ptr,self.core_distance_ptr cannot be converted to a Python object for picklingself.bounds_ptr,self.candidate_distance_ptr,self.candidate_neighbor_ptr,self.candidate_point_ptr,self.component_of_node_ptr,self.component_of_point_ptr,self.core_distance_ptr,self.raw_data_ptr cannot be converted to a Python object for pickling<strided and direct><strided and direct or indirect><strided and indirect><stringsource>unable to allocate array data.unable to allocate shape and strides.ASCIIBallTreeBallTreeBoruvkaAlgorithmBallTreeBoruvkaAlgorithm.__reduce_cython__BallTreeBoruvkaAlgorithm.__setstate_cython__BallTreeBoruvkaAlgorithm.""_compute_bounds.<locals>.genexprBallTreeBoruvkaAlgorithm.spanning_treeBoruvkaUnionFindBoruvkaUnionFind.__reduce_cython__BoruvkaUnionFind.__setstate_cython__CoverTreeCoverTreeBoruvkaAlgorithmCoverTreeBoruvkaAlgorithm.__reduce_cython__CoverTreeBoruvkaAlgorithm.__setstate_cython__CoverTreeBoruvkaAlgorithm.spanning_treeCoverTree._cover_treeEllipsisKDTreeKDTreeBoruvkaAlgorithmKDTreeBoruvkaAlgorithm.__reduce_cython__KDTreeBoruvkaAlgorithm.__setstate_cython__KDTreeBoruvkaAlgorithm._compute_bounds.<locals>.genexprKDTreeBoruvkaAlgorithm.spanning_treeParallel__Pyx_PyDict_NextRefSequenceView.MemoryViewabcallocate_bufferalpha__annotate__appendapprox_min_span_treearangearrayasarrayascontiguousarrayasyncio.coroutinesbasebreadth_firstc__class____class_getitem__cline_in_tracebackclosecopy_core_dist_querycountdatadata_arrdelayed__dict___dictdist_metricsdoubledtypedtype_is_objectdualtreeemptyencodeenumerateerroreuclideanfind_all_k_nearest_neighborsflagsfloat64formatfortran__func__genexprget_metric__getstate__hdbscan._hdbscan_boruvkahdbscan.dist_metricsididx_arrayidx_endidx_start__import__indexinfint32int8intp_is_coroutineis_leafitemsitemsizeiterationjoblibjoinkleaf_size__main__max_nbytesmemviewmetricmin_samplesmode__module__n_jobsname__name__ndim__new__nextnode_boundsnode_datanonzeronpnum_componentsnum_nodesnumpyobjonespackpairwisepointspop__pyx_checksum__pyx_result__pyx_state__pyx_type__pyx_unpickle_BoruvkaUnionFind__pyx_unpickle_Enum__pyx_vtable____qualname__queryradius__reduce____reduce_cython____reduce_ex__registerrootselfsend__set_name__setdefault__setstate____setstate_cython__shapesizesklearn.neighborsspanning_treestartstatestepstopstruct__test__throwtreeuint8unpackupdateuse_setstatevaluevaluesvstackxzerosT{^:}\200\001\330\004\013\2104\210v\220Q\220f\230B\230m\2509\260F\270.\310\001\200A\340\010\031\230\024\230Q\330\010\016\210o\230R\230q\330\014\020\320\020$\240A\240S\250\001\330\014\035\230T\320!3\2601\340\010\017\210t\2201\200A\360\016\000\t\032\230\024\230U\240%\240v\250Q""\250a\330\010\024\220D\230\005\230Z\240v\250Q\250a\330\010\024\220A\330\010\016\210o\230R\230q\330\014\020\320\020$\240A\240S\250\001\330\014\035\230T\320!3\2601\340\010\017\210t\2201\200A\360\016\000\t\032\230\024\230U\240%\240v\250Q\250a\330\010\024\220D\230\005\230Z\240v\250Q\250a\330\010\016\210o\230R\230q\330\014\020\320\020$\240A\240S\250\001\330\014\035\230T\320!3\2601\340\010\017\210t\2201\200\001\330\004\n\210+\220Q\200\001\360\010\000\005\016\210T\220\032\2304\230~\250T\260\030\270\024\270\\\310\024\310Q\330\004\014\210G\2201\220F\230,\240a\330\004\007\200v\210W\220E\230\024\230Q\330\010\022\220!\330\010\027\220q\340\010\027\220t\230=\250\007\250u\260C\260t\270;\300g\310U\320RU\320UY\320Yg\320gn\320no\330\004\007\200q\330\010\017\320\0171\260\024\260Q\260g\270[\310\007\310q\340\010\017\320\0171\260\024\260Q\260g\270[\310\001\220\001\200\001\330\004.\250a\250v\260Q\200\001\340\004\037\230q\320 0\260\013\270;\300k\320QR\330\004\023\320\023#\2408\2501\250A\330\004\007\200|\2207\230!\330\0102\260!\3203F\300n\320TU\330\004\013\2101O";
+    #else /* compression: none (4212 bytes) */
+const char* const bytes = ": Buffer view does not expose stridesCan only create a buffer that is contiguous in memory.Cannot assign to read-only memoryviewCannot create writable memory view from read-only memoryviewCannot index with type 'Cannot transpose memoryview with indirect dimensionsDimension %d is not directEmpty shape tuple for cython.arrayIndirect dimensions not supportedInvalid mode, expected 'c' or 'fortran', got Invalid shape in axis <MemoryView of No value specified for struct attribute 'idx_start'No value specified for struct attribute 'idx_end'No value specified for struct attribute 'is_leaf'No value specified for struct attribute 'radius'Note that Cython is deliberately stricter than PEP-484 and rejects subclasses of builtin types. If you need to pass subclasses then set the 'annotation_typing' directive to False.Out of bounds on buffer access (axis Unable to convert item to object(,?.>')add_note and  at 0xcollections.abc<contiguous and direct><contiguous and indirect>disableenablegc (got got differing extents in dimension hdbscan/_hdbscan_boruvka.pyxisenableditemsize <= 0 for cython.arrayno default __reduce__ due to non-trivial __cinit__numpy._core.multiarray failed to importnumpy._core.umath failed to import object>self.bounds_ptr,self.candidate_distance_ptr,self.candidate_neighbor_ptr,self.candidate_point_ptr,self.component_of_node_ptr,self.component_of_point_ptr,self.core_distance_ptr cannot be converted to a Python object for picklingself.bounds_ptr,self.candidate_distance_ptr,self.candidate_neighbor_ptr,self.candidate_point_ptr,self.component_of_node_ptr,self.component_of_point_ptr,self.core_distance_ptr,self.raw_data_ptr cannot be converted to a Python object for pickling<strided and direct><strided and direct or indirect><strided and indirect><stringsource>unable to allocate array data.unable to allocate shape and strides.ASCIIBallTreeBallTreeBoruvkaAlgorithmBallTreeBoruvkaAlgorithm.__reduce_cython__BallTreeBoruvkaAlgorithm.__setstate_cython__BallTreeBoruvkaAlgorithm.""_compute_bounds.<locals>.genexprBallTreeBoruvkaAlgorithm.spanning_treeBoruvkaUnionFindBoruvkaUnionFind.__reduce_cython__BoruvkaUnionFind.__setstate_cython__CoverTreeCoverTreeBoruvkaAlgorithmCoverTreeBoruvkaAlgorithm.__reduce_cython__CoverTreeBoruvkaAlgorithm.__setstate_cython__CoverTreeBoruvkaAlgorithm.spanning_treeCoverTree._cover_treeEllipsisKDTreeKDTreeBoruvkaAlgorithmKDTreeBoruvkaAlgorithm.__reduce_cython__KDTreeBoruvkaAlgorithm.__setstate_cython__KDTreeBoruvkaAlgorithm._compute_bounds.<locals>.genexprKDTreeBoruvkaAlgorithm.spanning_treeParallel__Pyx_PyDict_NextRefSequenceView.MemoryViewabcalgorithmallocate_bufferalpha__annotate__appendapprox_min_span_treearangearrayasarrayascontiguousarrayasyncio.coroutinesbasebreadth_firstc__class____class_getitem__cline_in_tracebackclosecopy_core_dist_querycountcover_tree_query_algorithmdatadata_arrdelayed__dict___dictdist_metricsdoubledtypedtype_is_objectdual_treedualtreeemptyencodeenumerateerroreuclideanfind_all_k_nearest_neighborsflagsfloat64formatfortran__func__genexprget_metric__getstate__hdbscan._hdbscan_boruvkahdbscan.dist_metricsididx_arrayidx_endidx_start__import__indexinfint32int8intp_is_coroutineis_leafitemsitemsizeiterationjoblibjoinkleaf_size__main__max_nbytesmemviewmetricmin_samplesmode__module__n_jobsname__name__ndim__new__nextnode_boundsnode_datanonzeronpnum_componentsnum_nodesnumpyobjonespackpairwisepointspop__pyx_checksum__pyx_result__pyx_state__pyx_type__pyx_unpickle_BoruvkaUnionFind__pyx_unpickle_Enum__pyx_vtable____qualname__queryradius__reduce____reduce_cython____reduce_ex__registerrootselfsend__set_name__setdefault__setstate____setstate_cython__shapesizesklearn.neighborsspanning_treestartstatestepstopstruct__test__throwtreeuint8unpackupdateuse_setstatevaluevaluesvstackxzerosT{^:}\200\001\330\004\013\2104\210v\220Q\220f\230B\230m\2509\260F\270.\310\001\200A\340\010\031\230\024\230Q\330\010\016\210o\230R\230q\330\014\020\320\020$\240A\240S\250\001\330\014\035\230T\320!3\2601\340\010\017\210t\2201\200A""\360\016\000\t\032\230\024\230U\240%\240v\250Q\250a\330\010\024\220D\230\005\230Z\240v\250Q\250a\330\010\024\220A\330\010\016\210o\230R\230q\330\014\020\320\020$\240A\240S\250\001\330\014\035\230T\320!3\2601\340\010\017\210t\2201\200A\360\016\000\t\032\230\024\230U\240%\240v\250Q\250a\330\010\024\220D\230\005\230Z\240v\250Q\250a\330\010\016\210o\230R\230q\330\014\020\320\020$\240A\240S\250\001\330\014\035\230T\320!3\2601\340\010\017\210t\2201\200\001\330\004\n\210+\220Q\200\001\360\010\000\005\016\210T\220\032\2304\230~\250T\260\030\270\024\270\\\310\024\310Q\330\004\014\210G\2201\220F\230,\240a\330\004\007\200v\210W\220E\230\024\230Q\330\010\022\220!\330\010\027\220q\340\010\027\220t\230=\250\007\250u\260C\260t\270;\300g\310U\320RU\320UY\320Yg\320gn\320no\330\004\007\200q\330\010\017\320\0171\260\024\260Q\260g\270[\310\007\310q\340\010\017\320\0171\260\024\260Q\260g\270[\310\001\220\001\200\001\330\004.\250a\250v\260Q\200\001\340\004\037\230q\320 0\260\013\270;\300k\320QR\330\004\023\320\023#\2408\2501\250A\330\004\007\200|\2207\230!\330\0102\260!\3203F\300n\320TU\330\004\013\2101O";
     PyObject *data = NULL;
     CYTHON_UNUSED_VAR(__Pyx_DecompressString);
     #endif
     PyObject **stringtab = __pyx_mstate->__pyx_string_tab;
     Py_ssize_t pos = 0;
-    for (int i = 0; i < 214; i++) {
+    for (int i = 0; i < 217; i++) {
       Py_ssize_t bytes_length = index[i].length;
       PyObject *string = PyUnicode_DecodeUTF8(bytes + pos, bytes_length, NULL);
       if (likely(string) && i >= 53) PyUnicode_InternInPlace(&string);
@@ -48515,7 +48715,7 @@ const char* const bytes = ": Buffer view does not expose stridesCan only create 
       stringtab[i] = string;
       pos += bytes_length;
     }
-    for (int i = 214; i < 229; i++) {
+    for (int i = 217; i < 232; i++) {
       Py_ssize_t bytes_length = index[i].length;
       PyObject *string = PyBytes_FromStringAndSize(bytes + pos, bytes_length);
       stringtab[i] = string;
@@ -48526,14 +48726,14 @@ const char* const bytes = ": Buffer view does not expose stridesCan only create 
       }
     }
     Py_XDECREF(data);
-    for (Py_ssize_t i = 0; i < 229; i++) {
+    for (Py_ssize_t i = 0; i < 232; i++) {
       if (unlikely(PyObject_Hash(stringtab[i]) == -1)) {
         __PYX_ERR(0, 1, __pyx_L1_error)
       }
     }
     #if CYTHON_IMMORTAL_CONSTANTS
     {
-      PyObject **table = stringtab + 214;
+      PyObject **table = stringtab + 217;
       for (Py_ssize_t i=0; i<15; ++i) {
         #if PY_VERSION_HEX >= 0x030F0000
         PyUnstable_SetImmortal(table[i]);
@@ -48679,7 +48879,7 @@ static int __Pyx_CreateCodeObjects(__pyx_mstatetype *__pyx_mstate) {
     __pyx_mstate_global->__pyx_codeobj_tab[10] = __Pyx_PyCode_New(descr, varnames, __pyx_mstate->__pyx_kp_u_stringsource, __pyx_mstate->__pyx_n_u_setstate_cython, __pyx_mstate->__pyx_kp_b_iso88591_Q, tuple_dedup_map); if (unlikely(!__pyx_mstate_global->__pyx_codeobj_tab[10])) goto bad;
   }
   {
-    const __Pyx_PyCode_New_function_description descr = {1, 0, 0, 1, (unsigned int)(CO_OPTIMIZED|CO_NEWLOCALS), 1983};
+    const __Pyx_PyCode_New_function_description descr = {1, 0, 0, 1, (unsigned int)(CO_OPTIMIZED|CO_NEWLOCALS), 1986};
     PyObject* const varnames[] = {__pyx_mstate->__pyx_n_u_self};
     __pyx_mstate_global->__pyx_codeobj_tab[11] = __Pyx_PyCode_New(descr, varnames, __pyx_mstate->__pyx_kp_u_hdbscan__hdbscan_boruvka_pyx, __pyx_mstate->__pyx_n_u_spanning_tree, __pyx_mstate->__pyx_kp_b_iso88591_A_Q_oRq_AS_T_31_t1, tuple_dedup_map); if (unlikely(!__pyx_mstate_global->__pyx_codeobj_tab[11])) goto bad;
   }

@@ -34,20 +34,21 @@ def nan_reverse_plateau_start_covertree(X, algorithm="dual_tree"):
     # Construct CoverTree
     ct = CoverTree.build(X)
 
-    r = 1
+    r = 0
+    K = 0
+    nn_list_K = None
     nb = np.zeros(n, dtype=int)
     rep = 0
     prev_cnt = None
     plateau_start = 1
     
-    while True:
-        if r >= n:
-            break
+    while r < n - 1:
+        r += 1
+        if r > K:
+            K = int(min(max(r, int(max(K, 4) * 2.0)), n - 1))
+            nn_list_K, _ = ct.find_all_k_nearest_neighbors(int(K), algorithm=algorithm)
             
-        # Query the pre-built model with k=r neighbors (excluding self)
-        nn_list_r, _ = ct.find_all_k_nearest_neighbors(int(r), algorithm=algorithm)
-         
-        y_array = nn_list_r[:, r - 1]
+        y_array = nn_list_K[:, r - 1]
         for y in y_array:
             nb[y] += 1
             
@@ -60,13 +61,11 @@ def nan_reverse_plateau_start_covertree(X, algorithm="dual_tree"):
         else:
             rep += 1
 
-        if cnt_r == 0 :
+        if cnt_r == 0:
             return r, ct
         
         if rep >= sqrt(max(1, r - rep)):
             return plateau_start, ct
-
-        r += 1
 
     return plateau_start, ct
 
@@ -117,7 +116,8 @@ def run_shared_covertree_pipeline(X, labels=None, query_algorithm="dual_tree"):
         metric='euclidean',
         min_cluster_size=min_pts,
         min_samples=min_pts,
-        cover_tree=ct
+        cover_tree=ct,
+        cover_tree_query_algorithm=query_algorithm
     )
     clusterer.fit(X)
     scores = np.nan_to_num(clusterer.outlier_scores_, nan=0.0)

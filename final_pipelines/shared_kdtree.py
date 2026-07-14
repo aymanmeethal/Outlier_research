@@ -29,22 +29,27 @@ def nan_reverse_plateau_start_with_tree(X):
     # Pre-build sklearn KDTree
     tree = KDTree(X, metric='euclidean')
     
-    r = 1
+    r = 0
+    K = 0
+    indices_K = None
     nb = np.zeros(n, dtype=int)
     rep = 0
     prev_cnt = None
     plateau_start = 1
     
-    while True:
-        if r >= n:
-            break
+    while r < n - 1:
+        r += 1
+        if r > K:
+            K = int(min(max(r, int(max(K, 4) * 2.0)), n - 1))
+            _, indices_K = tree.query(X, k=int(K + 1))
             
-        _, indices_r = tree.query(X, k=int(r + 1))
+        indices_r = indices_K[:, :r + 1]
         mask = (indices_r == np.arange(n)[:, None])
-        sorted_indices = np.argsort(mask, axis=1, kind='stable')
-        nn_list_r = np.take_along_axis(indices_r, sorted_indices, axis=1)[:, :r]
+        has_self = np.any(mask, axis=1)
+        col_indices = np.argmax(mask, axis=1)
+        col_indices = np.where(has_self, col_indices, r + 1)
+        y_array = np.where(col_indices < r, indices_r[:, r], indices_r[:, r - 1])
         
-        y_array = nn_list_r[:, r - 1]
         for y in y_array:
             nb[y] += 1
             
@@ -57,13 +62,11 @@ def nan_reverse_plateau_start_with_tree(X):
         else:
             rep += 1
 
-        if cnt_r == 0 :
+        if cnt_r == 0:
             return r, tree
         
         if rep >= sqrt(max(1, r - rep)):
             return plateau_start, tree
-
-        r += 1
 
     return plateau_start, tree
 

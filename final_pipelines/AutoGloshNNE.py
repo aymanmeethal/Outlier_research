@@ -25,22 +25,25 @@ def run_algorithm_1(X):
     # Fit Nearest Neighbors on the entire dataset using kd_tree algorithm
     nbrs = NearestNeighbors(n_neighbors=min(2, n), metric='euclidean', algorithm='kd_tree').fit(X)
     
-    r = 1
+    r = 0
+    K = 0
+    indices_K = None
     nb = np.zeros(n, dtype=int)
     count = {0: n}
     
-    while True:
-        if r >= n:
-            break
+    while r < n - 1:
+        r += 1
+        if r > K:
+            K = int(min(max(r, int(max(K, 4) * 2.0)), n - 1))
+            _, indices_K = nbrs.kneighbors(X, n_neighbors=int(K + 1))
             
-        # Query r+1 neighbors in the loop
-        _, indices = nbrs.kneighbors(X, n_neighbors=int(r + 1))
-        mask = (indices == np.arange(n)[:, None])
-        sorted_indices = np.argsort(mask, axis=1, kind='stable')
-        nn_list_r = np.take_along_axis(indices , sorted_indices, axis=1)[:, :r]
+        indices_r = indices_K[:, :r + 1]
+        mask = (indices_r == np.arange(n)[:, None])
+        has_self = np.any(mask, axis=1)
+        col_indices = np.argmax(mask, axis=1)
+        col_indices = np.where(has_self, col_indices, r + 1)
+        y_array = np.where(col_indices < r, indices_r[:, r], indices_r[:, r - 1])
         
-        # Find the r-th neighbor y of x
-        y_array = nn_list_r[:, r - 1]
         for y in y_array:
             nb[y] += 1
             
@@ -49,8 +52,6 @@ def run_algorithm_1(X):
         
         if cnt_r == 0 or cnt_r == count[r - 1]:
             break
-        
-        r += 1
         
     return r
 
