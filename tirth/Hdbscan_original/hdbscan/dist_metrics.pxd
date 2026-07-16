@@ -31,24 +31,19 @@ DTYPE = np.double
 #
 #  We use these for the default (euclidean) case so that they can be
 #  inlined.  This leads to faster computation for the most common case
+cdef extern from "hdbscan_avx_dist.h" nogil:
+    double eucl_avx2(const double* a, const double* b, Py_ssize_t n)
+    double eucl_sq_avx2(const double* a, const double* b, Py_ssize_t n)
+
+
 cdef inline DTYPE_t euclidean_dist(DTYPE_t* x1, DTYPE_t* x2,
                                    ITYPE_t size) except -1 nogil:
-    cdef DTYPE_t tmp, d=0
-    cdef np.intp_t j
-    for j in range(size):
-        tmp = x1[j] - x2[j]
-        d += tmp * tmp
-    return sqrt(d)
+    return eucl_avx2(x1, x2, size)
 
 
 cdef inline DTYPE_t euclidean_rdist(DTYPE_t* x1, DTYPE_t* x2,
                                     ITYPE_t size) except -1 nogil:
-    cdef DTYPE_t tmp, d=0
-    cdef np.intp_t j
-    for j in range(size):
-        tmp = x1[j] - x2[j]
-        d += tmp * tmp
-    return d
+    return eucl_sq_avx2(x1, x2, size)
 
 
 cdef inline DTYPE_t euclidean_dist_to_rdist(DTYPE_t dist) except -1 nogil:

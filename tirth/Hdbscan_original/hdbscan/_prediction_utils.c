@@ -9,7 +9,12 @@
                 "NPY_1_7_API_VERSION"
             ]
         ],
-        "depends": [],
+        "depends": [
+            "hdbscan\\avx_dist.h"
+        ],
+        "include_dirs": [
+            "hdbscan"
+        ],
         "name": "hdbscan._prediction_utils",
         "sources": [
             "hdbscan/_prediction_utils.pyx"
@@ -1147,6 +1152,7 @@ static int __Pyx_init_co_variables(void) {
 #include "numpy/arrayscalars.h"
 #include "numpy/ufuncobject.h"
 #include <math.h>
+#include "avx_dist.h"
 #include <float.h>
 #include "pythread.h"
 #include <stdlib.h>
@@ -1932,7 +1938,7 @@ struct __pyx_opt_args_7hdbscan_17_prediction_utils_all_points_outlier_membership
   __pyx_t_5numpy_intp_t softmax;
 };
 
-/* "hdbscan/dist_metrics.pxd":64
+/* "hdbscan/dist_metrics.pxd":59
  * ######################################################################
  * # DistanceMetric base class
  * cdef class DistanceMetric:             # <<<<<<<<<<<<<<
@@ -2030,7 +2036,7 @@ struct __pyx_memoryviewslice_obj {
 
 
 
-/* "hdbscan/dist_metrics.pxd":64
+/* "hdbscan/dist_metrics.pxd":59
  * ######################################################################
  * # DistanceMetric base class
  * cdef class DistanceMetric:             # <<<<<<<<<<<<<<
@@ -18596,79 +18602,33 @@ static CYTHON_INLINE NPY_DATETIMEUNIT __pyx_f_5numpy_get_datetime64_unit(PyObjec
   return __pyx_r;
 }
 
-/* "hdbscan/dist_metrics.pxd":34
- * #  We use these for the default (euclidean) case so that they can be
- * #  inlined.  This leads to faster computation for the most common case
+/* "hdbscan/dist_metrics.pxd":39
+ * 
+ * 
  * cdef inline DTYPE_t euclidean_dist(DTYPE_t* x1, DTYPE_t* x2,             # <<<<<<<<<<<<<<
  *                                    ITYPE_t size) except -1 nogil:
- *     cdef DTYPE_t tmp, d=0
+ *     return eucl_avx2(x1, x2, size)
 */
 
 static CYTHON_INLINE __pyx_t_7hdbscan_12dist_metrics_DTYPE_t __pyx_f_7hdbscan_12dist_metrics_euclidean_dist(__pyx_t_7hdbscan_12dist_metrics_DTYPE_t *__pyx_v_x1, __pyx_t_7hdbscan_12dist_metrics_DTYPE_t *__pyx_v_x2, __pyx_t_7hdbscan_12dist_metrics_ITYPE_t __pyx_v_size) {
-  __pyx_t_7hdbscan_12dist_metrics_DTYPE_t __pyx_v_tmp;
-  __pyx_t_7hdbscan_12dist_metrics_DTYPE_t __pyx_v_d;
-  __pyx_t_5numpy_intp_t __pyx_v_j;
   __pyx_t_7hdbscan_12dist_metrics_DTYPE_t __pyx_r;
-  __pyx_t_7hdbscan_12dist_metrics_ITYPE_t __pyx_t_1;
-  __pyx_t_7hdbscan_12dist_metrics_ITYPE_t __pyx_t_2;
-  __pyx_t_5numpy_intp_t __pyx_t_3;
-
-  /* "hdbscan/dist_metrics.pxd":36
- * cdef inline DTYPE_t euclidean_dist(DTYPE_t* x1, DTYPE_t* x2,
- *                                    ITYPE_t size) except -1 nogil:
- *     cdef DTYPE_t tmp, d=0             # <<<<<<<<<<<<<<
- *     cdef np.intp_t j
- *     for j in range(size):
-*/
-  __pyx_v_d = 0.0;
-
-  /* "hdbscan/dist_metrics.pxd":38
- *     cdef DTYPE_t tmp, d=0
- *     cdef np.intp_t j
- *     for j in range(size):             # <<<<<<<<<<<<<<
- *         tmp = x1[j] - x2[j]
- *         d += tmp * tmp
-*/
-  __pyx_t_1 = __pyx_v_size;
-  __pyx_t_2 = __pyx_t_1;
-  for (__pyx_t_3 = 0; __pyx_t_3 < __pyx_t_2; __pyx_t_3+=1) {
-    __pyx_v_j = __pyx_t_3;
-
-    /* "hdbscan/dist_metrics.pxd":39
- *     cdef np.intp_t j
- *     for j in range(size):
- *         tmp = x1[j] - x2[j]             # <<<<<<<<<<<<<<
- *         d += tmp * tmp
- *     return sqrt(d)
-*/
-    __pyx_v_tmp = ((__pyx_v_x1[__pyx_v_j]) - (__pyx_v_x2[__pyx_v_j]));
-
-    /* "hdbscan/dist_metrics.pxd":40
- *     for j in range(size):
- *         tmp = x1[j] - x2[j]
- *         d += tmp * tmp             # <<<<<<<<<<<<<<
- *     return sqrt(d)
- * 
-*/
-    __pyx_v_d = (__pyx_v_d + (__pyx_v_tmp * __pyx_v_tmp));
-  }
 
   /* "hdbscan/dist_metrics.pxd":41
- *         tmp = x1[j] - x2[j]
- *         d += tmp * tmp
- *     return sqrt(d)             # <<<<<<<<<<<<<<
+ * cdef inline DTYPE_t euclidean_dist(DTYPE_t* x1, DTYPE_t* x2,
+ *                                    ITYPE_t size) except -1 nogil:
+ *     return eucl_avx2(x1, x2, size)             # <<<<<<<<<<<<<<
  * 
  * 
 */
-  __pyx_r = sqrt(__pyx_v_d);
+  __pyx_r = eucl_avx2(__pyx_v_x1, __pyx_v_x2, __pyx_v_size);
   goto __pyx_L0;
 
-  /* "hdbscan/dist_metrics.pxd":34
- * #  We use these for the default (euclidean) case so that they can be
- * #  inlined.  This leads to faster computation for the most common case
+  /* "hdbscan/dist_metrics.pxd":39
+ * 
+ * 
  * cdef inline DTYPE_t euclidean_dist(DTYPE_t* x1, DTYPE_t* x2,             # <<<<<<<<<<<<<<
  *                                    ITYPE_t size) except -1 nogil:
- *     cdef DTYPE_t tmp, d=0
+ *     return eucl_avx2(x1, x2, size)
 */
 
   /* function exit code */
@@ -18681,66 +18641,20 @@ static CYTHON_INLINE __pyx_t_7hdbscan_12dist_metrics_DTYPE_t __pyx_f_7hdbscan_12
  * 
  * cdef inline DTYPE_t euclidean_rdist(DTYPE_t* x1, DTYPE_t* x2,             # <<<<<<<<<<<<<<
  *                                     ITYPE_t size) except -1 nogil:
- *     cdef DTYPE_t tmp, d=0
+ *     return eucl_sq_avx2(x1, x2, size)
 */
 
 static CYTHON_INLINE __pyx_t_7hdbscan_12dist_metrics_DTYPE_t __pyx_f_7hdbscan_12dist_metrics_euclidean_rdist(__pyx_t_7hdbscan_12dist_metrics_DTYPE_t *__pyx_v_x1, __pyx_t_7hdbscan_12dist_metrics_DTYPE_t *__pyx_v_x2, __pyx_t_7hdbscan_12dist_metrics_ITYPE_t __pyx_v_size) {
-  __pyx_t_7hdbscan_12dist_metrics_DTYPE_t __pyx_v_tmp;
-  __pyx_t_7hdbscan_12dist_metrics_DTYPE_t __pyx_v_d;
-  __pyx_t_5numpy_intp_t __pyx_v_j;
   __pyx_t_7hdbscan_12dist_metrics_DTYPE_t __pyx_r;
-  __pyx_t_7hdbscan_12dist_metrics_ITYPE_t __pyx_t_1;
-  __pyx_t_7hdbscan_12dist_metrics_ITYPE_t __pyx_t_2;
-  __pyx_t_5numpy_intp_t __pyx_t_3;
 
   /* "hdbscan/dist_metrics.pxd":46
  * cdef inline DTYPE_t euclidean_rdist(DTYPE_t* x1, DTYPE_t* x2,
  *                                     ITYPE_t size) except -1 nogil:
- *     cdef DTYPE_t tmp, d=0             # <<<<<<<<<<<<<<
- *     cdef np.intp_t j
- *     for j in range(size):
-*/
-  __pyx_v_d = 0.0;
-
-  /* "hdbscan/dist_metrics.pxd":48
- *     cdef DTYPE_t tmp, d=0
- *     cdef np.intp_t j
- *     for j in range(size):             # <<<<<<<<<<<<<<
- *         tmp = x1[j] - x2[j]
- *         d += tmp * tmp
-*/
-  __pyx_t_1 = __pyx_v_size;
-  __pyx_t_2 = __pyx_t_1;
-  for (__pyx_t_3 = 0; __pyx_t_3 < __pyx_t_2; __pyx_t_3+=1) {
-    __pyx_v_j = __pyx_t_3;
-
-    /* "hdbscan/dist_metrics.pxd":49
- *     cdef np.intp_t j
- *     for j in range(size):
- *         tmp = x1[j] - x2[j]             # <<<<<<<<<<<<<<
- *         d += tmp * tmp
- *     return d
-*/
-    __pyx_v_tmp = ((__pyx_v_x1[__pyx_v_j]) - (__pyx_v_x2[__pyx_v_j]));
-
-    /* "hdbscan/dist_metrics.pxd":50
- *     for j in range(size):
- *         tmp = x1[j] - x2[j]
- *         d += tmp * tmp             # <<<<<<<<<<<<<<
- *     return d
- * 
-*/
-    __pyx_v_d = (__pyx_v_d + (__pyx_v_tmp * __pyx_v_tmp));
-  }
-
-  /* "hdbscan/dist_metrics.pxd":51
- *         tmp = x1[j] - x2[j]
- *         d += tmp * tmp
- *     return d             # <<<<<<<<<<<<<<
+ *     return eucl_sq_avx2(x1, x2, size)             # <<<<<<<<<<<<<<
  * 
  * 
 */
-  __pyx_r = __pyx_v_d;
+  __pyx_r = eucl_sq_avx2(__pyx_v_x1, __pyx_v_x2, __pyx_v_size);
   goto __pyx_L0;
 
   /* "hdbscan/dist_metrics.pxd":44
@@ -18748,7 +18662,7 @@ static CYTHON_INLINE __pyx_t_7hdbscan_12dist_metrics_DTYPE_t __pyx_f_7hdbscan_12
  * 
  * cdef inline DTYPE_t euclidean_rdist(DTYPE_t* x1, DTYPE_t* x2,             # <<<<<<<<<<<<<<
  *                                     ITYPE_t size) except -1 nogil:
- *     cdef DTYPE_t tmp, d=0
+ *     return eucl_sq_avx2(x1, x2, size)
 */
 
   /* function exit code */
@@ -18756,7 +18670,7 @@ static CYTHON_INLINE __pyx_t_7hdbscan_12dist_metrics_DTYPE_t __pyx_f_7hdbscan_12
   return __pyx_r;
 }
 
-/* "hdbscan/dist_metrics.pxd":54
+/* "hdbscan/dist_metrics.pxd":49
  * 
  * 
  * cdef inline DTYPE_t euclidean_dist_to_rdist(DTYPE_t dist) except -1 nogil:             # <<<<<<<<<<<<<<
@@ -18767,7 +18681,7 @@ static CYTHON_INLINE __pyx_t_7hdbscan_12dist_metrics_DTYPE_t __pyx_f_7hdbscan_12
 static CYTHON_INLINE __pyx_t_7hdbscan_12dist_metrics_DTYPE_t __pyx_f_7hdbscan_12dist_metrics_euclidean_dist_to_rdist(__pyx_t_7hdbscan_12dist_metrics_DTYPE_t __pyx_v_dist) {
   __pyx_t_7hdbscan_12dist_metrics_DTYPE_t __pyx_r;
 
-  /* "hdbscan/dist_metrics.pxd":55
+  /* "hdbscan/dist_metrics.pxd":50
  * 
  * cdef inline DTYPE_t euclidean_dist_to_rdist(DTYPE_t dist) except -1 nogil:
  *     return dist * dist             # <<<<<<<<<<<<<<
@@ -18777,7 +18691,7 @@ static CYTHON_INLINE __pyx_t_7hdbscan_12dist_metrics_DTYPE_t __pyx_f_7hdbscan_12
   __pyx_r = (__pyx_v_dist * __pyx_v_dist);
   goto __pyx_L0;
 
-  /* "hdbscan/dist_metrics.pxd":54
+  /* "hdbscan/dist_metrics.pxd":49
  * 
  * 
  * cdef inline DTYPE_t euclidean_dist_to_rdist(DTYPE_t dist) except -1 nogil:             # <<<<<<<<<<<<<<
@@ -18790,7 +18704,7 @@ static CYTHON_INLINE __pyx_t_7hdbscan_12dist_metrics_DTYPE_t __pyx_f_7hdbscan_12
   return __pyx_r;
 }
 
-/* "hdbscan/dist_metrics.pxd":58
+/* "hdbscan/dist_metrics.pxd":53
  * 
  * 
  * cdef inline DTYPE_t euclidean_rdist_to_dist(DTYPE_t dist) except -1:             # <<<<<<<<<<<<<<
@@ -18801,7 +18715,7 @@ static CYTHON_INLINE __pyx_t_7hdbscan_12dist_metrics_DTYPE_t __pyx_f_7hdbscan_12
 static CYTHON_INLINE __pyx_t_7hdbscan_12dist_metrics_DTYPE_t __pyx_f_7hdbscan_12dist_metrics_euclidean_rdist_to_dist(__pyx_t_7hdbscan_12dist_metrics_DTYPE_t __pyx_v_dist) {
   __pyx_t_7hdbscan_12dist_metrics_DTYPE_t __pyx_r;
 
-  /* "hdbscan/dist_metrics.pxd":59
+  /* "hdbscan/dist_metrics.pxd":54
  * 
  * cdef inline DTYPE_t euclidean_rdist_to_dist(DTYPE_t dist) except -1:
  *     return sqrt(dist)             # <<<<<<<<<<<<<<
@@ -18811,7 +18725,7 @@ static CYTHON_INLINE __pyx_t_7hdbscan_12dist_metrics_DTYPE_t __pyx_f_7hdbscan_12
   __pyx_r = sqrt(__pyx_v_dist);
   goto __pyx_L0;
 
-  /* "hdbscan/dist_metrics.pxd":58
+  /* "hdbscan/dist_metrics.pxd":53
  * 
  * 
  * cdef inline DTYPE_t euclidean_rdist_to_dist(DTYPE_t dist) except -1:             # <<<<<<<<<<<<<<
@@ -25841,7 +25755,7 @@ static int __Pyx_modinit_type_import_code(__pyx_mstatetype *__pyx_mstate) {
   #endif
   __Pyx_ImportType_CheckSize_Ignore_3_2_8); if (!__pyx_mstate->__pyx_ptype_5numpy_ufunc) __PYX_ERR(2, 908, __pyx_L1_error)
   __Pyx_DECREF(__pyx_t_1); __pyx_t_1 = 0;
-  __pyx_t_1 = PyImport_ImportModule("hdbscan.dist_metrics"); if (unlikely(!__pyx_t_1)) __PYX_ERR(4, 64, __pyx_L1_error)
+  __pyx_t_1 = PyImport_ImportModule("hdbscan.dist_metrics"); if (unlikely(!__pyx_t_1)) __PYX_ERR(4, 59, __pyx_L1_error)
   __Pyx_GOTREF(__pyx_t_1);
   __pyx_mstate->__pyx_ptype_7hdbscan_12dist_metrics_DistanceMetric = __Pyx_ImportType_3_2_8(__pyx_t_1, "hdbscan.dist_metrics", "DistanceMetric",
   #if defined(PYPY_VERSION_NUM) && PYPY_VERSION_NUM < 0x050B0000
@@ -25851,8 +25765,8 @@ static int __Pyx_modinit_type_import_code(__pyx_mstatetype *__pyx_mstate) {
   #else
   sizeof(struct __pyx_obj_7hdbscan_12dist_metrics_DistanceMetric), __PYX_GET_STRUCT_ALIGNMENT_3_2_8(struct __pyx_obj_7hdbscan_12dist_metrics_DistanceMetric),
   #endif
-  __Pyx_ImportType_CheckSize_Warn_3_2_8); if (!__pyx_mstate->__pyx_ptype_7hdbscan_12dist_metrics_DistanceMetric) __PYX_ERR(4, 64, __pyx_L1_error)
-  __pyx_vtabptr_7hdbscan_12dist_metrics_DistanceMetric = (struct __pyx_vtabstruct_7hdbscan_12dist_metrics_DistanceMetric*)__Pyx_GetVtable(__pyx_mstate->__pyx_ptype_7hdbscan_12dist_metrics_DistanceMetric); if (unlikely(!__pyx_vtabptr_7hdbscan_12dist_metrics_DistanceMetric)) __PYX_ERR(4, 64, __pyx_L1_error)
+  __Pyx_ImportType_CheckSize_Warn_3_2_8); if (!__pyx_mstate->__pyx_ptype_7hdbscan_12dist_metrics_DistanceMetric) __PYX_ERR(4, 59, __pyx_L1_error)
+  __pyx_vtabptr_7hdbscan_12dist_metrics_DistanceMetric = (struct __pyx_vtabstruct_7hdbscan_12dist_metrics_DistanceMetric*)__Pyx_GetVtable(__pyx_mstate->__pyx_ptype_7hdbscan_12dist_metrics_DistanceMetric); if (unlikely(!__pyx_vtabptr_7hdbscan_12dist_metrics_DistanceMetric)) __PYX_ERR(4, 59, __pyx_L1_error)
   __Pyx_DECREF(__pyx_t_1); __pyx_t_1 = 0;
   __Pyx_RefNannyFinishContext();
   return 0;

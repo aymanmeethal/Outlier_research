@@ -1469,6 +1469,7 @@ cdef class CoverTreeBoruvkaAlgorithm (object):
 
     cdef object tree
     cdef object cover_tree_query_algorithm
+    cdef object _precomputed_neighbors
     cdef dist_metrics.DistanceMetric dist
     cdef np.ndarray _data
     cdef np.double_t[:, ::1] _raw_data
@@ -1535,10 +1536,12 @@ cdef class CoverTreeBoruvkaAlgorithm (object):
 
     def __init__(self, tree, min_samples=5, metric='euclidean',
                  alpha=1.0, approx_min_span_tree=False, n_jobs=4,
+                 neighbors=None,
                  cover_tree_query_algorithm="dual_tree",
                  **kwargs):
         self.tree = tree
         self.cover_tree_query_algorithm = cover_tree_query_algorithm
+        self._precomputed_neighbors = neighbors
         self._data = np.ascontiguousarray(self.tree.data_arr, dtype=np.float64)
         self._raw_data = self._data
         self.min_samples = min_samples
@@ -1692,7 +1695,11 @@ cdef class CoverTreeBoruvkaAlgorithm (object):
         cdef np.ndarray[np.intp_t, ndim=2] knn_indices
         cdef np.ndarray[np.double_t, ndim=2] knn_dist
 
-        knn_indices, knn_dist = self.tree.find_all_k_nearest_neighbors(k=self.min_samples, algorithm=self.cover_tree_query_algorithm)
+        if self._precomputed_neighbors is not None:
+            knn_indices = np.ascontiguousarray(self._precomputed_neighbors[0][:, :self.min_samples], dtype=np.intp)
+            knn_dist = np.ascontiguousarray(self._precomputed_neighbors[1][:, :self.min_samples], dtype=np.double)
+        else:
+            knn_indices, knn_dist = self.tree.find_all_k_nearest_neighbors(k=self.min_samples, algorithm=self.cover_tree_query_algorithm)
 
         self.neighbor_arr = knn_indices
         self.core_distance_arr = knn_dist[:, self.min_samples - 1].copy()
