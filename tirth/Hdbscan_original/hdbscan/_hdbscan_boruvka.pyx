@@ -1586,13 +1586,14 @@ cdef class CoverTreeBoruvkaAlgorithm (object):
         self.candidate_distance_ptr = <np.double_t *> &self.candidate_distance[0]
         self.candidate_neighbor_ptr = <np.intp_t *> &self.candidate_neighbor[0]
         self.candidate_point_ptr = <np.intp_t *> &self.candidate_point[0]
-        self.core_distance_ptr = <np.double_t *> &self.core_distance[0]
         self.bounds_ptr = <np.double_t *> &self.bounds[0]
         self.raw_data_ptr = <np.double_t *> &self._raw_data[0, 0]
         self.children_val_ptr = <np.intp_t *> &self.children_val[0]
 
         self._initialize_components()
         self._compute_bounds()
+
+        self.core_distance_ptr = <np.double_t *> &self.core_distance[0]
 
     cdef _collect_flat_nodes(self, CoverTreeNode node, list flat_list):
         if node._is_leaf():
