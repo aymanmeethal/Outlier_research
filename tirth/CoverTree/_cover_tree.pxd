@@ -3,98 +3,7 @@ cimport numpy as np
 
 from libcpp.vector cimport vector
 
-cdef extern from *:
-    """
-    #include <algorithm>
-    #include <cmath>
-    #include <immintrin.h>
-
-    struct ChildData {
-        double d;
-        double dpiv;
-        Py_ssize_t idx;
-        bool operator<(const ChildData& o) const {
-            return d < o.d;
-        }
-    };
-
-    inline double euclidean_avx2(const double* a, const double* b, Py_ssize_t dim) noexcept {
-        Py_ssize_t i = 0;
-        __m256d sum_vec = _mm256_setzero_pd();
-        
-        for (; i + 3 < dim; i += 4) {
-            __m256d va = _mm256_loadu_pd(a + i);
-            __m256d vb = _mm256_loadu_pd(b + i);
-            __m256d diff = _mm256_sub_pd(va, vb);
-            __m256d sq = _mm256_mul_pd(diff, diff);
-            sum_vec = _mm256_add_pd(sum_vec, sq);
-        }
-        
-        double temp[4];
-        _mm256_storeu_pd(temp, sum_vec);
-        double sum = temp[0] + temp[1] + temp[2] + temp[3];
-        
-        for (; i < dim; ++i) {
-            double diff = a[i] - b[i];
-            sum += diff * diff;
-        }
-        return std::sqrt(sum);
-    }
-
-    inline double manhattan_avx2(const double* a, const double* b, Py_ssize_t dim) noexcept {
-        Py_ssize_t i = 0;
-        __m256d sum_vec = _mm256_setzero_pd();
-        
-        const __m256d sign_mask = _mm256_castsi256_pd(_mm256_set1_epi64x(0x7FFFFFFFFFFFFFFFll));
-        
-        for (; i + 3 < dim; i += 4) {
-            __m256d va = _mm256_loadu_pd(a + i);
-            __m256d vb = _mm256_loadu_pd(b + i);
-            __m256d diff = _mm256_sub_pd(va, vb);
-            __m256d abs_diff = _mm256_and_pd(diff, sign_mask);
-            sum_vec = _mm256_add_pd(sum_vec, abs_diff);
-        }
-        
-        double temp[4];
-        _mm256_storeu_pd(temp, sum_vec);
-        double sum = temp[0] + temp[1] + temp[2] + temp[3];
-        
-        for (; i < dim; ++i) {
-            sum += std::abs(a[i] - b[i]);
-        }
-        return sum;
-    }
-
-    inline double chebyshev_avx2(const double* a, const double* b, Py_ssize_t dim) noexcept {
-        Py_ssize_t i = 0;
-        __m256d max_vec = _mm256_setzero_pd();
-        
-        const __m256d sign_mask = _mm256_castsi256_pd(_mm256_set1_epi64x(0x7FFFFFFFFFFFFFFFll));
-        
-        for (; i + 3 < dim; i += 4) {
-            __m256d va = _mm256_loadu_pd(a + i);
-            __m256d vb = _mm256_loadu_pd(b + i);
-            __m256d diff = _mm256_sub_pd(va, vb);
-            __m256d abs_diff = _mm256_and_pd(diff, sign_mask);
-            max_vec = _mm256_max_pd(max_vec, abs_diff);
-        }
-        
-        double temp[4];
-        _mm256_storeu_pd(temp, max_vec);
-        double m = temp[0];
-        if (temp[1] > m) m = temp[1];
-        if (temp[2] > m) m = temp[2];
-        if (temp[3] > m) m = temp[3];
-        
-        for (; i < dim; ++i) {
-            double abs_diff = std::abs(a[i] - b[i]);
-            if (abs_diff > m) {
-                m = abs_diff;
-            }
-        }
-        return m;
-    }
-    """
+cdef extern from "avx_dist.h" nogil:
     cdef cppclass ChildData:
         double d
         double dpiv
@@ -124,6 +33,21 @@ cdef struct NeighborHeap:
     Py_ssize_t* idxs
     Py_ssize_t size
     Py_ssize_t cap
+
+cdef struct Ctx:
+    const double* data
+    Py_ssize_t nfeat
+    Py_ssize_t* C
+    double* R
+    Py_ssize_t* cstart
+    Py_ssize_t* cnum
+    Py_ssize_t* cval
+    Py_ssize_t* dstart
+    Py_ssize_t* dend
+    Py_ssize_t* ndc
+    Py_ssize_t* subpts
+    Py_ssize_t* lvl
+    int metric_id
 
 cdef class CoverTree:
     cdef readonly object data_arr
@@ -157,12 +81,12 @@ cdef class CoverTree:
     cdef bint _remove_root(self)
     cdef bint _remove_rec(self, CoverTreeNode parent, Py_ssize_t pt)
     cdef void _collect(self, CoverTreeNode node, list out)
+    cdef object _flatten(self)
     
     # dual tree stuff
-    cdef double _get_max_d_k(self, CoverTreeNode node, NeighborHeap* heaps) noexcept
     cdef void _nn_ex(self, CoverTreeNode node, const double* q, Py_ssize_t ex, double d_node, Py_ssize_t* bi, double* bd)
     cdef void _knn_ex(self, CoverTreeNode node, const double* q, Py_ssize_t ex, double d_node, NeighborHeap* H)
-    cdef void _dt_knn_ex(self, CoverTreeNode nq, CoverTreeNode nr, bint q_only, bint r_only, double dpiv, NeighborHeap* heaps, ChildData* workspace, Py_ssize_t* ws_offset)
+    cdef void _dt_knn_ex(self, Ctx* x, Py_ssize_t nq, Py_ssize_t nr, bint q_only, bint r_only, double dpiv, NeighborHeap* heaps, ChildData* workspace, Py_ssize_t* ws_offset)
     cdef void _dt_range(self, CoverTreeNode nq, CoverTreeNode nr, bint q_only, bint r_only, double dpiv, double radius, list all_ri, list all_rd, ChildData* workspace, Py_ssize_t* ws_offset)
     
     # rest
