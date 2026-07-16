@@ -1502,6 +1502,7 @@ cdef class CoverTreeBoruvkaAlgorithm (object):
     cdef public np.int8_t[::1] node_is_leaf
     cdef public np.intp_t[::1] children_val
     cdef public np.double_t[::1] node_max_core_dist
+    cdef bint is_euclidean
 
     # Fast pointers
     cdef np.intp_t *component_of_point_ptr
@@ -1512,6 +1513,7 @@ cdef class CoverTreeBoruvkaAlgorithm (object):
     cdef np.double_t *core_distance_ptr
     cdef np.double_t *bounds_ptr
     cdef np.double_t *raw_data_ptr
+    cdef np.intp_t *children_val_ptr
 
     cdef np.ndarray components
     cdef public np.ndarray core_distance_arr
@@ -1553,6 +1555,7 @@ cdef class CoverTreeBoruvkaAlgorithm (object):
         self.num_features = self._data.shape[1]
 
         self.dist = dist_metrics.DistanceMetric.get_metric(metric, **kwargs)
+        self.is_euclidean = (metric == 'euclidean')
 
         self.components = np.arange(self.num_points)
 
@@ -1577,9 +1580,6 @@ cdef class CoverTreeBoruvkaAlgorithm (object):
         self.candidate_point = (<np.intp_t[:self.num_points:1]> (<np.intp_t *> self.candidate_point_arr.data))
         self.candidate_distance = (<np.double_t[:self.num_points:1]> (<np.double_t *> self.candidate_distance_arr.data))
 
-        self._initialize_components()
-        self._compute_bounds()
-
         # Set up fast pointer access to arrays
         self.component_of_point_ptr = <np.intp_t *> &self.component_of_point[0]
         self.component_of_node_ptr = <np.intp_t *> &self.component_of_node[0]
@@ -1589,6 +1589,10 @@ cdef class CoverTreeBoruvkaAlgorithm (object):
         self.core_distance_ptr = <np.double_t *> &self.core_distance[0]
         self.bounds_ptr = <np.double_t *> &self.bounds[0]
         self.raw_data_ptr = <np.double_t *> &self._raw_data[0, 0]
+        self.children_val_ptr = <np.intp_t *> &self.children_val[0]
+
+        self._initialize_components()
+        self._compute_bounds()
 
     cdef _collect_flat_nodes(self, CoverTreeNode node, list flat_list):
         if node._is_leaf():
@@ -1688,9 +1692,9 @@ cdef class CoverTreeBoruvkaAlgorithm (object):
             self.children_val[idx] = children_flat_list[idx]
 
     cdef _compute_bounds(self):
-        cdef np.intp_t n
-        cdef np.intp_t i
-        cdef np.intp_t m
+        cdef np.intp_t n, i, m
+        cdef np.intp_t p, num_ch, start, child_id
+        cdef double val
 
         cdef np.ndarray[np.intp_t, ndim=2] knn_indices
         cdef np.ndarray[np.double_t, ndim=2] knn_dist
@@ -1727,7 +1731,7 @@ cdef class CoverTreeBoruvkaAlgorithm (object):
             if num_ch > 0:
                 start = self.node_children_start[n]
                 for i in range(num_ch):
-                    child_id = self.children_val[start + i]
+                    child_id = self.children_val_ptr[start + i]
                     if self.node_max_core_dist[child_id] > val:
                         val = self.node_max_core_dist[child_id]
             self.node_max_core_dist[n] = val
@@ -1799,7 +1803,7 @@ cdef class CoverTreeBoruvkaAlgorithm (object):
                 num_ch = self.node_num_children[n]
                 start = self.node_children_start[n]
                 for i in range(num_ch):
-                    child_id = self.children_val[start + i]
+                    child_id = self.children_val_ptr[start + i]
                     if self.component_of_node[child_id] != current_component:
                         self.component_of_node[n] = -1
                         break
@@ -1819,7 +1823,17 @@ cdef class CoverTreeBoruvkaAlgorithm (object):
 
         return self.components.shape[0]
 
-    cdef int dual_tree_traversal(self, np.intp_t node1, np.intp_t node2) except -1:
+    cdef inline double _dist(self, np.intp_t p, np.intp_t q) except -1 nogil:
+        if self.is_euclidean:
+            return dist_metrics.euclidean_dist(&self.raw_data_ptr[self.num_features * p],
+                                               &self.raw_data_ptr[self.num_features * q],
+                                               self.num_features)
+        else:
+            return self.dist.dist(&self.raw_data_ptr[self.num_features * p],
+                                  &self.raw_data_ptr[self.num_features * q],
+                                  self.num_features)
+
+    cdef int dual_tree_traversal(self, np.intp_t node1, np.intp_t node2) except -1 nogil:
         cdef double node_dist
         cdef double q_max_dist = self.node_max_dist[node1]
         cdef double r_max_dist = self.node_max_dist[node2]
@@ -1827,20 +1841,18 @@ cdef class CoverTreeBoruvkaAlgorithm (object):
         cdef np.intp_t q = self.node_point_index[node2]
 
         # 1. Distance-based prune: min possible distance between subtrees
-        cdef double d_pivots = self.dist.dist(&self.raw_data_ptr[self.num_features * p],
-                                              &self.raw_data_ptr[self.num_features * q],
-                                              self.num_features)
+        cdef double d_pivots = self._dist(p, q)
 
         node_dist = d_pivots - q_max_dist - r_max_dist
         if node_dist < 0.0:
             node_dist = 0.0
 
-        if node_dist >= self.bounds[node1]:
+        if node_dist >= self.bounds_ptr[node1]:
             return 0
 
         # 2. Component-based prune
-        if (self.component_of_node[node1] == self.component_of_node[node2] and
-                self.component_of_node[node1] >= 0):
+        if (self.component_of_node_ptr[node1] == self.component_of_node_ptr[node2] and
+                self.component_of_node_ptr[node1] >= 0):
             return 0
 
         # Case 1: Both nodes are leaves
@@ -1854,37 +1866,35 @@ cdef class CoverTreeBoruvkaAlgorithm (object):
             if p == q:
                 return 0
 
-            component1 = self.component_of_point[p]
-            component2 = self.component_of_point[q]
+            component1 = self.component_of_point_ptr[p]
+            component2 = self.component_of_point_ptr[q]
 
-            if self.core_distance[p] > self.candidate_distance[component1]:
+            if self.core_distance_ptr[p] > self.candidate_distance_ptr[component1]:
                 return 0
-            if self.core_distance[q] > self.candidate_distance[component1]:
+            if self.core_distance_ptr[q] > self.candidate_distance_ptr[component1]:
                 return 0
 
             if component1 != component2:
-                d = self.dist.dist(&self.raw_data_ptr[self.num_features * p],
-                                   &self.raw_data_ptr[self.num_features * q],
-                                   self.num_features)
+                d = self._dist(p, q)
 
                 if self.alpha != 1.0:
-                    mr_dist = max(d / self.alpha, self.core_distance[p], self.core_distance[q])
+                    mr_dist = max(d / self.alpha, self.core_distance_ptr[p], self.core_distance_ptr[q])
                 else:
-                    mr_dist = max(d, self.core_distance[p], self.core_distance[q])
+                    mr_dist = max(d, self.core_distance_ptr[p], self.core_distance_ptr[q])
 
-                if mr_dist < self.candidate_distance[component1]:
-                    self.candidate_distance[component1] = mr_dist
-                    self.candidate_neighbor[component1] = q
-                    self.candidate_point[component1] = p
+                if mr_dist < self.candidate_distance_ptr[component1]:
+                    self.candidate_distance_ptr[component1] = mr_dist
+                    self.candidate_neighbor_ptr[component1] = q
+                    self.candidate_point_ptr[component1] = p
 
-                if mr_dist < self.candidate_distance[component2]:
-                    self.candidate_distance[component2] = mr_dist
-                    self.candidate_neighbor[component2] = p
-                    self.candidate_point[component2] = q
+                if mr_dist < self.candidate_distance_ptr[component2]:
+                    self.candidate_distance_ptr[component2] = mr_dist
+                    self.candidate_neighbor_ptr[component2] = p
+                    self.candidate_point_ptr[component2] = q
 
             curr_node = node1
-            if self.candidate_distance[component1] < self.bounds[curr_node]:
-                self.bounds[curr_node] = self.candidate_distance[component1]
+            if self.candidate_distance_ptr[component1] < self.bounds_ptr[curr_node]:
+                self.bounds_ptr[curr_node] = self.candidate_distance_ptr[component1]
 
                 parent_node = self.node_parent[curr_node]
                 while parent_node != -1:
@@ -1892,12 +1902,12 @@ cdef class CoverTreeBoruvkaAlgorithm (object):
                     ch_start = self.node_children_start[parent_node]
                     ch_num = self.node_num_children[parent_node]
                     for ch_idx in range(ch_num):
-                        c_id = self.children_val[ch_start + ch_idx]
-                        if self.bounds[c_id] > max_ch_bound:
-                            max_ch_bound = self.bounds[c_id]
+                        c_id = self.children_val_ptr[ch_start + ch_idx]
+                        if self.bounds_ptr[c_id] > max_ch_bound:
+                            max_ch_bound = self.bounds_ptr[c_id]
 
-                    if max_ch_bound < self.bounds[parent_node]:
-                        self.bounds[parent_node] = max_ch_bound
+                    if max_ch_bound < self.bounds_ptr[parent_node]:
+                        self.bounds_ptr[parent_node] = max_ch_bound
                         curr_node = parent_node
                         parent_node = self.node_parent[curr_node]
                     else:
@@ -1927,12 +1937,10 @@ cdef class CoverTreeBoruvkaAlgorithm (object):
                 temp_alloc = True
 
             for idx in range(num_ch):
-                c_id = self.children_val[start + idx]
+                c_id = self.children_val_ptr[start + idx]
                 pt_c = self.node_point_index[c_id]
                 c_ids[idx] = c_id
-                c_dists[idx] = self.dist.dist(&self.raw_data_ptr[self.num_features * p],
-                                              &self.raw_data_ptr[self.num_features * pt_c],
-                                              self.num_features)
+                c_dists[idx] = self._dist(p, pt_c)
 
             for i_sort in range(1, num_ch):
                 j_sort = i_sort
@@ -1961,12 +1969,10 @@ cdef class CoverTreeBoruvkaAlgorithm (object):
                 temp_alloc = True
 
             for idx in range(num_ch):
-                c_id = self.children_val[start + idx]
+                c_id = self.children_val_ptr[start + idx]
                 pt_c = self.node_point_index[c_id]
                 c_ids[idx] = c_id
-                c_dists[idx] = self.dist.dist(&self.raw_data_ptr[self.num_features * pt_c],
-                                              &self.raw_data_ptr[self.num_features * q],
-                                              self.num_features)
+                c_dists[idx] = self._dist(pt_c, q)
 
             for i_sort in range(1, num_ch):
                 j_sort = i_sort
