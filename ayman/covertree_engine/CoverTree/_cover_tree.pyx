@@ -145,12 +145,6 @@ cdef class CoverTreeNode:
     Each node holds exactly one data point (by index into the shared data
     array) and meta-information used for pruning during queries.
     """
-    cdef public Py_ssize_t point_index   # index into CoverTree._data
-    cdef public int level                # scale level of this node
-    cdef public list children            # list[CoverTreeNode]
-    cdef public double max_dist          # max d(self, descendant)
-    cdef public Py_ssize_t num_descendants  # total pts in subtree (including self)
-    cdef public double parent_dist       # cached d(self, parent)
 
     def __init__(self, Py_ssize_t point_index, int level):
         self.point_index = point_index

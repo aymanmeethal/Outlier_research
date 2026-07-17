@@ -32,3 +32,5 @@ mlpack/
 tirth/Hdbscan_original/build/
 tirth/Hdbscan_original/hdbscan/*.cpp
 tirth/Hdbscan_original/hdbscan/*.pyd
+ayman/covertree_engine/CoverTree/_cover_tree.c
+ayman/covertree_engine/**/*.pyd
