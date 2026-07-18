@@ -25,8 +25,8 @@ if hdbscan_dir not in sys.path:
 from final_pipelines.AutoGloshNNE import run_autoglosh_nne_pipeline
 from final_pipelines.shared_covertreeDT import run_shared_covertree_pipeline
 from final_pipelines.shared_kdtree import run_shared_kdtree_pipeline
-from final_pipelines.covertree_boruvka_tirth import run_covertree_boruvka_tirth_pipeline
 from final_pipelines.covertree_boruvka_ayman import run_covertree_boruvka_ayman_pipeline
+from final_pipelines.hnsw_fast_hdbscan import run_hnsw_fast_hdbscan_pipeline
 
 def load_npz_dataset(filepath):
     data = np.load(filepath)
@@ -59,8 +59,8 @@ def generate_plots(csv_path, output_dir):
         'AutoGloshNNE': '#4F46E5',             # Premium Indigo
         'shared_covertreeDT': '#0D9488',       # Sleek Teal
         'shared_kdtree': '#EC4899',            # Warm Pink/Rose
-        'covertree_boruvka_tirth': '#10B981',  # Emerald Green
-        'covertree_boruvka_ayman': '#F59E0B'   # Amber Orange
+        'covertree_boruvka_ayman': '#F59E0B',  # Amber Orange
+        'hnsw_fast_hdbscan': '#10B981'         # Emerald Green
     }
     
     metrics = {
@@ -79,7 +79,7 @@ def generate_plots(csv_path, output_dir):
         pivot_df = df.pivot(index='Dataset', columns='Pipeline', values=metric)
         
         # Reorder pipelines if present
-        available_pipelines = [p for p in ['AutoGloshNNE', 'shared_covertreeDT', 'shared_kdtree', 'covertree_boruvka_tirth', 'covertree_boruvka_ayman'] if p in pivot_df.columns]
+        available_pipelines = [p for p in ['AutoGloshNNE', 'shared_covertreeDT', 'shared_kdtree', 'covertree_boruvka_tirth', 'covertree_boruvka_ayman', 'hnsw_fast_hdbscan'] if p in pivot_df.columns]
         pivot_df = pivot_df[available_pipelines]
         
         fig, ax = plt.subplots(figsize=(14, 7), dpi=300)
@@ -143,8 +143,8 @@ def main():
         'AutoGloshNNE': run_autoglosh_nne_pipeline,
         'shared_covertreeDT': run_shared_covertree_pipeline,
         'shared_kdtree': run_shared_kdtree_pipeline,
-        # 'covertree_boruvka_tirth': run_covertree_boruvka_tirth_pipeline,
-        'covertree_boruvka_ayman': run_covertree_boruvka_ayman_pipeline
+        'covertree_boruvka_ayman': run_covertree_boruvka_ayman_pipeline,
+        'hnsw_fast_hdbscan': run_hnsw_fast_hdbscan_pipeline
     }
     
     results = []
@@ -196,6 +196,8 @@ def main():
                         ]
                         
                         proc_res = subprocess.run(cmd, capture_output=True, text=True)
+                        if proc_res.stdout:
+                            print(proc_res.stdout)
                         if proc_res.returncode != 0:
                             raise RuntimeError(f"Subprocess failed with exit code {proc_res.returncode}:\n{proc_res.stderr}")
                         
@@ -262,8 +264,8 @@ if __name__ == '__main__':
             'AutoGloshNNE': run_autoglosh_nne_pipeline,
             'shared_covertreeDT': run_shared_covertree_pipeline,
             'shared_kdtree': run_shared_kdtree_pipeline,
-            # 'covertree_boruvka_tirth': run_covertree_boruvka_tirth_pipeline,
-            'covertree_boruvka_ayman': run_covertree_boruvka_ayman_pipeline
+            'covertree_boruvka_ayman': run_covertree_boruvka_ayman_pipeline,
+            'hnsw_fast_hdbscan': run_hnsw_fast_hdbscan_pipeline
         }
         
         pipe_func = pipelines_dict[pipe_name]

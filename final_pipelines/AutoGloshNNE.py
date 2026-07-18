@@ -6,7 +6,7 @@ from sklearn.neighbors import NearestNeighbors
 
 # Add workspace paths to sys.path
 workspace_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-hdbscan_dir = os.path.join(workspace_root, 'tirth', 'Hdbscan_original')
+hdbscan_dir = os.path.join(workspace_root, 'Hdbscan_original')
 
 if hdbscan_dir not in sys.path:
     sys.path.insert(0, hdbscan_dir)

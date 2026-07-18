@@ -6,11 +6,11 @@ import numpy as np
 
 # Add workspace paths to sys.path
 workspace_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-tirth_dir = os.path.join(workspace_root, 'tirth')
-hdbscan_dir = os.path.join(workspace_root, 'tirth', 'Hdbscan_original')
+covertree_dir = os.path.join(workspace_root, 'CoverTree')
+hdbscan_dir = os.path.join(workspace_root, 'Hdbscan_original')
 
-if tirth_dir not in sys.path:
-    sys.path.insert(0, tirth_dir)
+if covertree_dir not in sys.path:
+    sys.path.insert(0, covertree_dir)
 if hdbscan_dir not in sys.path:
     sys.path.insert(0, hdbscan_dir)
 
