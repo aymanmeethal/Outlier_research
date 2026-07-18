@@ -1,0 +1,711 @@
+{
+  "13_fraud": {
+    "n": 10000,
+    "n_full": 284807,
+    "dim": 29,
+    "anom": 1.0,
+    "prep": "std",
+    "bin_frac": 0.0,
+    "knn_auroc": 0.937,
+    "verdict": "KEEP",
+    "p1": {
+      "auroc": 0.9556,
+      "ap": 0.3487,
+      "pn": 0.35,
+      "time": 12.901,
+      "lam": 56
+    },
+    "p4": {
+      "auroc": 0.9559,
+      "ap": 0.3722,
+      "pn": 0.35,
+      "time": 0.848,
+      "lam": 57
+    },
+    "p52": {
+      "auroc": 0.9556,
+      "ap": 0.3487,
+      "pn": 0.35,
+      "time": 19.79,
+      "lam": 56
+    }
+  },
+  "19_landsat": {
+    "n": 6435,
+    "n_full": 6435,
+    "dim": 36,
+    "anom": 20.71,
+    "prep": "std",
+    "bin_frac": 0.0,
+    "knn_auroc": 0.596,
+    "verdict": "drop",
+    "p1": {
+      "auroc": 0.6021,
+      "ap": 0.2678,
+      "pn": 0.3308,
+      "time": 2.57,
+      "lam": 28
+    },
+    "p4": {
+      "auroc": 0.6025,
+      "ap": 0.268,
+      "pn": 0.3308,
+      "time": 0.313,
+      "lam": 28
+    },
+    "p52": {
+      "auroc": 0.6021,
+      "ap": 0.2678,
+      "pn": 0.3308,
+      "time": 5.646,
+      "lam": 28
+    }
+  },
+  "20news_3": {
+    "n": 615,
+    "n_full": 615,
+    "dim": 768,
+    "anom": 4.88,
+    "prep": "L2",
+    "bin_frac": 0.0,
+    "knn_auroc": 0.674,
+    "verdict": "drop",
+    "p1": {
+      "auroc": 0.6768,
+      "ap": 0.1057,
+      "pn": 0.1333,
+      "time": 1.147,
+      "lam": 20
+    },
+    "p4": {
+      "auroc": 0.6766,
+      "ap": 0.1054,
+      "pn": 0.1333,
+      "time": 0.062,
+      "lam": 20
+    },
+    "p52": {
+      "auroc": 0.6768,
+      "ap": 0.1057,
+      "pn": 0.1333,
+      "time": 1.417,
+      "lam": 20
+    }
+  },
+  "23_mammography": {
+    "n": 10000,
+    "n_full": 11183,
+    "dim": 6,
+    "anom": 2.32,
+    "prep": "std",
+    "bin_frac": 0.0,
+    "knn_auroc": 0.88,
+    "verdict": "KEEP",
+    "p1": {
+      "auroc": 0.4855,
+      "ap": 0.0231,
+      "pn": 0.0216,
+      "time": 12.456,
+      "lam": 1134
+    },
+    "p4": {
+      "auroc": 0.5841,
+      "ap": 0.0257,
+      "pn": 0.0,
+      "time": 4.343,
+      "lam": 681
+    },
+    "p52": {
+      "error": "cover-tree worker failed:\n<frozen importlib._bootstrap>:241: RuntimeWarning: CoverTree._cover_tree.CoverTree size changed, may indicate binary incompatibility. Expected 304 from C header, got 312 from PyObject\n"
+    }
+  },
+  "24_mnist": {
+    "n": 7603,
+    "n_full": 7603,
+    "dim": 100,
+    "anom": 9.21,
+    "prep": "std",
+    "bin_frac": 0.29,
+    "knn_auroc": 0.851,
+    "verdict": "KEEP",
+    "p1": {
+      "auroc": 0.8756,
+      "ap": 0.4136,
+      "pn": 0.4214,
+      "time": 27.845,
+      "lam": 62
+    },
+    "p4": {
+      "auroc": 0.8756,
+      "ap": 0.4137,
+      "pn": 0.4214,
+      "time": 0.676,
+      "lam": 61
+    },
+    "p52": {
+      "auroc": 0.8756,
+      "ap": 0.4136,
+      "pn": 0.4214,
+      "time": 13.687,
+      "lam": 62
+    }
+  },
+  "25_musk": {
+    "n": 3062,
+    "n_full": 3062,
+    "dim": 166,
+    "anom": 3.17,
+    "prep": "std",
+    "bin_frac": 0.0,
+    "knn_auroc": 0.835,
+    "verdict": "KEEP",
+    "p1": {
+      "auroc": 0.3827,
+      "ap": 0.1047,
+      "pn": 0.1031,
+      "time": 4.819,
+      "lam": 8
+    },
+    "p4": {
+      "auroc": 0.384,
+      "ap": 0.1047,
+      "pn": 0.1031,
+      "time": 0.111,
+      "lam": 8
+    },
+    "p52": {
+      "auroc": 0.3827,
+      "ap": 0.1047,
+      "pn": 0.1031,
+      "time": 3.383,
+      "lam": 8
+    }
+  },
+  "28_pendigits": {
+    "n": 6870,
+    "n_full": 6870,
+    "dim": 16,
+    "anom": 2.27,
+    "prep": "std",
+    "bin_frac": 0.0,
+    "knn_auroc": 0.793,
+    "verdict": "KEEP",
+    "p1": {
+      "auroc": 0.544,
+      "ap": 0.0706,
+      "pn": 0.0962,
+      "time": 2.127,
+      "lam": 30
+    },
+    "p4": {
+      "auroc": 0.544,
+      "ap": 0.0706,
+      "pn": 0.0962,
+      "time": 0.359,
+      "lam": 30
+    },
+    "p52": {
+      "auroc": 0.544,
+      "ap": 0.0706,
+      "pn": 0.0962,
+      "time": 6.183,
+      "lam": 30
+    }
+  },
+  "30_satellite": {
+    "n": 6435,
+    "n_full": 6435,
+    "dim": 36,
+    "anom": 31.64,
+    "prep": "std",
+    "bin_frac": 0.0,
+    "knn_auroc": 0.689,
+    "verdict": "drop",
+    "p1": {
+      "auroc": 0.623,
+      "ap": 0.5177,
+      "pn": 0.4666,
+      "time": 2.631,
+      "lam": 28
+    },
+    "p4": {
+      "auroc": 0.6233,
+      "ap": 0.5178,
+      "pn": 0.4666,
+      "time": 0.318,
+      "lam": 28
+    },
+    "p52": {
+      "auroc": 0.623,
+      "ap": 0.5177,
+      "pn": 0.4666,
+      "time": 5.673,
+      "lam": 28
+    }
+  },
+  "31_satimage-2": {
+    "n": 5803,
+    "n_full": 5803,
+    "dim": 36,
+    "anom": 1.22,
+    "prep": "std",
+    "bin_frac": 0.0,
+    "knn_auroc": 0.968,
+    "verdict": "KEEP",
+    "p1": {
+      "auroc": 0.5302,
+      "ap": 0.386,
+      "pn": 0.4789,
+      "time": 2.519,
+      "lam": 25
+    },
+    "p4": {
+      "auroc": 0.5302,
+      "ap": 0.3864,
+      "pn": 0.4789,
+      "time": 0.277,
+      "lam": 25
+    },
+    "p52": {
+      "auroc": 0.5302,
+      "ap": 0.386,
+      "pn": 0.4789,
+      "time": 4.664,
+      "lam": 25
+    }
+  },
+  "32_shuttle": {
+    "n": 10000,
+    "n_full": 49097,
+    "dim": 9,
+    "anom": 7.15,
+    "prep": "std",
+    "bin_frac": 0.0,
+    "knn_auroc": 0.777,
+    "verdict": "KEEP",
+    "p1": {
+      "auroc": 0.4848,
+      "ap": 0.1057,
+      "pn": 0.0993,
+      "time": 4.191,
+      "lam": 32
+    },
+    "p4": {
+      "auroc": 0.4865,
+      "ap": 0.1058,
+      "pn": 0.0993,
+      "time": 0.521,
+      "lam": 32
+    },
+    "p52": {
+      "auroc": 0.4853,
+      "ap": 0.1057,
+      "pn": 0.0993,
+      "time": 12.83,
+      "lam": 32
+    }
+  },
+  "35_SpamBase": {
+    "n": 4207,
+    "n_full": 4207,
+    "dim": 57,
+    "anom": 39.91,
+    "prep": "std",
+    "bin_frac": 0.0,
+    "knn_auroc": 0.533,
+    "verdict": "drop",
+    "p1": {
+      "auroc": 0.5669,
+      "ap": 0.4166,
+      "pn": 0.4395,
+      "time": 3.944,
+      "lam": 46
+    },
+    "p4": {
+      "auroc": 0.5668,
+      "ap": 0.4165,
+      "pn": 0.4395,
+      "time": 0.287,
+      "lam": 46
+    },
+    "p52": {
+      "auroc": 0.5669,
+      "ap": 0.4166,
+      "pn": 0.4395,
+      "time": 3.312,
+      "lam": 46
+    }
+  },
+  "36_speech": {
+    "n": 3686,
+    "n_full": 3686,
+    "dim": 400,
+    "anom": 1.65,
+    "prep": "std",
+    "bin_frac": 0.0,
+    "knn_auroc": 0.5,
+    "verdict": "drop",
+    "p1": {
+      "auroc": 0.479,
+      "ap": 0.0188,
+      "pn": 0.0328,
+      "time": 35.914,
+      "lam": 76
+    },
+    "p4": {
+      "auroc": 0.4799,
+      "ap": 0.0189,
+      "pn": 0.0328,
+      "time": 0.61,
+      "lam": 76
+    },
+    "p52": {
+      "auroc": 0.479,
+      "ap": 0.0188,
+      "pn": 0.0328,
+      "time": 9.006,
+      "lam": 76
+    }
+  },
+  "38_thyroid": {
+    "n": 3772,
+    "n_full": 3772,
+    "dim": 6,
+    "anom": 2.47,
+    "prep": "std",
+    "bin_frac": 0.0,
+    "knn_auroc": 0.964,
+    "verdict": "KEEP",
+    "p1": {
+      "auroc": 0.9655,
+      "ap": 0.3834,
+      "pn": 0.3548,
+      "time": 0.482,
+      "lam": 27
+    },
+    "p4": {
+      "auroc": 0.9655,
+      "ap": 0.3834,
+      "pn": 0.3548,
+      "time": 0.19,
+      "lam": 27
+    },
+    "p52": {
+      "auroc": 0.9655,
+      "ap": 0.3834,
+      "pn": 0.3548,
+      "time": 2.964,
+      "lam": 27
+    }
+  },
+  "3_backdoor": {
+    "n": 10000,
+    "n_full": 95329,
+    "dim": 196,
+    "anom": 2.44,
+    "prep": "std",
+    "bin_frac": 0.811,
+    "knn_auroc": 0.859,
+    "verdict": "drop",
+    "p1": {
+      "auroc": 0.6326,
+      "ap": 0.4768,
+      "pn": 0.5123,
+      "time": 117.895,
+      "lam": 76
+    },
+    "p4": {
+      "auroc": 0.6317,
+      "ap": 0.4757,
+      "pn": 0.5123,
+      "time": 0.935,
+      "lam": 75
+    },
+    "p52": {
+      "auroc": 0.6487,
+      "ap": 0.4767,
+      "pn": 0.5123,
+      "time": 16.971,
+      "lam": 61
+    }
+  },
+  "40_vowels": {
+    "n": 1456,
+    "n_full": 1456,
+    "dim": 12,
+    "anom": 3.43,
+    "prep": "std",
+    "bin_frac": 0.0,
+    "knn_auroc": 0.973,
+    "verdict": "KEEP",
+    "p1": {
+      "auroc": 0.9694,
+      "ap": 0.5103,
+      "pn": 0.52,
+      "time": 0.087,
+      "lam": 9
+    },
+    "p4": {
+      "auroc": 0.9695,
+      "ap": 0.5139,
+      "pn": 0.52,
+      "time": 0.058,
+      "lam": 9
+    },
+    "p52": {
+      "auroc": 0.9694,
+      "ap": 0.5103,
+      "pn": 0.52,
+      "time": 1.565,
+      "lam": 9
+    }
+  },
+  "6_cardio": {
+    "n": 1831,
+    "n_full": 1831,
+    "dim": 21,
+    "anom": 9.61,
+    "prep": "std",
+    "bin_frac": 0.0,
+    "knn_auroc": 0.746,
+    "verdict": "drop",
+    "p1": {
+      "auroc": 0.7799,
+      "ap": 0.3808,
+      "pn": 0.3636,
+      "time": 0.271,
+      "lam": 15
+    },
+    "p4": {
+      "auroc": 0.7799,
+      "ap": 0.3809,
+      "pn": 0.3636,
+      "time": 0.09,
+      "lam": 15
+    },
+    "p52": {
+      "auroc": 0.7799,
+      "ap": 0.3808,
+      "pn": 0.3636,
+      "time": 1.78,
+      "lam": 15
+    }
+  },
+  "agnews_0": {
+    "n": 10000,
+    "n_full": 10000,
+    "dim": 768,
+    "anom": 5.0,
+    "prep": "L2",
+    "bin_frac": 0.0,
+    "knn_auroc": 0.583,
+    "verdict": "drop",
+    "p1": {
+      "auroc": 0.5548,
+      "ap": 0.0582,
+      "pn": 0.058,
+      "time": 377.917,
+      "lam": 49
+    },
+    "p4": {
+      "auroc": 0.5548,
+      "ap": 0.0582,
+      "pn": 0.058,
+      "time": 1.737,
+      "lam": 49
+    },
+    "p52": {
+      "auroc": 0.5548,
+      "ap": 0.0582,
+      "pn": 0.058,
+      "time": 41.524,
+      "lam": 49
+    }
+  },
+  "amazon": {
+    "n": 10000,
+    "n_full": 10000,
+    "dim": 768,
+    "anom": 5.0,
+    "prep": "L2",
+    "bin_frac": 0.0,
+    "knn_auroc": 0.591,
+    "verdict": "drop",
+    "p1": {
+      "auroc": 0.5888,
+      "ap": 0.0603,
+      "pn": 0.048,
+      "time": 474.452,
+      "lam": 74
+    },
+    "p4": {
+      "auroc": 0.5889,
+      "ap": 0.0603,
+      "pn": 0.048,
+      "time": 2.215,
+      "lam": 74
+    },
+    "p52": {
+      "auroc": 0.5888,
+      "ap": 0.0603,
+      "pn": 0.048,
+      "time": 52.564,
+      "lam": 74
+    }
+  },
+  "CIFAR10_0": {
+    "n": 5263,
+    "n_full": 5263,
+    "dim": 512,
+    "anom": 5.0,
+    "prep": "L2",
+    "bin_frac": 0.0,
+    "knn_auroc": 0.779,
+    "verdict": "KEEP",
+    "p1": {
+      "auroc": 0.7728,
+      "ap": 0.1502,
+      "pn": 0.2053,
+      "time": 105.059,
+      "lam": 58
+    },
+    "p4": {
+      "auroc": 0.7728,
+      "ap": 0.1503,
+      "pn": 0.2053,
+      "time": 0.772,
+      "lam": 58
+    },
+    "p52": {
+      "auroc": 0.7728,
+      "ap": 0.1502,
+      "pn": 0.2053,
+      "time": 15.675,
+      "lam": 58
+    }
+  },
+  "FashionMNIST_0": {
+    "n": 6315,
+    "n_full": 6315,
+    "dim": 512,
+    "anom": 4.99,
+    "prep": "L2",
+    "bin_frac": 0.02,
+    "knn_auroc": 0.866,
+    "verdict": "KEEP",
+    "p1": {
+      "auroc": 0.8975,
+      "ap": 0.3116,
+      "pn": 0.3778,
+      "time": 98.608,
+      "lam": 44
+    },
+    "p4": {
+      "auroc": 0.8975,
+      "ap": 0.3115,
+      "pn": 0.3778,
+      "time": 0.692,
+      "lam": 44
+    },
+    "p52": {
+      "auroc": 0.8975,
+      "ap": 0.3116,
+      "pn": 0.3778,
+      "time": 13.982,
+      "lam": 44
+    }
+  },
+  "MVTec-AD_bottle": {
+    "n": 292,
+    "n_full": 292,
+    "dim": 512,
+    "anom": 21.58,
+    "prep": "L2",
+    "bin_frac": 0.354,
+    "knn_auroc": 0.972,
+    "verdict": "drop",
+    "p1": {
+      "auroc": 0.9713,
+      "ap": 0.9513,
+      "pn": 0.8571,
+      "time": 0.139,
+      "lam": 12
+    },
+    "p4": {
+      "auroc": 0.9713,
+      "ap": 0.9513,
+      "pn": 0.8571,
+      "time": 0.026,
+      "lam": 12
+    },
+    "p52": {
+      "auroc": 0.9713,
+      "ap": 0.9513,
+      "pn": 0.8571,
+      "time": 1.402,
+      "lam": 12
+    }
+  },
+  "MVTec-AD_zipper": {
+    "n": 391,
+    "n_full": 391,
+    "dim": 512,
+    "anom": 30.43,
+    "prep": "L2",
+    "bin_frac": 0.611,
+    "knn_auroc": 0.856,
+    "verdict": "drop",
+    "p1": {
+      "auroc": 0.8415,
+      "ap": 0.6555,
+      "pn": 0.6471,
+      "time": 0.344,
+      "lam": 21
+    },
+    "p4": {
+      "auroc": 0.8415,
+      "ap": 0.6555,
+      "pn": 0.6471,
+      "time": 0.036,
+      "lam": 21
+    },
+    "p52": {
+      "auroc": 0.8415,
+      "ap": 0.6555,
+      "pn": 0.6471,
+      "time": 1.34,
+      "lam": 21
+    }
+  },
+  "SVHN_0": {
+    "n": 5208,
+    "n_full": 5208,
+    "dim": 512,
+    "anom": 4.99,
+    "prep": "L2",
+    "bin_frac": 0.01,
+    "knn_auroc": 0.708,
+    "verdict": "drop",
+    "p1": {
+      "auroc": 0.7012,
+      "ap": 0.1015,
+      "pn": 0.1154,
+      "time": 69.927,
+      "lam": 41
+    },
+    "p4": {
+      "auroc": 0.7012,
+      "ap": 0.1016,
+      "pn": 0.1154,
+      "time": 0.599,
+      "lam": 41
+    },
+    "p52": {
+      "auroc": 0.7012,
+      "ap": 0.1015,
+      "pn": 0.1154,
+      "time": 14.948,
+      "lam": 41
+    }
+  }
+}
