@@ -98,15 +98,15 @@ def run_shared_kdtree_pipeline(X, labels=None):
     - 'hdbscan_time'
     - 'total_time'
     """
-    total_start = time.time()
+    total_start = time.perf_counter()
     
     # 1. Run NNE (which pre-builds and returns the KDTree)
-    nne_start = time.time()
+    nne_start = time.perf_counter()
     nne, tree = nan_reverse_plateau_start_with_tree(X)
-    nne_time = time.time() - nne_start
+    nne_time = time.perf_counter() - nne_start
     
     # 2. Run HDBSCAN with the pre-built KDTree
-    hdbscan_start = time.time()
+    hdbscan_start = time.perf_counter()
     min_pts = max(2, nne)
     
     clusterer = hdbscan.HDBSCAN(
@@ -121,14 +121,14 @@ def run_shared_kdtree_pipeline(X, labels=None):
     )
     clusterer.fit(X)
     scores = np.nan_to_num(clusterer.outlier_scores_, nan=0.0)
-    hdbscan_time = time.time() - hdbscan_start
+    hdbscan_time = time.perf_counter() - hdbscan_start
     
     # 3. Compute Precision@N score
     p_n = None
     if labels is not None:
         p_n = precision_at_n(scores, labels)
         
-    total_time = time.time() - total_start
+    total_time = time.perf_counter() - total_start
     
     return {
         'nne': nne,

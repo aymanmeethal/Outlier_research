@@ -25,6 +25,8 @@ if hdbscan_dir not in sys.path:
 from final_pipelines.AutoGloshNNE import run_autoglosh_nne_pipeline
 from final_pipelines.shared_covertreeDT import run_shared_covertree_pipeline
 from final_pipelines.shared_kdtree import run_shared_kdtree_pipeline
+from final_pipelines.covertree_boruvka_tirth import run_covertree_boruvka_tirth_pipeline
+from final_pipelines.covertree_boruvka_ayman import run_covertree_boruvka_ayman_pipeline
 
 def load_npz_dataset(filepath):
     data = np.load(filepath)
@@ -54,9 +56,11 @@ def generate_plots(csv_path, output_dir):
     
     # Modern, premium colors for visualization
     colors = {
-        'AutoGloshNNE': '#4F46E5',        # Premium Indigo
-        'shared_covertreeDT': '#0D9488',  # Sleek Teal
-        'shared_kdtree': '#EC4899'        # Warm Pink/Rose
+        'AutoGloshNNE': '#4F46E5',             # Premium Indigo
+        'shared_covertreeDT': '#0D9488',       # Sleek Teal
+        'shared_kdtree': '#EC4899',            # Warm Pink/Rose
+        'covertree_boruvka_tirth': '#10B981',  # Emerald Green
+        'covertree_boruvka_ayman': '#F59E0B'   # Amber Orange
     }
     
     metrics = {
@@ -75,7 +79,7 @@ def generate_plots(csv_path, output_dir):
         pivot_df = df.pivot(index='Dataset', columns='Pipeline', values=metric)
         
         # Reorder pipelines if present
-        available_pipelines = [p for p in ['AutoGloshNNE', 'shared_covertreeDT', 'shared_kdtree'] if p in pivot_df.columns]
+        available_pipelines = [p for p in ['AutoGloshNNE', 'shared_covertreeDT', 'shared_kdtree', 'covertree_boruvka_tirth', 'covertree_boruvka_ayman'] if p in pivot_df.columns]
         pivot_df = pivot_df[available_pipelines]
         
         fig, ax = plt.subplots(figsize=(14, 7), dpi=300)
@@ -138,7 +142,9 @@ def main():
     pipelines = {
         'AutoGloshNNE': run_autoglosh_nne_pipeline,
         'shared_covertreeDT': run_shared_covertree_pipeline,
-        'shared_kdtree': run_shared_kdtree_pipeline
+        'shared_kdtree': run_shared_kdtree_pipeline,
+        # 'covertree_boruvka_tirth': run_covertree_boruvka_tirth_pipeline,
+        'covertree_boruvka_ayman': run_covertree_boruvka_ayman_pipeline
     }
     
     results = []
@@ -168,31 +174,54 @@ def main():
             if y is not None:
                 print(f"  Labels shape: {y.shape}, Unique labels: {np.unique(y)}")
                 
-            for pipe_name, pipe_func in pipelines.items():
-                print(f"  -> Running pipeline: {pipe_name}")
+            for pipe_name in pipelines.keys():
+                print(f"  -> Running pipeline: {pipe_name} (in isolated subprocess)")
                 try:
-                    res = pipe_func(X, labels=y)
+                    import tempfile
+                    import subprocess
+                    import json
                     
-                    nne_val = res.get('nne')
-                    p_n = res.get('precision_at_n')
-                    nne_time = res.get('nne_time')
-                    hdbscan_time = res.get('hdbscan_time')
-                    total_time = res.get('total_time')
-                    
-                    p_n_str = f"{p_n:.4f}" if p_n is not None else "N/A"
-                    print(f"     NNE: {nne_val} | P@N: {p_n_str} | NNE Time: {nne_time:.4f}s | HDBSCAN Time: {hdbscan_time:.4f}s | Total Time: {total_time:.4f}s")
-                    
-                    results.append({
-                        'Dataset': name,
-                        'Pipeline': pipe_name,
-                        'N_Rows': X.shape[0],
-                        'D_Cols': X.shape[1],
-                        'NNE_Value': nne_val,
-                        'P@N': p_n,
-                        'NNE_Time': nne_time,
-                        'HDBSCAN_Time': hdbscan_time,
-                        'Total_Time': total_time
-                    })
+                    with tempfile.TemporaryDirectory(prefix='bench_') as temp_dir:
+                        out_meta_path = os.path.join(temp_dir, 'meta.json')
+                        out_scores_path = os.path.join(temp_dir, 'scores.npy')
+                        
+                        cmd = [
+                            sys.executable,
+                            __file__,
+                            '--worker',
+                            pipe_name,
+                            filepath,
+                            out_meta_path,
+                            out_scores_path
+                        ]
+                        
+                        proc_res = subprocess.run(cmd, capture_output=True, text=True)
+                        if proc_res.returncode != 0:
+                            raise RuntimeError(f"Subprocess failed with exit code {proc_res.returncode}:\n{proc_res.stderr}")
+                        
+                        with open(out_meta_path, 'r') as f:
+                            res_meta = json.load(f)
+                            
+                        nne_val = res_meta['nne']
+                        p_n = res_meta['precision_at_n']
+                        nne_time = res_meta['nne_time']
+                        hdbscan_time = res_meta['hdbscan_time']
+                        total_time = res_meta['total_time']
+                        
+                        p_n_str = f"{p_n:.4f}" if p_n is not None else "N/A"
+                        print(f"     NNE: {nne_val} | P@N: {p_n_str} | NNE Time: {nne_time:.4f}s | HDBSCAN Time: {hdbscan_time:.4f}s | Total Time: {total_time:.4f}s")
+                        
+                        results.append({
+                            'Dataset': name,
+                            'Pipeline': pipe_name,
+                            'N_Rows': X.shape[0],
+                            'D_Cols': X.shape[1],
+                            'NNE_Value': nne_val,
+                            'P@N': p_n,
+                            'NNE_Time': nne_time,
+                            'HDBSCAN_Time': hdbscan_time,
+                            'Total_Time': total_time
+                        })
                 except Exception as e:
                     print(f"     Error running pipeline {pipe_name}: {e}")
                     
@@ -212,4 +241,49 @@ def main():
     print("Graphs generated successfully!")
 
 if __name__ == '__main__':
-    main()
+    # Check if run as a worker
+    if len(sys.argv) > 1 and sys.argv[1] == '--worker':
+        pipe_name = sys.argv[2]
+        dataset_path = sys.argv[3]
+        out_meta_path = sys.argv[4]
+        out_scores_path = sys.argv[5]
+        
+        # Load dataset
+        X, y = load_dataset(dataset_path)
+        
+        # Trim to max 10k rows
+        if X.shape[0] > 10000:
+            X = X[:10000]
+            if y is not None:
+                y = y[:10000]
+                
+        # Run pipeline
+        pipelines_dict = {
+            'AutoGloshNNE': run_autoglosh_nne_pipeline,
+            'shared_covertreeDT': run_shared_covertree_pipeline,
+            'shared_kdtree': run_shared_kdtree_pipeline,
+            # 'covertree_boruvka_tirth': run_covertree_boruvka_tirth_pipeline,
+            'covertree_boruvka_ayman': run_covertree_boruvka_ayman_pipeline
+        }
+        
+        pipe_func = pipelines_dict[pipe_name]
+        res = pipe_func(X, labels=y)
+        
+        # Save scores to scores path
+        np.save(out_scores_path, res['outlier_scores'])
+        
+        # Save meta to JSON
+        import json
+        meta = {
+            'nne': int(res['nne']),
+            'precision_at_n': float(res['precision_at_n']) if res['precision_at_n'] is not None else None,
+            'nne_time': float(res['nne_time']),
+            'hdbscan_time': float(res['hdbscan_time']),
+            'total_time': float(res['total_time'])
+        }
+        with open(out_meta_path, 'w') as f:
+            json.dump(meta, f)
+            
+        sys.exit(0)
+    else:
+        main()

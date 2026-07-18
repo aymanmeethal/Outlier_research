@@ -25,11 +25,11 @@ def nan_reverse_plateau_start_covertree(X, algorithm="dual_tree"):
     Stopping condition of NaN algorithm 1 of NaN paper,
     and taking lambda as plateau start.
     
-    Returns both the NNE value (plateau start) and the CoverTree object.
+    Returns NNE value, CoverTree object, neighbor indices, and neighbor distances.
     """
     n = len(X)
     if n <= 1:
-        return n, None
+        return n, None, None, None
     
     # Construct CoverTree
     ct = CoverTree.build(X)
@@ -37,6 +37,7 @@ def nan_reverse_plateau_start_covertree(X, algorithm="dual_tree"):
     r = 0
     K = 0
     nn_list_K = None
+    nn_dist_K = None
     nb = np.zeros(n, dtype=int)
     rep = 0
     prev_cnt = None
@@ -46,11 +47,9 @@ def nan_reverse_plateau_start_covertree(X, algorithm="dual_tree"):
         r += 1
         if r > K:
             K = int(min(max(r, int(max(K, 4) * 2.0)), n - 1))
-            nn_list_K, _ = ct.find_all_k_nearest_neighbors(int(K), algorithm=algorithm)
+            nn_list_K, nn_dist_K = ct.find_all_k_nearest_neighbors(int(K), algorithm=algorithm)
             
-        y_array = nn_list_K[:, r - 1]
-        for y in y_array:
-            nb[y] += 1
+        np.add.at(nb, nn_list_K[:, r - 1], 1)
             
         cnt_r = np.sum(nb == 0)
 
@@ -62,12 +61,12 @@ def nan_reverse_plateau_start_covertree(X, algorithm="dual_tree"):
             rep += 1
 
         if cnt_r == 0:
-            return r, ct
+            return r, ct, nn_list_K, nn_dist_K
         
         if rep >= sqrt(max(1, r - rep)):
-            return plateau_start, ct
+            return plateau_start, ct, nn_list_K, nn_dist_K
 
-    return plateau_start, ct
+    return plateau_start, ct, nn_list_K, nn_dist_K
 
 def precision_at_n(scores, labels):
     """
@@ -97,17 +96,21 @@ def run_shared_covertree_pipeline(X, labels=None, query_algorithm="dual_tree"):
     - 'hdbscan_time'
     - 'total_time'
     """
-    total_start = time.time()
+    total_start = time.perf_counter()
     
     # 1. Run NNE (which pre-builds and returns the CoverTree)
-    nne_start = time.time()
-    nne, ct = nan_reverse_plateau_start_covertree(X, algorithm=query_algorithm)
-    nne_time = time.time() - nne_start
+    nne_start = time.perf_counter()
+    nne, ct, idx, dist = nan_reverse_plateau_start_covertree(X, algorithm=query_algorithm)
+    nne_time = time.perf_counter() - nne_start
     
     # 2. Run HDBSCAN with the pre-built CoverTree
-    hdbscan_start = time.time()
+    hdbscan_start = time.perf_counter()
     min_pts = max(2, nne)
     
+    neighbors_param = None
+    if idx is not None:
+        neighbors_param = (np.ascontiguousarray(idx, dtype=np.intp), np.ascontiguousarray(dist, dtype=np.double))
+        
     clusterer = hdbscan.HDBSCAN(
         algorithm='boruvka_covertree',
         alpha=1.0,
@@ -117,18 +120,19 @@ def run_shared_covertree_pipeline(X, labels=None, query_algorithm="dual_tree"):
         min_cluster_size=min_pts,
         min_samples=min_pts,
         cover_tree=ct,
-        cover_tree_query_algorithm=query_algorithm
+        cover_tree_query_algorithm=query_algorithm,
+        neighbors=neighbors_param
     )
     clusterer.fit(X)
     scores = np.nan_to_num(clusterer.outlier_scores_, nan=0.0)
-    hdbscan_time = time.time() - hdbscan_start
+    hdbscan_time = time.perf_counter() - hdbscan_start
     
     # 3. Compute Precision@N score
     p_n = None
     if labels is not None:
         p_n = precision_at_n(scores, labels)
         
-    total_time = time.time() - total_start
+    total_time = time.perf_counter() - total_start
     
     return {
         'nne': nne,
