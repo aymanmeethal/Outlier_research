@@ -74,9 +74,45 @@ from joblib import Parallel, delayed
 from libc.stdlib cimport malloc, free
 from libc.string cimport memcpy
 from CoverTree._cover_tree cimport CoverTreeNode
+from CoverTree._cover_tree cimport ChildData, std_sort
+from CoverTree._cover_tree cimport euclidean_avx2, manhattan_avx2, chebyshev_avx2
 from CoverTree._cover_tree import CoverTree
 
 cdef np.double_t INF = np.inf
+
+
+# ---------------------------------------------------------------------------
+# BoruvkaCtx: C struct packing all arrays for the fast dual-tree traversal.
+# Eliminates memoryview / self. attribute overhead in the tight recursive loop.
+# ---------------------------------------------------------------------------
+cdef struct BoruvkaCtx:
+    # Tree structure (from _flatten_tree)
+    const np.double_t* data     # raw point data [num_points * num_features]
+    np.intp_t nfeat             # num_features
+    np.intp_t* C                # node_point_index[node_id] -> point index
+    np.double_t* R              # node_max_dist[node_id] -> radius
+    np.intp_t* cstart           # node_children_start[node_id]
+    np.intp_t* cnum             # node_num_children[node_id]
+    np.intp_t* cval             # children_val[offset] -> child node_id
+    np.intp_t* lvl              # node_level[node_id]
+    np.int8_t* is_leaf          # node_is_leaf[node_id]
+    np.intp_t* par              # node_parent[node_id]
+
+    # Boruvka-specific state
+    np.intp_t* comp_of_point    # component_of_point[point_id]
+    np.intp_t* comp_of_node     # component_of_node[node_id]
+    np.double_t* bounds         # bounds[node_id] (pruning upper bound)
+    np.double_t* cand_dist      # candidate_distance[component_id]
+    np.intp_t* cand_neighbor    # candidate_neighbor[component_id]
+    np.intp_t* cand_point       # candidate_point[component_id]
+    np.double_t* core_dist      # core_distance[point_id]
+    np.double_t alpha
+
+    # Descendant tracking for exact bound tightening
+    np.intp_t* dstart           # descendant start index into subpts
+    np.intp_t* dend             # descendant end index into subpts
+    np.intp_t* ndc              # descendant count
+    np.intp_t* subpts           # flat list of descendant point indices
 
 
 # Define the NodeData struct used in sklearn trees for faster
@@ -1494,7 +1530,7 @@ cdef class CoverTreeBoruvkaAlgorithm (object):
     # Flattened tree representation arrays
     cdef np.intp_t num_nodes
     cdef public np.intp_t[::1] node_point_index
-    cdef public int[::1] node_level
+    cdef public np.intp_t[::1] node_level
     cdef public np.double_t[::1] node_max_dist
     cdef public np.intp_t[::1] node_num_children
     cdef public np.intp_t[::1] node_children_start
@@ -1502,7 +1538,12 @@ cdef class CoverTreeBoruvkaAlgorithm (object):
     cdef public np.int8_t[::1] node_is_leaf
     cdef public np.intp_t[::1] children_val
     cdef public np.double_t[::1] node_max_core_dist
+    cdef public np.intp_t[::1] node_dstart
+    cdef public np.intp_t[::1] node_dend
+    cdef public np.intp_t[::1] node_ndc
+    cdef public np.intp_t[::1] subpts
     cdef bint is_euclidean
+    cdef int _metric_id  # 0=euclidean, 1=manhattan, 2=chebyshev
 
     # Fast pointers
     cdef np.intp_t *component_of_point_ptr
@@ -1535,6 +1576,10 @@ cdef class CoverTreeBoruvkaAlgorithm (object):
     cdef np.ndarray node_is_leaf_arr
     cdef np.ndarray children_val_arr
     cdef np.ndarray node_max_core_dist_arr
+    cdef np.ndarray node_dstart_arr
+    cdef np.ndarray node_dend_arr
+    cdef np.ndarray node_ndc_arr
+    cdef np.ndarray subpts_arr
 
     def __init__(self, tree, min_samples=5, metric='euclidean',
                  alpha=1.0, approx_min_span_tree=False, n_jobs=4,
@@ -1556,6 +1601,14 @@ cdef class CoverTreeBoruvkaAlgorithm (object):
 
         self.dist = dist_metrics.DistanceMetric.get_metric(metric, **kwargs)
         self.is_euclidean = (metric == 'euclidean')
+        if metric == 'euclidean':
+            self._metric_id = 0
+        elif metric == 'manhattan':
+            self._metric_id = 1
+        elif metric == 'chebyshev':
+            self._metric_id = 2
+        else:
+            self._metric_id = 0  # fallback to euclidean
 
         self.components = np.arange(self.num_points)
 
@@ -1618,7 +1671,7 @@ cdef class CoverTreeBoruvkaAlgorithm (object):
         self.num_nodes = num_nodes
 
         self.node_point_index_arr = np.empty(num_nodes, dtype=np.intp)
-        self.node_level_arr = np.empty(num_nodes, dtype=np.int32)
+        self.node_level_arr = np.empty(num_nodes, dtype=np.intp)
         self.node_max_dist_arr = np.empty(num_nodes, dtype=np.double)
         self.node_num_children_arr = np.empty(num_nodes, dtype=np.intp)
         self.node_children_start_arr = np.empty(num_nodes, dtype=np.intp)
@@ -1627,7 +1680,7 @@ cdef class CoverTreeBoruvkaAlgorithm (object):
         self.node_max_core_dist_arr = np.zeros(num_nodes, dtype=np.double)
 
         self.node_point_index = (<np.intp_t[:num_nodes:1]> (<np.intp_t *> self.node_point_index_arr.data))
-        self.node_level = (<int[:num_nodes:1]> (<int *> self.node_level_arr.data))
+        self.node_level = (<np.intp_t[:num_nodes:1]> (<np.intp_t *> self.node_level_arr.data))
         self.node_max_dist = (<np.double_t[:num_nodes:1]> (<np.double_t *> self.node_max_dist_arr.data))
         self.node_num_children = (<np.intp_t[:num_nodes:1]> (<np.intp_t *> self.node_num_children_arr.data))
         self.node_children_start = (<np.intp_t[:num_nodes:1]> (<np.intp_t *> self.node_children_start_arr.data))
@@ -1691,6 +1744,68 @@ cdef class CoverTreeBoruvkaAlgorithm (object):
         self.children_val = (<np.intp_t[:total_children:1]> (<np.intp_t *> self.children_val_arr.data))
         for idx in range(total_children):
             self.children_val[idx] = children_flat_list[idx]
+
+        # --- Build descendant tracking arrays (for exact-bound tightening) ---
+        # DFS post-order to collect all descendant point indices per node.
+        cdef list subpts_list = []
+        cdef np.ndarray[np.intp_t, ndim=1] dstart_tmp = np.empty(num_nodes, dtype=np.intp)
+        cdef np.ndarray[np.intp_t, ndim=1] dend_tmp = np.empty(num_nodes, dtype=np.intp)
+        cdef np.ndarray[np.intp_t, ndim=1] ndc_tmp = np.empty(num_nodes, dtype=np.intp)
+        cdef np.intp_t n_id, ds, de, ch_id_2, num_ch_2, start_2
+
+        # Process in reverse (bottom-up) — leaves first, parents later
+        # But we need subpts in DFS order. Use a simple DFS stack approach.
+        cdef list dfs_stack = [0]  # start from root (node 0)
+        cdef list dfs_order = []
+        while len(dfs_stack) > 0:
+            n_id = dfs_stack.pop()
+            dfs_order.append(n_id)
+            num_ch_2 = self.node_num_children[n_id]
+            if num_ch_2 > 0:
+                start_2 = self.node_children_start[n_id]
+                # Push children in reverse order so leftmost is processed first
+                for i in range(num_ch_2 - 1, -1, -1):
+                    dfs_stack.append(self.children_val[start_2 + i])
+
+        # Now walk dfs_order, collecting subpts
+        for i in range(len(dfs_order)):
+            n_id = dfs_order[i]
+            ds = len(subpts_list)
+            subpts_list.append(self.node_point_index[n_id])
+            # For leaves, descendants = just this point
+            if self.node_is_leaf[n_id]:
+                de = len(subpts_list)
+            else:
+                # For internal nodes, descendants include self + all children's descendants
+                # We'll fix dend in a bottom-up pass after collecting
+                de = -1  # placeholder
+            dstart_tmp[n_id] = ds
+            dend_tmp[n_id] = de
+
+        # Bottom-up pass to fix dend for internal nodes
+        for i in range(len(dfs_order) - 1, -1, -1):
+            n_id = dfs_order[i]
+            if dend_tmp[n_id] == -1:
+                # dend = max(dend of all children)
+                num_ch_2 = self.node_num_children[n_id]
+                start_2 = self.node_children_start[n_id]
+                de = dstart_tmp[n_id] + 1  # at least our own point
+                for j in range(num_ch_2):
+                    ch_id_2 = self.children_val[start_2 + j]
+                    if dend_tmp[ch_id_2] > de:
+                        de = dend_tmp[ch_id_2]
+                dend_tmp[n_id] = de
+            ndc_tmp[n_id] = dend_tmp[n_id] - dstart_tmp[n_id]
+
+        self.subpts_arr = np.array(subpts_list, dtype=np.intp)
+        cdef np.intp_t total_subpts = len(subpts_list)
+        self.subpts = (<np.intp_t[:total_subpts:1]> (<np.intp_t *> self.subpts_arr.data))
+        self.node_dstart_arr = dstart_tmp
+        self.node_dend_arr = dend_tmp
+        self.node_ndc_arr = ndc_tmp
+        self.node_dstart = (<np.intp_t[:num_nodes:1]> (<np.intp_t *> self.node_dstart_arr.data))
+        self.node_dend = (<np.intp_t[:num_nodes:1]> (<np.intp_t *> self.node_dend_arr.data))
+        self.node_ndc = (<np.intp_t[:num_nodes:1]> (<np.intp_t *> self.node_ndc_arr.data))
 
     cdef _compute_bounds(self):
         cdef np.intp_t n, i, m
@@ -1824,184 +1939,450 @@ cdef class CoverTreeBoruvkaAlgorithm (object):
 
         return self.components.shape[0]
 
-    cdef inline double _dist(self, np.intp_t p, np.intp_t q) except -1 nogil:
-        if self.is_euclidean:
-            return dist_metrics.euclidean_dist(&self.raw_data_ptr[self.num_features * p],
-                                               &self.raw_data_ptr[self.num_features * q],
-                                               self.num_features)
-        else:
-            return self.dist.dist(&self.raw_data_ptr[self.num_features * p],
-                                  &self.raw_data_ptr[self.num_features * q],
-                                  self.num_features)
-
-    cdef int dual_tree_traversal(self, np.intp_t node1, np.intp_t node2) except -1 nogil:
-        cdef double node_dist
-        cdef double q_max_dist = self.node_max_dist[node1]
-        cdef double r_max_dist = self.node_max_dist[node2]
-        cdef np.intp_t p = self.node_point_index[node1]
-        cdef np.intp_t q = self.node_point_index[node2]
-
-        # 1. Distance-based prune: min possible distance between subtrees
-        cdef double d_pivots = self._dist(p, q)
-
-        node_dist = d_pivots - q_max_dist - r_max_dist
-        if node_dist < 0.0:
-            node_dist = 0.0
-
-        if node_dist >= self.bounds_ptr[node1]:
-            return 0
-
-        # 2. Component-based prune
-        if (self.component_of_node_ptr[node1] == self.component_of_node_ptr[node2] and
-                self.component_of_node_ptr[node1] >= 0):
-            return 0
-
-        # Case 1: Both nodes are leaves
-        cdef np.intp_t component1, component2
-        cdef double d, mr_dist
-        cdef np.intp_t curr_node, parent_node, c_id
-        cdef double max_ch_bound
-        cdef np.intp_t ch_start, ch_num, ch_idx
-
-        if self.node_is_leaf[node1] and self.node_is_leaf[node2]:
-            if p == q:
-                return 0
-
-            component1 = self.component_of_point_ptr[p]
-            component2 = self.component_of_point_ptr[q]
-
-            if self.core_distance_ptr[p] > self.candidate_distance_ptr[component1]:
-                return 0
-            if self.core_distance_ptr[q] > self.candidate_distance_ptr[component1]:
-                return 0
-
-            if component1 != component2:
-                d = self._dist(p, q)
-
-                if self.alpha != 1.0:
-                    mr_dist = max(d / self.alpha, self.core_distance_ptr[p], self.core_distance_ptr[q])
-                else:
-                    mr_dist = max(d, self.core_distance_ptr[p], self.core_distance_ptr[q])
-
-                if mr_dist < self.candidate_distance_ptr[component1]:
-                    self.candidate_distance_ptr[component1] = mr_dist
-                    self.candidate_neighbor_ptr[component1] = q
-                    self.candidate_point_ptr[component1] = p
-
-                if mr_dist < self.candidate_distance_ptr[component2]:
-                    self.candidate_distance_ptr[component2] = mr_dist
-                    self.candidate_neighbor_ptr[component2] = p
-                    self.candidate_point_ptr[component2] = q
-
-            curr_node = node1
-            if self.candidate_distance_ptr[component1] < self.bounds_ptr[curr_node]:
-                self.bounds_ptr[curr_node] = self.candidate_distance_ptr[component1]
-
-                parent_node = self.node_parent[curr_node]
-                while parent_node != -1:
-                    max_ch_bound = 0.0
-                    ch_start = self.node_children_start[parent_node]
-                    ch_num = self.node_num_children[parent_node]
-                    for ch_idx in range(ch_num):
-                        c_id = self.children_val_ptr[ch_start + ch_idx]
-                        if self.bounds_ptr[c_id] > max_ch_bound:
-                            max_ch_bound = self.bounds_ptr[c_id]
-
-                    if max_ch_bound < self.bounds_ptr[parent_node]:
-                        self.bounds_ptr[parent_node] = max_ch_bound
-                        curr_node = parent_node
-                        parent_node = self.node_parent[curr_node]
-                    else:
-                        break
-            return 0
-
-        # Case 2: Recursion step
-        cdef np.intp_t children_ids[256]
-        cdef double children_dists[256]
-        cdef np.intp_t* c_ids = children_ids
-        cdef double* c_dists = children_dists
-        cdef bint temp_alloc = False
-
-        cdef np.intp_t num_ch, start, idx, pt_c
-        cdef np.intp_t i_sort, j_sort, tmp_id
-        cdef double tmp_dist
-
-        if self.node_is_leaf[node1] or (not self.node_is_leaf[node2] and
-                                        self.node_max_dist[node2] > self.node_max_dist[node1]):
-            # Descend node2 (reference tree)
-            num_ch = self.node_num_children[node2]
-            start = self.node_children_start[node2]
-
-            if num_ch > 256:
-                c_ids = <np.intp_t*> malloc(num_ch * sizeof(np.intp_t))
-                c_dists = <double*> malloc(num_ch * sizeof(double))
-                temp_alloc = True
-
-            for idx in range(num_ch):
-                c_id = self.children_val_ptr[start + idx]
-                pt_c = self.node_point_index[c_id]
-                c_ids[idx] = c_id
-                c_dists[idx] = self._dist(p, pt_c)
-
-            for i_sort in range(1, num_ch):
-                j_sort = i_sort
-                while j_sort > 0 and c_dists[j_sort] < c_dists[j_sort - 1]:
-                    tmp_id = c_ids[j_sort]
-                    c_ids[j_sort] = c_ids[j_sort - 1]
-                    c_ids[j_sort - 1] = tmp_id
-
-                    tmp_dist = c_dists[j_sort]
-                    c_dists[j_sort] = c_dists[j_sort - 1]
-                    c_dists[j_sort - 1] = tmp_dist
-
-                    j_sort -= 1
-
-            for idx in range(num_ch):
-                self.dual_tree_traversal(node1, c_ids[idx])
-
-        else:
-            # Descend node1 (query tree)
-            num_ch = self.node_num_children[node1]
-            start = self.node_children_start[node1]
-
-            if num_ch > 256:
-                c_ids = <np.intp_t*> malloc(num_ch * sizeof(np.intp_t))
-                c_dists = <double*> malloc(num_ch * sizeof(double))
-                temp_alloc = True
-
-            for idx in range(num_ch):
-                c_id = self.children_val_ptr[start + idx]
-                pt_c = self.node_point_index[c_id]
-                c_ids[idx] = c_id
-                c_dists[idx] = self._dist(pt_c, q)
-
-            for i_sort in range(1, num_ch):
-                j_sort = i_sort
-                while j_sort > 0 and c_dists[j_sort] < c_dists[j_sort - 1]:
-                    tmp_id = c_ids[j_sort]
-                    c_ids[j_sort] = c_ids[j_sort - 1]
-                    c_ids[j_sort - 1] = tmp_id
-
-                    tmp_dist = c_dists[j_sort]
-                    c_dists[j_sort] = c_dists[j_sort - 1]
-                    c_dists[j_sort - 1] = tmp_dist
-
-                    j_sort -= 1
-
-            for idx in range(num_ch):
-                self.dual_tree_traversal(c_ids[idx], node2)
-
-        if temp_alloc:
-            free(c_ids)
-            free(c_dists)
-
-        return 0
+    cdef BoruvkaCtx _build_ctx(self):
+        cdef BoruvkaCtx x
+        x.data = self.raw_data_ptr
+        x.nfeat = self.num_features
+        x.C = <np.intp_t*> &self.node_point_index[0]
+        x.R = <np.double_t*> &self.node_max_dist[0]
+        x.cstart = <np.intp_t*> &self.node_children_start[0]
+        x.cnum = <np.intp_t*> &self.node_num_children[0]
+        x.cval = self.children_val_ptr
+        x.lvl = <np.intp_t*> &self.node_level[0]
+        x.is_leaf = <np.int8_t*> &self.node_is_leaf[0]
+        x.par = <np.intp_t*> &self.node_parent[0]
+        x.comp_of_point = self.component_of_point_ptr
+        x.comp_of_node = self.component_of_node_ptr
+        x.bounds = self.bounds_ptr
+        x.cand_dist = self.candidate_distance_ptr
+        x.cand_neighbor = self.candidate_neighbor_ptr
+        x.cand_point = self.candidate_point_ptr
+        x.core_dist = self.core_distance_ptr
+        x.alpha = self.alpha
+        x.dstart = <np.intp_t*> &self.node_dstart[0]
+        x.dend = <np.intp_t*> &self.node_dend[0]
+        x.ndc = <np.intp_t*> &self.node_ndc[0]
+        x.subpts = <np.intp_t*> &self.subpts[0]
+        return x
 
     cpdef spanning_tree(self):
         cdef np.intp_t num_components
+        cdef BoruvkaCtx ctx
         num_components = self.num_points
         while num_components > 1:
-            self.dual_tree_traversal(0, 0)
+            ctx = self._build_ctx()
+            if self._metric_id == 0:
+                _boruvka_dual_eucl(&ctx, 0, 0, False, False, 0.0)
+            elif self._metric_id == 1:
+                _boruvka_dual_manh(&ctx, 0, 0, False, False, 0.0)
+            else:
+                _boruvka_dual_cheb(&ctx, 0, 0, False, False, 0.0)
             num_components = self.update_components()
 
         return self.edges
+
+
+# ===================================================================
+# Fast Dual-Tree Boruvka Traversals (Free Functions)
+# ===================================================================
+
+cdef inline void _propagate_bounds_up(BoruvkaCtx* x, np.intp_t start_node) noexcept nogil:
+    cdef np.intp_t curr_node = start_node
+    cdef np.intp_t parent_node = x.par[curr_node]
+    cdef double max_ch_bound
+    cdef np.intp_t ch_start, ch_num, ch_idx, c_id
+    
+    while parent_node != -1:
+        max_ch_bound = 0.0
+        ch_start = x.cstart[parent_node]
+        ch_num = x.cnum[parent_node]
+        for ch_idx in range(ch_num):
+            c_id = x.cval[ch_start + ch_idx]
+            if x.bounds[c_id] > max_ch_bound:
+                max_ch_bound = x.bounds[c_id]
+        
+        if max_ch_bound < x.bounds[parent_node]:
+            x.bounds[parent_node] = max_ch_bound
+            curr_node = parent_node
+            parent_node = x.par[curr_node]
+        else:
+            break
+
+
+cdef void _boruvka_dual_eucl(BoruvkaCtx* x, np.intp_t nq, np.intp_t nr, 
+                             bint q_only, bint r_only, double dpiv) noexcept nogil:
+    cdef double q_max = 0.0 if q_only else x.R[nq]
+    cdef double r_max = 0.0 if r_only else x.R[nr]
+    
+    cdef double dmin = dpiv - q_max - r_max
+    if dmin < 0.0: 
+        dmin = 0.0
+        
+    cdef np.intp_t p = x.C[nq]
+    cdef np.intp_t q = x.C[nr]
+    
+    # --- Boruvka Pruning Bound ---
+    cdef double b_nq = x.bounds[nq]
+    cdef double b_exact, v
+    cdef np.intp_t i
+    cdef np.intp_t p_sub, comp_sub
+    
+    if not q_only and x.ndc[nq] <= 64:
+        b_exact = 0.0
+        for i in range(x.dstart[nq], x.dend[nq]):
+            p_sub = x.subpts[i]
+            comp_sub = x.comp_of_point[p_sub]
+            v = x.cand_dist[comp_sub]
+            if v > b_exact:
+                b_exact = v
+        if b_exact < b_nq:
+            b_nq = b_exact
+            
+    if dmin >= b_nq:
+        return
+        
+    # --- Component prune ---
+    if x.comp_of_node[nq] == x.comp_of_node[nr] and x.comp_of_node[nq] >= 0:
+        return
+        
+    cdef bint q_has_children = (not q_only) and (x.cnum[nq] > 0)
+    cdef bint r_has_children = (not r_only) and (x.cnum[nr] > 0)
+    
+    # --- Base Case: Both are leaves ---
+    cdef np.intp_t comp1, comp2
+    cdef double mr_dist
+    if not q_has_children and not r_has_children:
+        if p == q: return
+        
+        comp1 = x.comp_of_point[p]
+        comp2 = x.comp_of_point[q]
+        if comp1 == comp2: return
+        
+        if x.core_dist[p] > x.cand_dist[comp1]: return
+        if x.core_dist[q] > x.cand_dist[comp1]: return 
+        
+        mr_dist = dpiv
+        if x.alpha != 1.0:
+            mr_dist = mr_dist / x.alpha
+        if x.core_dist[p] > mr_dist: mr_dist = x.core_dist[p]
+        if x.core_dist[q] > mr_dist: mr_dist = x.core_dist[q]
+        
+        if mr_dist < x.cand_dist[comp1]:
+            x.cand_dist[comp1] = mr_dist
+            x.cand_neighbor[comp1] = q
+            x.cand_point[comp1] = p
+            
+        if mr_dist < x.cand_dist[comp2]:
+            x.cand_dist[comp2] = mr_dist
+            x.cand_neighbor[comp2] = p
+            x.cand_point[comp2] = q
+            
+        if x.cand_dist[comp1] < x.bounds[nq]:
+            x.bounds[nq] = x.cand_dist[comp1]
+            _propagate_bounds_up(x, nq)
+        return
+
+    # --- Descent Decision ---
+    cdef bint descend_r
+    if not q_has_children:
+        descend_r = True
+    elif not r_has_children:
+        descend_r = False
+    elif x.lvl[nq] > x.lvl[nr]:
+        descend_r = False
+    elif x.lvl[nr] > x.lvl[nq]:
+        descend_r = True
+    else:
+        descend_r = (r_max > q_max)
+        
+    cdef np.intp_t n, ce
+    cdef ChildData cebuf[128]
+    cdef ChildData* cd = cebuf
+    cdef bint alloc = False
+    cdef const double* qp
+    
+    if descend_r:
+        _boruvka_dual_eucl(x, nq, nr, q_only, True, dpiv)
+        n = x.cnum[nr]
+        if n > 0:
+            if n > 128:
+                cd = <ChildData*>malloc(n * sizeof(ChildData))
+                alloc = True
+            qp = x.data + p * x.nfeat
+            for i in range(n):
+                ce = x.cval[x.cstart[nr] + i]
+                cd[i].dpiv = euclidean_avx2(qp, (x.data + (x.C[ce]) * x.nfeat), x.nfeat)
+                cd[i].d = cd[i].dpiv - q_max - x.R[ce]
+                cd[i].idx = ce
+            std_sort(cd, cd + n)
+            for i in range(n):
+                _boruvka_dual_eucl(x, nq, cd[i].idx, q_only, False, cd[i].dpiv)
+    else:
+        _boruvka_dual_eucl(x, nq, nr, True, r_only, dpiv)
+        n = x.cnum[nq]
+        if n > 0:
+            if n > 128:
+                cd = <ChildData*>malloc(n * sizeof(ChildData))
+                alloc = True
+            qp = x.data + q * x.nfeat
+            for i in range(n):
+                ce = x.cval[x.cstart[nq] + i]
+                cd[i].dpiv = euclidean_avx2((x.data + (x.C[ce]) * x.nfeat), qp, x.nfeat)
+                cd[i].d = cd[i].dpiv - x.R[ce] - r_max
+                cd[i].idx = ce
+            std_sort(cd, cd + n)
+            for i in range(n):
+                _boruvka_dual_eucl(x, cd[i].idx, nr, False, r_only, cd[i].dpiv)
+                
+    if alloc:
+        free(cd)
+
+
+cdef void _boruvka_dual_manh(BoruvkaCtx* x, np.intp_t nq, np.intp_t nr, 
+                             bint q_only, bint r_only, double dpiv) noexcept nogil:
+    cdef double q_max = 0.0 if q_only else x.R[nq]
+    cdef double r_max = 0.0 if r_only else x.R[nr]
+    
+    cdef double dmin = dpiv - q_max - r_max
+    if dmin < 0.0: 
+        dmin = 0.0
+        
+    cdef np.intp_t p = x.C[nq]
+    cdef np.intp_t q = x.C[nr]
+    
+    cdef double b_nq = x.bounds[nq]
+    cdef double b_exact, v
+    cdef np.intp_t i
+    cdef np.intp_t p_sub, comp_sub
+    
+    if not q_only and x.ndc[nq] <= 64:
+        b_exact = 0.0
+        for i in range(x.dstart[nq], x.dend[nq]):
+            p_sub = x.subpts[i]
+            comp_sub = x.comp_of_point[p_sub]
+            v = x.cand_dist[comp_sub]
+            if v > b_exact:
+                b_exact = v
+        if b_exact < b_nq:
+            b_nq = b_exact
+            
+    if dmin >= b_nq:
+        return
+        
+    if x.comp_of_node[nq] == x.comp_of_node[nr] and x.comp_of_node[nq] >= 0:
+        return
+        
+    cdef bint q_has_children = (not q_only) and (x.cnum[nq] > 0)
+    cdef bint r_has_children = (not r_only) and (x.cnum[nr] > 0)
+    
+    cdef np.intp_t comp1, comp2
+    cdef double mr_dist
+    if not q_has_children and not r_has_children:
+        if p == q: return
+        
+        comp1 = x.comp_of_point[p]
+        comp2 = x.comp_of_point[q]
+        if comp1 == comp2: return
+        
+        if x.core_dist[p] > x.cand_dist[comp1]: return
+        if x.core_dist[q] > x.cand_dist[comp1]: return 
+        
+        mr_dist = dpiv
+        if x.alpha != 1.0:
+            mr_dist = mr_dist / x.alpha
+        if x.core_dist[p] > mr_dist: mr_dist = x.core_dist[p]
+        if x.core_dist[q] > mr_dist: mr_dist = x.core_dist[q]
+        
+        if mr_dist < x.cand_dist[comp1]:
+            x.cand_dist[comp1] = mr_dist
+            x.cand_neighbor[comp1] = q
+            x.cand_point[comp1] = p
+            
+        if mr_dist < x.cand_dist[comp2]:
+            x.cand_dist[comp2] = mr_dist
+            x.cand_neighbor[comp2] = p
+            x.cand_point[comp2] = q
+            
+        if x.cand_dist[comp1] < x.bounds[nq]:
+            x.bounds[nq] = x.cand_dist[comp1]
+            _propagate_bounds_up(x, nq)
+        return
+
+    cdef bint descend_r
+    if not q_has_children:
+        descend_r = True
+    elif not r_has_children:
+        descend_r = False
+    elif x.lvl[nq] > x.lvl[nr]:
+        descend_r = False
+    elif x.lvl[nr] > x.lvl[nq]:
+        descend_r = True
+    else:
+        descend_r = (r_max > q_max)
+        
+    cdef np.intp_t n, ce
+    cdef ChildData cebuf[128]
+    cdef ChildData* cd = cebuf
+    cdef bint alloc = False
+    cdef const double* qp
+    
+    if descend_r:
+        _boruvka_dual_manh(x, nq, nr, q_only, True, dpiv)
+        n = x.cnum[nr]
+        if n > 0:
+            if n > 128:
+                cd = <ChildData*>malloc(n * sizeof(ChildData))
+                alloc = True
+            qp = x.data + p * x.nfeat
+            for i in range(n):
+                ce = x.cval[x.cstart[nr] + i]
+                cd[i].dpiv = manhattan_avx2(qp, (x.data + (x.C[ce]) * x.nfeat), x.nfeat)
+                cd[i].d = cd[i].dpiv - q_max - x.R[ce]
+                cd[i].idx = ce
+            std_sort(cd, cd + n)
+            for i in range(n):
+                _boruvka_dual_manh(x, nq, cd[i].idx, q_only, False, cd[i].dpiv)
+    else:
+        _boruvka_dual_manh(x, nq, nr, True, r_only, dpiv)
+        n = x.cnum[nq]
+        if n > 0:
+            if n > 128:
+                cd = <ChildData*>malloc(n * sizeof(ChildData))
+                alloc = True
+            qp = x.data + q * x.nfeat
+            for i in range(n):
+                ce = x.cval[x.cstart[nq] + i]
+                cd[i].dpiv = manhattan_avx2((x.data + (x.C[ce]) * x.nfeat), qp, x.nfeat)
+                cd[i].d = cd[i].dpiv - x.R[ce] - r_max
+                cd[i].idx = ce
+            std_sort(cd, cd + n)
+            for i in range(n):
+                _boruvka_dual_manh(x, cd[i].idx, nr, False, r_only, cd[i].dpiv)
+                
+    if alloc:
+        free(cd)
+
+
+cdef void _boruvka_dual_cheb(BoruvkaCtx* x, np.intp_t nq, np.intp_t nr, 
+                             bint q_only, bint r_only, double dpiv) noexcept nogil:
+    cdef double q_max = 0.0 if q_only else x.R[nq]
+    cdef double r_max = 0.0 if r_only else x.R[nr]
+    
+    cdef double dmin = dpiv - q_max - r_max
+    if dmin < 0.0: 
+        dmin = 0.0
+        
+    cdef np.intp_t p = x.C[nq]
+    cdef np.intp_t q = x.C[nr]
+    
+    cdef double b_nq = x.bounds[nq]
+    cdef double b_exact, v
+    cdef np.intp_t i
+    cdef np.intp_t p_sub, comp_sub
+    
+    if not q_only and x.ndc[nq] <= 64:
+        b_exact = 0.0
+        for i in range(x.dstart[nq], x.dend[nq]):
+            p_sub = x.subpts[i]
+            comp_sub = x.comp_of_point[p_sub]
+            v = x.cand_dist[comp_sub]
+            if v > b_exact:
+                b_exact = v
+        if b_exact < b_nq:
+            b_nq = b_exact
+            
+    if dmin >= b_nq:
+        return
+        
+    if x.comp_of_node[nq] == x.comp_of_node[nr] and x.comp_of_node[nq] >= 0:
+        return
+        
+    cdef bint q_has_children = (not q_only) and (x.cnum[nq] > 0)
+    cdef bint r_has_children = (not r_only) and (x.cnum[nr] > 0)
+    
+    cdef np.intp_t comp1, comp2
+    cdef double mr_dist
+    if not q_has_children and not r_has_children:
+        if p == q: return
+        
+        comp1 = x.comp_of_point[p]
+        comp2 = x.comp_of_point[q]
+        if comp1 == comp2: return
+        
+        if x.core_dist[p] > x.cand_dist[comp1]: return
+        if x.core_dist[q] > x.cand_dist[comp1]: return 
+        
+        mr_dist = dpiv
+        if x.alpha != 1.0:
+            mr_dist = mr_dist / x.alpha
+        if x.core_dist[p] > mr_dist: mr_dist = x.core_dist[p]
+        if x.core_dist[q] > mr_dist: mr_dist = x.core_dist[q]
+        
+        if mr_dist < x.cand_dist[comp1]:
+            x.cand_dist[comp1] = mr_dist
+            x.cand_neighbor[comp1] = q
+            x.cand_point[comp1] = p
+            
+        if mr_dist < x.cand_dist[comp2]:
+            x.cand_dist[comp2] = mr_dist
+            x.cand_neighbor[comp2] = p
+            x.cand_point[comp2] = q
+            
+        if x.cand_dist[comp1] < x.bounds[nq]:
+            x.bounds[nq] = x.cand_dist[comp1]
+            _propagate_bounds_up(x, nq)
+        return
+
+    cdef bint descend_r
+    if not q_has_children:
+        descend_r = True
+    elif not r_has_children:
+        descend_r = False
+    elif x.lvl[nq] > x.lvl[nr]:
+        descend_r = False
+    elif x.lvl[nr] > x.lvl[nq]:
+        descend_r = True
+    else:
+        descend_r = (r_max > q_max)
+        
+    cdef np.intp_t n, ce
+    cdef ChildData cebuf[128]
+    cdef ChildData* cd = cebuf
+    cdef bint alloc = False
+    cdef const double* qp
+    
+    if descend_r:
+        _boruvka_dual_cheb(x, nq, nr, q_only, True, dpiv)
+        n = x.cnum[nr]
+        if n > 0:
+            if n > 128:
+                cd = <ChildData*>malloc(n * sizeof(ChildData))
+                alloc = True
+            qp = x.data + p * x.nfeat
+            for i in range(n):
+                ce = x.cval[x.cstart[nr] + i]
+                cd[i].dpiv = chebyshev_avx2(qp, (x.data + (x.C[ce]) * x.nfeat), x.nfeat)
+                cd[i].d = cd[i].dpiv - q_max - x.R[ce]
+                cd[i].idx = ce
+            std_sort(cd, cd + n)
+            for i in range(n):
+                _boruvka_dual_cheb(x, nq, cd[i].idx, q_only, False, cd[i].dpiv)
+    else:
+        _boruvka_dual_cheb(x, nq, nr, True, r_only, dpiv)
+        n = x.cnum[nq]
+        if n > 0:
+            if n > 128:
+                cd = <ChildData*>malloc(n * sizeof(ChildData))
+                alloc = True
+            qp = x.data + q * x.nfeat
+            for i in range(n):
+                ce = x.cval[x.cstart[nq] + i]
+                cd[i].dpiv = chebyshev_avx2((x.data + (x.C[ce]) * x.nfeat), qp, x.nfeat)
+                cd[i].d = cd[i].dpiv - x.R[ce] - r_max
+                cd[i].idx = ce
+            std_sort(cd, cd + n)
+            for i in range(n):
+                _boruvka_dual_cheb(x, cd[i].idx, nr, False, r_only, cd[i].dpiv)
+                
+    if alloc:
+        free(cd)

@@ -15,9 +15,7 @@ if ayman_dir not in sys.path:
 
 from CoverTree import CoverTree
 from covertree_dualtree_knn import all_knn_dualtree, flatten_tree
-from hdbscan._hdbscan_boruvka import CoverTreeBoruvkaAlgorithm
-from hdbscan._hdbscan_linkage import label
-from hdbscan._hdbscan_tree import condense_tree
+
 from nne import reverse_plateau_lambda_adaptive
 from glosh_corrected import glosh_from_condensed
 
@@ -74,6 +72,18 @@ def run_covertree_boruvka_ayman_pipeline(X, labels=None):
     dist = np.ascontiguousarray(dist, dtype=np.double)
     mpts = int(min(lam, n - 1))
     
+    # Force reload of Ayman's hdbscan if root hdbscan is loaded
+    if 'hdbscan' in sys.modules:
+        hdbmod = sys.modules['hdbscan']
+        if hasattr(hdbmod, '__file__') and hdbmod.__file__ and 'covertree_engine' not in hdbmod.__file__:
+            for key in list(sys.modules.keys()):
+                if key == 'hdbscan' or key.startswith('hdbscan.'):
+                    del sys.modules[key]
+
+    from hdbscan._hdbscan_boruvka import CoverTreeBoruvkaAlgorithm
+    from hdbscan._hdbscan_linkage import label
+    from hdbscan._hdbscan_tree import condense_tree
+
     alg = CoverTreeBoruvkaAlgorithm(
         tree,
         min_samples=mpts,
