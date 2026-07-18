@@ -1,7 +1,6 @@
 import numpy as np
 cimport numpy as np
 
-from libcpp.vector cimport vector
 
 cdef extern from "avx_dist.h" nogil:
     cdef cppclass ChildData:
@@ -13,6 +12,7 @@ cdef extern from "avx_dist.h" nogil:
     double euclidean_avx2(const double* a, const double* b, Py_ssize_t dim) nogil
     double manhattan_avx2(const double* a, const double* b, Py_ssize_t dim) nogil
     double chebyshev_avx2(const double* a, const double* b, Py_ssize_t dim) nogil
+
 
 cdef extern from "<algorithm>" namespace "std":
     void std_sort "std::sort"[Iter](Iter first, Iter last) nogil
@@ -47,7 +47,11 @@ cdef struct Ctx:
     Py_ssize_t* ndc
     Py_ssize_t* subpts
     Py_ssize_t* lvl
-    int metric_id
+
+    double* hd
+    Py_ssize_t* hi
+    Py_ssize_t* hs
+    Py_ssize_t k
 
 cdef class CoverTree:
     cdef readonly object data_arr
@@ -63,6 +67,8 @@ cdef class CoverTree:
     cdef int _metric_id
     cdef bint _use_nearest_ancestor
     cdef public Py_ssize_t distance_computations
+    cdef object _flat_cache
+    cdef bint _is_dirty
 
     cdef inline double _dist(self, Py_ssize_t i, Py_ssize_t j)
     cdef inline double _qdist(self, Py_ssize_t i, const double* q)
@@ -74,9 +80,9 @@ cdef class CoverTree:
     cdef void _raise_root(self, int target_level)
     cpdef void insert(self, Py_ssize_t point_idx)
     cdef void _insert_under(self, CoverTreeNode node, Py_ssize_t pt, double d_to_node)
-    cdef void _nn(self, CoverTreeNode node, const double* q, double d_node, Py_ssize_t* bi, double* bd)
-    cdef void _knn(self, CoverTreeNode node, const double* q, double d_node, NeighborHeap* H)
-    cdef void _range(self, CoverTreeNode node, const double* q, double d_node, double r, list ri, list rd)
+    cdef void _nn(self, CoverTreeNode node, const double* q, double d_node, Py_ssize_t* bi, double* bd) noexcept
+    cdef void _knn(self, CoverTreeNode node, const double* q, double d_node, NeighborHeap* H) noexcept
+    cdef void _range(self, CoverTreeNode node, const double* q, double d_node, double r, list ri, list rd) noexcept
     cpdef bint remove(self, Py_ssize_t point_idx)
     cdef bint _remove_root(self)
     cdef bint _remove_rec(self, CoverTreeNode parent, Py_ssize_t pt)
@@ -84,10 +90,8 @@ cdef class CoverTree:
     cdef object _flatten(self)
     
     # dual tree stuff
-    cdef void _nn_ex(self, CoverTreeNode node, const double* q, Py_ssize_t ex, double d_node, Py_ssize_t* bi, double* bd)
-    cdef void _knn_ex(self, CoverTreeNode node, const double* q, Py_ssize_t ex, double d_node, NeighborHeap* H)
-    cdef void _dt_knn_ex(self, Ctx* x, Py_ssize_t nq, Py_ssize_t nr, bint q_only, bint r_only, double dpiv, NeighborHeap* heaps, ChildData* workspace, Py_ssize_t* ws_offset)
-    cdef void _dt_range(self, CoverTreeNode nq, CoverTreeNode nr, bint q_only, bint r_only, double dpiv, double radius, list all_ri, list all_rd, ChildData* workspace, Py_ssize_t* ws_offset)
+    cdef void _nn_ex(self, CoverTreeNode node, const double* q, Py_ssize_t ex, double d_node, Py_ssize_t* bi, double* bd) noexcept
+    cdef void _knn_ex(self, CoverTreeNode node, const double* q, Py_ssize_t ex, double d_node, NeighborHeap* H) noexcept
     
     # rest
     cpdef void tighten_max_dist(self)
@@ -100,3 +104,4 @@ cdef class CoverTree:
     cdef void _restat(self, CoverTreeNode node)
     cdef int _depth(self, CoverTreeNode node)
     cdef void _pt(self, CoverTreeNode nd, int dep, int mx)
+

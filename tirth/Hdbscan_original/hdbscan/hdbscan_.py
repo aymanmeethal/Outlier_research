@@ -421,6 +421,7 @@ def _hdbscan_boruvka_covertree(
     core_dist_n_jobs=4,
     cover_tree = None,
     cover_tree_query_algorithm="dual_tree",
+    neighbors = None,
     **kwargs
 ):
     # print("<------------------Boruvka Cover tree function------------>")
@@ -444,6 +445,7 @@ def _hdbscan_boruvka_covertree(
         approx_min_span_tree=approx_min_span_tree,
         n_jobs=core_dist_n_jobs,
         cover_tree_query_algorithm=cover_tree_query_algorithm,
+        neighbors=neighbors,
         **kwargs
     )
     min_spanning_tree = alg.spanning_tree()
@@ -589,6 +591,7 @@ def hdbscan(
     kd_tree = None,
     cover_tree = None,
     cover_tree_query_algorithm="dual_tree",
+    neighbors = None,
     **kwargs
 ):
     """Perform HDBSCAN clustering from a vector array or distance matrix.
@@ -909,6 +912,7 @@ def hdbscan(
                 core_dist_n_jobs,  
                 cover_tree = cover_tree,
                 cover_tree_query_algorithm = cover_tree_query_algorithm,
+                neighbors = neighbors,
                 **kwargs
             )
         else:
@@ -1250,6 +1254,7 @@ class HDBSCAN(BaseEstimator, ClusterMixin):
         match_reference_implementation=False,
         cluster_selection_epsilon_max=float('inf'),
         cover_tree_query_algorithm="dual_tree",
+        neighbors = None,
         **kwargs
     ):
         self.min_cluster_size = min_cluster_size
@@ -1273,6 +1278,7 @@ class HDBSCAN(BaseEstimator, ClusterMixin):
         self.branch_detection_data = branch_detection_data
         self.cluster_selection_epsilon_max = cluster_selection_epsilon_max
         self.cover_tree_query_algorithm = cover_tree_query_algorithm
+        self.neighbors = neighbors
 
         self._metric_kwargs = kwargs
 

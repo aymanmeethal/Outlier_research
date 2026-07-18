@@ -121,6 +121,48 @@ cdef inline void _isort(Py_ssize_t* order, const double* vals,
             j -= 1
 
 
+cdef inline void _flat_sift_up(double* hd, Py_ssize_t* hi, Py_ssize_t pos) noexcept nogil:
+    cdef Py_ssize_t parent, ti
+    cdef double td
+    while pos > 0:
+        parent = (pos - 1) >> 1
+        if hd[pos] > hd[parent]:
+            td = hd[pos]; hd[pos] = hd[parent]; hd[parent] = td
+            ti = hi[pos]; hi[pos] = hi[parent]; hi[parent] = ti
+            pos = parent
+        else:
+            break
+
+cdef inline void _flat_sift_down(double* hd, Py_ssize_t* hi, Py_ssize_t size, Py_ssize_t pos) noexcept nogil:
+    cdef Py_ssize_t child, rc, ti
+    cdef double td
+    while True:
+        child = 2 * pos + 1
+        if child >= size:
+            break
+        rc = child + 1
+        if rc < size and hd[rc] > hd[child]:
+            child = rc
+        if hd[child] > hd[pos]:
+            td = hd[pos]; hd[pos] = hd[child]; hd[child] = td
+            ti = hi[pos]; hi[pos] = hi[child]; hi[child] = ti
+            pos = child
+        else:
+            break
+
+cdef inline void _flat_push(double* hd, Py_ssize_t* hi, Py_ssize_t* size, Py_ssize_t k, double d, Py_ssize_t idx) noexcept nogil:
+    if size[0] < k:
+        hd[size[0]] = d; hi[size[0]] = idx; size[0] += 1
+        _flat_sift_up(hd, hi, size[0] - 1)
+    elif d < hd[0]:
+        hd[0] = d; hi[0] = idx
+        _flat_sift_down(hd, hi, size[0], 0)
+
+cdef inline double _flat_kth(Ctx* x, Py_ssize_t p) noexcept nogil:
+    if x.hs[p] < x.k:
+        return INFINITY
+    return x.hd[p * x.k]
+
 # ===================================================================
 #  CoverTreeNode
 # ===================================================================
@@ -178,7 +220,7 @@ cdef class CoverTree:
     #  __init__
     # ==================================================================
     def __init__(self, np.ndarray data not None,
-                 str metric="euclidean", double base=2.0,
+                 str metric="euclidean", double base=1.3,
                  bint use_nearest_ancestor=True):
         cdef np.ndarray[double, ndim=2] arr
         if data.ndim == 1:
@@ -199,6 +241,8 @@ cdef class CoverTree:
         self._inv_log_base = 1.0 / self._log_base
         self.distance_computations = 0
         self._use_nearest_ancestor = use_nearest_ancestor
+        self._flat_cache = None
+        self._is_dirty = True
         self.metric = metric
         if metric == "euclidean":
             self._metric_id = 0
@@ -316,6 +360,7 @@ cdef class CoverTree:
     # ==================================================================
     cpdef void insert(self, Py_ssize_t point_idx):
         """Insert data point *point_idx* into the tree."""
+        self._is_dirty = True
         if self.root is None:
             self.root = CoverTreeNode(point_idx, 0)
             return
@@ -404,7 +449,7 @@ cdef class CoverTree:
         return best_idx, best_d
 
     cdef void _nn(self, CoverTreeNode node, const double* q,
-                  double d_node, Py_ssize_t* bi, double* bd):
+                  double d_node, Py_ssize_t* bi, double* bd) noexcept:
         """Depth-first NN with pruning (Algorithm 1, Faster CoverTrees)."""
         if d_node < bd[0]:
             bd[0] = d_node
@@ -477,7 +522,7 @@ cdef class CoverTree:
         return out_i[si], out_d[si]
 
     cdef void _knn(self, CoverTreeNode node, const double* q,
-                   double d_node, NeighborHeap* H):
+                   double d_node, NeighborHeap* H) noexcept:
         """Depth-first k-NN with heap pruning."""
         _hpush(H, d_node, node.point_index)
 
@@ -528,7 +573,7 @@ cdef class CoverTree:
         return np.asarray(ri, dtype=np.intp), np.asarray(rd, dtype=np.float64)
 
     cdef void _range(self, CoverTreeNode node, const double* q,
-                     double d_node, double r, list ri, list rd):
+                     double d_node, double r, list ri, list rd) noexcept:
         if d_node <= r:
             ri.append(node.point_index)
             rd.append(d_node)
@@ -547,6 +592,7 @@ cdef class CoverTree:
     # ==================================================================
     cpdef bint remove(self, Py_ssize_t point_idx):
         """Remove the point at *point_idx*.  Returns True on success."""
+        self._is_dirty = True
         if self.root is None:
             return False
         if self.root.point_index == point_idx:
@@ -603,6 +649,9 @@ cdef class CoverTree:
             self._collect(node._child(i), out)
 
     cdef object _flatten(self):
+        if not self._is_dirty and self._flat_cache is not None:
+            return self._flat_cache
+            
         cdef list C = [], R = [], cst = [], cnm = [], cval = []
         cdef list dst = [], den = [], ndc = [], subpts = [], lv = []
 
@@ -633,13 +682,15 @@ cdef class CoverTree:
             return e
 
         cdef Py_ssize_t rootE = build(self.root)
-        return (rootE,
+        self._flat_cache = (rootE,
                 np.array(C, dtype=np.intp), np.array(R, dtype=np.float64),
                 np.array(cst, dtype=np.intp), np.array(cnm, dtype=np.intp),
                 np.array(cval, dtype=np.intp) if cval else np.zeros(1, dtype=np.intp),
                 np.array(dst, dtype=np.intp), np.array(den, dtype=np.intp),
                 np.array(ndc, dtype=np.intp), np.array(subpts, dtype=np.intp),
                 np.array(lv, dtype=np.intp))
+        self._is_dirty = False
+        return self._flat_cache
 
     # ==================================================================
     #  All-NN  (batch: one NN per dataset point, excluding self)
@@ -672,7 +723,7 @@ cdef class CoverTree:
 
     cdef void _nn_ex(self, CoverTreeNode node, const double* q,
                      Py_ssize_t ex, double d_node,
-                     Py_ssize_t* bi, double* bd):
+                     Py_ssize_t* bi, double* bd) noexcept:
         """NN search excluding point *ex*."""
         if node.point_index != ex and d_node < bd[0]:
             bd[0] = d_node; bi[0] = node.point_index
@@ -722,16 +773,16 @@ cdef class CoverTree:
         cdef Py_ssize_t* hi = NULL
         cdef NeighborHeap H
         cdef Py_ssize_t i, j, m
+        cdef double td
+        cdef Py_ssize_t ti, jj
         cdef const double* qp
         cdef double d0
         
         # dual tree support arrays
-        cdef NeighborHeap* all_heaps = NULL
+        cdef Py_ssize_t* hs = NULL
 
-        # small scratch for final sort
-        cdef ChildData* final_sort_buf = <ChildData*>malloc(k * sizeof(ChildData))
-        cdef vector[ChildData] ws
-        cdef Py_ssize_t ws_offset = 0
+        # small scratch for final sort (only used in single_tree)
+        cdef ChildData* final_sort_buf = NULL
         
         # dual tree vars
         cdef tuple flat_res
@@ -743,6 +794,7 @@ cdef class CoverTree:
         if algorithm == "single_tree":
             hd = <double*>malloc(k * sizeof(double))
             hi = <Py_ssize_t*>malloc(k * sizeof(Py_ssize_t))
+            final_sort_buf = <ChildData*>malloc(k * sizeof(ChildData))
             for i in range(n):
                 qp = &self._data[i, 0]
                 H.dists = hd; H.idxs = hi; H.size = 0; H.cap = k
@@ -761,7 +813,7 @@ cdef class CoverTree:
                 for j in range(min(k, m)):
                     od[i, j] = final_sort_buf[j].d
                     oi[i, j] = final_sort_buf[j].idx
-            free(hd); free(hi)
+            free(hd); free(hi); free(final_sort_buf)
 
         elif algorithm == "dual_tree":
             flat_res = self._flatten()
@@ -783,45 +835,54 @@ cdef class CoverTree:
             x.cstart = <Py_ssize_t*> &a3[0]; x.cnum = <Py_ssize_t*> &a4[0]; x.cval = <Py_ssize_t*> &a5[0]
             x.dstart = <Py_ssize_t*> &a6[0]; x.dend = <Py_ssize_t*> &a7[0]; x.ndc = <Py_ssize_t*> &a8[0]
             x.subpts = <Py_ssize_t*> &a9[0]; x.lvl = <Py_ssize_t*> &a10[0]
-            x.metric_id = self._metric_id
 
-            all_heaps = <NeighborHeap*>malloc(n * sizeof(NeighborHeap))
+            
             hd = <double*>malloc(n * k * sizeof(double))
             hi = <Py_ssize_t*>malloc(n * k * sizeof(Py_ssize_t))
+            hs = <Py_ssize_t*>malloc(n * sizeof(Py_ssize_t))
             for i in range(n):
-                all_heaps[i].dists = &hd[i * k]
-                all_heaps[i].idxs = &hi[i * k]
-                all_heaps[i].size = 0
-                all_heaps[i].cap = k
+                hs[i] = 0
+            
+            x.hd = hd
+            x.hi = hi
+            x.hs = hs
+            x.k = k
                 
-            d0 = self._dist(self.root.point_index, self.root.point_index)
-            ws.resize(self.n_samples * 2 + 1024)
-            self._dt_knn_ex(&x, re, re, False, False, d0, all_heaps, &ws[0], &ws_offset)
+            if self._metric_id == 0:
+                _dt_knn_free_eucl(&x, re, re, False, False, 0.0)
+            elif self._metric_id == 1:
+                _dt_knn_free_manh(&x, re, re, False, False, 0.0)
+            else:
+                _dt_knn_free_cheb(&x, re, re, False, False, 0.0)
             
             for i in range(n):
-                m = all_heaps[i].size
+                m = hs[i]
                 if m == 0:
                     continue
-                for j in range(m):
-                    final_sort_buf[j].d = all_heaps[i].dists[j]
-                    final_sort_buf[j].idx = all_heaps[i].idxs[j]
-                
-                std_sort(final_sort_buf, final_sort_buf + m)
+
+                for j in range(1, m):
+                    td = hd[i * k + j]
+                    ti = hi[i * k + j]
+                    jj = j
+                    while jj > 0 and hd[i * k + jj - 1] > td:
+                        hd[i * k + jj] = hd[i * k + jj - 1]
+                        hi[i * k + jj] = hi[i * k + jj - 1]
+                        jj -= 1
+                    hd[i * k + jj] = td
+                    hi[i * k + jj] = ti
                 
                 for j in range(min(k, m)):
-                    od[i, j] = final_sort_buf[j].d
-                    oi[i, j] = final_sort_buf[j].idx
+                    od[i, j] = hd[i * k + j]
+                    oi[i, j] = hi[i * k + j]
                     
-            free(hd); free(hi); free(all_heaps)
+            free(hd); free(hi); free(hs)
         else:
-            free(final_sort_buf)
             raise ValueError(f"Unknown algorithm: {algorithm}")
 
-        free(final_sort_buf)
         return oi, od
 
     cdef void _knn_ex(self, CoverTreeNode node, const double* q,
-                      Py_ssize_t ex, double d_node, NeighborHeap* H):
+                      Py_ssize_t ex, double d_node, NeighborHeap* H) noexcept:
         """k-NN excluding point *ex*."""
         if node.point_index != ex:
             _hpush(H, d_node, node.point_index)
@@ -857,87 +918,6 @@ cdef class CoverTree:
         if ha:
             free(cd); free(co)
 
-    cdef void _dt_knn_ex(self, Ctx* x, Py_ssize_t nq, Py_ssize_t nr, 
-                         bint q_only, bint r_only, double dpiv, 
-                         NeighborHeap* heaps, ChildData* ws, Py_ssize_t* ws_offset):
-        cdef double q_max = 0.0 if q_only else x.R[nq]
-        cdef double r_max = 0.0 if r_only else x.R[nr]
-        
-        cdef double dmin = dpiv - q_max - r_max
-        if dmin < 0.0: 
-            dmin = 0.0
-        
-        cdef Py_ssize_t pq = x.C[nq]
-        cdef double b_nq = _hmax(&heaps[pq]) + q_max
-        cdef double b_exact, v
-        cdef Py_ssize_t i
-        
-        if not q_only and x.ndc[nq] <= 64:
-            b_exact = 0.0
-            for i in range(x.dstart[nq], x.dend[nq]):
-                v = _hmax(&heaps[x.subpts[i]])
-                if v > b_exact:
-                    b_exact = v
-            if b_exact < b_nq:
-                b_nq = b_exact
-                
-        if dmin > b_nq:
-            return
-            
-        cdef bint q_has_children = (not q_only) and (x.cnum[nq] > 0)
-        cdef bint r_has_children = (not r_only) and (x.cnum[nr] > 0)
-        
-        if not q_has_children and not r_has_children:
-            if pq != x.C[nr]:
-                _hpush(&heaps[pq], dpiv, x.C[nr])
-            return
-            
-        cdef bint descend_r
-        if not q_has_children:
-            descend_r = True
-        elif not r_has_children:
-            descend_r = False
-        elif x.lvl[nq] > x.lvl[nr]:
-            descend_r = False
-        elif x.lvl[nr] > x.lvl[nq]:
-            descend_r = True
-        else:
-            descend_r = (r_max > q_max)
-            
-        cdef Py_ssize_t n, ce
-        cdef Py_ssize_t current_offset = ws_offset[0]
-        cdef ChildData* cd
-        
-        if descend_r:
-            self._dt_knn_ex(x, nq, nr, q_only, True, dpiv, heaps, ws, ws_offset)
-            n = x.cnum[nr]
-            if n > 0:
-                cd = ws + current_offset
-                ws_offset[0] += n
-                for i in range(n):
-                    ce = x.cval[x.cstart[nr] + i]
-                    cd[i].dpiv = self._dist(pq, x.C[ce])
-                    cd[i].d = cd[i].dpiv - q_max - x.R[ce]
-                    cd[i].idx = ce
-                std_sort(cd, cd + n)
-                for i in range(n):
-                    self._dt_knn_ex(x, nq, cd[i].idx, q_only, False, cd[i].dpiv, heaps, ws, ws_offset)
-                ws_offset[0] = current_offset
-        else:
-            self._dt_knn_ex(x, nq, nr, True, r_only, dpiv, heaps, ws, ws_offset)
-            n = x.cnum[nq]
-            if n > 0:
-                cd = ws + current_offset
-                ws_offset[0] += n
-                for i in range(n):
-                    ce = x.cval[x.cstart[nq] + i]
-                    cd[i].dpiv = self._dist(x.C[ce], x.C[nr])
-                    cd[i].d = cd[i].dpiv - x.R[ce] - r_max
-                    cd[i].idx = ce
-                std_sort(cd, cd + n)
-                for i in range(n):
-                    self._dt_knn_ex(x, cd[i].idx, nr, False, r_only, cd[i].dpiv, heaps, ws, ws_offset)
-                ws_offset[0] = current_offset
 
     def find_all_within_range(self, double radius, str algorithm="single_tree"):
         """
@@ -949,8 +929,7 @@ cdef class CoverTree:
         cdef list all_rd = [[] for _ in range(self.n_samples)]
         cdef Py_ssize_t i
         cdef double d0
-        cdef vector[ChildData] ws
-        cdef Py_ssize_t ws_offset = 0
+        cdef Ctx x
 
         if algorithm == "single_tree":
             for i in range(self.n_samples):
@@ -958,9 +937,15 @@ cdef class CoverTree:
                             self._qdist(self.root.point_index, &self._data[i, 0]), 
                             radius, all_ri[i], all_rd[i])
         elif algorithm == "dual_tree":
-            ws.resize(self.n_samples * 2 + 1024)
-            d0 = self._dist(self.root.point_index, self.root.point_index)
-            self._dt_range(self.root, self.root, False, False, d0, radius, all_ri, all_rd, &ws[0], &ws_offset)
+            x.data = self._data_ptr
+            x.nfeat = self.n_features
+
+            if self._metric_id == 0:
+                _dt_range_free_eucl(&x, self.root, self.root, False, False, 0.0, radius, all_ri, all_rd)
+            elif self._metric_id == 1:
+                _dt_range_free_manh(&x, self.root, self.root, False, False, 0.0, radius, all_ri, all_rd)
+            else:
+                _dt_range_free_cheb(&x, self.root, self.root, False, False, 0.0, radius, all_ri, all_rd)
         else:
             raise ValueError("Unknown algorithm")
             
@@ -970,74 +955,6 @@ cdef class CoverTree:
             
         return all_ri, all_rd
 
-    cdef void _dt_range(self, CoverTreeNode nq, CoverTreeNode nr, 
-                        bint q_only, bint r_only, double dpiv, double radius, 
-                        list all_ri, list all_rd, ChildData* ws, Py_ssize_t* ws_offset):
-        cdef double q_max = 0.0 if q_only else nq.max_dist
-        cdef double r_max = 0.0 if r_only else nr.max_dist
-        
-        cdef double dmin = dpiv - q_max - r_max
-        if dmin > radius:
-            return
-            
-        cdef bint q_has_children = (not q_only) and (nq._n_children() > 0)
-        cdef bint r_has_children = (not r_only) and (nr._n_children() > 0)
-        
-        if not q_has_children and not r_has_children:
-            if dpiv <= radius:
-                all_ri[nq.point_index].append(nr.point_index)
-                all_rd[nq.point_index].append(dpiv)
-            return
-
-        cdef bint descend_r
-        if not q_has_children:
-            descend_r = True
-        elif not r_has_children:
-            descend_r = False
-        elif nq.level > nr.level:
-            descend_r = False
-        elif nr.level > nq.level:
-            descend_r = True
-        else:
-            descend_r = (r_max > q_max)
-            
-        cdef Py_ssize_t i, n
-        cdef CoverTreeNode ch
-        cdef Py_ssize_t current_offset = ws_offset[0]
-        cdef ChildData* cd
-
-        if descend_r:
-            self._dt_range(nq, nr, q_only, True, dpiv, radius, all_ri, all_rd, ws, ws_offset)
-            n = nr._n_children()
-            if n > 0:
-                cd = ws + current_offset
-                ws_offset[0] += n
-                for i in range(n):
-                    ch = <CoverTreeNode>nr.children[i]
-                    cd[i].dpiv = self._dist(nq.point_index, ch.point_index)
-                    cd[i].d = cd[i].dpiv - q_max - ch.max_dist
-                    cd[i].idx = i
-                std_sort(cd, cd + n)
-                for i in range(n):
-                    ch = <CoverTreeNode>nr.children[cd[i].idx]
-                    self._dt_range(nq, ch, q_only, False, cd[i].dpiv, radius, all_ri, all_rd, ws, ws_offset)
-                ws_offset[0] = current_offset
-        else:
-            self._dt_range(nq, nr, True, r_only, dpiv, radius, all_ri, all_rd, ws, ws_offset)
-            n = nq._n_children()
-            if n > 0:
-                cd = ws + current_offset
-                ws_offset[0] += n
-                for i in range(n):
-                    ch = <CoverTreeNode>nq.children[i]
-                    cd[i].dpiv = self._dist(ch.point_index, nr.point_index)
-                    cd[i].d = cd[i].dpiv - ch.max_dist - r_max
-                    cd[i].idx = i
-                std_sort(cd, cd + n)
-                for i in range(n):
-                    ch = <CoverTreeNode>nq.children[cd[i].idx]
-                    self._dt_range(ch, nr, False, r_only, cd[i].dpiv, radius, all_ri, all_rd, ws, ws_offset)
-                ws_offset[0] = current_offset
 
     # ==================================================================
     #  Post-construction optimisations
@@ -1257,7 +1174,7 @@ cdef class CoverTree:
     # ==================================================================
     @classmethod
     def build(cls, np.ndarray data not None, str metric="euclidean",
-              double base=2.0, bint use_nearest_ancestor=True,
+              double base=1.3, bint use_nearest_ancestor=True,
               bint shuffle=True, unsigned int random_state=42):
         """Construct a cover tree from *data*.
 
@@ -1330,3 +1247,503 @@ cdef class CoverTree:
 # ===================================================================
 def _pdist_key(CoverTreeNode nd):
     return nd.parent_dist
+
+
+cdef void _dt_knn_free_eucl(Ctx* x, Py_ssize_t nq, Py_ssize_t nr, 
+                       bint q_only, bint r_only, double dpiv) noexcept nogil:
+    cdef double q_max = 0.0 if q_only else x.R[nq]
+    cdef double r_max = 0.0 if r_only else x.R[nr]
+    
+    cdef double dmin = dpiv - q_max - r_max
+    if dmin < 0.0: 
+        dmin = 0.0
+    
+    cdef Py_ssize_t pq = x.C[nq]
+    cdef double b_nq = _flat_kth(x, pq) + q_max
+    cdef double b_exact, v
+    cdef Py_ssize_t i
+    cdef const double* qp
+    
+    if not q_only and x.ndc[nq] <= 64:
+        b_exact = 0.0
+        for i in range(x.dstart[nq], x.dend[nq]):
+            v = _flat_kth(x, x.subpts[i])
+            if v > b_exact:
+                b_exact = v
+                #if b_exact >= b_nq:
+                #    break
+        if b_exact < b_nq:
+            b_nq = b_exact
+            
+    if dmin > b_nq:
+        return
+        
+    cdef bint q_has_children = (not q_only) and (x.cnum[nq] > 0)
+    cdef bint r_has_children = (not r_only) and (x.cnum[nr] > 0)
+    
+    if not q_has_children and not r_has_children:
+        if pq != x.C[nr]:
+            _flat_push(x.hd + pq * x.k, x.hi + pq * x.k, &x.hs[pq], x.k, dpiv, x.C[nr])
+        return
+        
+    cdef bint descend_r
+    if not q_has_children:
+        descend_r = True
+    elif not r_has_children:
+        descend_r = False
+    elif x.lvl[nq] > x.lvl[nr]:
+        descend_r = False
+    elif x.lvl[nr] > x.lvl[nq]:
+        descend_r = True
+    else:
+        descend_r = (r_max > q_max)
+        
+    cdef Py_ssize_t n, ce
+    cdef ChildData cebuf[128]
+    cdef ChildData* cd = cebuf
+    cdef bint alloc = False
+    
+    if descend_r:
+        _dt_knn_free_eucl(x, nq, nr, q_only, True, dpiv)
+        n = x.cnum[nr]
+        if n > 0:
+            if n > 128:
+                cd = <ChildData*>malloc(n * sizeof(ChildData))
+                alloc = True
+            qp = x.data + pq * x.nfeat
+            for i in range(n):
+                ce = x.cval[x.cstart[nr] + i]
+                cd[i].dpiv = euclidean_avx2(qp, (x.data + (x.C[ce]) * x.nfeat), x.nfeat)
+                cd[i].d = cd[i].dpiv - q_max - x.R[ce]
+                cd[i].idx = ce
+            std_sort(cd, cd + n)
+            for i in range(n):
+                _dt_knn_free_eucl(x, nq, cd[i].idx, q_only, False, cd[i].dpiv)
+    else:
+        _dt_knn_free_eucl(x, nq, nr, True, r_only, dpiv)
+        n = x.cnum[nq]
+        if n > 0:
+            if n > 128:
+                cd = <ChildData*>malloc(n * sizeof(ChildData))
+                alloc = True
+            qp = x.data + x.C[nr] * x.nfeat
+            for i in range(n):
+                ce = x.cval[x.cstart[nq] + i]
+                cd[i].dpiv = euclidean_avx2((x.data + (x.C[ce]) * x.nfeat), qp, x.nfeat)
+                cd[i].d = cd[i].dpiv - x.R[ce] - r_max
+                cd[i].idx = ce
+            std_sort(cd, cd + n)
+            for i in range(n):
+                _dt_knn_free_eucl(x, cd[i].idx, nr, False, r_only, cd[i].dpiv)
+                
+    if alloc:
+        free(cd)
+
+
+
+cdef void _dt_knn_free_manh(Ctx* x, Py_ssize_t nq, Py_ssize_t nr, 
+                       bint q_only, bint r_only, double dpiv) noexcept nogil:
+    cdef double q_max = 0.0 if q_only else x.R[nq]
+    cdef double r_max = 0.0 if r_only else x.R[nr]
+    
+    cdef double dmin = dpiv - q_max - r_max
+    if dmin < 0.0: 
+        dmin = 0.0
+    
+    cdef Py_ssize_t pq = x.C[nq]
+    cdef double b_nq = _flat_kth(x, pq) + q_max
+    cdef double b_exact, v
+    cdef Py_ssize_t i
+    cdef const double* qp
+    
+    if not q_only and x.ndc[nq] <= 64:
+        b_exact = 0.0
+        for i in range(x.dstart[nq], x.dend[nq]):
+            v = _flat_kth(x, x.subpts[i])
+            if v > b_exact:
+                b_exact = v
+                #if b_exact >= b_nq:
+                #    break
+        if b_exact < b_nq:
+            b_nq = b_exact
+            
+    if dmin > b_nq:
+        return
+        
+    cdef bint q_has_children = (not q_only) and (x.cnum[nq] > 0)
+    cdef bint r_has_children = (not r_only) and (x.cnum[nr] > 0)
+    
+    if not q_has_children and not r_has_children:
+        if pq != x.C[nr]:
+            _flat_push(x.hd + pq * x.k, x.hi + pq * x.k, &x.hs[pq], x.k, dpiv, x.C[nr])
+        return
+        
+    cdef bint descend_r
+    if not q_has_children:
+        descend_r = True
+    elif not r_has_children:
+        descend_r = False
+    elif x.lvl[nq] > x.lvl[nr]:
+        descend_r = False
+    elif x.lvl[nr] > x.lvl[nq]:
+        descend_r = True
+    else:
+        descend_r = (r_max > q_max)
+        
+    cdef Py_ssize_t n, ce
+    cdef ChildData cebuf[128]
+    cdef ChildData* cd = cebuf
+    cdef bint alloc = False
+    
+    if descend_r:
+        _dt_knn_free_manh(x, nq, nr, q_only, True, dpiv)
+        n = x.cnum[nr]
+        if n > 0:
+            if n > 128:
+                cd = <ChildData*>malloc(n * sizeof(ChildData))
+                alloc = True
+            qp = x.data + pq * x.nfeat
+            for i in range(n):
+                ce = x.cval[x.cstart[nr] + i]
+                cd[i].dpiv = manhattan_avx2(qp, (x.data + (x.C[ce]) * x.nfeat), x.nfeat)
+                cd[i].d = cd[i].dpiv - q_max - x.R[ce]
+                cd[i].idx = ce
+            std_sort(cd, cd + n)
+            for i in range(n):
+                _dt_knn_free_manh(x, nq, cd[i].idx, q_only, False, cd[i].dpiv)
+    else:
+        _dt_knn_free_manh(x, nq, nr, True, r_only, dpiv)
+        n = x.cnum[nq]
+        if n > 0:
+            if n > 128:
+                cd = <ChildData*>malloc(n * sizeof(ChildData))
+                alloc = True
+            qp = x.data + x.C[nr] * x.nfeat
+            for i in range(n):
+                ce = x.cval[x.cstart[nq] + i]
+                cd[i].dpiv = manhattan_avx2((x.data + (x.C[ce]) * x.nfeat), qp, x.nfeat)
+                cd[i].d = cd[i].dpiv - x.R[ce] - r_max
+                cd[i].idx = ce
+            std_sort(cd, cd + n)
+            for i in range(n):
+                _dt_knn_free_manh(x, cd[i].idx, nr, False, r_only, cd[i].dpiv)
+                
+    if alloc:
+        free(cd)
+
+
+
+cdef void _dt_knn_free_cheb(Ctx* x, Py_ssize_t nq, Py_ssize_t nr, 
+                       bint q_only, bint r_only, double dpiv) noexcept nogil:
+    cdef double q_max = 0.0 if q_only else x.R[nq]
+    cdef double r_max = 0.0 if r_only else x.R[nr]
+    
+    cdef double dmin = dpiv - q_max - r_max
+    if dmin < 0.0: 
+        dmin = 0.0
+    
+    cdef Py_ssize_t pq = x.C[nq]
+    cdef double b_nq = _flat_kth(x, pq) + q_max
+    cdef double b_exact, v
+    cdef Py_ssize_t i
+    cdef const double* qp
+    
+    if not q_only and x.ndc[nq] <= 64:
+        b_exact = 0.0
+        for i in range(x.dstart[nq], x.dend[nq]):
+            v = _flat_kth(x, x.subpts[i])
+            if v > b_exact:
+                b_exact = v
+                #if b_exact >= b_nq:
+                #    break
+        if b_exact < b_nq:
+            b_nq = b_exact
+            
+    if dmin > b_nq:
+        return
+        
+    cdef bint q_has_children = (not q_only) and (x.cnum[nq] > 0)
+    cdef bint r_has_children = (not r_only) and (x.cnum[nr] > 0)
+    
+    if not q_has_children and not r_has_children:
+        if pq != x.C[nr]:
+            _flat_push(x.hd + pq * x.k, x.hi + pq * x.k, &x.hs[pq], x.k, dpiv, x.C[nr])
+        return
+        
+    cdef bint descend_r
+    if not q_has_children:
+        descend_r = True
+    elif not r_has_children:
+        descend_r = False
+    elif x.lvl[nq] > x.lvl[nr]:
+        descend_r = False
+    elif x.lvl[nr] > x.lvl[nq]:
+        descend_r = True
+    else:
+        descend_r = (r_max > q_max)
+        
+    cdef Py_ssize_t n, ce
+    cdef ChildData cebuf[128]
+    cdef ChildData* cd = cebuf
+    cdef bint alloc = False
+    
+    if descend_r:
+        _dt_knn_free_cheb(x, nq, nr, q_only, True, dpiv)
+        n = x.cnum[nr]
+        if n > 0:
+            if n > 128:
+                cd = <ChildData*>malloc(n * sizeof(ChildData))
+                alloc = True
+            qp = x.data + pq * x.nfeat
+            for i in range(n):
+                ce = x.cval[x.cstart[nr] + i]
+                cd[i].dpiv = chebyshev_avx2(qp, (x.data + (x.C[ce]) * x.nfeat), x.nfeat)
+                cd[i].d = cd[i].dpiv - q_max - x.R[ce]
+                cd[i].idx = ce
+            std_sort(cd, cd + n)
+            for i in range(n):
+                _dt_knn_free_cheb(x, nq, cd[i].idx, q_only, False, cd[i].dpiv)
+    else:
+        _dt_knn_free_cheb(x, nq, nr, True, r_only, dpiv)
+        n = x.cnum[nq]
+        if n > 0:
+            if n > 128:
+                cd = <ChildData*>malloc(n * sizeof(ChildData))
+                alloc = True
+            qp = x.data + x.C[nr] * x.nfeat
+            for i in range(n):
+                ce = x.cval[x.cstart[nq] + i]
+                cd[i].dpiv = chebyshev_avx2((x.data + (x.C[ce]) * x.nfeat), qp, x.nfeat)
+                cd[i].d = cd[i].dpiv - x.R[ce] - r_max
+                cd[i].idx = ce
+            std_sort(cd, cd + n)
+            for i in range(n):
+                _dt_knn_free_cheb(x, cd[i].idx, nr, False, r_only, cd[i].dpiv)
+                
+    if alloc:
+        free(cd)
+
+
+
+cdef void _dt_range_free_eucl(Ctx* x, CoverTreeNode nq, CoverTreeNode nr, 
+                         bint q_only, bint r_only, double dpiv, double radius, 
+                         list all_ri, list all_rd) noexcept:
+    cdef double q_max = 0.0 if q_only else nq.max_dist
+    cdef double r_max = 0.0 if r_only else nr.max_dist
+    
+    cdef double dmin = dpiv - q_max - r_max
+    if dmin > radius:
+        return
+        
+    cdef bint q_has_children = (not q_only) and (nq._n_children() > 0)
+    cdef bint r_has_children = (not r_only) and (nr._n_children() > 0)
+    
+    if not q_has_children and not r_has_children:
+        if dpiv <= radius:
+            all_ri[nq.point_index].append(nr.point_index)
+            all_rd[nq.point_index].append(dpiv)
+        return
+
+    cdef bint descend_r
+    if not q_has_children:
+        descend_r = True
+    elif not r_has_children:
+        descend_r = False
+    elif nq.level > nr.level:
+        descend_r = False
+    elif nr.level > nq.level:
+        descend_r = True
+    else:
+        descend_r = (r_max > q_max)
+        
+    cdef Py_ssize_t i, n
+    cdef CoverTreeNode ch
+    cdef ChildData cebuf[128]
+    cdef ChildData* cd = cebuf
+    cdef bint alloc = False
+
+    if descend_r:
+        _dt_range_free_eucl(x, nq, nr, q_only, True, dpiv, radius, all_ri, all_rd)
+        n = nr._n_children()
+        if n > 0:
+            if n > 128:
+                cd = <ChildData*>malloc(n * sizeof(ChildData))
+                alloc = True
+            for i in range(n):
+                ch = <CoverTreeNode>nr.children[i]
+                cd[i].dpiv = euclidean_avx2((x.data + (nq.point_index) * x.nfeat), (x.data + (ch.point_index) * x.nfeat), x.nfeat)
+                cd[i].d = cd[i].dpiv - q_max - ch.max_dist
+                cd[i].idx = i
+            std_sort(cd, cd + n)
+            for i in range(n):
+                ch = <CoverTreeNode>nr.children[cd[i].idx]
+                _dt_range_free_eucl(x, nq, ch, q_only, False, cd[i].dpiv, radius, all_ri, all_rd)
+    else:
+        _dt_range_free_eucl(x, nq, nr, True, r_only, dpiv, radius, all_ri, all_rd)
+        n = nq._n_children()
+        if n > 0:
+            if n > 128:
+                cd = <ChildData*>malloc(n * sizeof(ChildData))
+                alloc = True
+            for i in range(n):
+                ch = <CoverTreeNode>nq.children[i]
+                cd[i].dpiv = euclidean_avx2((x.data + (ch.point_index) * x.nfeat), (x.data + (nr.point_index) * x.nfeat), x.nfeat)
+                cd[i].d = cd[i].dpiv - ch.max_dist - r_max
+                cd[i].idx = i
+            std_sort(cd, cd + n)
+            for i in range(n):
+                ch = <CoverTreeNode>nq.children[cd[i].idx]
+                _dt_range_free_eucl(x, ch, nr, False, r_only, cd[i].dpiv, radius, all_ri, all_rd)
+                
+    if alloc:
+        free(cd)
+
+
+cdef void _dt_range_free_manh(Ctx* x, CoverTreeNode nq, CoverTreeNode nr, 
+                         bint q_only, bint r_only, double dpiv, double radius, 
+                         list all_ri, list all_rd) noexcept:
+    cdef double q_max = 0.0 if q_only else nq.max_dist
+    cdef double r_max = 0.0 if r_only else nr.max_dist
+    
+    cdef double dmin = dpiv - q_max - r_max
+    if dmin > radius:
+        return
+        
+    cdef bint q_has_children = (not q_only) and (nq._n_children() > 0)
+    cdef bint r_has_children = (not r_only) and (nr._n_children() > 0)
+    
+    if not q_has_children and not r_has_children:
+        if dpiv <= radius:
+            all_ri[nq.point_index].append(nr.point_index)
+            all_rd[nq.point_index].append(dpiv)
+        return
+
+    cdef bint descend_r
+    if not q_has_children:
+        descend_r = True
+    elif not r_has_children:
+        descend_r = False
+    elif nq.level > nr.level:
+        descend_r = False
+    elif nr.level > nq.level:
+        descend_r = True
+    else:
+        descend_r = (r_max > q_max)
+        
+    cdef Py_ssize_t i, n
+    cdef CoverTreeNode ch
+    cdef ChildData cebuf[128]
+    cdef ChildData* cd = cebuf
+    cdef bint alloc = False
+
+    if descend_r:
+        _dt_range_free_manh(x, nq, nr, q_only, True, dpiv, radius, all_ri, all_rd)
+        n = nr._n_children()
+        if n > 0:
+            if n > 128:
+                cd = <ChildData*>malloc(n * sizeof(ChildData))
+                alloc = True
+            for i in range(n):
+                ch = <CoverTreeNode>nr.children[i]
+                cd[i].dpiv = manhattan_avx2((x.data + (nq.point_index) * x.nfeat), (x.data + (ch.point_index) * x.nfeat), x.nfeat)
+                cd[i].d = cd[i].dpiv - q_max - ch.max_dist
+                cd[i].idx = i
+            std_sort(cd, cd + n)
+            for i in range(n):
+                ch = <CoverTreeNode>nr.children[cd[i].idx]
+                _dt_range_free_manh(x, nq, ch, q_only, False, cd[i].dpiv, radius, all_ri, all_rd)
+    else:
+        _dt_range_free_manh(x, nq, nr, True, r_only, dpiv, radius, all_ri, all_rd)
+        n = nq._n_children()
+        if n > 0:
+            if n > 128:
+                cd = <ChildData*>malloc(n * sizeof(ChildData))
+                alloc = True
+            for i in range(n):
+                ch = <CoverTreeNode>nq.children[i]
+                cd[i].dpiv = manhattan_avx2((x.data + (ch.point_index) * x.nfeat), (x.data + (nr.point_index) * x.nfeat), x.nfeat)
+                cd[i].d = cd[i].dpiv - ch.max_dist - r_max
+                cd[i].idx = i
+            std_sort(cd, cd + n)
+            for i in range(n):
+                ch = <CoverTreeNode>nq.children[cd[i].idx]
+                _dt_range_free_manh(x, ch, nr, False, r_only, cd[i].dpiv, radius, all_ri, all_rd)
+                
+    if alloc:
+        free(cd)
+
+
+cdef void _dt_range_free_cheb(Ctx* x, CoverTreeNode nq, CoverTreeNode nr, 
+                         bint q_only, bint r_only, double dpiv, double radius, 
+                         list all_ri, list all_rd) noexcept:
+    cdef double q_max = 0.0 if q_only else nq.max_dist
+    cdef double r_max = 0.0 if r_only else nr.max_dist
+    
+    cdef double dmin = dpiv - q_max - r_max
+    if dmin > radius:
+        return
+        
+    cdef bint q_has_children = (not q_only) and (nq._n_children() > 0)
+    cdef bint r_has_children = (not r_only) and (nr._n_children() > 0)
+    
+    if not q_has_children and not r_has_children:
+        if dpiv <= radius:
+            all_ri[nq.point_index].append(nr.point_index)
+            all_rd[nq.point_index].append(dpiv)
+        return
+
+    cdef bint descend_r
+    if not q_has_children:
+        descend_r = True
+    elif not r_has_children:
+        descend_r = False
+    elif nq.level > nr.level:
+        descend_r = False
+    elif nr.level > nq.level:
+        descend_r = True
+    else:
+        descend_r = (r_max > q_max)
+        
+    cdef Py_ssize_t i, n
+    cdef CoverTreeNode ch
+    cdef ChildData cebuf[128]
+    cdef ChildData* cd = cebuf
+    cdef bint alloc = False
+
+    if descend_r:
+        _dt_range_free_cheb(x, nq, nr, q_only, True, dpiv, radius, all_ri, all_rd)
+        n = nr._n_children()
+        if n > 0:
+            if n > 128:
+                cd = <ChildData*>malloc(n * sizeof(ChildData))
+                alloc = True
+            for i in range(n):
+                ch = <CoverTreeNode>nr.children[i]
+                cd[i].dpiv = chebyshev_avx2((x.data + (nq.point_index) * x.nfeat), (x.data + (ch.point_index) * x.nfeat), x.nfeat)
+                cd[i].d = cd[i].dpiv - q_max - ch.max_dist
+                cd[i].idx = i
+            std_sort(cd, cd + n)
+            for i in range(n):
+                ch = <CoverTreeNode>nr.children[cd[i].idx]
+                _dt_range_free_cheb(x, nq, ch, q_only, False, cd[i].dpiv, radius, all_ri, all_rd)
+    else:
+        _dt_range_free_cheb(x, nq, nr, True, r_only, dpiv, radius, all_ri, all_rd)
+        n = nq._n_children()
+        if n > 0:
+            if n > 128:
+                cd = <ChildData*>malloc(n * sizeof(ChildData))
+                alloc = True
+            for i in range(n):
+                ch = <CoverTreeNode>nq.children[i]
+                cd[i].dpiv = chebyshev_avx2((x.data + (ch.point_index) * x.nfeat), (x.data + (nr.point_index) * x.nfeat), x.nfeat)
+                cd[i].d = cd[i].dpiv - ch.max_dist - r_max
+                cd[i].idx = i
+            std_sort(cd, cd + n)
+            for i in range(n):
+                ch = <CoverTreeNode>nq.children[cd[i].idx]
+                _dt_range_free_cheb(x, ch, nr, False, r_only, cd[i].dpiv, radius, all_ri, all_rd)
+                
+    if alloc:
+        free(cd)
+
+
