@@ -56,13 +56,21 @@ def generate_plots(csv_path, output_dir):
     
     # Modern, premium colors for visualization
     colors = {
-        'AutoGloshNNE': '#4F46E5',             # Premium Indigo
+        'AutoGloshNNE': '#4F46E5',             # Premium Indigo (Baseline)
         'shared_covertreeDT': '#0D9488',       # Sleek Teal
         'shared_kdtree': '#EC4899',            # Warm Pink/Rose
         'covertree_boruvka_ayman': '#F59E0B',  # Amber Orange
         'hnsw_fast_hdbscan': '#10B981'         # Emerald Green
     }
     
+    available_pipelines = [p for p in ['AutoGloshNNE', 'shared_covertreeDT', 'shared_kdtree', 'covertree_boruvka_ayman', 'hnsw_fast_hdbscan'] if p in df['Pipeline'].unique()]
+    
+    plt.rcParams['font.family'] = 'sans-serif'
+    plt.rcParams['font.sans-serif'] = ['DejaVu Sans', 'Arial', 'Helvetica']
+    
+    # -------------------------------------------------------------
+    # 1. Standard Metric Comparison Plots (Grouped Bar Charts)
+    # -------------------------------------------------------------
     metrics = {
         'Total_Time': ('Total Time (seconds)', True),
         'NNE_Time': ('NNE Computation Time (seconds)', True),
@@ -70,51 +78,242 @@ def generate_plots(csv_path, output_dir):
         'P@N': ('Precision@N Score', False)
     }
     
-    # Customize matplotlib parameters for premium look
-    plt.rcParams['font.family'] = 'sans-serif'
-    plt.rcParams['font.sans-serif'] = ['DejaVu Sans', 'Arial', 'Helvetica']
-    
     for metric, (label, log_scale) in metrics.items():
-        # Pivot the dataframe to get Dataset as index and Pipelines as columns
         pivot_df = df.pivot(index='Dataset', columns='Pipeline', values=metric)
-        
-        # Reorder pipelines if present
-        available_pipelines = [p for p in ['AutoGloshNNE', 'shared_covertreeDT', 'shared_kdtree', 'covertree_boruvka_tirth', 'covertree_boruvka_ayman', 'hnsw_fast_hdbscan'] if p in pivot_df.columns]
-        pivot_df = pivot_df[available_pipelines]
+        pipes = [p for p in available_pipelines if p in pivot_df.columns]
+        if not pipes:
+            continue
+        pivot_df = pivot_df[pipes]
         
         fig, ax = plt.subplots(figsize=(14, 7), dpi=300)
-        
-        # Plot grouped bars
-        pivot_df.plot(kind='bar', ax=ax, color=[colors[p] for p in available_pipelines], width=0.8, edgecolor='none')
-        
-        # Style titles and labels
+        pivot_df.plot(kind='bar', ax=ax, color=[colors.get(p, '#6B7280') for p in pipes], width=0.8, edgecolor='none')
         ax.set_title(f'Pipeline Comparison: {label}', fontsize=16, fontweight='bold', pad=20, color='#1F2937')
         ax.set_xlabel('Dataset', fontsize=12, fontweight='bold', labelpad=10, color='#374151')
-        ax.set_ylabel(label, fontsize=12, fontweight='bold', labelpad=10, color='#374151')
-        
+        ax.set_ylabel(label if not log_scale else f'{label} (Log Scale)', fontsize=12, fontweight='bold', labelpad=10, color='#374151')
         if log_scale:
             ax.set_yscale('log')
-            ax.set_ylabel(f'{label} (Log Scale)', fontsize=12, fontweight='bold', labelpad=10, color='#374151')
-            
-        # Customize ticks
         ax.tick_params(axis='both', which='major', labelsize=10, colors='#4B5563')
         plt.xticks(rotation=45, ha='right')
-        
-        # Customize grid
         ax.grid(True, which='both', linestyle='--', linewidth=0.5, color='#E5E7EB', alpha=0.7)
-        ax.set_axisbelow(True)  # Grid behind the bars
-        
-        # Clean borders
+        ax.set_axisbelow(True)
         for spine in ['top', 'right']:
             ax.spines[spine].set_visible(False)
-        ax.spines['left'].set_color('#E5E7EB')
-        ax.spines['bottom'].set_color('#E5E7EB')
-        
-        # Style legend
         ax.legend(title='Pipeline', title_fontsize='11', fontsize='10', frameon=True, facecolor='#F9FAFB', edgecolor='none')
-        
         plt.tight_layout()
         plot_path = os.path.join(output_dir, f'{metric.lower()}_comparison.png')
+        plt.savefig(plot_path, bbox_inches='tight')
+        plt.close()
+        print(f"Generated plot: {plot_path}")
+
+    # -------------------------------------------------------------
+    # 2. Time Breakdown (Stacked Bar Chart: NNE vs HDBSCAN Time)
+    # -------------------------------------------------------------
+    if len(available_pipelines) > 0:
+        fig, axes = plt.subplots(len(available_pipelines), 1, figsize=(14, 4 * len(available_pipelines)), sharex=True, dpi=300)
+        if len(available_pipelines) == 1:
+            axes = [axes]
+        
+        for idx, pipe in enumerate(available_pipelines):
+            pipe_df = df[df['Pipeline'] == pipe].set_index('Dataset')
+            if 'NNE_Time' in pipe_df.columns and 'HDBSCAN_Time' in pipe_df.columns:
+                breakdown_df = pipe_df[['NNE_Time', 'HDBSCAN_Time']]
+                breakdown_df.plot(kind='bar', stacked=True, ax=axes[idx], color=['#3B82F6', '#10B981'], width=0.7, edgecolor='none')
+                axes[idx].set_title(f'Time Breakdown: {pipe}', fontsize=14, fontweight='bold', color='#1F2937')
+                axes[idx].set_ylabel('Time (s)', fontsize=11, color='#374151')
+                axes[idx].set_yscale('log')
+                axes[idx].grid(True, linestyle='--', linewidth=0.5, alpha=0.7)
+                axes[idx].set_axisbelow(True)
+                for spine in ['top', 'right']:
+                    axes[idx].spines[spine].set_visible(False)
+                axes[idx].legend(['NNE Time', 'HDBSCAN Time'], frameon=True, facecolor='#F9FAFB')
+        
+        plt.xticks(rotation=45, ha='right')
+        plt.xlabel('Dataset', fontsize=12, fontweight='bold', color='#374151')
+        plt.tight_layout()
+        plot_path = os.path.join(output_dir, 'time_breakdown_stacked.png')
+        plt.savefig(plot_path, bbox_inches='tight')
+        plt.close()
+        print(f"Generated plot: {plot_path}")
+
+    # -------------------------------------------------------------
+    # 3. Speedup Factor Bar Chart (Relative to AutoGloshNNE Baseline)
+    # -------------------------------------------------------------
+    baseline_pipe = 'AutoGloshNNE'
+    pivot_total_time = df.pivot(index='Dataset', columns='Pipeline', values='Total_Time')
+    
+    if baseline_pipe in pivot_total_time.columns:
+        speedup_df = pd.DataFrame(index=pivot_total_time.index)
+        for pipe in available_pipelines:
+            if pipe in pivot_total_time.columns:
+                speedup_df[pipe] = pivot_total_time[baseline_pipe] / pivot_total_time[pipe]
+                
+        fig, ax = plt.subplots(figsize=(14, 7), dpi=300)
+        speedup_df[available_pipelines].plot(kind='bar', ax=ax, color=[colors.get(p, '#6B7280') for p in available_pipelines], width=0.8, edgecolor='none')
+        ax.axhline(1.0, color='#EF4444', linestyle='--', linewidth=1.5, label='Baseline (1.0x)')
+        ax.set_title(f'Speedup relative to Baseline ({baseline_pipe})', fontsize=16, fontweight='bold', pad=20, color='#1F2937')
+        ax.set_xlabel('Dataset', fontsize=12, fontweight='bold', labelpad=10, color='#374151')
+        ax.set_ylabel('Speedup Factor (x Baseline)', fontsize=12, fontweight='bold', labelpad=10, color='#374151')
+        plt.xticks(rotation=45, ha='right')
+        ax.grid(True, which='both', linestyle='--', linewidth=0.5, alpha=0.7)
+        ax.set_axisbelow(True)
+        for spine in ['top', 'right']:
+            ax.spines[spine].set_visible(False)
+        ax.legend(title='Pipeline', title_fontsize='11', fontsize='10', frameon=True, facecolor='#F9FAFB')
+        plt.tight_layout()
+        plot_path = os.path.join(output_dir, 'speedup_relative_to_autogloshnne.png')
+        plt.savefig(plot_path, bbox_inches='tight')
+        plt.close()
+        print(f"Generated plot: {plot_path}")
+
+    # -------------------------------------------------------------
+    # 4. Dimensionality Scaling Line Plot (Total Time vs D_Cols)
+    # -------------------------------------------------------------
+    from matplotlib.ticker import FuncFormatter
+    fig, ax = plt.subplots(figsize=(10, 6), dpi=300)
+    pipeline_markers = {'AutoGloshNNE': 'o', 'shared_covertreeDT': 's', 'shared_kdtree': '^', 'covertree_boruvka_ayman': 'D', 'hnsw_fast_hdbscan': 'v'}
+    
+    for pipe in available_pipelines:
+        sub = df[df['Pipeline'] == pipe].dropna(subset=['D_Cols', 'Total_Time']).sort_values('D_Cols')
+        if not sub.empty:
+            color = colors.get(pipe, '#6B7280')
+            marker = pipeline_markers.get(pipe, 'o')
+            # Light scatter of individual dataset points
+            ax.scatter(sub['D_Cols'], sub['Total_Time'], color=color, alpha=0.35, s=30, zorder=2)
+            # Line plot of mean total time per dimension
+            dim_grouped = sub.groupby('D_Cols')['Total_Time'].mean().reset_index()
+            ax.plot(dim_grouped['D_Cols'], dim_grouped['Total_Time'], marker=marker, markersize=7, linewidth=2.2, label=pipe, color=color, alpha=0.9, zorder=3)
+            
+    ax.set_title('Scaling with Feature Dimension (D_Cols)', fontsize=16, fontweight='bold', pad=20, color='#1F2937')
+    ax.set_xlabel('Dimension (D_Cols, Log Scale)', fontsize=12, fontweight='bold', color='#374151')
+    ax.set_ylabel('Average Total Time (seconds, Log Scale)', fontsize=12, fontweight='bold', color='#374151')
+    ax.set_xscale('log')
+    ax.set_yscale('log')
+    ax.xaxis.set_major_formatter(FuncFormatter(lambda y, _: f'{y:g}'))
+    ax.yaxis.set_major_formatter(FuncFormatter(lambda y, _: f'{y:g}'))
+    ax.grid(True, which='both', linestyle='--', linewidth=0.5, alpha=0.5, color='#CBD5E1')
+    for spine in ['top', 'right']:
+        ax.spines[spine].set_visible(False)
+    ax.legend(title='Pipeline', frameon=True, facecolor='#F9FAFB')
+    plt.tight_layout()
+    plot_path = os.path.join(output_dir, 'dimensionality_scaling.png')
+    plt.savefig(plot_path, bbox_inches='tight')
+    plt.close()
+    print(f"Generated plot: {plot_path}")
+
+    # -------------------------------------------------------------
+    # 5. Sample Size Scaling Line Plot (Total Time vs N_Rows)
+    # -------------------------------------------------------------
+    fig, ax = plt.subplots(figsize=(10, 6), dpi=300)
+    for pipe in available_pipelines:
+        sub = df[df['Pipeline'] == pipe].dropna(subset=['N_Rows', 'Total_Time']).sort_values('N_Rows')
+        if not sub.empty:
+            color = colors.get(pipe, '#6B7280')
+            marker = pipeline_markers.get(pipe, 's')
+            # Light scatter of individual dataset points
+            ax.scatter(sub['N_Rows'], sub['Total_Time'], color=color, alpha=0.35, s=30, zorder=2)
+            # Line plot of mean total time per sample size
+            rows_grouped = sub.groupby('N_Rows')['Total_Time'].mean().reset_index()
+            ax.plot(rows_grouped['N_Rows'], rows_grouped['Total_Time'], marker=marker, markersize=7, linewidth=2.2, label=pipe, color=color, alpha=0.9, zorder=3)
+            
+    ax.set_title('Scaling with Dataset Size (N_Rows)', fontsize=16, fontweight='bold', pad=20, color='#1F2937')
+    ax.set_xlabel('Number of Rows (N_Rows, Log Scale)', fontsize=12, fontweight='bold', color='#374151')
+    ax.set_ylabel('Average Total Time (seconds, Log Scale)', fontsize=12, fontweight='bold', color='#374151')
+    ax.set_xscale('log')
+    ax.set_yscale('log')
+    ax.xaxis.set_major_formatter(FuncFormatter(lambda y, _: f'{y:g}'))
+    ax.yaxis.set_major_formatter(FuncFormatter(lambda y, _: f'{y:g}'))
+    ax.grid(True, which='both', linestyle='--', linewidth=0.5, alpha=0.5, color='#CBD5E1')
+    for spine in ['top', 'right']:
+        ax.spines[spine].set_visible(False)
+    ax.legend(title='Pipeline', frameon=True, facecolor='#F9FAFB')
+    plt.tight_layout()
+    plot_path = os.path.join(output_dir, 'samplesize_scaling.png')
+    plt.savefig(plot_path, bbox_inches='tight')
+    plt.close()
+    print(f"Generated plot: {plot_path}")
+
+    # -------------------------------------------------------------
+    # 6. Accuracy vs Speed Trade-off Scatter Plot (P@N vs Total Time)
+    # -------------------------------------------------------------
+    fig, ax = plt.subplots(figsize=(10, 6), dpi=300)
+    for pipe in available_pipelines:
+        sub = df[(df['Pipeline'] == pipe) & (df['P@N'].notna())]
+        if not sub.empty:
+            ax.scatter(sub['Total_Time'], sub['P@N'], label=pipe, alpha=0.8, s=80, color=colors.get(pipe, '#6B7280'), edgecolors='none')
+            
+    ax.set_title('Trade-off: Precision@N vs Total Time', fontsize=16, fontweight='bold', pad=20, color='#1F2937')
+    ax.set_xlabel('Total Time (seconds, Log Scale)', fontsize=12, fontweight='bold', color='#374151')
+    ax.set_ylabel('Precision@N Score', fontsize=12, fontweight='bold', color='#374151')
+    ax.set_xscale('log')
+    ax.grid(True, linestyle='--', linewidth=0.5, alpha=0.7)
+    for spine in ['top', 'right']:
+        ax.spines[spine].set_visible(False)
+    ax.legend(title='Pipeline', frameon=True, facecolor='#F9FAFB')
+    plt.tight_layout()
+    plot_path = os.path.join(output_dir, 'accuracy_vs_time_tradeoff.png')
+    plt.savefig(plot_path, bbox_inches='tight')
+    plt.close()
+    print(f"Generated plot: {plot_path}")
+
+    # -------------------------------------------------------------
+    # 7. Performance Heatmap (Total Time)
+    # -------------------------------------------------------------
+    pivot_time = df.pivot(index='Pipeline', columns='Dataset', values='Total_Time')
+    pipes = [p for p in available_pipelines if p in pivot_time.index]
+    if pipes:
+        pivot_time = pivot_time.loc[pipes]
+        fig, ax = plt.subplots(figsize=(16, 6), dpi=300)
+        cax = ax.matshow(np.log10(pivot_time.fillna(pivot_time.max().max())), cmap='Blues_r')
+        fig.colorbar(cax, label='log10(Total Time in seconds)')
+        ax.set_xticks(np.arange(len(pivot_time.columns)))
+        ax.set_yticks(np.arange(len(pivot_time.index)))
+        ax.set_xticklabels(pivot_time.columns, rotation=45, ha='left')
+        ax.set_yticklabels(pivot_time.index)
+        ax.set_title('Execution Time Heatmap (Log Scale)', fontsize=16, fontweight='bold', pad=30, color='#1F2937')
+        plt.tight_layout()
+        plot_path = os.path.join(output_dir, 'performance_heatmap.png')
+        plt.savefig(plot_path, bbox_inches='tight')
+        plt.close()
+        print(f"Generated plot: {plot_path}")
+
+    # -------------------------------------------------------------
+    # 8. Average Pipeline Rank Bar Chart
+    # -------------------------------------------------------------
+    pivot_rank = df.pivot(index='Dataset', columns='Pipeline', values='Total_Time').rank(axis=1)
+    available_ranks = [p for p in available_pipelines if p in pivot_rank.columns]
+    if available_ranks:
+        avg_ranks = pivot_rank[available_ranks].mean().sort_values()
+        fig, ax = plt.subplots(figsize=(10, 5), dpi=300)
+        avg_ranks.plot(kind='barh', ax=ax, color=[colors.get(p, '#6B7280') for p in avg_ranks.index], width=0.6, edgecolor='none')
+        ax.set_title('Average Pipeline Rank (Lower is Faster/Better)', fontsize=16, fontweight='bold', pad=20, color='#1F2937')
+        ax.set_xlabel('Average Rank (1 = Fastest)', fontsize=12, fontweight='bold', color='#374151')
+        ax.grid(True, axis='x', linestyle='--', linewidth=0.5, alpha=0.7)
+        for spine in ['top', 'right']:
+            ax.spines[spine].set_visible(False)
+        plt.tight_layout()
+        plot_path = os.path.join(output_dir, 'average_pipeline_rank.png')
+        plt.savefig(plot_path, bbox_inches='tight')
+        plt.close()
+        print(f"Generated plot: {plot_path}")
+
+    # -------------------------------------------------------------
+    # 9. Multi-Iteration Runtime Variance / Box Plot
+    # -------------------------------------------------------------
+    if 'Iteration' in df.columns and df['Iteration'].nunique() > 1:
+        fig, ax = plt.subplots(figsize=(10, 6), dpi=300)
+        data_to_plot = [df[df['Pipeline'] == pipe]['Total_Time'].dropna() for pipe in available_pipelines]
+        ax.boxplot(data_to_plot, tick_labels=available_pipelines, patch_artist=True,
+                   boxprops=dict(facecolor='#E0E7FF', color='#4F46E5'),
+                   medianprops=dict(color='#EF4444', linewidth=2))
+        ax.set_title('Runtime Distribution & Variance Across Iterations', fontsize=16, fontweight='bold', pad=20, color='#1F2937')
+        ax.set_ylabel('Total Time (seconds, Log Scale)', fontsize=12, fontweight='bold', color='#374151')
+        ax.set_yscale('log')
+        ax.grid(True, axis='y', linestyle='--', linewidth=0.5, alpha=0.7)
+        plt.xticks(rotation=30, ha='right')
+        for spine in ['top', 'right']:
+            ax.spines[spine].set_visible(False)
+        plt.tight_layout()
+        plot_path = os.path.join(output_dir, 'runtime_variance_boxplot.png')
         plt.savefig(plot_path, bbox_inches='tight')
         plt.close()
         print(f"Generated plot: {plot_path}")
@@ -202,7 +401,7 @@ def main():
         ('MVTec-AD_zipper', os.path.join(candidates_dir, 'MVTec-AD_zipper.npz')),
     ]
 
-    final_datasets = test18_datasets + syn_datasets + extra_datasets + winner_datasets + target_datasets
+    final_datasets = test18_datasets + syn_datasets + extra_datasets + winner_datasets # target_datasets
     
     pipelines = {
         'AutoGloshNNE': run_autoglosh_nne_pipeline,
