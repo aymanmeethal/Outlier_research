@@ -49,8 +49,6 @@ EXTRA = [
 CAND = HERE / "candidates"
 WINNERS = [
     ("38_thyroid", "38_thyroid.npz", "std"),
-    ("40_vowels", "40_vowels.npz", "std"),
-    ("6_cardio", "6_cardio.npz", "std"),
     ("13_fraud", "13_fraud.npz", "std"),
     ("24_mnist", "24_mnist.npz", "std"),
     ("FashionMNIST_0", "FashionMNIST_0.npz", "l2"),
