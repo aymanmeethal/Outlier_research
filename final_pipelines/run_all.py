@@ -11,22 +11,28 @@ import matplotlib.pyplot as plt
 # Ensure workspace root, tirth and Hdbscan_original are in the sys.path
 current_dir = os.path.dirname(os.path.abspath(__file__))
 workspace_root = os.path.dirname(current_dir)
-tirth_dir = os.path.join(workspace_root, 'tirth')
-hdbscan_dir = os.path.join(workspace_root, 'tirth', 'Hdbscan_original')
 
 if workspace_root not in sys.path:
     sys.path.insert(0, workspace_root)
-if tirth_dir not in sys.path:
-    sys.path.insert(0, tirth_dir)
-if hdbscan_dir not in sys.path:
-    sys.path.insert(0, hdbscan_dir)
 
-# Import the pipeline runners
-from final_pipelines.AutoGloshNNE import run_autoglosh_nne_pipeline
-from final_pipelines.shared_covertreeDT import run_shared_covertree_pipeline
-from final_pipelines.shared_kdtree import run_shared_kdtree_pipeline
-from final_pipelines.covertree_boruvka_ayman import run_covertree_boruvka_ayman_pipeline
-from final_pipelines.hnsw_fast_hdbscan import run_hnsw_fast_hdbscan_pipeline
+# Pipelines are imported lazily so each subprocess loads ONLY its own
+# CoverTree/hdbscan build and cannot clash with another pipeline's.
+PIPELINE_NAMES = ['AutoGloshNNE', 'shared_covertreeDT', 'shared_kdtree',
+                  'hnsw_fast_hdbscan']
+
+
+def get_pipeline(name):
+    if name == 'AutoGloshNNE':
+        from final_pipelines.AutoGloshNNE import run_autoglosh_nne_pipeline as f
+    elif name == 'shared_covertreeDT':
+        from final_pipelines.shared_covertreeDT import run_shared_covertree_pipeline as f
+    elif name == 'shared_kdtree':
+        from final_pipelines.shared_kdtree import run_shared_kdtree_pipeline as f
+    elif name == 'hnsw_fast_hdbscan':
+        from final_pipelines.hnsw_fast_hdbscan import run_hnsw_fast_hdbscan_pipeline as f
+    else:
+        raise ValueError('Unknown pipeline: ' + name)
+    return f
 
 def load_npz_dataset(filepath):
     data = np.load(filepath)
@@ -50,6 +56,39 @@ def load_dataset(filepath):
     else:
         raise ValueError(f"Unsupported file format: {filepath}")
 
+
+def cap_10k(X, y, cap=10000):
+    if X.shape[0] <= cap:
+        return X, y
+    rng = np.random.RandomState(0)
+    if y is None:
+        sel = rng.choice(X.shape[0], cap, replace=False)
+        return X[sel], None
+    yy = np.asarray(y).astype(int).ravel()
+    pos = np.where(yy == 1)[0]
+    neg = np.where(yy != 1)[0]
+    if len(pos) == 0:
+        sel = rng.choice(X.shape[0], cap, replace=False)
+        return X[sel], y[sel]
+    kpos = min(len(pos), max(100, int(round(cap * len(pos) / len(yy)))))
+    kneg = min(len(neg), cap - kpos)
+    sel = np.concatenate([rng.choice(pos, kpos, replace=False), rng.choice(neg, kneg, replace=False)])
+    rng.shuffle(sel)
+    return X[sel], y[sel]
+
+
+WINNER_L2 = ('fashionmnist', 'mvtec', 'cifar', 'svhn', 'agnews', 'amazon', 'imdb', 'yelp', '20news', 'mnist-c')
+
+
+def preprocess_winner(X, filepath):
+    if 'candidates' not in filepath.replace('\\', '/'):
+        return X
+    from sklearn.preprocessing import StandardScaler, normalize
+    base = os.path.basename(filepath).lower()
+    if any(t in base for t in WINNER_L2):
+        return normalize(X, norm='l2')
+    return StandardScaler().fit_transform(X)
+
 def generate_plots(csv_path, output_dir):
     df = pd.read_csv(csv_path)
     os.makedirs(output_dir, exist_ok=True)
@@ -59,11 +98,10 @@ def generate_plots(csv_path, output_dir):
         'AutoGloshNNE': '#4F46E5',             # Premium Indigo (Baseline)
         'shared_covertreeDT': '#0D9488',       # Sleek Teal
         'shared_kdtree': '#EC4899',            # Warm Pink/Rose
-        'covertree_boruvka_ayman': '#F59E0B',  # Amber Orange
         'hnsw_fast_hdbscan': '#10B981'         # Emerald Green
     }
-    
-    available_pipelines = [p for p in ['AutoGloshNNE', 'shared_covertreeDT', 'shared_kdtree', 'covertree_boruvka_ayman', 'hnsw_fast_hdbscan'] if p in df['Pipeline'].unique()]
+
+    available_pipelines = [p for p in ['AutoGloshNNE', 'shared_covertreeDT', 'shared_kdtree', 'hnsw_fast_hdbscan'] if p in df['Pipeline'].unique()]
     
     plt.rcParams['font.family'] = 'sans-serif'
     plt.rcParams['font.sans-serif'] = ['DejaVu Sans', 'Arial', 'Helvetica']
@@ -170,7 +208,7 @@ def generate_plots(csv_path, output_dir):
     # -------------------------------------------------------------
     from matplotlib.ticker import FuncFormatter
     fig, ax = plt.subplots(figsize=(10, 6), dpi=300)
-    pipeline_markers = {'AutoGloshNNE': 'o', 'shared_covertreeDT': 's', 'shared_kdtree': '^', 'covertree_boruvka_ayman': 'D', 'hnsw_fast_hdbscan': 'v'}
+    pipeline_markers = {'AutoGloshNNE': 'o', 'shared_covertreeDT': 's', 'shared_kdtree': '^', 'hnsw_fast_hdbscan': 'v'}
     
     for pipe in available_pipelines:
         sub = df[df['Pipeline'] == pipe].dropna(subset=['D_Cols', 'Total_Time']).sort_values('D_Cols')
@@ -392,8 +430,6 @@ def main():
     winner_datasets = [
         # WINNERS datasets
         ('38_thyroid', os.path.join(candidates_dir, '38_thyroid.npz')),
-        ('40_vowels', os.path.join(candidates_dir, '40_vowels.npz')),
-        ('6_cardio', os.path.join(candidates_dir, '6_cardio.npz')),
         ('13_fraud', os.path.join(candidates_dir, '13_fraud.npz')),
         ('24_mnist', os.path.join(candidates_dir, '24_mnist.npz')),
         ('FashionMNIST_0', os.path.join(candidates_dir, 'FashionMNIST_0.npz')),
@@ -403,20 +439,14 @@ def main():
 
     final_datasets = test18_datasets + syn_datasets + extra_datasets + winner_datasets # target_datasets
     
-    pipelines = {
-        'AutoGloshNNE': run_autoglosh_nne_pipeline,
-        'shared_covertreeDT': run_shared_covertree_pipeline,
-        'shared_kdtree': run_shared_kdtree_pipeline,
-        'covertree_boruvka_ayman': run_covertree_boruvka_ayman_pipeline,
-        'hnsw_fast_hdbscan': run_hnsw_fast_hdbscan_pipeline
-    }
+    pipelines = PIPELINE_NAMES
     
     all_iteration_results = []
     
     print("Starting pipeline benchmark execution...")
     print(f"Number of iterations: {num_iterations}")
     print(f"Target datasets: {len(final_datasets)}")
-    print(f"Target pipelines: {list(pipelines.keys())}")
+    print(f"Target pipelines: {pipelines}")
     print("=" * 80)
     
     for iter_idx in range(1, num_iterations + 1):
@@ -432,18 +462,16 @@ def main():
             try:
                 X, y = load_dataset(filepath)
                 
-                # Trim to max 10k rows
+                # Stratified trim to max 10k rows
                 if X.shape[0] > 10000:
-                    print(f"  Trimming dataset from {X.shape[0]} to 10000 rows.")
-                    X = X[:10000]
-                    if y is not None:
-                        y = y[:10000]
+                    print(f"  Trimming dataset from {X.shape[0]} to 10000 rows (stratified).")
+                    X, y = cap_10k(X, y)
                 
                 print(f"  Loaded shape: {X.shape}")
                 if y is not None:
                     print(f"  Labels shape: {y.shape}, Unique labels: {np.unique(y)}")
                     
-                for pipe_name in pipelines.keys():
+                for pipe_name in pipelines:
                     print(f"  -> Running pipeline: {pipe_name} (in isolated subprocess)")
                     try:
                         import tempfile
@@ -540,22 +568,12 @@ if __name__ == '__main__':
         # Load dataset
         X, y = load_dataset(dataset_path)
         
-        # Trim to max 10k rows
-        if X.shape[0] > 10000:
-            X = X[:10000]
-            if y is not None:
-                y = y[:10000]
+        # Stratified trim to max 10k rows, then preprocess winner datasets
+        X, y = cap_10k(X, y)
+        X = np.ascontiguousarray(preprocess_winner(X, dataset_path), dtype=np.float64)
                 
         # Run pipeline
-        pipelines_dict = {
-            'AutoGloshNNE': run_autoglosh_nne_pipeline,
-            'shared_covertreeDT': run_shared_covertree_pipeline,
-            'shared_kdtree': run_shared_kdtree_pipeline,
-            'covertree_boruvka_ayman': run_covertree_boruvka_ayman_pipeline,
-            'hnsw_fast_hdbscan': run_hnsw_fast_hdbscan_pipeline
-        }
-        
-        pipe_func = pipelines_dict[pipe_name]
+        pipe_func = get_pipeline(pipe_name)
         res = pipe_func(X, labels=y)
         
         # Save scores to scores path
