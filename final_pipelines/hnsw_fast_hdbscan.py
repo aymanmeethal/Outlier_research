@@ -74,7 +74,7 @@ def precision_at_n(scores, labels):
     true_positives = np.sum(labels[top_n_indices] == 1)
     return true_positives / n_outliers
 
-def nan_reverse_plateau_start_hnsw(X, M=16, ef_construction=200, ef=100):
+def nan_reverse_plateau_start_hnsw(X, M=16, ef_construction=200, ef=100, metric='euclidean'):
     """
     HNSW implementation of NaN from Autoglosh NNE paper.
     Uses Reverse Neighbors only.
@@ -90,8 +90,13 @@ def nan_reverse_plateau_start_hnsw(X, M=16, ef_construction=200, ef=100):
     Xf = np.ascontiguousarray(X, dtype=np.float32)
     dim = Xf.shape[1]
     
+    # Map metric to hnswlib space (hnswlib supports 'l2', 'cosine', 'ip')
+    space_map = {'euclidean': 'l2', 'l2': 'l2', 'cosine': 'cosine', 'ip': 'ip'}
+    hnsw_space = space_map.get(metric.lower(), 'l2')
+
+    
     # Construct HNSW Index
-    index = hnswlib.Index(space='l2', dim=dim)
+    index = hnswlib.Index(space=hnsw_space, dim=dim)
     index.init_index(max_elements=n, ef_construction=ef_construction, M=M)
     index.add_items(Xf, np.arange(n))
 
@@ -134,7 +139,7 @@ def nan_reverse_plateau_start_hnsw(X, M=16, ef_construction=200, ef=100):
     return plateau_start, index, nn_list_K, nn_dist_K
 
 
-def run_hnsw_fast_hdbscan_pipeline(X, labels=None, M=16, ef_construction=200, ef=100):
+def run_hnsw_fast_hdbscan_pipeline(X, labels=None, M=16, ef_construction=200, ef=100, metric='euclidean'):
     """
     Runs the pipeline using HNSW and fast_hdbscan:
     1. Runs NNE algorithm to obtain NNE value (plateau start) and HNSW KNN graph.
@@ -153,7 +158,7 @@ def run_hnsw_fast_hdbscan_pipeline(X, labels=None, M=16, ef_construction=200, ef
     
     # 1. Run NNE (which pre-builds and returns the HNSW KNN graph)
     nne_start = time.perf_counter()
-    nne, index, idx, dist = nan_reverse_plateau_start_hnsw(X, M=M, ef_construction=ef_construction, ef=ef)
+    nne, index, idx, dist = nan_reverse_plateau_start_hnsw(X, M=M, ef_construction=ef_construction, ef=ef, metric=metric)
     nne_time = time.perf_counter() - nne_start
     
     # 2. Run fast_hdbscan with the pre-built KNN graph
@@ -165,7 +170,7 @@ def run_hnsw_fast_hdbscan_pipeline(X, labels=None, M=16, ef_construction=200, ef
         X,
         min_cluster_size=min_pts,
         min_samples=min_pts,
-        metric='euclidean',
+        metric=metric,
         algorithm='kruskal',
         precomputed_knn_indices=idx,
         precomputed_knn_distances=dist,

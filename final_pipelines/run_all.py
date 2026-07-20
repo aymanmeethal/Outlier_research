@@ -48,13 +48,19 @@ def load_csv_dataset(filepath):
     y = df.iloc[:, -1].values if df.shape[1] > 1 else None
     return X, y
 
+from final_pipelines.load_ubyte import load_idx_ubyte_gz_dataset
+
+
 def load_dataset(filepath):
     if filepath.endswith('.npz'):
         return load_npz_dataset(filepath)
     elif filepath.endswith('.csv'):
         return load_csv_dataset(filepath)
+    elif filepath.endswith('.gz') or filepath.endswith('.ubyte'):
+        return load_idx_ubyte_gz_dataset(filepath)
     else:
         raise ValueError(f"Unsupported file format: {filepath}")
+
 
 
 def cap_10k(X, y, cap=10000):
@@ -360,6 +366,7 @@ def main():
     import argparse
     parser = argparse.ArgumentParser(description="Run pipeline benchmarks over multiple iterations.")
     parser.add_argument('--iterations', '-n', type=int, default=None, help="Number of iterations to run")
+    parser.add_argument('--metric', '-m', type=str, default=None, help="Distance metric to use (default: euclidean)")
     args, _ = parser.parse_known_args()
     
     num_iterations = args.iterations
@@ -373,10 +380,24 @@ def main():
     if num_iterations < 1:
         num_iterations = 1
 
+    selected_metric = args.metric
+    if selected_metric is None:
+        try:
+            val = input("Enter metric to use [euclidean]: ").strip()
+            selected_metric = val if val else 'euclidean'
+        except (EOFError, ValueError, Exception):
+            selected_metric = 'euclidean'
+
     test_datasets_dir = os.path.join(workspace_root, 'ayman', 'test_datasets')
     dataset_new_dir = os.path.join(workspace_root, 'dataset_new')
     paper1_repo_dir = os.path.join(workspace_root, 'paper1_repo', 'paper1_repo', 'datasets')
     candidates_dir = os.path.join(workspace_root, 'ayman', 'candidates')
+    datasets_dir = os.path.join(workspace_root, 'datasets')
+    
+    t10k_ubyte_path = os.path.join(datasets_dir, 't10k-images-idx3-ubyte.gz')
+    t10k_ubyte_datasets = [
+        ('t10k-images-idx3-ubyte', t10k_ubyte_path),
+    ]
     
     target_datasets = [
         ('lowrank_100d', os.path.join(test_datasets_dir, 'lowrank_100d_10000n.npz')),
@@ -437,7 +458,8 @@ def main():
         ('MVTec-AD_zipper', os.path.join(candidates_dir, 'MVTec-AD_zipper.npz')),
     ]
 
-    final_datasets = test18_datasets + syn_datasets + extra_datasets + winner_datasets # target_datasets
+    final_datasets = t10k_ubyte_datasets # test18_datasets + syn_datasets + extra_datasets + winner_datasets + t10k_ubyte_datasets
+
     
     pipelines = PIPELINE_NAMES
     
@@ -489,7 +511,8 @@ def main():
                                 pipe_name,
                                 filepath,
                                 out_meta_path,
-                                out_scores_path
+                                out_scores_path,
+                                selected_metric
                             ]
                             
                             proc_res = subprocess.run(cmd, capture_output=True, text=True)
@@ -564,6 +587,7 @@ if __name__ == '__main__':
         dataset_path = sys.argv[3]
         out_meta_path = sys.argv[4]
         out_scores_path = sys.argv[5]
+        selected_metric = sys.argv[6] if len(sys.argv) > 6 else 'euclidean'
         
         # Load dataset
         X, y = load_dataset(dataset_path)
@@ -574,7 +598,7 @@ if __name__ == '__main__':
                 
         # Run pipeline
         pipe_func = get_pipeline(pipe_name)
-        res = pipe_func(X, labels=y)
+        res = pipe_func(X, labels=y, metric=selected_metric)
         
         # Save scores to scores path
         np.save(out_scores_path, res['outlier_scores'])

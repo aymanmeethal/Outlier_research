@@ -17,7 +17,7 @@ if hdbscan_dir not in sys.path:
 from CoverTree import CoverTree
 import hdbscan
 
-def nan_reverse_plateau_start_covertree(X, algorithm="dual_tree"):
+def nan_reverse_plateau_start_covertree(X, algorithm="dual_tree", metric='euclidean'):
     """
     python CoverTree implementation
     Nan from Autoglosh NNE paper.
@@ -32,7 +32,7 @@ def nan_reverse_plateau_start_covertree(X, algorithm="dual_tree"):
         return n, None, None, None
     
     # Construct CoverTree
-    ct = CoverTree.build(X)
+    ct = CoverTree.build(X, metric=metric)
 
     r = 0
     K = 0
@@ -80,7 +80,7 @@ def precision_at_n(scores, labels):
     true_positives = np.sum(labels[top_n_indices] == 1)
     return true_positives / n_outliers
 
-def run_shared_covertree_pipeline(X, labels=None, query_algorithm="dual_tree"):
+def run_shared_covertree_pipeline(X, labels=None, query_algorithm="dual_tree", metric='euclidean'):
     """
     Runs the pipeline using a shared CoverTree:
     1. Runs NNE algorithm to obtain NNE value and CoverTree object.
@@ -100,7 +100,7 @@ def run_shared_covertree_pipeline(X, labels=None, query_algorithm="dual_tree"):
     
     # 1. Run NNE (which pre-builds and returns the CoverTree)
     nne_start = time.perf_counter()
-    nne, ct, idx, dist = nan_reverse_plateau_start_covertree(X, algorithm=query_algorithm)
+    nne, ct, idx, dist = nan_reverse_plateau_start_covertree(X, algorithm=query_algorithm, metric=metric)
     nne_time = time.perf_counter() - nne_start
     
     # 2. Run HDBSCAN with the pre-built CoverTree
@@ -116,7 +116,7 @@ def run_shared_covertree_pipeline(X, labels=None, query_algorithm="dual_tree"):
         alpha=1.0,
         approx_min_span_tree=False,
         gen_min_span_tree=True,
-        metric='euclidean',
+        metric=metric,
         min_cluster_size=min_pts,
         min_samples=min_pts,
         cover_tree=ct,

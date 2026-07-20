@@ -13,7 +13,7 @@ if hdbscan_dir not in sys.path:
 
 import hdbscan
 
-def run_algorithm_1(X):
+def run_algorithm_1(X, metric='euclidean'):
     """
     Implements the paper's Algorithm 1 NaN-Searching Algorithm (NNE).
     Uses KDTree to query k-neighbors in the loop.
@@ -23,7 +23,7 @@ def run_algorithm_1(X):
         return n
     
     # Fit Nearest Neighbors on the entire dataset using kd_tree algorithm
-    nbrs = NearestNeighbors(n_neighbors=min(2, n), metric='euclidean', algorithm='kd_tree').fit(X)
+    nbrs = NearestNeighbors(n_neighbors=min(2, n), metric=metric, algorithm='kd_tree').fit(X)
     
     r = 0
     K = 0
@@ -67,7 +67,7 @@ def precision_at_n(scores, labels):
     true_positives = np.sum(labels[top_n_indices] == 1)
     return true_positives / n_outliers
 
-def run_autoglosh_nne_pipeline(X, labels=None):
+def run_autoglosh_nne_pipeline(X, labels=None, metric='euclidean'):
     """
     Runs the pipeline:
     1. Runs NNE algorithm 1 with KD-tree to get the NNE value.
@@ -87,7 +87,7 @@ def run_autoglosh_nne_pipeline(X, labels=None):
     
     # 1. Run NNE
     nne_start = time.perf_counter()
-    nne = run_algorithm_1(X)
+    nne = run_algorithm_1(X, metric=metric)
     nne_time = time.perf_counter() - nne_start
     
     # 2. Run HDBSCAN
@@ -99,7 +99,7 @@ def run_autoglosh_nne_pipeline(X, labels=None):
         alpha=1.0,
         approx_min_span_tree=False,
         gen_min_span_tree=True,
-        metric='euclidean',
+        metric=metric,
         min_cluster_size=min_pts,
         min_samples=min_pts
     )

@@ -13,7 +13,7 @@ if hdbscan_dir not in sys.path:
 
 import hdbscan
 
-def nan_reverse_plateau_start_with_tree(X):
+def nan_reverse_plateau_start_with_tree(X, metric='euclidean'):
     """
     Nan from Autoglosh NNE paper.
     Uses Reverse Neighbors only.
@@ -27,7 +27,7 @@ def nan_reverse_plateau_start_with_tree(X):
         return n, None
     
     # Pre-build sklearn KDTree
-    tree = KDTree(X, metric='euclidean')
+    tree = KDTree(X, metric=metric)
     
     r = 0
     K = 0
@@ -82,7 +82,7 @@ def precision_at_n(scores, labels):
     true_positives = np.sum(labels[top_n_indices] == 1)
     return true_positives / n_outliers
 
-def run_shared_kdtree_pipeline(X, labels=None):
+def run_shared_kdtree_pipeline(X, labels=None, metric='euclidean'):
     """
     Runs the pipeline using a shared KDTree:
     1. Runs NNE algorithm to obtain NNE value and KDTree object.
@@ -102,7 +102,7 @@ def run_shared_kdtree_pipeline(X, labels=None):
     
     # 1. Run NNE (which pre-builds and returns the KDTree)
     nne_start = time.perf_counter()
-    nne, tree = nan_reverse_plateau_start_with_tree(X)
+    nne, tree = nan_reverse_plateau_start_with_tree(X, metric=metric)
     nne_time = time.perf_counter() - nne_start
     
     # 2. Run HDBSCAN with the pre-built KDTree
@@ -114,7 +114,7 @@ def run_shared_kdtree_pipeline(X, labels=None):
         alpha=1.0,
         approx_min_span_tree=False,
         gen_min_span_tree=True,
-        metric='euclidean',
+        metric=metric,
         min_cluster_size=min_pts,
         min_samples=min_pts,
         kd_tree=tree
