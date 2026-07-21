@@ -49,6 +49,7 @@ def load_csv_dataset(filepath):
     return X, y
 
 from final_pipelines.load_ubyte import load_idx_ubyte_gz_dataset
+from final_pipelines.load_20newsgroup import load_20newsgroup_dataset
 
 
 def load_dataset(filepath):
@@ -458,7 +459,15 @@ def main():
         ('MVTec-AD_zipper', os.path.join(candidates_dir, 'MVTec-AD_zipper.npz')),
     ]
 
-    final_datasets = t10k_ubyte_datasets # test18_datasets + syn_datasets + extra_datasets + winner_datasets + t10k_ubyte_datasets
+    news20_path = os.path.join(datasets_dir, '20newsgroup_mpnet.npz')
+    # Ensure 20newsgroup dataset is generated and saved to datasets/20newsgroup_mpnet.npz
+    load_20newsgroup_dataset(save_path=news20_path)
+
+    news20_datasets = [
+        ('20newsgroup_mpnet', news20_path),
+    ]
+
+    final_datasets = news20_datasets # test18_datasets + syn_datasets + extra_datasets + winner_datasets + t10k_ubyte_datasets
 
     
     pipelines = PIPELINE_NAMES
