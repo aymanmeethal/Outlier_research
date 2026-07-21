@@ -11,11 +11,11 @@ INLIER_CATEGORIES = [
 
 OUTLIER_CATEGORIES = ['rec.sport.baseball']
 
-def generate_20newsgroup_dataset(outlier_fraction=0.075, random_state=42):
+def generate_20newsgroup_dataset(num_outliers=20, outlier_fraction=None, random_state=42):
     """
     Loads 20newsgroup dataset for inlier and outlier categories:
     - Inliers: comp.graphics, comp.os.ms-windows.misc, comp.sys.ibm.pc.hardware, comp.sys.mac.hardware
-    - Outliers: rec.sport.baseball (randomly sample outlier_fraction, default 7.5%, between 5-10%)
+    - Outliers: rec.sport.baseball (randomly sample num_outliers, default 20)
     
     Generates embeddings using SentenceTransformer with 'all-mpnet-base-v2' and L2 normalization
     (converting cosine similarity space to Euclidean distance).
@@ -55,13 +55,18 @@ def generate_20newsgroup_dataset(outlier_fraction=0.075, random_state=42):
     print(f"Total inlier samples fetched: {len(inlier_texts)}")
     print(f"Total outlier category samples fetched: {len(outlier_texts)}")
     
-    # Randomly sample outlier_fraction of outlier category
+    # Randomly sample num_outliers of outlier category
     rng = np.random.RandomState(random_state)
-    num_outliers = max(1, int(round(len(outlier_texts) * outlier_fraction)))
-    selected_outlier_indices = rng.choice(len(outlier_texts), size=num_outliers, replace=False)
+    if num_outliers is not None:
+        n_outliers_to_sample = min(len(outlier_texts), int(num_outliers))
+    else:
+        fraction = outlier_fraction if outlier_fraction is not None else 0.075
+        n_outliers_to_sample = max(1, int(round(len(outlier_texts) * fraction)))
+        
+    selected_outlier_indices = rng.choice(len(outlier_texts), size=n_outliers_to_sample, replace=False)
     sampled_outlier_texts = outlier_texts[selected_outlier_indices]
     
-    print(f"Sampled {num_outliers} outliers ({outlier_fraction*100:.1f}% of {len(outlier_texts)})")
+    print(f"Sampled {n_outliers_to_sample} outliers out of {len(outlier_texts)}")
     
     # Combine texts and ground truth labels (0=inlier, 1=outlier)
     combined_texts = np.concatenate([inlier_texts, sampled_outlier_texts])
@@ -93,23 +98,26 @@ def generate_20newsgroup_dataset(outlier_fraction=0.075, random_state=42):
     
     return X, y
 
-def load_20newsgroup_dataset(save_path=None, outlier_fraction=0.075, random_state=42):
+def load_20newsgroup_dataset(save_path=None, num_outliers=20, force_generate=False, random_state=42):
     """
-    Loads 20newsgroup dataset. If save_path exists, loads cached npz file.
-    Otherwise, generates dataset and saves it to save_path.
+    Loads 20newsgroup dataset. If save_path exists and not force_generate, loads cached npz file.
+    Otherwise, generates dataset with num_outliers=20 and saves it to save_path.
     """
     if save_path is None:
         workspace_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
         save_path = os.path.join(workspace_root, 'datasets', '20newsgroup_mpnet.npz')
         
-    if os.path.exists(save_path):
+    if os.path.exists(save_path) and not force_generate:
         print(f"Loading cached 20newsgroup dataset from: {save_path}")
         data = np.load(save_path)
         X = data['X'].astype(np.float64)
         y = data['y']
-        return X, y
+        if np.sum(y == 1) == num_outliers:
+            return X, y
+        else:
+            print(f"Cached dataset has {np.sum(y == 1)} outliers, expected {num_outliers}. Regenerating...")
     
-    X, y = generate_20newsgroup_dataset(outlier_fraction=outlier_fraction, random_state=random_state)
+    X, y = generate_20newsgroup_dataset(num_outliers=num_outliers, random_state=random_state)
     
     os.makedirs(os.path.dirname(save_path), exist_ok=True)
     np.savez_compressed(save_path, X=X, y=y)
