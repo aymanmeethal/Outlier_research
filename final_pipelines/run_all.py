@@ -396,10 +396,13 @@ def main():
     datasets_dir = os.path.join(workspace_root, 'datasets')
     
     t10k_ubyte_path = os.path.join(datasets_dir, 't10k-images-idx3-ubyte.gz')
+    # Ensure FashionMNIST DINOv2 dataset is generated and saved to datasets/FashionMNIST_dinov2.npz
+    load_idx_ubyte_gz_dataset(t10k_ubyte_path)
+
     t10k_ubyte_datasets = [
         ('t10k-images-idx3-ubyte', t10k_ubyte_path),
     ]
-    
+
     target_datasets = [
         ('lowrank_100d', os.path.join(test_datasets_dir, 'lowrank_100d_10000n.npz')),
         ('lowrank_300d', os.path.join(test_datasets_dir, 'lowrank_300d_10000n.npz')),
@@ -467,7 +470,7 @@ def main():
         ('20newsgroup_mpnet', news20_path),
     ]
 
-    final_datasets = news20_datasets # test18_datasets + syn_datasets + extra_datasets + winner_datasets + t10k_ubyte_datasets
+    final_datasets = t10k_ubyte_datasets # news20_datasets + test18_datasets + syn_datasets + extra_datasets + winner_datasets 
 
     
     pipelines = PIPELINE_NAMES
@@ -534,13 +537,15 @@ def main():
                                 res_meta = json.load(f)
                                 
                             nne_val = res_meta['nne']
+                            min_samples = res_meta['min_samples']
+                            min_cluster_size = res_meta['min_cluster_size']
                             p_n = res_meta['precision_at_n']
                             nne_time = res_meta['nne_time']
                             hdbscan_time = res_meta['hdbscan_time']
                             total_time = res_meta['total_time']
                             
                             p_n_str = f"{p_n:.4f}" if p_n is not None else "N/A"
-                            print(f"     NNE: {nne_val} | P@N: {p_n_str} | NNE Time: {nne_time:.4f}s | HDBSCAN Time: {hdbscan_time:.4f}s | Total Time: {total_time:.4f}s")
+                            print(f"     NNE: {nne_val} | min_samples: {min_samples} | min_cluster_size: {min_cluster_size} | P@N: {p_n_str} | NNE Time: {nne_time:.4f}s | HDBSCAN Time: {hdbscan_time:.4f}s | Total Time: {total_time:.4f}s")
                             
                             row_dict = {
                                 'Iteration': iter_idx,
@@ -549,6 +554,8 @@ def main():
                                 'N_Rows': X.shape[0],
                                 'D_Cols': X.shape[1],
                                 'NNE_Value': nne_val,
+                                'min_samples': min_samples,
+                                'min_cluster_size': min_cluster_size,
                                 'P@N': p_n,
                                 'NNE_Time': nne_time,
                                 'HDBSCAN_Time': hdbscan_time,
@@ -570,7 +577,7 @@ def main():
 
     # Write overall average CSV
     df_all = pd.DataFrame(all_iteration_results)
-    numeric_cols = ['NNE_Value', 'P@N', 'NNE_Time', 'HDBSCAN_Time', 'Total_Time']
+    numeric_cols = ['NNE_Value', 'min_samples', 'min_cluster_size', 'P@N', 'NNE_Time', 'HDBSCAN_Time', 'Total_Time']
     group_cols = ['Dataset', 'Pipeline', 'N_Rows', 'D_Cols']
     
     df_avg = df_all.groupby(group_cols, as_index=False)[numeric_cols].mean()
@@ -616,6 +623,8 @@ if __name__ == '__main__':
         import json
         meta = {
             'nne': int(res['nne']),
+            'min_samples': int(res['min_samples']),
+            'min_cluster_size': int(res['min_cluster_size']),
             'precision_at_n': float(res['precision_at_n']) if res['precision_at_n'] is not None else None,
             'nne_time': float(res['nne_time']),
             'hdbscan_time': float(res['hdbscan_time']),

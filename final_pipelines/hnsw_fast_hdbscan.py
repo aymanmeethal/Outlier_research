@@ -139,7 +139,62 @@ def nan_reverse_plateau_start_hnsw(X, M=16, ef_construction=200, ef=100, metric=
     return plateau_start, index, nn_list_K, nn_dist_K
 
 
-def run_hnsw_fast_hdbscan_pipeline(X, labels=None, M=16, ef_construction=200, ef=100, metric='euclidean'):
+def derive_hdbscan_params(nne: int, n_samples: int, n_expected_clusters: int = None) -> dict:
+    """
+    Derive HDBSCAN parameters from NNE (Natural Neighbor Eigenvalue).
+
+    Parameters
+    ----------
+    nne : int
+        Natural Neighbor Eigenvalue — the scale at which mutual neighborhood
+        consistency is achieved in the dataset.
+    n_samples : int
+        Total number of points in the dataset.
+    n_expected_clusters : int, optional
+        Number of known inlier cluster categories. If None, estimated
+        from NNE as K_hat = n / nne.
+
+    Returns
+    -------
+    dict with min_samples, min_cluster_size, k_hat_used
+    """
+    # --- min_samples ---
+    # NNE is the natural scale for HDBSCAN core distance computation.
+    # It is the smallest k at which the k-NN graph achieves mutual
+    # neighborhood consistency, minimizing bias-variance in density estimation.
+    min_samples = max(1, nne)
+
+    # --- Estimate K if not provided ---
+    # NNE approximates n/K (expected cluster mass ≈ natural neighborhood scale),
+    # so K_hat = n / nne is the principled blind estimate.
+    if n_expected_clusters is not None:
+        k_hat = n_expected_clusters
+    else:
+        # Blind case: derive K from NNE
+        # Clamp to [1, n] to avoid degenerate values
+        safe_nne = max(1, nne)
+        k_hat = max(1, int(round(n_samples / safe_nne)))
+
+    # --- min_cluster_size ---
+    # From the imbalance-robustness bound: min_cluster_size = max(n/4K, 2*nne)
+    # - n/4K: tolerates 4:1 cluster size imbalance (see Proposition 3)
+    # - 2*nne: non-degeneracy floor (see Proposition 2)
+    #
+    # In the blind case (k_hat = n/nne), n/4K = n/(4*n/nne) = nne/4,
+    # so the floor 2*nne always wins. The formula is unified — no special
+    # casing needed between known-K and blind modes.
+    size_from_mass = int(n_samples / (4 * k_hat))
+    size_floor     = 2 * nne
+    min_cluster_size = max(size_from_mass, size_floor)
+
+    return {
+        "min_samples":       min_samples,
+        "min_cluster_size":  min_cluster_size,
+        "k_hat_used":        k_hat,
+    }
+
+
+def run_hnsw_fast_hdbscan_pipeline(X, labels=None, M=16, ef_construction=200, ef=100, metric='euclidean', n_expected_clusters=None):
     """
     Runs the pipeline using HNSW and fast_hdbscan:
     1. Runs NNE algorithm to obtain NNE value (plateau start) and HNSW KNN graph.
@@ -163,13 +218,13 @@ def run_hnsw_fast_hdbscan_pipeline(X, labels=None, M=16, ef_construction=200, ef
     
     # 2. Run fast_hdbscan with the pre-built KNN graph
     hdbscan_start = time.perf_counter()
-    min_pts = max(2, nne)
+    params = derive_hdbscan_params(nne, len(X), n_expected_clusters=n_expected_clusters)
     
     # fast_hdbscan directly returns a tuple: (labels, probabilities, ...)
     result = fh.fast_hdbscan(
         X,
-        min_cluster_size=min_pts,
-        min_samples=min_pts,
+        min_cluster_size=params['min_cluster_size'],
+        min_samples=params['min_samples'],
         metric=metric,
         algorithm='kruskal',
         precomputed_knn_indices=idx,
@@ -194,6 +249,8 @@ def run_hnsw_fast_hdbscan_pipeline(X, labels=None, M=16, ef_construction=200, ef
     
     return {
         'nne': nne,
+        'min_samples': params['min_samples'],
+        'min_cluster_size': params['min_cluster_size'],
         'outlier_scores': scores,
         'precision_at_n': p_n,
         'nne_time': nne_time,
