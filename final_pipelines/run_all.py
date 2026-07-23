@@ -50,6 +50,10 @@ def load_csv_dataset(filepath):
 
 from final_pipelines.load_ubyte import load_idx_ubyte_gz_dataset
 from final_pipelines.load_20newsgroup import load_20newsgroup_dataset
+from final_pipelines.load_cifar10 import load_cifar10_dataset
+from final_pipelines.load_cifar100 import load_cifar100_dataset
+from final_pipelines.load_mnistc import load_mnistc_dataset
+from final_pipelines.load_mvtec import load_mvtec_dataset
 
 
 def load_dataset(filepath):
@@ -363,6 +367,17 @@ def generate_plots(csv_path, output_dir):
         plt.close()
         print(f"Generated plot: {plot_path}")
 
+def _safe_to_csv(df, path):
+    try:
+        df.to_csv(path, index=False)
+        return path
+    except PermissionError:
+        alt = path[:-4] + '_new.csv' if path.endswith('.csv') else path + '.new'
+        df.to_csv(alt, index=False)
+        print('WARNING: %s is locked (open elsewhere?); wrote %s instead.' % (path, alt))
+        return alt
+
+
 def main():
     import argparse
     parser = argparse.ArgumentParser(description="Run pipeline benchmarks over multiple iterations.")
@@ -421,7 +436,6 @@ def main():
 
     test18_datasets = [
         # TAB datasets
-        ('MVTec', os.path.join(paper1_repo_dir, 'real', 'CV_by_ViT', 'MVTec-AD_zipper', 'MVTec-AD_zipper_test.csv')),
         ('HEPATITIS', os.path.join(paper1_repo_dir, 'real', 'Classical', '15_Hepatitis', '15_Hepatitis_test.csv')),
         ('LETTER', os.path.join(paper1_repo_dir, 'real', 'Classical', '20_letter', '20_letter_test.csv')),
         ('PIMA', os.path.join(paper1_repo_dir, 'real', 'Classical', '29_Pima', '29_Pima_test.csv')),
@@ -457,20 +471,31 @@ def main():
         ('38_thyroid', os.path.join(candidates_dir, '38_thyroid.npz')),
         ('13_fraud', os.path.join(candidates_dir, '13_fraud.npz')),
         ('24_mnist', os.path.join(candidates_dir, '24_mnist.npz')),
-        ('FashionMNIST_0', os.path.join(candidates_dir, 'FashionMNIST_0.npz')),
-        ('MVTec-AD_bottle', os.path.join(candidates_dir, 'MVTec-AD_bottle.npz')),
-        ('MVTec-AD_zipper', os.path.join(candidates_dir, 'MVTec-AD_zipper.npz')),
     ]
 
-    news20_path = os.path.join(datasets_dir, '20newsgroup_mpnet.npz')
-    # Ensure 20newsgroup dataset is generated and saved to datasets/20newsgroup_mpnet.npz
-    load_20newsgroup_dataset(save_path=news20_path)
+    cifar_path = os.path.join(datasets_dir, 'CIFAR10_dinov2.npz')
+    load_cifar10_dataset(save_path=cifar_path)
+    cifar_animals_path = os.path.join(datasets_dir, 'CIFAR10_animals_dinov2.npz')
+    load_cifar10_dataset(save_path=cifar_animals_path, inlier_classes=(3, 4, 5, 6, 7), outlier_classes=(0,))
+    cifar100_path = os.path.join(datasets_dir, 'CIFAR100_dinov2.npz')
+    load_cifar100_dataset(save_path=cifar100_path)
 
-    news20_datasets = [
-        ('20newsgroup_mpnet', news20_path),
+    cv_nlp_datasets = [
+        ('CIFAR10_dinov2', cifar_path),
+        ('CIFAR10_animals_dinov2', cifar_animals_path),
+        ('CIFAR100_dinov2', cifar100_path),
     ]
 
-    final_datasets = t10k_ubyte_datasets # news20_datasets + test18_datasets + syn_datasets + extra_datasets + winner_datasets 
+    for _cat in ('bottle', 'zipper'):
+        _mv_path = os.path.join(datasets_dir, 'MVTec_%s_dinov2.npz' % _cat)
+        try:
+            load_mvtec_dataset(save_path=_mv_path, category=_cat)
+            cv_nlp_datasets.append(('MVTec_%s_dinov2' % _cat, _mv_path))
+        except Exception as e:
+            print('Skipping MVTec %s (need raw images):' % _cat, str(e)[:150])
+
+    final_datasets = (t10k_ubyte_datasets + cv_nlp_datasets + syn_datasets
+                      + test18_datasets + extra_datasets + winner_datasets) 
 
     
     pipelines = PIPELINE_NAMES
@@ -572,7 +597,7 @@ def main():
         # Write iteration CSV
         iter_csv_path = os.path.join(current_dir, f'benchmark_results_iter_{iter_idx}.csv')
         df_iter = pd.DataFrame(iter_results)
-        df_iter.to_csv(iter_csv_path, index=False)
+        _safe_to_csv(df_iter, iter_csv_path)
         print(f"\nIteration {iter_idx} completed! Results written to: {iter_csv_path}")
 
     # Write overall average CSV
@@ -583,12 +608,12 @@ def main():
     df_avg = df_all.groupby(group_cols, as_index=False)[numeric_cols].mean()
     
     avg_csv_path = os.path.join(current_dir, 'benchmark_results_average.csv')
-    df_avg.to_csv(avg_csv_path, index=False)
+    _safe_to_csv(df_avg, avg_csv_path)
     print(f"\nAverage results across all {num_iterations} iterations written to: {avg_csv_path}")
     
     # Save standard benchmark_results.csv as well
     csv_path = os.path.join(current_dir, 'benchmark_results.csv')
-    df_avg.to_csv(csv_path, index=False)
+    _safe_to_csv(df_avg, csv_path)
     
     # Generate graphs
     plots_dir = os.path.join(current_dir, 'plots')

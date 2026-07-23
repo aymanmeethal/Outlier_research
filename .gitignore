@@ -34,3 +34,8 @@ tirth/Hdbscan_original/hdbscan/*.cpp
 tirth/Hdbscan_original/hdbscan/*.pyd
 ayman/covertree_engine/CoverTree/_cover_tree.c
 ayman/covertree_engine/**/*.pyd
+
+*.zip
+*.tar.gz
+# Datasets (large, reproducible via load_*.py scripts)
+datasets/
