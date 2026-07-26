@@ -54,10 +54,13 @@ from final_pipelines.load_cifar10 import load_cifar10_dataset
 from final_pipelines.load_cifar100 import load_cifar100_dataset
 from final_pipelines.load_mnistc import load_mnistc_dataset
 from final_pipelines.load_mvtec import load_mvtec_dataset
+from final_pipelines.load_motif import load_motif_dataset
 
 
 def load_dataset(filepath):
-    if filepath.endswith('.npz'):
+    if os.path.isdir(filepath) or 'MOTIF' in filepath or filepath.endswith('.dat'):
+        return load_motif_dataset(filepath)
+    elif filepath.endswith('.npz'):
         return load_npz_dataset(filepath)
     elif filepath.endswith('.csv'):
         return load_csv_dataset(filepath)

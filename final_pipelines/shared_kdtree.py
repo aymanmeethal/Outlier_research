@@ -189,6 +189,7 @@ def run_shared_kdtree_pipeline(X, labels=None, metric='euclidean', n_expected_cl
         'min_samples': params['min_samples'],
         'min_cluster_size': params['min_cluster_size'],
         'outlier_scores': scores,
+        'labels': clusterer.labels_,
         'precision_at_n': p_n,
         'nne_time': nne_time,
         'hdbscan_time': hdbscan_time,

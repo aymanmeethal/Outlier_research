@@ -119,6 +119,7 @@ def run_autoglosh_nne_pipeline(X, labels=None, metric='euclidean'):
         'min_samples': min_pts,
         'min_cluster_size': min_pts,
         'outlier_scores': scores,
+        'labels': clusterer.labels_,
         'precision_at_n': p_n,
         'nne_time': nne_time,
         'hdbscan_time': hdbscan_time,

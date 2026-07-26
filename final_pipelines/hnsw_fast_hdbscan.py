@@ -252,6 +252,7 @@ def run_hnsw_fast_hdbscan_pipeline(X, labels=None, M=16, ef_construction=200, ef
         'min_samples': params['min_samples'],
         'min_cluster_size': params['min_cluster_size'],
         'outlier_scores': scores,
+        'labels': cluster_labels,
         'precision_at_n': p_n,
         'nne_time': nne_time,
         'hdbscan_time': hdbscan_time,

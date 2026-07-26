@@ -193,6 +193,7 @@ def run_shared_covertree_pipeline(X, labels=None, query_algorithm="dual_tree", m
         'min_samples': params['min_samples'],
         'min_cluster_size': params['min_cluster_size'],
         'outlier_scores': scores,
+        'labels': clusterer.labels_,
         'precision_at_n': p_n,
         'nne_time': nne_time,
         'hdbscan_time': hdbscan_time,
