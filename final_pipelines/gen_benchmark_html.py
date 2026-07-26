@@ -5,7 +5,7 @@ import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 CSV = sys.argv[1] if len(sys.argv) > 1 else os.path.join(HERE, "benchmark_results_average.csv")
-OUT = os.path.join(HERE, "benchmark_comparison.html")
+OUT = sys.argv[2] if len(sys.argv) > 2 else os.path.join(HERE, "benchmark_comparison.html")
 
 METHODS = [
     ("AutoGloshNNE", "Auto-GLOSH-NNE", "baseline &middot; generic HDBSCAN", "#4F46E5"),
