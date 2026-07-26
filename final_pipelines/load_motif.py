@@ -21,20 +21,31 @@ def load_motif_dataset(motif_dir=None, return_binary_outliers=True):
     """
     workspace_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     
-    if motif_dir is None:
-        motif_dir = os.path.join(workspace_root, 'final_pipelines', 'motif_dataset', 'MOTIF', 'dataset')
-        if not os.path.exists(os.path.join(motif_dir, 'X_train.dat')):
-            motif_dir = os.path.join(workspace_root, 'final_pipelines', 'motif_dataset', 'MOTIF')
+    candidate_paths = []
+    if motif_dir is not None:
+        candidate_paths.extend([
+            motif_dir,
+            os.path.join(motif_dir, 'dataset'),
+        ])
 
-    if not os.path.exists(os.path.join(motif_dir, 'X_train.dat')):
-        sub_dir = os.path.join(motif_dir, 'dataset')
-        if os.path.exists(os.path.join(sub_dir, 'X_train.dat')):
-            motif_dir = sub_dir
-        else:
-            raise FileNotFoundError(f"MOTIF dataset files (X_train.dat) not found at {motif_dir}")
+    candidate_paths.extend([
+        os.path.join(workspace_root, 'final_pipelines', 'motif_dataset', 'dataset'),
+        os.path.join(workspace_root, 'final_pipelines', 'motif_dataset', 'MOTIF', 'dataset'),
+        os.path.join(workspace_root, 'final_pipelines', 'motif_dataset', 'MOTIF'),
+        os.path.join(workspace_root, 'final_pipelines', 'motif_dataset'),
+    ])
 
-    X_path = os.path.join(motif_dir, 'X_train.dat')
-    y_path = os.path.join(motif_dir, 'y_train.dat')
+    resolved_dir = None
+    for cand in candidate_paths:
+        if cand and os.path.exists(os.path.join(cand, 'X_train.dat')):
+            resolved_dir = cand
+            break
+
+    if resolved_dir is None:
+        raise FileNotFoundError(f"MOTIF dataset files (X_train.dat) not found in candidate paths: {candidate_paths}")
+
+    X_path = os.path.join(resolved_dir, 'X_train.dat')
+    y_path = os.path.join(resolved_dir, 'y_train.dat')
 
     # Load binary features directly using NumPy memory-mapping
     y_raw = np.memmap(y_path, dtype=np.float32, mode='r')

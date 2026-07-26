@@ -11,29 +11,42 @@ workspace_root = os.path.dirname(current_dir)
 if workspace_root not in sys.path:
     sys.path.insert(0, workspace_root)
 
-from sklearn.preprocessing import normalize
+from sklearn.preprocessing import normalize, StandardScaler
 from final_pipelines.load_motif import load_motif_dataset
 from final_pipelines.run_all import get_pipeline, PIPELINE_NAMES
 
 
-def run_motif_benchmark(metric='euclidean'):
+def run_motif_benchmark(scaler='l2', metric='euclidean'):
     print("=" * 80)
-    print("MOTIF DATASET PIPELINE BENCHMARK (NO UMAP REDUCTION)")
+    print(f"MOTIF DATASET PIPELINE BENCHMARK (NO UMAP REDUCTION, SCALER={scaler.upper()})")
     print("=" * 80)
     
-    motif_dir = os.path.join(current_dir, 'motif_dataset', 'MOTIF', 'dataset')
-    print(f"Loading MOTIF vectorized features from {motif_dir}...")
-    X_raw, y_binary = load_motif_dataset(motif_dir, return_binary_outliers=True)
-    _, y_families = load_motif_dataset(motif_dir, return_binary_outliers=False)
+    print(f"Loading MOTIF vectorized features...")
+    X_raw, y_binary = load_motif_dataset(return_binary_outliers=True)
+    _, y_families = load_motif_dataset(return_binary_outliers=False)
     
-    # L2 normalize high-dimensional (2,351D) EMBER features to prevent curse of dimensionality
-    X = normalize(X_raw, norm='l2').astype(np.float64)
-    
+    # Feature Scaling Selection
+    if scaler == 'l2':
+        print("  Applying L2 Normalization (norm='l2')...")
+        X = normalize(X_raw, norm='l2').astype(np.float64)
+    elif scaler == 'standard':
+        print("  Applying StandardScaler (mean=0, std=1)...")
+        X = StandardScaler().fit_transform(X_raw).astype(np.float64)
+    elif scaler == 'none':
+        print("  Using Raw Unscaled Features...")
+        X = X_raw.astype(np.float64)
+    else:
+        raise ValueError(f"Unknown scaler option: {scaler}. Choose 'l2', 'standard', or 'none'.")
+
     print(f"  Loaded X shape: {X.shape} (N_Rows={X.shape[0]}, D_Cols={X.shape[1]})")
     print(f"  Loaded y shape: {y_binary.shape} (Ground Truth Singletons={np.sum(y_binary == 1)}, Total Malware Families={len(np.unique(y_families))})")
     
     # Load JSONL metadata for sample mapping
-    jsonl_path = os.path.join(motif_dir, 'motif_dataset.jsonl')
+    jsonl_candidates = [
+        os.path.join(current_dir, 'motif_dataset', 'dataset', 'motif_dataset.jsonl'),
+        os.path.join(current_dir, 'motif_dataset', 'MOTIF', 'dataset', 'motif_dataset.jsonl'),
+    ]
+    jsonl_path = next((p for p in jsonl_candidates if os.path.exists(p)), jsonl_candidates[0])
     metadata = []
     if os.path.exists(jsonl_path):
         print(f"Loading sample metadata from {jsonl_path}...")
@@ -49,7 +62,7 @@ def run_motif_benchmark(metric='euclidean'):
 
     for pipe_name in PIPELINE_NAMES:
         print(f"\n" + "-" * 60)
-        print(f"Running Pipeline: {pipe_name} (Metric={metric})")
+        print(f"Running Pipeline: {pipe_name} (Scaler={scaler}, Metric={metric})")
         print("-" * 60)
         t_start = time.time()
         try:
@@ -81,6 +94,7 @@ def run_motif_benchmark(metric='euclidean'):
 
             row = {
                 'Dataset': 'MOTIF',
+                'Scaler': scaler,
                 'Pipeline': pipe_name,
                 'N_Rows': X.shape[0],
                 'D_Cols': X.shape[1],
@@ -127,4 +141,10 @@ def run_motif_benchmark(metric='euclidean'):
 
 
 if __name__ == '__main__':
-    run_motif_benchmark()
+    import argparse
+    parser = argparse.ArgumentParser(description="Run MOTIF pipeline benchmark.")
+    parser.add_argument('--scaler', '-s', type=str, choices=['l2', 'standard', 'none'], default='l2', help="Feature scaling option ('l2', 'standard', 'none')")
+    parser.add_argument('--metric', '-m', type=str, default='euclidean', help="Distance metric (default: 'euclidean')")
+    args = parser.parse_args()
+    
+    run_motif_benchmark(scaler=args.scaler, metric=args.metric)
