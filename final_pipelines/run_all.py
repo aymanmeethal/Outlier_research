@@ -639,6 +639,7 @@ if __name__ == '__main__':
         # Stratified trim to max 10k rows, then preprocess winner datasets
         X, y = cap_10k(X, y)
         X = np.ascontiguousarray(preprocess_winner(X, dataset_path), dtype=np.float64)
+        X = np.ascontiguousarray(X + np.random.RandomState(42).standard_normal(X.shape) * 1e-6, dtype=np.float64)
                 
         # Run pipeline
         pipe_func = get_pipeline(pipe_name)

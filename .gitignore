@@ -38,4 +38,8 @@ ayman/covertree_engine/**/*.pyd
 *.zip
 *.tar.gz
 # Datasets (large, reproducible via load_*.py scripts)
-datasets/
+# Large data files over GitHub's 100 MB limit (regenerate via load_*.py / archive source)
+archive (11)/Bryce_et_al_*.csv
+datasets/cifar-100-python/
+datasets/mnist_c/
+datasets/cifar-10-batches-py/
