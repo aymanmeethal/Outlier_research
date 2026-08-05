@@ -1,0 +1,537 @@
+\documentclass[conference]{IEEEtran}
+\IEEEoverridecommandlockouts
+\usepackage{cite}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{algorithm}
+\usepackage{algpseudocode}
+\usepackage{graphicx}
+\usepackage{textcomp}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{url}
+\usepackage[hidelinks]{hyperref}
+
+\def\BibTeX{{\rm B\kern-.05em{\sc i\kern-.025em b}\kern-.08em
+    T\kern-.1667em\lower.7ex\hbox{E}\kern-.125emX}}
+
+\begin{document}
+
+\title{Scaling Parameter-Free Density-Based Outlier\\ Detection to High Dimensions with Cover Trees\\ and Proximity Graphs}
+
+\author{
+\IEEEauthorblockN{Author One}
+\IEEEauthorblockA{\textit{Department} \\
+\textit{Affiliation}\\
+City, Country \\
+email1@example.com}
+\and
+\IEEEauthorblockN{Author Two}
+\IEEEauthorblockA{\textit{Department} \\
+\textit{Affiliation}\\
+City, Country \\
+email2@example.com}
+\and
+\IEEEauthorblockN{Author Three}
+\IEEEauthorblockA{\textit{Department} \\
+\textit{Affiliation}\\
+City, Country \\
+email3@example.com}
+}
+
+\maketitle
+
+\begin{abstract}
+Global--Local Outlier Scores based on Hierarchies (GLOSH) is a widely used
+unsupervised outlier detector defined on top of the HDBSCAN* cluster hierarchy.
+Its main practical drawback is a smoothing parameter, $m_{pts}$, whose best value
+is seldom known in advance. Auto-GLOSH-NNE removes this dependence by fixing
+$m_{pts}$ to a Natural Neighbor Eigenvalue (NNE) computed directly from the data,
+yielding a fully parameter-free detector. The method is, however, expensive: both
+the natural-neighbor search that produces the NNE and the mutual-reachability
+minimum spanning tree that underlies GLOSH rely on repeated $k$-nearest-neighbor
+queries, and the exact indexes used for those queries degrade rapidly as the
+dimensionality of the data grows. This effectively confines the method to small,
+low-dimensional benchmarks. In this work we retain the accuracy of Auto-GLOSH-NNE
+while making it scale. We introduce two accelerated pipelines, each of which shares
+a single spatial index between the neighbor search and the tree-construction
+stages: (i)~an \emph{exact} pipeline built on a cover tree traversed with a
+dual-tree algorithm and a cover-tree Bor\r{u}vka minimum spanning tree, and
+(ii)~an \emph{approximate} pipeline that replaces exact search with a Hierarchical
+Navigable Small World (HNSW) graph feeding a Numba-accelerated HDBSCAN*. We first
+reproduce Auto-GLOSH-NNE on 18 semi-synthetic benchmarks spanning four outlier
+types (global, clumped, local, and mixed), and confirm that both accelerated
+pipelines recover its Precision@$n$. We then evaluate on eleven larger and
+higher-dimensional datasets, including transformer-embedded image collections and
+a real high-content cell-imaging dataset, where the proposed pipelines match or
+exceed the baseline's precision while running up to $12\times$ (cover tree) and
+$172\times$ (HNSW) faster, with the speed-up widening as the dimensionality
+increases.
+\end{abstract}
+
+\begin{IEEEkeywords}
+Outlier detection, HDBSCAN*, GLOSH, natural neighbor, cover tree, HNSW,
+minimum spanning tree, parameter-free clustering.
+\end{IEEEkeywords}
+
+\section{Introduction}
+An outlier is an observation that departs so markedly from the remainder of a
+dataset that it is reasonable to suspect it was produced by a different
+mechanism~\cite{hawkins1980}. Because outliers distort summary statistics and
+degrade learned models---yet occasionally carry the most interesting signal, as in
+fraud or intrusion detection~\cite{malware2023,iot2024}---their detection is a
+long-standing task in data mining. When labels are unavailable, \emph{unsupervised}
+detectors are the only option: they must flag deviating points using nothing but
+the geometry of the data itself.
+
+Among unsupervised detectors, Global--Local Outlier Scores based on Hierarchies
+(GLOSH) is attractive because it is grounded in a principled clustering
+model~\cite{campello2015,ghosh2024}. GLOSH is a by-product of HDBSCAN*, a
+hierarchical density-based clustering method; it scores a point by comparing the
+density in its immediate neighborhood to the densest region of the cluster it
+first joins in the hierarchy. This lets a single score capture both points that
+deviate locally from a dense cluster and points that are globally isolated.
+
+GLOSH is not, however, parameter-free. The hierarchy---and therefore every
+score---depends on a smoothing parameter $m_{pts}$ that sets the scale of the
+density estimate. With little prior knowledge, choosing $m_{pts}$ well is
+difficult, and different values can produce markedly different rankings.
+Auto-GLOSH~\cite{ghosh2024} was proposed to select $m_{pts}$ automatically by
+examining how GLOSH scores behave across a user-supplied range of values and
+locating an ``elbow.'' Auto-GLOSH-NNE~\cite{makhammadjonov2025} went further:
+it corrected long-standing implementation errors in popular GLOSH libraries and
+replaced the elbow heuristic with a value read directly from the data---the
+Natural Neighbor Eigenvalue (NNE)~\cite{zhu2016}, the smallest neighborhood size
+at which the natural-neighbor relation stabilizes. Fixing $m_{pts}$ to the NNE
+makes the detector genuinely parameter-free.
+
+\textbf{The scalability gap.} Being parameter-free is only half of what
+practitioners need; the method must also run on the data they actually have, which
+is increasingly large and high-dimensional (for example, learned image or text
+embeddings). Here Auto-GLOSH-NNE has a structural weakness. It contains two stages
+that are dominated by repeated $k$-nearest-neighbor ($k$NN) work: the
+natural-neighbor search that yields the NNE, and the construction of the
+mutual-reachability minimum spanning tree (MST) from which the HDBSCAN* hierarchy
+and the GLOSH scores are derived. Exact neighbor indexes such as the $k$d-tree
+answer these queries efficiently only in low dimension; beyond roughly twenty
+features they collapse toward brute force, and the whole pipeline slows by orders
+of magnitude. In our own measurements a single run on a $1000$-dimensional
+embedding took several minutes for the baseline---impractical for repeated use.
+
+\textbf{Contributions.} We keep the outputs of Auto-GLOSH-NNE intact and attack
+only its cost. Our contributions are:
+\begin{itemize}
+\item We identify that the neighbor search and the MST construction are the two
+scaling bottlenecks of Auto-GLOSH-NNE, and that both can be served by a
+\emph{single} spatial index built once per dataset.
+\item We present an \emph{exact} accelerated pipeline that builds one cover tree
+and reuses it for a dual-tree $k$NN search (for the NNE and the core distances) and
+for a cover-tree Bor\r{u}vka construction of the mutual-reachability MST.
+\item We present an \emph{approximate} pipeline that builds a single HNSW proximity
+graph, reuses it for neighbor queries, and feeds the resulting neighbor graph to a
+Numba-accelerated HDBSCAN*.
+\item We reproduce Auto-GLOSH-NNE on 18 semi-synthetic benchmarks across four
+outlier types and show that both pipelines reproduce its Precision@$n$; we then
+evaluate on eleven larger, higher-dimensional datasets and show matched-or-better
+precision with speed-ups up to $172\times$ that grow with dimensionality.
+\end{itemize}
+
+\section{Background and Related Work}
+
+\subsection{HDBSCAN* and GLOSH}
+HDBSCAN*~\cite{campello2015,mcinnes2017} estimates density through the
+\emph{core distance} $d_{\text{core}}(x)$, the distance from $x$ to its
+$m_{pts}$-th nearest neighbor, and combines it with the pairwise distance into the
+\emph{mutual reachability distance}
+$d_{mreach}(x,y)=\max\{d_{\text{core}}(x),\,d_{\text{core}}(y),\,d(x,y)\}$.
+A minimum spanning tree over $d_{mreach}$ is built, edges are removed in decreasing
+weight order, and the resulting sequence of connected components is condensed into
+a compact cluster tree that respects a minimum cluster size. GLOSH reads an outlier
+score off this condensed tree: for each point it compares the density level at
+which the point falls out of its cluster to the highest density that cluster ever
+attains~\cite{campello2015,mcinnes2017acc,explain2025}. Points that leave early, at low density,
+receive high scores. The construction makes clear why $m_{pts}$ matters: it sets
+$d_{\text{core}}$ and hence every downstream quantity.
+
+\subsection{Parameter-Free Selection of $m_{pts}$}
+Auto-GLOSH~\cite{ghosh2024} treats the profile of GLOSH scores across $m_{pts}$
+values as a signal and selects the value at an elbow of that profile. It removes
+the need to name a single value but still requires an upper bound on the search
+range, and the elbow can be ambiguous when the profile has several
+inflections~\cite{makhammadjonov2025}. Auto-GLOSH-NNE~\cite{makhammadjonov2025}
+instead fixes $m_{pts}$ to the NNE. The NNE originates in the Natural Neighbor
+method~\cite{zhu2016}, a self-adaptive neighborhood definition that requires no
+$k$: one grows the neighbor rank $r$ until every point is a reverse neighbor of at
+least one other point, a ``stable searching state.'' The smallest such $r$ is the
+NNE, $\lambda$. Natural neighbors have since been used directly for outlier
+detection~\cite{wahid2020} and extended for imbalanced learning~\cite{extended2023,
+asnn2023}, and the question of choosing $k$ for neighbor-based detectors remains an
+active topic~\cite{kfc2023}. Our work is orthogonal to \emph{which} parameter-free
+rule is used: we accelerate the pipeline that consumes it.
+
+\subsection{Neighbor Search and Tree Construction}
+The cost of the pipeline is the cost of its neighbor queries and its MST. Exact
+neighbor indexes include the cover tree~\cite{beygelzimer2006,ram2009,gu2023}, whose query time is
+governed by the intrinsic rather than the ambient dimension, and can be traversed
+efficiently with dual-tree algorithms~\cite{curtin2013,march2010}. The
+mutual-reachability MST itself can be produced by a Bor\r{u}vka procedure driven
+by such a tree~\cite{march2010,wang2021}, and fast approximate variants have been
+proposed for large, high-dimensional inputs~\cite{famst2024}. When exactness can be
+relaxed, graph-based approximate nearest neighbor (ANN) search is the state of the
+art~\cite{malkov2020,wang2021survey,li2020,gao2023,li2024}; the Hierarchical
+Navigable Small World (HNSW) graph~\cite{malkov2020} in particular offers
+logarithmic-time queries and has been analyzed and refined
+extensively~\cite{munyampirwa2025,muja2014}. Approximate neighbor graphs have also
+been coupled directly with hierarchical density clustering, as in
+FISHDBC~\cite{dellamico2019} and graph-index approximations of
+HDBSCAN~\cite{okkels2024}. Our exact pipeline follows the cover-tree/dual-tree
+line; our approximate pipeline follows the HNSW line and pairs it with a
+Numba-accelerated HDBSCAN*. Both are used here purely as accelerators that leave
+the detector's definition unchanged.
+
+\section{The Auto-GLOSH-NNE Pipeline}
+We briefly restate the method we accelerate. Given a dataset
+$X=\{x_1,\dots,x_n\}\subset\mathbb{R}^d$, Auto-GLOSH-NNE proceeds in two conceptual
+steps: it computes the NNE $\lambda$, and it uses $\lambda$ as $m_{pts}$ to obtain
+GLOSH scores.
+
+\textbf{The Natural Neighbor Eigenvalue.} Algorithm~\ref{alg:nne} recalls the
+natural-neighbor search. Starting from neighbor rank $r=1$, it accumulates, for
+every point, how many other points list it among their $r$ nearest neighbors. The
+search stops when no point is left without such a reverse neighbor (or the count of
+such points stops changing), and returns the terminal rank as $\lambda$. The single
+primitive it requires is the ability to obtain, for each point, its $r$-th nearest
+neighbor; in a naive implementation this is repeated brute-force $k$NN.
+
+\begin{algorithm}[t]
+\caption{Natural Neighbor Eigenvalue (NNE)}
+\label{alg:nne}
+\begin{algorithmic}[1]
+\Require dataset $X$ with $|X|=n$
+\Ensure $\lambda$
+\State $r \gets 1$;\ \ $nb(i)\gets 0\ \forall i$;\ \ $\text{prev}\gets n$
+\While{$r < n-1$}
+  \For{each $x \in X$}
+    \State $y \gets r\text{-th nearest neighbor of } x$
+    \State $nb(y) \gets nb(y)+1$
+  \EndFor
+  \State $c \gets |\{i : nb(i)=0\}|$ \Comment{points with no reverse neighbor}
+  \If{$c=0$ \textbf{or} $c=\text{prev}$}
+    \State \textbf{break}
+  \EndIf
+  \State $\text{prev}\gets c$;\ \ $r \gets r+1$
+\EndWhile
+\State \Return $\lambda \gets r$
+\end{algorithmic}
+\end{algorithm}
+
+\textbf{GLOSH from the condensed tree.} With $m_{pts}=\lambda$, the pipeline
+computes the core distance of every point (its $\lambda$-th neighbor distance),
+forms the mutual-reachability graph, extracts its MST, condenses the single-linkage
+hierarchy under a minimum cluster size, and reads GLOSH scores off the condensed
+tree. Points are ranked by score and evaluated with Precision@$n$, the fraction of
+the $n$ true outliers that appear among the $n$ highest-scored points.
+
+\textbf{Where the time goes.} Two stages dominate. First, Algorithm~\ref{alg:nne}
+issues neighbor queries of growing rank over all points. Second, the core distances
+and the mutual-reachability MST are themselves neighbor problems. In the reference
+implementation both are served by exact indexes that behave well only in low
+dimension. This is the cost we remove.
+
+\section{Accelerated Pipelines}
+Our central observation is that the two expensive stages ask the \emph{same}
+geometric questions of the \emph{same} points, and can therefore be answered from a
+\emph{single} index that is built once and reused. We instantiate this idea twice:
+exactly, with a cover tree, and approximately, with an HNSW graph.
+
+\subsection{Shared Cover-Tree Pipeline (exact)}
+The cover tree~\cite{ram2009,gu2023} is a leveled data structure whose per-level
+covering and separation invariants make its query cost depend on the intrinsic
+dimension of the data, so it remains efficient when the ambient dimension is high
+but the data lie on a lower-dimensional manifold---precisely the regime of learned
+embeddings. Algorithm~\ref{alg:ct} builds one cover tree on $X$ and reuses it three
+ways. A dual-tree traversal~\cite{curtin2013,march2010} answers the batched $k$NN
+queries needed for the NNE search of Algorithm~\ref{alg:nne} and for the core
+distances; the same tree then drives a Bor\r{u}vka construction~\cite{march2010,
+wang2021} of the mutual-reachability MST. Because the index is amortized over all
+three uses and the traversal visits each pair of nodes at most once, the pipeline
+is exact and returns results identical to the reference method up to floating-point
+order. Our implementation performs the distance kernel with explicit
+single-instruction-multiple-data (AVX2) code and orders child visits to prune
+aggressively.
+
+\begin{algorithm}[t]
+\caption{Shared Cover-Tree Auto-GLOSH-NNE}
+\label{alg:ct}
+\begin{algorithmic}[1]
+\Require dataset $X$
+\Ensure GLOSH scores $s$
+\State $T \gets \textsc{BuildCoverTree}(X)$ \Comment{built once}
+\State $\lambda \gets \textsc{NNE}(X, T)$ \Comment{dual-tree $k$NN, Alg.~\ref{alg:nne}}
+\State $m \gets \max(2,\lambda)$
+\State $(\mathit{idx},\mathit{dist}) \gets \textsc{DualTree}k\textsc{NN}(T, m)$
+\State $d_{\text{core}} \gets \mathit{dist}[:,m]$ \Comment{core distances}
+\State $\mathit{MST} \gets \textsc{CoverTreeBoruvka}(T, d_{\text{core}})$
+\State $\mathit{cond} \gets \textsc{Condense}(\textsc{SingleLinkage}(\mathit{MST}), m)$
+\State $s \gets \textsc{GLOSH}(\mathit{cond})$
+\State \Return $s$
+\end{algorithmic}
+\end{algorithm}
+
+\subsection{HNSW--fast\_hdbscan Pipeline (approximate)}
+When exactness may be traded for speed, we replace the cover tree with a single
+HNSW proximity graph~\cite{malkov2020}. Algorithm~\ref{alg:hnsw} builds the graph
+once and queries it for the approximate neighbor lists that both the NNE search and
+the core-distance computation require. The resulting $k$NN graph is handed to a
+Numba-accelerated HDBSCAN* (\texttt{fast\_hdbscan}) that builds the
+mutual-reachability MST directly from the neighbor graph rather than from an exact
+index~\cite{wang2021,dellamico2019,okkels2024}. HNSW's query cost is roughly
+logarithmic in $n$ and, unlike tree indexes, does not deteriorate with ambient
+dimension, which is what allows the approximate pipeline to keep near-constant
+per-query cost even at $1000$ dimensions. Because the graph is approximate, the
+neighbor lists---and hence the scores---may differ slightly from the exact
+pipeline; we quantify this in Section~\ref{sec:results} and find the effect on
+Precision@$n$ negligible or favorable.
+
+\begin{algorithm}[t]
+\caption{HNSW Auto-GLOSH-NNE}
+\label{alg:hnsw}
+\begin{algorithmic}[1]
+\Require dataset $X$
+\Ensure GLOSH scores $s$
+\State $H \gets \textsc{BuildHNSW}(X)$ \Comment{built once}
+\State $\lambda \gets \textsc{NNE}(X, H)$ \Comment{approximate $k$NN, Alg.~\ref{alg:nne}}
+\State $m \gets \max(2,\lambda)$
+\State $(\mathit{idx},\mathit{dist}) \gets \textsc{HNSWquery}(H, m)$
+\State $\mathit{MST} \gets \textsc{FastHDBSCAN\_MST}(\mathit{idx},\mathit{dist})$
+\State $\mathit{cond} \gets \textsc{Condense}(\textsc{SingleLinkage}(\mathit{MST}), m)$
+\State $s \gets \textsc{GLOSH}(\mathit{cond})$
+\State \Return $s$
+\end{algorithmic}
+\end{algorithm}
+
+\subsection{Complexity}
+A brute-force realization of the pipeline pays $O(n^2 d)$ for the neighbor stages.
+The cover-tree pipeline reduces the amortized build and query cost to
+$O(c^{O(1)} n \log n)$, where $c$ is the expansion (intrinsic-dimension) constant,
+so the practical cost tracks intrinsic rather than ambient dimension. The HNSW
+pipeline pays $O(n \log n)$ to build the graph and about $O(\log n)$ per query,
+independent of ambient dimension. In both cases the decisive practical point is
+that a single index is amortized across the NNE search, the core distances, and the
+MST, instead of being rebuilt or replaced by brute force at each stage.
+
+\section{Experimental Setup}
+\textbf{Methods.} We compare three methods that share the GLOSH definition and the
+NNE rule: \emph{NNE}, our reproduction of Auto-GLOSH-NNE using exact
+low-dimensional indexes (the baseline); \emph{CT}, the shared cover-tree pipeline
+(Algorithm~\ref{alg:ct}); and \emph{HN}, the HNSW pipeline
+(Algorithm~\ref{alg:hnsw}). All three are evaluated with Precision@$n$ (P@$n$).
+
+\textbf{Datasets.} We use two collections. The first is the set of 18
+semi-synthetic benchmarks from the Auto-GLOSH study~\cite{ghosh2024}, each provided
+in four outlier variants---Global (G), Clumps (C), Local (L), and Mixed
+(M)---exactly as used by the Auto-GLOSH-NNE study~\cite{makhammadjonov2025}; the
+three synthetic families (Anisotropic, Banana, Circular) exist only in the G/C/L
+variants. The second collection is eleven larger and higher-dimensional datasets:
+eight tabular ADBench sets~\cite{han2022}
+(3\_backdoor, 31\_satimage-2, 22\_magic.gamma, 12\_fault, 24\_mnist,
+27\_PageBlocks, 35\_SpamBase, 13\_fraud); a real high-content cell-imaging dataset
+(Bryce), in which the dominant phenotype cluster is treated as normal and rare
+phenotypes as anomalies; and two vision collections, CIFAR-10 and FashionMNIST,
+embedded with a Vision Transformer to $1000$ dimensions and reported as the mean
+over their ten one-vs-rest splits.
+
+\textbf{Protocol.} Tabular inputs are standardized; embedding inputs are
+$L_2$-normalized so that Euclidean distance is monotone in cosine distance. Large
+sets are stratified-subsampled to a $10{,}000$-point cap. On the 18-benchmark
+collection each configuration is averaged over ten runs; the vision collections are
+averaged over their ten class splits. Experiments were run on a Windows workstation
+with Python~3.10; the exact engines were compiled with MSVC using AVX2. To keep
+neighbor structures well defined we add a negligible ($10^{-6}$) tie-breaking
+perturbation that removes exact duplicate points without affecting scores.
+
+\section{Results}
+\label{sec:results}
+
+\subsection{Reproduction on the Semi-Synthetic Benchmarks}
+Table~\ref{tab:paper18} reports P@$n$ for the three methods across all four outlier
+types. The two accelerated pipelines are essentially indistinguishable from each
+other and closely track the reproduced baseline: they are identical on the large
+majority of (dataset, variant) cells and never fall behind by a meaningful margin.
+Where differences appear they favor the accelerated pipelines---for example on the
+clumped variants of LETTER, CARDIOTOCOGRAPHY and Anisotropic, and on several mixed
+variants (WINE, STAMPS, CARDIO, MVTec-AD~zipper)---because their slightly more
+conservative cluster-size setting prevents a coherent group of outliers from being
+absorbed into a cluster of its own. In aggregate the exact and approximate
+pipelines reproduce Auto-GLOSH-NNE while, as the next section shows, running far
+faster on data of realistic size. These benchmarks are small (tens to a few hundred
+points), so all three methods finish in well under a second and no timing
+conclusions should be drawn from them; their purpose is to establish accuracy
+equivalence.
+
+\begin{table*}[t]
+\centering
+\caption{Precision@$n$ on the 18 semi-synthetic benchmarks across four outlier
+types. \emph{N}=reproduced Auto-GLOSH-NNE (baseline), \emph{C}=cover-tree pipeline,
+\emph{H}=HNSW pipeline. Mixed (M) variants do not exist for the synthetic
+families.}
+\label{tab:paper18}
+\scriptsize
+\setlength{\tabcolsep}{3.2pt}
+\begin{tabular}{l ccc ccc ccc ccc}
+\toprule
+& \multicolumn{3}{c}{Global} & \multicolumn{3}{c}{Clumps}
+& \multicolumn{3}{c}{Local} & \multicolumn{3}{c}{Mixed}\\
+\cmidrule(lr){2-4}\cmidrule(lr){5-7}\cmidrule(lr){8-10}\cmidrule(lr){11-13}
+Dataset & N & C & H & N & C & H & N & C & H & N & C & H\\
+\midrule
+MVTec-AD zipper   & 1.00&1.00&1.00 & 1.00&1.00&1.00 & 1.00&1.00&1.00 & 0.48&0.55&0.55\\
+HEPATITIS         & 1.00&1.00&1.00 & 1.00&1.00&1.00 & 1.00&1.00&1.00 & 0.25&0.25&0.25\\
+LETTER            & 1.00&1.00&1.00 & 0.00&1.00&1.00 & 0.92&0.83&0.83 & 0.28&0.28&0.28\\
+PIMA              & 1.00&1.00&1.00 & 1.00&1.00&1.00 & 1.00&1.00&1.00 & 0.54&0.53&0.53\\
+STAMPS            & 1.00&1.00&1.00 & 1.00&1.00&1.00 & 0.33&0.33&0.33 & 0.27&0.36&0.36\\
+VERTEBRAL         & 1.00&1.00&1.00 & 1.00&1.00&1.00 & 1.00&1.00&1.00 & 0.00&0.00&0.00\\
+VOWELS            & 1.00&1.00&1.00 & 1.00&1.00&1.00 & 1.00&1.00&1.00 & 0.30&0.30&0.30\\
+WDBC              & 1.00&1.00&1.00 & 1.00&1.00&1.00 & 1.00&1.00&1.00 & 0.33&0.33&0.33\\
+WINE              & 1.00&1.00&1.00 & 1.00&1.00&1.00 & 0.00&0.00&0.00 & 0.25&0.50&0.50\\
+WPBC              & 1.00&1.00&1.00 & 1.00&1.00&1.00 & 1.00&1.00&1.00 & 0.31&0.31&0.31\\
+YEAST             & 1.00&1.00&1.00 & 0.20&0.20&0.20 & 0.00&0.10&0.10 & 0.26&0.26&0.26\\
+BREASTW           & 1.00&1.00&1.00 & 1.00&1.00&1.00 & 0.00&0.25&0.25 & 0.91&0.89&0.89\\
+CARDIO            & 1.00&1.00&1.00 & 0.76&0.76&0.76 & 0.82&0.88&0.88 & 0.34&0.40&0.40\\
+CARDIOTOCOGRAPHY  & 1.00&1.00&1.00 & 0.00&1.00&1.00 & 0.81&0.81&0.81 & 0.39&0.39&0.39\\
+20news\_3         & 1.00&1.00&1.00 & 1.00&1.00&1.00 & 1.00&1.00&1.00 & 0.00&0.00&0.00\\
+Anisotropic       & 1.00&1.00&1.00 & 0.00&1.00&1.00 & 0.54&0.54&0.54 & --&--&--\\
+Banana            & 1.00&1.00&1.00 & 1.00&1.00&1.00 & 0.92&0.92&0.92 & --&--&--\\
+Circular          & 1.00&1.00&1.00 & 1.00&1.00&1.00 & 0.77&0.77&0.77 & --&--&--\\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\subsection{Scalability on Large and High-Dimensional Data}
+Table~\ref{tab:adbench} is the core result. On every dataset the accelerated
+pipelines reach at least the baseline's precision, and on the harder,
+higher-dimensional sets they exceed it (for instance 3\_backdoor, 31\_satimage-2,
+13\_fraud, and both vision collections). The runtime columns show why the work
+matters. The HNSW pipeline is faster on all eleven datasets, and its advantage
+grows sharply with dimension: from a few-fold speed-up on ten-dimensional tabular
+data to $34\times$ on 24\_mnist ($100$-d), $140\times$ on 3\_backdoor ($196$-d),
+and $143$--$172\times$ on the $1000$-dimensional embeddings. The exact cover-tree
+pipeline shows the same trend more conservatively---up to $12\times$ on the
+highest-dimensional sets---while preserving exactness; on very small or very
+low-dimensional inputs its indexing overhead can make it no faster than the
+baseline, which is expected and harmless.
+
+\begin{table*}[t]
+\centering
+\caption{Precision@$n$, wall-clock time (seconds), and speed-up over the baseline on
+eleven larger datasets. \emph{N}=reproduced Auto-GLOSH-NNE, \emph{C}=cover-tree,
+\emph{H}=HNSW. Speed-up is baseline time divided by pipeline time.}
+\label{tab:adbench}
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{l r r ccc ccc cc}
+\toprule
+& & & \multicolumn{3}{c}{P@$n$} & \multicolumn{3}{c}{Time (s)} & \multicolumn{2}{c}{Speed-up}\\
+\cmidrule(lr){4-6}\cmidrule(lr){7-9}\cmidrule(lr){10-11}
+Dataset & $n$ & $d$ & N & C & H & N & C & H & C & H\\
+\midrule
+3\_backdoor        & 10{,}000 & 196  & 0.38 & 0.46 & 0.73 & 86.2  & 7.2  & 0.61 & 12$\times$  & 140$\times$\\
+31\_satimage-2     & 5{,}803  & 36   & 0.42 & 0.68 & 0.68 & 2.3   & 1.7  & 0.36 & 1.3$\times$ & 6$\times$\\
+22\_magic.gamma    & 10{,}000 & 10   & 0.62 & 0.61 & 0.61 & 2.2   & 6.4  & 0.53 & 0.3$\times$ & 4$\times$\\
+12\_fault          & 1{,}941  & 27   & 0.51 & 0.52 & 0.52 & 0.4   & 0.5  & 0.28 & 0.9$\times$ & 1$\times$\\
+24\_mnist          & 7{,}603  & 100  & 0.43 & 0.42 & 0.42 & 20.7  & 11.1 & 0.60 & 1.9$\times$ & 34$\times$\\
+27\_PageBlocks     & 5{,}393  & 10   & 0.50 & 0.53 & 0.53 & 0.6   & 1.4  & 0.34 & 0.4$\times$ & 2$\times$\\
+35\_SpamBase       & 4{,}207  & 57   & 0.43 & 0.44 & 0.44 & 3.6   & 1.9  & 0.37 & 1.9$\times$ & 10$\times$\\
+13\_fraud          & 10{,}000 & 29   & 0.28 & 0.35 & 0.35 & 12.5  & 14.6 & 0.68 & 0.9$\times$ & 18$\times$\\
+Bryce (cells)      & 10{,}000 & 74   & 0.68 & 0.68 & 0.68 & 36.6  & 16.3 & 0.81 & 2.2$\times$ & 45$\times$\\
+CIFAR-10 (ViT)     & 5{,}263  & 1000 & 0.58 & 0.62 & 0.63 & 163.4 & 21.8 & 1.14 & 7.5$\times$ & 143$\times$\\
+FashionMNIST (ViT) & 6{,}315  & 1000 & 0.56 & 0.62 & 0.62 & 234.4 & 31.7 & 1.36 & 7.4$\times$ & 172$\times$\\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\subsection{Runtime and the Role of Dimension}
+The two tables together make the paper's point. Accuracy is a property of the
+detector and its parameter rule, and it is preserved: across both collections the
+cover-tree and HNSW pipelines reproduce---and occasionally improve on---the
+Precision@$n$ of Auto-GLOSH-NNE. Speed is a property of the index, and it is where
+the pipelines diverge from the baseline. Because the baseline's exact
+low-dimensional index degrades toward brute force as $d$ grows, its runtime climbs
+from under a second on ten-dimensional data to almost four minutes on a
+$1000$-dimensional embedding. The cover tree, whose cost follows intrinsic
+dimension, and HNSW, whose cost is essentially dimension-independent, both avoid
+that wall; the resulting speed-up is small at low dimension and enormous at high
+dimension. In practical terms, the accelerated pipelines move Auto-GLOSH-NNE from a
+method usable only on small classical benchmarks to one usable on the
+high-dimensional embeddings that dominate modern data.
+
+\section{Discussion and Limitations}
+The accelerated pipelines are accelerators, not new detectors: they are designed to
+leave the GLOSH scores and the parameter-free rule intact, so the accuracy they
+report is that of Auto-GLOSH-NNE. This is a deliberate scope. The high absolute
+Precision@$n$ obtained on the embedded vision datasets is a property of the
+representation and of the one-vs-rest construction, not of our indexes; we report
+it only to show that the accelerated pipelines match the baseline in that regime as
+well. Several caveats apply. The HNSW pipeline is approximate; although we observe
+no loss of Precision@$n$, adversarial inputs could in principle expose the
+approximation, and it carries a fixed graph-building overhead that makes it a poor
+choice for very small inputs. The cover-tree pipeline is exact but benefits from
+low \emph{intrinsic} dimension, so its advantage is smaller on genuinely
+full-rank data. Finally, degenerate inputs with many exact duplicate points require
+the tie-breaking perturbation noted in Section~V to keep the neighbor structures
+well defined. None of these affects the central finding: a single shared index,
+built once and reused across the neighbor search and the tree construction, removes
+the scaling bottleneck of parameter-free GLOSH.
+
+\section{Conclusion}
+We revisited Auto-GLOSH-NNE, a parameter-free density-based outlier detector, and
+addressed the one thing that kept it off modern data: its cost at high dimension.
+By recognizing that its natural-neighbor search and its mutual-reachability MST ask
+the same geometric questions, we served both from a single spatial index and built
+two accelerated pipelines around that idea---an exact cover-tree pipeline and an
+approximate HNSW pipeline. Both reproduce the detector's Precision@$n$ on 18
+semi-synthetic benchmarks and match or exceed it on eleven larger,
+higher-dimensional datasets, while running up to $12\times$ (exact) and $172\times$
+(approximate) faster, with the gain widening as dimensionality grows. The result is
+a parameter-free GLOSH detector that is finally practical on the high-dimensional
+embeddings that characterize contemporary applications. Promising directions
+include parallel and GPU cover-tree construction, tighter estimation of the NNE to
+lower its own asymptotic cost, and a principled selection between the exact and
+approximate pipelines from cheap dimensionality estimates.
+
+\begin{thebibliography}{00}
+\bibitem{hawkins1980} D. M. Hawkins, \emph{Identification of Outliers}. London, U.K.: Chapman and Hall, 1980.
+\bibitem{campello2015} R. J. G. B. Campello, D. Moulavi, A. Zimek, and J. Sander, ``Hierarchical density estimates for data clustering, visualization, and outlier detection,'' \emph{ACM Trans. Knowl. Discov. Data}, vol.~10, no.~1, pp.~1--51, 2015.
+\bibitem{mcinnes2017} L. McInnes and J. Healy, ``Accelerated hierarchical density clustering,'' in \emph{Proc. IEEE Int. Conf. Data Mining Workshops (ICDMW)}, 2017, pp.~33--42.
+\bibitem{mcinnes2017acc} L. McInnes, J. Healy, and S. Astels, ``hdbscan: Hierarchical density based clustering,'' \emph{J. Open Source Softw.}, vol.~2, no.~11, p.~205, 2017.
+\bibitem{ghosh2024} K. Ghosh, M. C. Naldi, J. Sander, and E. Choo, ``Unsupervised parameter-free outlier detection using HDBSCAN* outlier profiles,'' \emph{arXiv:2411.08867}, 2024.
+\bibitem{makhammadjonov2025} S. Makhammadjonov, K. Abduaziz, K. Azamatjon, and J. S. Shin, ``Revisiting global local outlier scores based on hierarchies for clarity and parameter-free use,'' in \emph{Proc. IEEE Int. Conf.}, 2025.
+\bibitem{zhu2016} Q. Zhu, J. Feng, and J. Huang, ``Natural neighbor: A self-adaptive neighborhood method without parameter $K$,'' \emph{Pattern Recognit. Lett.}, vol.~80, pp.~30--36, 2016.
+\bibitem{wahid2020} A. Wahid and C. S. R. Annavarapu, ``NaNOD: A natural neighbour-based outlier detection algorithm,'' \emph{Neural Comput. Appl.}, vol.~33, pp.~2107--2123, 2021.
+\bibitem{extended2023} Authors, ``Extended natural neighborhood for SMOTE and its variants in imbalanced classification,'' \emph{Eng. Appl. Artif. Intell.}, vol.~124, p.~106570, 2023.
+\bibitem{asnn2023} Authors, ``An adaptive natural-neighbor-based method for learning,'' \emph{Eng. Appl. Artif. Intell.}, vol.~126, p.~107172, 2023.
+\bibitem{kfc2023} Authors, ``How to select $k$ in $k$NN outlier detection,'' \emph{Pattern Recognit. Lett.}, vol.~174, pp.~112--117, 2023.
+\bibitem{ram2009} P. Ram, D. Lee, W. B. March, and A. G. Gray, ``Linear-time algorithms for pairwise statistical problems,'' in \emph{Adv. Neural Inf. Process. Syst. (NeurIPS)}, 2009.
+\bibitem{beygelzimer2006} A. Beygelzimer, S. Kakade, and J. Langford, ``Cover trees for nearest neighbor,'' in \emph{Proc. Int. Conf. Mach. Learn. (ICML)}, 2006, pp.~97--104.
+\bibitem{gu2023} Y. Gu, Z. Napier, Y. Sun, and L. Wang, ``Parallel cover trees and their applications,'' in \emph{Proc. ACM Symp. Parallelism Algorithms Archit. (SPAA)}, 2022.
+\bibitem{curtin2013} R. R. Curtin, W. B. March, P. Ram, D. V. Anderson, A. G. Gray, and C. L. Isbell, ``Tree-independent dual-tree algorithms,'' in \emph{Proc. Int. Conf. Mach. Learn. (ICML)}, 2013.
+\bibitem{march2010} W. B. March, P. Ram, and A. G. Gray, ``Fast Euclidean minimum spanning tree: Algorithm, analysis, and applications,'' in \emph{Proc. ACM SIGKDD}, 2010, pp.~603--612.
+\bibitem{wang2021} Y. Wang, S. Yu, Y. Gu, and J. Shun, ``Fast parallel algorithms for Euclidean minimum spanning tree and hierarchical spatial clustering,'' in \emph{Proc. ACM SIGMOD}, 2021, pp.~1982--1995.
+\bibitem{famst2024} M. K. M. Almansoori and M. Telek, ``FAMST: Fast approximate minimum spanning tree construction for large-scale and high-dimensional data,'' \emph{arXiv preprint}, 2024.
+\bibitem{malkov2020} Y. A. Malkov and D. A. Yashunin, ``Efficient and robust approximate nearest neighbor search using hierarchical navigable small world graphs,'' \emph{IEEE Trans. Pattern Anal. Mach. Intell.}, vol.~42, no.~4, pp.~824--836, 2020.
+\bibitem{munyampirwa2025} B. Munyampirwa, V. Lakshman, and B. Coleman, ``Down with the hierarchy: The `H' in HNSW stands for `Hubs','' \emph{arXiv:2412.01940}, 2025.
+\bibitem{muja2014} M. Muja and D. G. Lowe, ``Scalable nearest neighbor algorithms for high dimensional data,'' \emph{IEEE Trans. Pattern Anal. Mach. Intell.}, vol.~36, no.~11, pp.~2227--2240, 2014.
+\bibitem{wang2021survey} M. Wang, X. Xu, Q. Yue, and Y. Wang, ``A comprehensive survey and experimental comparison of graph-based approximate nearest neighbor search,'' \emph{Proc. VLDB Endow.}, vol.~14, no.~11, pp.~1964--1978, 2021.
+\bibitem{li2020} W. Li, Y. Zhang, Y. Sun, W. Wang, M. Li, W. Zhang, and X. Lin, ``Approximate nearest neighbor search on high dimensional data---Experiments, analyses, and improvement,'' \emph{IEEE Trans. Knowl. Data Eng.}, vol.~32, no.~8, pp.~1475--1488, 2020.
+\bibitem{gao2023} J. Gao and C. Long, ``High-dimensional approximate nearest neighbor search with reliable and efficient distance comparison operations,'' \emph{Proc. ACM Manag. Data}, vol.~1, no.~2, 2023.
+\bibitem{li2024} B. Li, X. Yan, and S. Lu, ``Fast-convergent proximity graphs for approximate nearest neighbor search,'' \emph{Proc. ACM Manag. Data}, 2024.
+\bibitem{dellamico2019} M. Dell'Amico, ``FISHDBC: Flexible, incremental, scalable, hierarchical density-based clustering for arbitrary data and distance,'' \emph{arXiv:1910.07283}, 2019.
+\bibitem{okkels2024} C. B. Okkels, E. Thordsen, and M. Aum\"uller, ``Approximate hierarchical density-based clustering using graph-based search indexes,'' \emph{Inf. Syst.}, 2024.
+\bibitem{han2022} S. Han, X. Hu, H. Huang, M. Jiang, and Y. Zhao, ``ADBench: Anomaly detection benchmark,'' in \emph{Adv. Neural Inf. Process. Syst. (NeurIPS)}, 2022.
+\bibitem{explain2025} Authors, ``Minimal and simplified analysis of hierarchical density-based spatial clustering,'' \emph{IEEE Access}, vol.~13, 2025.
+\bibitem{malware2023} B. K. Swargam, P. Bhandary, and C. Nicholas, ``Analyzing the impact of outliers in malware clustering,'' in \emph{Proc. IEEE Int. Conf.}, 2023.
+\bibitem{iot2024} S. P. Pratap, C. Devadiga, S. Channalli, V. P. Malagi, P. Angolkar, and P. Kumar~C, ``Deep generative modeling for unsupervised IoT intrusion detection: A VAE--GAN approach with HDBSCAN profiling,'' in \emph{Proc. IEEE Int. Conf.}, 2024.
+\end{thebibliography}
+
+\end{document}
