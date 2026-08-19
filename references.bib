@@ -1,0 +1,385 @@
+% ===================================================================
+%  HDBSCAN* / GLOSH / prior work
+% ===================================================================
+@article{campello2015,
+  author = {Campello, Ricardo J. G. B. and Moulavi, Davoud and Zimek, Arthur and Sander, J{\"o}rg},
+  title = {Hierarchical Density Estimates for Data Clustering, Visualization, and Outlier Detection},
+  journal = {ACM Trans. Knowl. Discov. Data},
+  year = {2015}, month = jul, issue_date = {July 2015},
+  publisher = {Association for Computing Machinery}, address = {New York, NY, USA},
+  volume = {10}, number = {1}, issn = {1556-4681}, articleno = {5}, numpages = {51},
+  url = {https://doi.org/10.1145/2733381}, doi = {10.1145/2733381}
+}
+
+@InProceedings{campello2013,
+  author="Campello, Ricardo J. G. B. and Moulavi, Davoud and Sander, Joerg",
+  editor="Pei, Jian and Tseng, Vincent S. and Cao, Longbing and Motoda, Hiroshi and Xu, Guandong",
+  title="Density-Based Clustering Based on Hierarchical Density Estimates",
+  booktitle="Advances in Knowledge Discovery and Data Mining",
+  year="2013", publisher="Springer Berlin Heidelberg", address="Berlin, Heidelberg",
+  pages="160--172", isbn="978-3-642-37456-2",
+  url={https://doi.org/10.1007/978-3-642-37456-2_14}
+}
+
+@inproceedings{mcinnes2017,
+  author = {McInnes, Leland and Healy, John},
+  title = {Accelerated Hierarchical Density Based Clustering},
+  booktitle = {2017 IEEE International Conference on Data Mining Workshops (ICDMW)},
+  year = {2017}, pages = {33--42},
+  url = {https://doi.org/10.1109/ICDMW.2017.12}, doi = {10.1109/ICDMW.2017.12}
+}
+
+@article{mcinnes2017joss,
+  author  = {McInnes, Leland and Healy, John and Astels, Steve},
+  title   = {hdbscan: Hierarchical density based clustering},
+  publisher = {The Open Journal},
+  journal = {Journal of Open Source Software},
+  volume  = {2}, number = {11}, pages = {205}, year = {2017},
+  doi     = {10.21105/joss.00205},
+  url     = {https://doi.org/10.21105/joss.00205}
+}
+
+
+@inproceedings{ester1996,
+  author = {Ester, Martin and Kriegel, Hans-Peter and Sander, J{\"o}rg and Xu, Xiaowei},
+  title = {A density-based algorithm for discovering clusters in large spatial databases with noise},
+  year = {1996}, publisher = {AAAI Press},
+  booktitle = {Proceedings of the Second International Conference on Knowledge Discovery and Data Mining},
+  pages = {226--231}, numpages = {6}, location = {Portland, Oregon}, series = {KDD'96},
+  url = {https://dl.acm.org/doi/10.5555/3001460.3001507}
+}
+
+@inproceedings{ghosh2024,
+  author={Ghosh, Kushankur and Naldi, Murilo Coelho and Sander, J{\"o}rg and Choo, Euijin},
+  booktitle={2024 IEEE International Conference on Big Data (BigData)},
+  title={Unsupervised Parameter-free Outlier Detection using HDBSCAN* Outlier Profiles},
+  year={2024}, pages={7021--7030},
+  url={https://doi.org/10.1109/BigData62323.2024.10825917},
+  doi={10.1109/BigData62323.2024.10825917}
+}
+
+@inproceedings{makhammadjonov2025,
+  author={Makhammadjonov, Shukurillo and Abduaziz, Kayumov and Azamatjon, Karimov and Shin, Ji Sun},
+  booktitle={2025 IEEE International Conference on Big Data (BigData)},
+  title={Revisiting Global Local Outlier Scores Based on Hierarchies for Clarity and Parameter-Free Use},
+  year={2025}, pages={2943--2951},
+  url={https://doi.org/10.1109/BigData66926.2025.11401521},
+  doi={10.1109/BigData66926.2025.11401521}
+}
+
+@article{schubert2023,
+  author  = {Schubert, Erich},
+  title   = {Stop using the elbow criterion for $k$-means and how to choose the number of clusters instead},
+  journal = {SIGKDD Explor.}, volume = {25}, number = {1}, pages = {36--42}, year = {2023},
+  doi     = {10.1145/3606274.3606278},
+  url     = {https://doi.org/10.1145/3606274.3606278}
+}
+
+% ===================================================================
+%  Natural neighbors / NNE
+% ===================================================================
+@article{zhu2016,
+  title = {Natural neighbor: A self-adaptive neighborhood method without parameter K},
+  journal = {Pattern Recognition Letters}, volume = {80}, pages = {30--36}, year = {2016},
+  issn = {0167-8655}, doi = {10.1016/j.patrec.2016.05.007},
+  url = {https://www.sciencedirect.com/science/article/pii/S016786551630085X},
+  author = {Qingsheng Zhu and Ji Feng and Jinlong Huang}
+}
+
+% ===================================================================
+%  kd-trees and the curse of dimensionality
+% ===================================================================
+@article{bentley1975,
+  author = {Bentley, Jon Louis},
+  title = {Multidimensional binary search trees used for associative searching},
+  year = {1975}, issue_date = {Sept. 1975},
+  publisher = {Association for Computing Machinery}, address = {New York, NY, USA},
+  volume = {18}, number = {9}, issn = {0001-0782},
+  url = {https://doi.org/10.1145/361002.361007}, doi = {10.1145/361002.361007},
+  journal = {Commun. ACM}, month = sep, pages = {509--517}, numpages = {9}
+}
+
+@article{friedman1977,
+  author = {Friedman, Jerome H. and Bentley, Jon Louis and Finkel, Raphael Ari},
+  title = {An Algorithm for Finding Best Matches in Logarithmic Expected Time},
+  year = {1977}, issue_date = {Sept. 1977},
+  publisher = {Association for Computing Machinery}, address = {New York, NY, USA},
+  volume = {3}, number = {3}, issn = {0098-3500},
+  url = {https://doi.org/10.1145/355744.355745}, doi = {10.1145/355744.355745},
+  journal = {ACM Trans. Math. Softw.}, month = sep, pages = {209--226}, numpages = {18}
+}
+
+@misc{bazzani2026,
+  title={Performance bounds for nearest neighbor search with k-d trees},
+  author={Marco Bazzani and Sanjoy Dasgupta},
+  year={2026}, eprint={2605.11313}, archivePrefix={arXiv}, primaryClass={cs.DS},
+  url={https://arxiv.org/abs/2605.11313}
+}
+
+% ===================================================================
+%  Cover trees and dual-tree algorithms
+% ===================================================================
+@inproceedings{beygelzimer2006,
+  author = {Beygelzimer, Alina and Kakade, Sham and Langford, John},
+  title = {Cover trees for nearest neighbor},
+  year = {2006}, isbn = {1595933832},
+  publisher = {Association for Computing Machinery}, address = {New York, NY, USA},
+  url = {https://doi.org/10.1145/1143844.1143857}, doi = {10.1145/1143844.1143857},
+  booktitle = {Proceedings of the 23rd International Conference on Machine Learning},
+  pages = {97--104}, numpages = {8}, location = {Pittsburgh, Pennsylvania, USA}, series = {ICML '06}
+}
+
+@InProceedings{izbicki2015,
+  title = {Faster cover trees},
+  author = {Izbicki, Mike and Shelton, Christian},
+  booktitle = {Proceedings of the 32nd International Conference on Machine Learning},
+  pages = {1162--1170}, year = {2015},
+  editor = {Bach, Francis and Blei, David}, volume = {37},
+  series = {Proceedings of Machine Learning Research}, address = {Lille, France},
+  month = {07--09 Jul}, publisher = {PMLR},
+  url = {https://proceedings.mlr.press/v37/izbicki15.html}
+}
+
+@misc{kollar_fast,
+  author = {Kollar, Thomas},
+  title = {Fast Nearest Neighbors},
+  note = {Unpublished manuscript},
+  url = {https://hunch.net/~jl/projects/cover_tree/cover_tree.html}
+}
+
+@InProceedings{curtin2013,
+  title = {Tree-Independent Dual-Tree Algorithms},
+  author = {Curtin, Ryan and March, William and Ram, Parikshit and Anderson, David and Gray, Alexander and Isbell, Charles},
+  booktitle = {Proceedings of the 30th International Conference on Machine Learning},
+  pages = {1435--1443}, year = {2013},
+  editor = {Dasgupta, Sanjoy and McAllester, David}, volume = {28}, number = {3},
+  series = {Proceedings of Machine Learning Research}, address = {Atlanta, Georgia, USA},
+  month = {17--19 Jun}, publisher = {PMLR},
+  url = {https://proceedings.mlr.press/v28/curtin13.html}
+}
+
+@InProceedings{curtin2015,
+  author="Curtin, Ryan R.",
+  editor="Amato, Giuseppe and Connor, Richard and Falchi, Fabrizio and Gennaro, Claudio",
+  title="Faster Dual-Tree Traversal for Nearest Neighbor Search",
+  booktitle="Similarity Search and Applications",
+  year="2015", publisher="Springer International Publishing", address="Cham",
+  pages="77--89", isbn="978-3-319-25087-8",
+  url = {https://doi.org/10.1007/978-3-319-25087-8_7}, doi = {10.1007/978-3-319-25087-8_7}
+}
+
+@inproceedings{ram2009,
+ author = {Ram, Parikshit and Lee, Dongryeol and March, William and Gray, Alexander},
+ booktitle = {Advances in Neural Information Processing Systems},
+ editor = {Y. Bengio and D. Schuurmans and J. Lafferty and C. Williams and A. Culotta},
+ pages = {},
+ publisher = {Curran Associates, Inc.},
+ title = {Linear-time Algorithms for Pairwise Statistical Problems},
+ url = {https://proceedings.neurips.cc/paper_files/paper/2009/file/2421fcb1263b9530df88f7f002e78ea5-Paper.pdf},
+ volume = {22},
+ year = {2009}
+}
+
+
+@article{mlpack2023,
+  title     = {mlpack 4: a fast, header-only C++ machine learning library},
+  author    = {Ryan R. Curtin and Marcus Edel and Omar Shrit and Shubham Agrawal and
+               Suryoday Basak and James J. Balamuta and Ryan Birmingham and Kartik Dutt and
+               Dirk Eddelbuettel and Rishabh Garg and Shikhar Jaiswal and Aakash Kaushik and
+               Sangyeon Kim and Anjishnu Mukherjee and Nanubala Gnana Sai and Nippun Sharma and
+               Yashwant Singh Parihar and Roshan Swain and Conrad Sanderson},
+  journal   = {Journal of Open Source Software},
+  volume    = {8}, number = {82}, pages = {5026}, year = {2023},
+  doi       = {10.21105/joss.05026}, url = {https://doi.org/10.21105/joss.05026}
+}
+
+% ===================================================================
+%  Minimum spanning trees
+% ===================================================================
+@inproceedings{march2010,
+  author = {March, William B. and Ram, Parikshit and Gray, Alexander G.},
+  title = {Fast euclidean minimum spanning tree: algorithm, analysis, and applications},
+  year = {2010}, isbn = {9781450300551},
+  publisher = {Association for Computing Machinery}, address = {New York, NY, USA},
+  url = {https://doi.org/10.1145/1835804.1835882}, doi = {10.1145/1835804.1835882},
+  booktitle = {Proceedings of the 16th ACM SIGKDD International Conference on Knowledge Discovery and Data Mining},
+  pages = {603--612}, numpages = {10}, location = {Washington, DC, USA}, series = {KDD '10}
+}
+
+@article{kruskal1956,
+ ISSN = {00029939, 10886826},
+ URL = {http://www.jstor.org/stable/2033241},
+ author = {Joseph B. Kruskal},
+ journal = {Proceedings of the American Mathematical Society},
+ number = {1},
+ pages = {48--50},
+ publisher = {American Mathematical Society},
+ title = {On the Shortest Spanning Subtree of a Graph and the Traveling Salesman Problem},
+ urldate = {2026-08-18},
+ volume = {7},
+ year = {1956}
+}
+
+@article{tarjan1975,
+author = {Tarjan, Robert Endre},
+title = {Efficiency of a Good But Not Linear Set Union Algorithm},
+year = {1975},
+issue_date = {April 1975},
+publisher = {Association for Computing Machinery},
+address = {New York, NY, USA},
+volume = {22},
+number = {2},
+issn = {0004-5411},
+url = {https://doi.org/10.1145/321879.321884},
+doi = {10.1145/321879.321884},
+journal = {J. ACM},
+month = apr,
+pages = {215–225},
+numpages = {11}
+}
+
+
+% ===================================================================
+%  HNSW and approximate nearest neighbor search
+% ===================================================================
+@ARTICLE{hnsw,
+  author={Malkov, Yu A. and Yashunin, D. A.},
+  journal={IEEE Transactions on Pattern Analysis and Machine Intelligence},
+  title={Efficient and Robust Approximate Nearest Neighbor Search Using Hierarchical Navigable Small World Graphs},
+  year={2020}, volume={42}, number={4}, pages={824--836},
+  doi={10.1109/TPAMI.2018.2889473}, url={https://doi.org/10.1109/TPAMI.2018.2889473}
+}
+
+@inproceedings{dong2011,
+author = {Dong, Wei and Moses, Charikar and Li, Kai},
+title = {Efficient k-nearest neighbor graph construction for generic similarity measures},
+year = {2011},
+isbn = {9781450306324},
+publisher = {Association for Computing Machinery},
+address = {New York, NY, USA},
+url = {https://doi.org/10.1145/1963405.1963487},
+doi = {10.1145/1963405.1963487},
+booktitle = {Proceedings of the 20th International Conference on World Wide Web},
+pages = {577–586},
+numpages = {10},
+location = {Hyderabad, India},
+series = {WWW '11}
+}
+
+
+@ARTICLE{li2020,
+  author={Li, Wen and Zhang, Ying and Sun, Yifang and Wang, Wei and Li, Mingjie and Zhang, Wenjie and Lin, Xuemin},
+  journal={IEEE Transactions on Knowledge and Data Engineering},
+  title={Approximate Nearest Neighbor Search on High Dimensional Data --- Experiments, Analyses, and Improvement},
+  year={2020}, volume={32}, number={8}, pages={1475--1488},
+  doi={10.1109/TKDE.2019.2909204}, url={https://doi.org/10.1109/TKDE.2019.2909204}
+}
+
+% ===================================================================
+%  Applications, benchmarks, representations
+% ===================================================================
+@book{hawkins1980,
+  title={Identification of Outliers},
+  author={Hawkins, D.M.},
+  series={Monographs on applied probability and statistics},
+  year={1980},
+  publisher={Chapman and Hall},
+  doi={10.1007/978-94-015-3994-4},
+  url={https://doi.org/10.1007/978-94-015-3994-4}
+}
+
+
+@article{chandola2009,
+author = {Chandola, Varun and Banerjee, Arindam and Kumar, Vipin},
+title = {Anomaly detection: A survey},
+year = {2009},
+issue_date = {July 2009},
+publisher = {Association for Computing Machinery},
+address = {New York, NY, USA},
+volume = {41},
+number = {3},
+issn = {0360-0300},
+url = {https://doi.org/10.1145/1541880.1541882},
+doi = {10.1145/1541880.1541882},
+journal = {ACM Comput. Surv.},
+month = jul,
+articleno = {15},
+numpages = {58},
+}
+
+@article{ahmed2016,
+title = {A survey of anomaly detection techniques in financial domain},
+journal = {Future Generation Computer Systems},
+volume = {55},
+pages = {278-288},
+year = {2016},
+issn = {0167-739X},
+doi = {https://doi.org/10.1016/j.future.2015.01.001},
+url = {https://www.sciencedirect.com/science/article/pii/S0167739X15000023},
+author = {Mohiuddin Ahmed and Abdun Naser Mahmood and Md. Rafiqul Islam},
+}
+
+@ARTICLE{buczak2016,
+  author={Buczak, Anna L. and Guven, Erhan},
+  journal={IEEE Communications Surveys \& Tutorials}, 
+  title={A Survey of Data Mining and Machine Learning Methods for Cyber Security Intrusion Detection}, 
+  year={2016},
+  volume={18},
+  number={2},
+  pages={1153-1176},
+  doi={10.1109/COMST.2015.2494502},
+  url={https://doi.org/10.1109/COMST.2015.2494502}
+  }
+
+@INPROCEEDINGS{malware2023,
+  author={Swargam, Bharath Kumar and Bhandary, Prajna and Nicholas, Charles},
+  booktitle={2025 IEEE International Conference on Big Data (BigData)}, 
+  title={Analyzing the Impact of Outliers in Malware Clustering}, 
+  year={2025},
+  volume={},
+  number={},
+  pages={7845-7853},
+  doi={10.1109/BigData66926.2025.11401635},
+  url={https://doi.org/10.1109/BigData66926.2025.11401635}
+  }
+
+
+
+@INPROCEEDINGS{iot2024,
+  author={Pratap, Sneha P and Devadiga, Chaitra and Channalli, Shreya and Malagi, Vindhya P and Angolkar, Pooja and C, Pavan Kumar},
+  booktitle={2025 IEEE 9th International Conference on Information and Communication Technology (CICT)}, 
+  title={Deep Generative Modeling for Unsupervised IoT Intrusion Detection: A VAE–GAN Approach with HDBSCAN Profiling}, 
+  year={2025},
+  volume={},
+  number={},
+  pages={1-6},
+  doi={10.1109/CICT67193.2025.11399186},
+  url={https://doi.org/10.1109/CICT67193.2025.11399186}
+  }
+
+
+@inproceedings{han2022,
+  author = {Han, Songqiao and Hu, Xiyang and Huang, Hailiang and Jiang, Minqi and Zhao, Yue},
+  booktitle = {Advances in Neural Information Processing Systems},
+  doi = {10.52202/068431-2329},
+  editor = {S. Koyejo and S. Mohamed and A. Agarwal and D. Belgrave and K. Cho and A. Oh},
+  pages = {32142--32159},
+  publisher = {Curran Associates, Inc.},
+  title = {ADBench: Anomaly Detection Benchmark},
+  url = {https://proceedings.neurips.cc/paper_files/paper/2022/file/cf93972b116ca5268827d575f2cc226b-Paper-Datasets_and_Benchmarks.pdf},
+  volume = {35},
+  year = {2022}
+}
+
+@article{bryce2019,
+  author  = {Bryce, Nicole S. and Failes, Timothy W. and Kashyap, Aanchal and Brayford, Simon and
+             Hargreaves, Elizabeth and Takeno, Miku and Davis, Tamara P. and Kassiou, Michael and
+             Chubb, Alexander J. and Kassiou, Michael and Daly, Roger and Bhave, Mihir and
+             Sherr, Charles J. and Bhave, Mihir and Kavallaris, Maria},
+  title   = {High-content imaging of unbiased chemical perturbations reveals that the phenotypic
+             plasticity of the actin cytoskeleton is constrained},
+  journal = {Cell Systems},
+  volume  = {9}, number = {5}, pages = {496--508.e4}, year = {2019},
+  doi     = {10.1016/j.cels.2019.09.002},
+  url     = {https://doi.org/10.1016/j.cels.2019.09.002}
+}
