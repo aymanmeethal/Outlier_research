@@ -149,11 +149,19 @@ def main():
     ap.add_argument('--iters', '-n', type=int, default=10)
     ap.add_argument('--root', default=ADBENCH_ROOT)
     ap.add_argument('--timeout', type=int, default=300)
+    ap.add_argument('--baseline-only', action='store_true', help='Run only the AutoGloshNNE baseline')
     args = ap.parse_args()
     root = args.root
 
-    out_avg = os.path.join(HERE, 'benchmark_adbench10_average.csv')
-    out_html = os.path.join(HERE, 'benchmark_adbench10.html')
+    global PIPELINES
+    if args.baseline_only:
+        PIPELINES = ['AutoGloshNNE']
+        suffix = '_baseline'
+    else:
+        suffix = ''
+
+    out_avg = os.path.join(HERE, f'benchmark_adbench10_average{suffix}.csv')
+    out_html = os.path.join(HERE, f'benchmark_adbench10{suffix}.html')
     tmpdir = tempfile.mkdtemp(prefix='ab10_pre_')
     pre_path = os.path.join(tmpdir, 'current.npz')
     rows = []

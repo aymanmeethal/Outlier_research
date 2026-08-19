@@ -89,11 +89,19 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--iters', '-n', type=int, default=10)
     ap.add_argument('--timeout', type=int, default=180)
+    ap.add_argument('--baseline-only', action='store_true', help='Run only the AutoGloshNNE baseline')
     args = ap.parse_args()
 
-    out_avg = os.path.join(HERE, 'benchmark_paper18_gclm_average.csv')
-    out_raw = os.path.join(HERE, 'benchmark_paper18_gclm_alliters.csv')
-    out_html = os.path.join(HERE, 'benchmark_paper18_gclm.html')
+    global PIPELINES
+    if args.baseline_only:
+        PIPELINES = ['AutoGloshNNE']
+        suffix = '_baseline'
+    else:
+        suffix = ''
+
+    out_avg = os.path.join(HERE, f'benchmark_paper18_gclm_average{suffix}.csv')
+    out_raw = os.path.join(HERE, f'benchmark_paper18_gclm_alliters{suffix}.csv')
+    out_html = os.path.join(HERE, f'benchmark_paper18_gclm{suffix}.html')
 
     raw = []
     done_labels = set()
