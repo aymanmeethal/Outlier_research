@@ -95,7 +95,7 @@ def run_autoglosh_nne_pipeline(X, labels=None, metric='euclidean'):
     min_pts = max(2, nne)
     
     clusterer = hdbscan.HDBSCAN(
-        algorithm='best',
+        algorithm='generic',
         alpha=1.0,
         approx_min_span_tree=False,
         gen_min_span_tree=True,

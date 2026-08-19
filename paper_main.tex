@@ -94,24 +94,19 @@ hbhor@somaiya.edu}
 
 \begin{abstract}
 Global-Local Outlier Scores based on Hierarchies (GLOSH) is an unsupervised outlier detection
-method integrated into HDBSCAN*, a widely used hierarchical density-based clustering framework.
-The Auto-GLOSH-NNE pipeline made GLOSH fully parameter-free by automatically deriving the
-$m_{pts}$ parameter from the Natural Neighbor Eigenvalue ($\lambda$) and correcting score computation errors
-present in established libraries. Despite these advances, the pipeline has a quadratic $O(n^2)$
-time complexity that becomes prohibitive on large or high-dimensional datasets. In this paper,
-we address the scalability limitations of Auto-GLOSH-NNE while preserving its parameter-free
-property and corrected scoring. We introduce a Hybrid Natural Neighbor Eigenvalue algorithm
-that combines two prior formulations for a more robust neighborhood size estimate. We then
-propose two complementary pipelines. The first is an exact pipeline that employs a Cover Tree
-within HDBSCAN*'s Dual-Tree Bor\r{u}vka MST construction, supported by a novel CPython
-Cover Tree implementation, reducing runtime to near-linear for data of low intrinsic
-dimensionality. The second is an approximate pipeline that integrates an HNSW proximity graph
-into a fast HDBSCAN* implementation, achieving near-linear scaling independently of
-dimensionality. We evaluate both pipelines on 29 datasets, comprising the 18 standard
-benchmarks from prior work and 11 larger, higher-dimensional datasets on which the quadratic
-baseline becomes impractical. Both pipelines match or improve on baseline detection accuracy
-while delivering up to $12\times$ (exact) and $172\times$ (approximate) speed-up, with the
-margin widening as dimensionality and dataset size grow.
+method integrated into HDBSCAN*. The Auto-GLOSH-NNE pipeline made GLOSH parameter-free by
+deriving the $m_{pts}$ parameter from the Natural Neighbor Eigenvalue ($\lambda$) and correcting
+library computation errors. However, its $O(n^2)$ time complexity becomes prohibitive on large,
+high-dimensional datasets. To address this quadratic bottleneck while preserving its parameter-free
+nature and corrected scoring, we propose a Hybrid NNE algorithm for robust neighborhood estimation
+alongside two complementary pipelines. The first, an exact pipeline, leverages a novel CPython Cover Tree
+implementation within HDBSCAN*'s Dual-Tree Bor\r{u}vka MST construction, achieving near-linear runtime
+for data with low intrinsic dimensionality. The second, an approximate pipeline, integrates an HNSW
+proximity graph to scale near-linearly independent of dimensionality. We evaluate both approaches
+across 29 datasets, including 18 standard benchmarks and 11 larger, high-dimensional datasets where
+the baseline fails. Both pipelines match or improve baseline detection accuracy while delivering
+up to $12\times$ (exact) and $172\times$ (approximate) speedups, with efficiency gains widening on
+larger, high-dimensional data.
 \end{abstract}
 
 \begin{IEEEkeywords}
@@ -136,7 +131,7 @@ Rank Dissimilarity (ORD) profile, using an elbow criterion to identify $m_{pts}^
 multi-modal profiles~\cite{schubert2023} and the pipeline runs in $O(n^2)$ time.
 Auto-GLOSH-NNE~\cite{makhammadjonov2025} corrected implementation errors in widely used GLOSH libraries (Python, R, Rust, Java) and replaced
 the elbow method with the Natural Neighbor Eigenvalue (NNE)~\cite{zhu2016}---the smallest rank $\lambda$ at which every point acquires a natural neighbor---using $\lambda$ directly as $m_{pts}$, making GLOSH genuinely parameter-free. It
-nevertheless retains $O(n^2)$ complexity: in the worst case reported there, both NNE and MST construction use brute-force pairwise distances with no spatial indexing, impractical at large $n$ or high $d$.
+nevertheless retains an $O(n^2)$ worst-case complexity: standard implementations of both the NNE search and the subsequent HDBSCAN* MST construction degrade to quadratic time at scale, whether through brute-force distance calculations or spatial indexes (such as kd-trees) that fail in high dimensions.
 The core gap is thus that $m_{pts}$ selection is automated and GLOSH scores are correct, yet
 the quadratic bottleneck prevents deployment on contemporary large-scale data. This paper
 addresses it directly, contributing:
@@ -620,6 +615,8 @@ from ADBench~\cite{han2022} and carry real ground-truth anomaly labels. The elev
 (Bryce) is a high-content cell-imaging dataset~\cite{bryce2019}%
 \footnote{\url{https://www.kaggle.com/datasets/olgabelitskaya/phenotypic-plasticity-of-the-actin-cytoskeleton}};
 points not belonging to the dominant phenotypic cluster are treated as outliers.
+CIFAR10-ViT and FashionMNIST-ViT each comprise ten class-based sub-datasets (one class as inliers,
+the rest as outliers); their reported statistics and Precision@$n$ are averaged across all ten parts.
 Table~\ref{tab:datasets} lists all Group~2 statistics.
 
 \begin{table}[!h]
@@ -661,11 +658,10 @@ three synthetic families, marked $*$, have no Mixed variant and are shown under 
 
 \begin{table*}[!t]
 \centering
-\caption{Precision@$n$ on all 29 datasets. B~=~reproduced Auto-GLOSH-NNE baseline,
-CT~=~Approach~1 (Cover Tree, exact), HN~=~Approach~2 (HNSW, approximate). Bold = best per cell;
-winner counts in the final row. \textbf{Left}: Group~1 (18 datasets) with four synthetic outlier
-types~\cite{ghosh2024}: Global~(G), Clumps~(C), Local~(L), Mixed~(M); `{--}' = undefined.
-\textbf{Right}: Group~2 (11 datasets) with real anomaly labels, one score per dataset.}
+\caption{Precision@$n$ across 29 datasets. B~=~baseline, CT~=~Approach~1 (Cover Tree, exact),
+HN~=~Approach~2 (HNSW, approx.). Bold = best; final row = winner counts. \textbf{Left}: Group~1
+under four synthetic outlier types~\cite{ghosh2024}: Global~(G), Clumps~(C), Local~(L), Mixed~(M); `{--}' = undefined.
+\textbf{Right}: Group~2 real anomaly labels.}
 \label{tab:accuracy}
 \scriptsize
 \resizebox{\linewidth}{!}{%
@@ -728,12 +724,10 @@ FashionMNIST-ViT & 0.56 & 0.62 & \textbf{0.62}\\
 
 \begin{table*}[!t]
 \centering
-\caption{Wall-clock runtime (seconds) and speed-up over the reproduced baseline, averaged over
-ten runs. NNE~=~natural neighbour search, HDB~=~HDBSCAN* MST and hierarchy, Tot~=~total.
-$\times$~=~baseline Tot divided by pipeline Tot; values ${<}1$ mean the pipeline is slower.
-\textbf{Left}: Group~1 summary (totals and speed-ups only; individual stage times are all
-${<}0.1$\,s). \textbf{Right}: Group~2 full decomposition. B~=~baseline, CT~=~Approach~1
-(Cover Tree, exact), HN~=~Approach~2 (HNSW, approx.).}
+\caption{Wall-clock runtime (s) and speed-up ($\times$) over baseline (10-run avg).
+NNE~=~natural neighbour search, HDB~=~HDBSCAN* phase, Tot~=~total. Values $\times {<}1$ indicate
+slower runtime. \textbf{Left}: Group~1 summary. \textbf{Right}: Group~2
+breakdown. B~=~baseline, CT~=~Approach~1 (Cover Tree, exact), HN~=~Approach~2 (HNSW, approx.).}
 \label{tab:runtime}
 \scriptsize
 \resizebox{\linewidth}{!}{%
@@ -815,9 +809,11 @@ Three methods are evaluated:
 \end{itemize}
 All three use the same corrected GLOSH implementation, derive $m_{\mathrm{pts}}$ from
 the NNE eigenvalue $\lambda$, and set minimum cluster size equal to $\lambda$.
-As the Auto-GLOSH-NNE source code is not publicly available, we re-implemented the baseline
-from the description in~\cite{makhammadjonov2025}; we assume a brute-force NNE search,
-consistent with the $O(n^2)$ worst-case complexity reported therein.
+As Auto-GLOSH-NNE is not open-source, we re-implemented the baseline~\cite{makhammadjonov2025}.
+Because their reported $O(\lambda n^2)$ bound permits either brute-force or worst-case spatial
+indexing, we equip the baseline's NNE phase with a kd-tree to ensure a strong comparison. The
+HDBSCAN* phase uses the standard generic MST construction, consistent with the quadratic bounds
+of both stages.
 All reported results are averaged over ten runs.
 
 \subsection{Evaluation Metrics}
