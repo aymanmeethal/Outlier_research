@@ -150,6 +150,7 @@ def main():
     ap.add_argument('--root', default=ADBENCH_ROOT)
     ap.add_argument('--timeout', type=int, default=300)
     ap.add_argument('--baseline-only', action='store_true', help='Run only the AutoGloshNNE baseline')
+    ap.add_argument('--covertree-only', action='store_true', help='Run only the shared_covertreeDT pipeline')
     args = ap.parse_args()
     root = args.root
 
@@ -157,6 +158,9 @@ def main():
     if args.baseline_only:
         PIPELINES = ['AutoGloshNNE']
         suffix = '_baseline'
+    elif args.covertree_only:
+        PIPELINES = ['shared_covertreeDT']
+        suffix = '_covertree'
     else:
         suffix = ''
 
