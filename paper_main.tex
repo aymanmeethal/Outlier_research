@@ -72,14 +72,14 @@
 \textit{Electronics and Telecommunication}\\
 \textit{K J Somaiya Institute of Technology}\\
 Mumbai, India \\
-ayman.m@somaiya.edu}
+meethalayman@gmail.com}
 \and
 \IEEEauthorblockN{Tirth Kothari\textsuperscript{*}}
 \IEEEauthorblockA{\textit{Department of} \\
 \textit{Information Technology}\\
 \textit{K J Somaiya Institute of Technology}\\
 Mumbai, India\\
-tirth.kothari@somaiya.edu}
+tirth.n.kothari@gmail.com}
 \and
 \IEEEauthorblockN{Harsh Bhor\textsuperscript{\dag}\thanks{\textsuperscript{\dag}Assistant Professor, Department of Information Technology.}}
 \IEEEauthorblockA{\textit{Department of} \\
@@ -832,8 +832,7 @@ This is the primary efficiency metric.
 
 Since Auto-GLOSH-NNE source code is unavailable~\cite{makhammadjonov2025}, our baseline is a
 re-implementation from the published description; we were unable to fully reproduce the exact
-figures reported therein. All three methods share one corrected GLOSH implementation, one NNE definition,
-and one evaluation harness, so the comparison between columns is internally consistent.
+figures reported therein. All methods share the same GLOSH and evaluation harness. Our approaches share an NNE definition while the baseline uses its own, preserving internal consistency.
 
 On Group~1, the two accelerated pipelines achieve 66 of 69 winner counts against 59 for the
 baseline. The gain is concentrated in Clumps, where LETTER, CARDIOTOCOGRAPHY, and Anisotropic
@@ -872,19 +871,18 @@ more slowly, and Approach~2 is close to flat.}
 \end{figure}
 
 \subsection{Discussion}
-Across 80 comparisons, the accelerated pipelines match or exceed the baseline in all but three
-cells, with gains due to the improved NNE algorithm, not from index approximation.
-Approach~1 is preferred when exact scores are required and intrinsic dimensionality is low;
-Approach~2 is preferred when $n$ or $d$ is large and approximation is acceptable---it gives
-nothing up in accuracy while delivering substantial speed-ups. The baseline remains competitive
-only on small, low-dimensional datasets: precisely the regime for which it was originally validated.
+Our pipelines match or exceed the baseline in 77 of 80 comparisons, driven by the improved NNE algorithm 
+rather than approximation. Approach~1 suits exact, low-dimensional tasks, while Approach~2 offers substantial 
+speed-ups without accuracy loss for large, high-dimensional datasets where approximation is acceptable. 
+The baseline remains competitive only on small, low-dimensional data.
 
 \FloatBarrier
 %=============================================================
 \section{Conclusion}
 
-Existing parameter-free GLOSH pipelines suffer from an $O(n^2)$ computational bottleneck. We
-overcome this by replacing brute-force distances with scalable nearest-neighbor structures across
+Existing parameter-free GLOSH pipelines suffer from $O(\lambda n^2)$ and $O(n^2)$ computational bottlenecks,
+often relying on brute-force or worst-case spatial indexing. We
+overcome this by integrating advanced, scalable nearest-neighbor structures across
 both NNE parameter estimation and HDBSCAN* MST construction stages. We propose two complementary
 pipelines: \textbf{Approach~1} (exact), utilizing a Simplified Cover Tree with Dual-Tree Bor\r{u}vka
 to achieve $O(c^6 n \log n + c^4 n \log^2 n)$ complexity for low intrinsic dimensionality ($c$); and
@@ -895,7 +893,6 @@ systematic accuracy loss, while delivering a $4.9\times$ mean speed-up for Appro
 $79\times$ (up to $172\times$) speed-up for Approach~2 on large-scale datasets. Approach~1 is thus ideal
 for exactness under low intrinsic dimensionality, while Approach~2 provides an ultra-scalable solution
 for massive, high-dimensional settings.
-
 
 \bibliographystyle{ieeetr}
 \bibliography{references}
