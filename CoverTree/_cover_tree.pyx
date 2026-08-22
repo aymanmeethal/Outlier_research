@@ -28,20 +28,22 @@ DEF STACK_BUF = 64        # stack-allocated buffer for child sorting/distances
 
 # ---------------------------------------------------------------------------
 # C-level distance functions  (pure C, nogil)
+# Use normal scalar implementations instead of AVX2-optimized versions.
+# AVX2 functions (euclidean_avx2 etc.) are still available in avx_dist.h.
 # ---------------------------------------------------------------------------
 cdef inline double _euclidean_c(const double* a, const double* b,
                                 Py_ssize_t dim) noexcept nogil:
-    return euclidean_avx2(a, b, dim)
+    return euclidean_scalar(a, b, dim)
 
 
 cdef inline double _manhattan_c(const double* a, const double* b,
                                 Py_ssize_t dim) noexcept nogil:
-    return manhattan_avx2(a, b, dim)
+    return manhattan_scalar(a, b, dim)
 
 
 cdef inline double _chebyshev_c(const double* a, const double* b,
                                 Py_ssize_t dim) noexcept nogil:
-    return chebyshev_avx2(a, b, dim)
+    return chebyshev_scalar(a, b, dim)
 
 
 # ---------------------------------------------------------------------------
@@ -1313,7 +1315,7 @@ cdef void _dt_knn_free_eucl(Ctx* x, Py_ssize_t nq, Py_ssize_t nr,
             qp = x.data + pq * x.nfeat
             for i in range(n):
                 ce = x.cval[x.cstart[nr] + i]
-                cd[i].dpiv = euclidean_avx2(qp, (x.data + (x.C[ce]) * x.nfeat), x.nfeat)
+                cd[i].dpiv = _euclidean_c(qp, (x.data + (x.C[ce]) * x.nfeat), x.nfeat)
                 cd[i].d = cd[i].dpiv - q_max - x.R[ce]
                 cd[i].idx = ce
             std_sort(cd, cd + n)
@@ -1329,7 +1331,7 @@ cdef void _dt_knn_free_eucl(Ctx* x, Py_ssize_t nq, Py_ssize_t nr,
             qp = x.data + x.C[nr] * x.nfeat
             for i in range(n):
                 ce = x.cval[x.cstart[nq] + i]
-                cd[i].dpiv = euclidean_avx2((x.data + (x.C[ce]) * x.nfeat), qp, x.nfeat)
+                cd[i].dpiv = _euclidean_c((x.data + (x.C[ce]) * x.nfeat), qp, x.nfeat)
                 cd[i].d = cd[i].dpiv - x.R[ce] - r_max
                 cd[i].idx = ce
             std_sort(cd, cd + n)
@@ -1405,7 +1407,7 @@ cdef void _dt_knn_free_manh(Ctx* x, Py_ssize_t nq, Py_ssize_t nr,
             qp = x.data + pq * x.nfeat
             for i in range(n):
                 ce = x.cval[x.cstart[nr] + i]
-                cd[i].dpiv = manhattan_avx2(qp, (x.data + (x.C[ce]) * x.nfeat), x.nfeat)
+                cd[i].dpiv = _manhattan_c(qp, (x.data + (x.C[ce]) * x.nfeat), x.nfeat)
                 cd[i].d = cd[i].dpiv - q_max - x.R[ce]
                 cd[i].idx = ce
             std_sort(cd, cd + n)
@@ -1421,7 +1423,7 @@ cdef void _dt_knn_free_manh(Ctx* x, Py_ssize_t nq, Py_ssize_t nr,
             qp = x.data + x.C[nr] * x.nfeat
             for i in range(n):
                 ce = x.cval[x.cstart[nq] + i]
-                cd[i].dpiv = manhattan_avx2((x.data + (x.C[ce]) * x.nfeat), qp, x.nfeat)
+                cd[i].dpiv = _manhattan_c((x.data + (x.C[ce]) * x.nfeat), qp, x.nfeat)
                 cd[i].d = cd[i].dpiv - x.R[ce] - r_max
                 cd[i].idx = ce
             std_sort(cd, cd + n)
@@ -1497,7 +1499,7 @@ cdef void _dt_knn_free_cheb(Ctx* x, Py_ssize_t nq, Py_ssize_t nr,
             qp = x.data + pq * x.nfeat
             for i in range(n):
                 ce = x.cval[x.cstart[nr] + i]
-                cd[i].dpiv = chebyshev_avx2(qp, (x.data + (x.C[ce]) * x.nfeat), x.nfeat)
+                cd[i].dpiv = _chebyshev_c(qp, (x.data + (x.C[ce]) * x.nfeat), x.nfeat)
                 cd[i].d = cd[i].dpiv - q_max - x.R[ce]
                 cd[i].idx = ce
             std_sort(cd, cd + n)
@@ -1513,7 +1515,7 @@ cdef void _dt_knn_free_cheb(Ctx* x, Py_ssize_t nq, Py_ssize_t nr,
             qp = x.data + x.C[nr] * x.nfeat
             for i in range(n):
                 ce = x.cval[x.cstart[nq] + i]
-                cd[i].dpiv = chebyshev_avx2((x.data + (x.C[ce]) * x.nfeat), qp, x.nfeat)
+                cd[i].dpiv = _chebyshev_c((x.data + (x.C[ce]) * x.nfeat), qp, x.nfeat)
                 cd[i].d = cd[i].dpiv - x.R[ce] - r_max
                 cd[i].idx = ce
             std_sort(cd, cd + n)
@@ -1571,7 +1573,7 @@ cdef void _dt_range_free_eucl(Ctx* x, CoverTreeNode nq, CoverTreeNode nr,
                 alloc = True
             for i in range(n):
                 ch = <CoverTreeNode>nr.children[i]
-                cd[i].dpiv = euclidean_avx2((x.data + (nq.point_index) * x.nfeat), (x.data + (ch.point_index) * x.nfeat), x.nfeat)
+                cd[i].dpiv = _euclidean_c((x.data + (nq.point_index) * x.nfeat), (x.data + (ch.point_index) * x.nfeat), x.nfeat)
                 cd[i].d = cd[i].dpiv - q_max - ch.max_dist
                 cd[i].idx = i
             std_sort(cd, cd + n)
@@ -1587,7 +1589,7 @@ cdef void _dt_range_free_eucl(Ctx* x, CoverTreeNode nq, CoverTreeNode nr,
                 alloc = True
             for i in range(n):
                 ch = <CoverTreeNode>nq.children[i]
-                cd[i].dpiv = euclidean_avx2((x.data + (ch.point_index) * x.nfeat), (x.data + (nr.point_index) * x.nfeat), x.nfeat)
+                cd[i].dpiv = _euclidean_c((x.data + (ch.point_index) * x.nfeat), (x.data + (nr.point_index) * x.nfeat), x.nfeat)
                 cd[i].d = cd[i].dpiv - ch.max_dist - r_max
                 cd[i].idx = i
             std_sort(cd, cd + n)
@@ -1645,7 +1647,7 @@ cdef void _dt_range_free_manh(Ctx* x, CoverTreeNode nq, CoverTreeNode nr,
                 alloc = True
             for i in range(n):
                 ch = <CoverTreeNode>nr.children[i]
-                cd[i].dpiv = manhattan_avx2((x.data + (nq.point_index) * x.nfeat), (x.data + (ch.point_index) * x.nfeat), x.nfeat)
+                cd[i].dpiv = _manhattan_c((x.data + (nq.point_index) * x.nfeat), (x.data + (ch.point_index) * x.nfeat), x.nfeat)
                 cd[i].d = cd[i].dpiv - q_max - ch.max_dist
                 cd[i].idx = i
             std_sort(cd, cd + n)
@@ -1661,7 +1663,7 @@ cdef void _dt_range_free_manh(Ctx* x, CoverTreeNode nq, CoverTreeNode nr,
                 alloc = True
             for i in range(n):
                 ch = <CoverTreeNode>nq.children[i]
-                cd[i].dpiv = manhattan_avx2((x.data + (ch.point_index) * x.nfeat), (x.data + (nr.point_index) * x.nfeat), x.nfeat)
+                cd[i].dpiv = _manhattan_c((x.data + (ch.point_index) * x.nfeat), (x.data + (nr.point_index) * x.nfeat), x.nfeat)
                 cd[i].d = cd[i].dpiv - ch.max_dist - r_max
                 cd[i].idx = i
             std_sort(cd, cd + n)
@@ -1719,7 +1721,7 @@ cdef void _dt_range_free_cheb(Ctx* x, CoverTreeNode nq, CoverTreeNode nr,
                 alloc = True
             for i in range(n):
                 ch = <CoverTreeNode>nr.children[i]
-                cd[i].dpiv = chebyshev_avx2((x.data + (nq.point_index) * x.nfeat), (x.data + (ch.point_index) * x.nfeat), x.nfeat)
+                cd[i].dpiv = _chebyshev_c((x.data + (nq.point_index) * x.nfeat), (x.data + (ch.point_index) * x.nfeat), x.nfeat)
                 cd[i].d = cd[i].dpiv - q_max - ch.max_dist
                 cd[i].idx = i
             std_sort(cd, cd + n)
@@ -1735,7 +1737,7 @@ cdef void _dt_range_free_cheb(Ctx* x, CoverTreeNode nq, CoverTreeNode nr,
                 alloc = True
             for i in range(n):
                 ch = <CoverTreeNode>nq.children[i]
-                cd[i].dpiv = chebyshev_avx2((x.data + (ch.point_index) * x.nfeat), (x.data + (nr.point_index) * x.nfeat), x.nfeat)
+                cd[i].dpiv = _chebyshev_c((x.data + (ch.point_index) * x.nfeat), (x.data + (nr.point_index) * x.nfeat), x.nfeat)
                 cd[i].d = cd[i].dpiv - ch.max_dist - r_max
                 cd[i].idx = i
             std_sort(cd, cd + n)

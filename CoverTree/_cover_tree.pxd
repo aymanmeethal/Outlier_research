@@ -12,6 +12,9 @@ cdef extern from "avx_dist.h" nogil:
     double euclidean_avx2(const double* a, const double* b, Py_ssize_t dim) nogil
     double manhattan_avx2(const double* a, const double* b, Py_ssize_t dim) nogil
     double chebyshev_avx2(const double* a, const double* b, Py_ssize_t dim) nogil
+    double euclidean_scalar(const double* a, const double* b, Py_ssize_t dim) nogil
+    double manhattan_scalar(const double* a, const double* b, Py_ssize_t dim) nogil
+    double chebyshev_scalar(const double* a, const double* b, Py_ssize_t dim) nogil
 
 
 cdef extern from "<algorithm>" namespace "std":

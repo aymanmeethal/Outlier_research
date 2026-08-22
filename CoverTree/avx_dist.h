@@ -137,4 +137,34 @@ inline double chebyshev_avx2(const double* a, const double* b, Py_ssize_t dim) n
     return m;
 }
 
+// ---------------------------------------------------------------------------
+// Plain scalar (non-AVX2) distance functions
+// ---------------------------------------------------------------------------
+
+inline double euclidean_scalar(const double* a, const double* b, Py_ssize_t dim) noexcept {
+    double sum = 0.0;
+    for (Py_ssize_t i = 0; i < dim; ++i) {
+        double diff = a[i] - b[i];
+        sum += diff * diff;
+    }
+    return std::sqrt(sum);
+}
+
+inline double manhattan_scalar(const double* a, const double* b, Py_ssize_t dim) noexcept {
+    double sum = 0.0;
+    for (Py_ssize_t i = 0; i < dim; ++i) {
+        sum += std::abs(a[i] - b[i]);
+    }
+    return sum;
+}
+
+inline double chebyshev_scalar(const double* a, const double* b, Py_ssize_t dim) noexcept {
+    double m = 0.0;
+    for (Py_ssize_t i = 0; i < dim; ++i) {
+        double abs_diff = std::abs(a[i] - b[i]);
+        if (abs_diff > m) m = abs_diff;
+    }
+    return m;
+}
+
 #endif // AVX_DIST_H
