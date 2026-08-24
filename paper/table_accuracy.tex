@@ -1,0 +1,51 @@
+\begin{table*}[!t]
+\centering
+\caption{Precision@$n$ across all 29 datasets. B\,=\,Baseline (Auto-GLOSH-NNE), CT\,=\,Approach~1 (Cover Tree), HN\,=\,Approach~2 (HNSW). Group~1 datasets are reported under the four synthetic outlier types; Group~2 datasets carry real outliers and are therefore reported in the Mixed column. The best value in each cell is shown in bold and awarded one winner count, ties included.}
+\label{tab:accuracy}
+\footnotesize
+\setlength{\tabcolsep}{3.6pt}
+\begin{tabular}{l ccc ccc ccc ccc}
+\toprule
+ & \multicolumn{3}{c}{Global} & \multicolumn{3}{c}{Clumps} & \multicolumn{3}{c}{Local} & \multicolumn{3}{c}{Mixed}\\
+\cmidrule(lr){2-4}\cmidrule(lr){5-7}\cmidrule(lr){8-10}\cmidrule(lr){11-13}
+Dataset & B & CT & HN & B & CT & HN & B & CT & HN & B & CT & HN\\
+\midrule
+\multicolumn{13}{l}{\textit{Group 1 --- 18 benchmark datasets from prior work}}\\
+MVTec-AD zipper & \textbf{1.00} & \textbf{1.00} & \textbf{1.00} & \textbf{1.00} & \textbf{1.00} & \textbf{1.00} & \textbf{1.00} & \textbf{1.00} & \textbf{1.00} & 0.48 & \textbf{0.55} & \textbf{0.55}\\
+HEPATITIS & \textbf{1.00} & \textbf{1.00} & \textbf{1.00} & \textbf{1.00} & \textbf{1.00} & \textbf{1.00} & \textbf{1.00} & \textbf{1.00} & \textbf{1.00} & \textbf{0.25} & \textbf{0.25} & \textbf{0.25}\\
+LETTER & \textbf{1.00} & \textbf{1.00} & \textbf{1.00} & 0.00 & \textbf{1.00} & \textbf{1.00} & \textbf{0.92} & 0.83 & 0.83 & \textbf{0.28} & \textbf{0.28} & \textbf{0.28}\\
+PIMA & \textbf{1.00} & \textbf{1.00} & \textbf{1.00} & \textbf{1.00} & \textbf{1.00} & \textbf{1.00} & \textbf{1.00} & \textbf{1.00} & \textbf{1.00} & \textbf{0.54} & 0.53 & 0.53\\
+STAMPS & \textbf{1.00} & \textbf{1.00} & \textbf{1.00} & \textbf{1.00} & \textbf{1.00} & \textbf{1.00} & \textbf{0.33} & \textbf{0.33} & \textbf{0.33} & 0.27 & \textbf{0.36} & \textbf{0.36}\\
+VERTEBRAL & \textbf{1.00} & \textbf{1.00} & \textbf{1.00} & \textbf{1.00} & \textbf{1.00} & \textbf{1.00} & \textbf{1.00} & \textbf{1.00} & \textbf{1.00} & \textbf{0.00} & \textbf{0.00} & \textbf{0.00}\\
+VOWELS & \textbf{1.00} & \textbf{1.00} & \textbf{1.00} & \textbf{1.00} & \textbf{1.00} & \textbf{1.00} & \textbf{1.00} & \textbf{1.00} & \textbf{1.00} & \textbf{0.30} & \textbf{0.30} & \textbf{0.30}\\
+WDBC & \textbf{1.00} & \textbf{1.00} & \textbf{1.00} & \textbf{1.00} & \textbf{1.00} & \textbf{1.00} & \textbf{1.00} & \textbf{1.00} & \textbf{1.00} & \textbf{0.33} & \textbf{0.33} & \textbf{0.33}\\
+WINE & \textbf{1.00} & \textbf{1.00} & \textbf{1.00} & \textbf{1.00} & \textbf{1.00} & \textbf{1.00} & \textbf{0.00} & \textbf{0.00} & \textbf{0.00} & 0.25 & \textbf{0.50} & \textbf{0.50}\\
+WPBC & \textbf{1.00} & \textbf{1.00} & \textbf{1.00} & \textbf{1.00} & \textbf{1.00} & \textbf{1.00} & \textbf{1.00} & \textbf{1.00} & \textbf{1.00} & \textbf{0.31} & \textbf{0.31} & \textbf{0.31}\\
+YEAST & \textbf{1.00} & \textbf{1.00} & \textbf{1.00} & \textbf{0.20} & \textbf{0.20} & \textbf{0.20} & 0.00 & \textbf{0.10} & \textbf{0.10} & \textbf{0.26} & \textbf{0.26} & \textbf{0.26}\\
+BREASTW & \textbf{1.00} & \textbf{1.00} & \textbf{1.00} & \textbf{1.00} & \textbf{1.00} & \textbf{1.00} & 0.00 & \textbf{0.25} & \textbf{0.25} & \textbf{0.91} & 0.89 & 0.89\\
+CARDIO & \textbf{1.00} & \textbf{1.00} & \textbf{1.00} & \textbf{0.76} & \textbf{0.76} & \textbf{0.76} & 0.82 & \textbf{0.88} & \textbf{0.88} & 0.34 & \textbf{0.40} & \textbf{0.40}\\
+CARDIOTOCOGRAPHY & \textbf{1.00} & \textbf{1.00} & \textbf{1.00} & 0.00 & \textbf{1.00} & \textbf{1.00} & \textbf{0.81} & \textbf{0.81} & \textbf{0.81} & \textbf{0.39} & \textbf{0.39} & \textbf{0.39}\\
+20news\_3 & \textbf{1.00} & \textbf{1.00} & \textbf{1.00} & \textbf{1.00} & \textbf{1.00} & \textbf{1.00} & \textbf{1.00} & \textbf{1.00} & \textbf{1.00} & \textbf{0.00} & \textbf{0.00} & \textbf{0.00}\\
+Anisotropic & \textbf{1.00} & \textbf{1.00} & \textbf{1.00} & 0.00 & \textbf{1.00} & \textbf{1.00} & \textbf{0.54} & \textbf{0.54} & \textbf{0.54} & -- & -- & --\\
+Banana & \textbf{1.00} & \textbf{1.00} & \textbf{1.00} & \textbf{1.00} & \textbf{1.00} & \textbf{1.00} & \textbf{0.92} & \textbf{0.92} & \textbf{0.92} & -- & -- & --\\
+Circular & \textbf{1.00} & \textbf{1.00} & \textbf{1.00} & \textbf{1.00} & \textbf{1.00} & \textbf{1.00} & \textbf{0.77} & \textbf{0.77} & \textbf{0.77} & -- & -- & --\\
+\cmidrule(lr){1-13}
+\textbf{Winner count} & \multicolumn{3}{c}{} & \multicolumn{3}{c}{} & \multicolumn{3}{c}{} & \textbf{59} & \textbf{66} & \textbf{66}\\
+\midrule
+\multicolumn{13}{l}{\textit{Group 2 --- 11 large-scale / high-dimensional datasets}}\\
+magic.gamma & -- & -- & -- & -- & -- & -- & -- & -- & -- & \textbf{0.62} & 0.61 & 0.61\\
+PageBlocks & -- & -- & -- & -- & -- & -- & -- & -- & -- & 0.50 & \textbf{0.53} & \textbf{0.53}\\
+fault & -- & -- & -- & -- & -- & -- & -- & -- & -- & 0.51 & \textbf{0.52} & \textbf{0.52}\\
+fraud & -- & -- & -- & -- & -- & -- & -- & -- & -- & 0.28 & \textbf{0.35} & \textbf{0.35}\\
+satimage-2 & -- & -- & -- & -- & -- & -- & -- & -- & -- & 0.42 & \textbf{0.68} & \textbf{0.68}\\
+SpamBase & -- & -- & -- & -- & -- & -- & -- & -- & -- & 0.43 & \textbf{0.44} & \textbf{0.44}\\
+Bryce (cells) & -- & -- & -- & -- & -- & -- & -- & -- & -- & \textbf{0.68} & 0.68 & 0.68\\
+mnist & -- & -- & -- & -- & -- & -- & -- & -- & -- & \textbf{0.43} & 0.42 & 0.42\\
+backdoor & -- & -- & -- & -- & -- & -- & -- & -- & -- & 0.38 & 0.46 & \textbf{0.73}\\
+CIFAR-10 (ViT) & -- & -- & -- & -- & -- & -- & -- & -- & -- & 0.58 & 0.62 & \textbf{0.63}\\
+FashionMNIST (ViT) & -- & -- & -- & -- & -- & -- & -- & -- & -- & 0.56 & 0.62 & \textbf{0.62}\\
+\cmidrule(lr){1-13}
+\textbf{Winner count} & \multicolumn{3}{c}{} & \multicolumn{3}{c}{} & \multicolumn{3}{c}{} & \textbf{3} & \textbf{5} & \textbf{8}\\
+\bottomrule
+\end{tabular}
+\end{table*}

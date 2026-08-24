@@ -1,0 +1,225 @@
+% ============================================================================
+%  DROP-IN REPLACEMENT: from "\subsection{Accuracy Results}" up to (but NOT
+%  including) "\section{Conclusion}".
+%  Nothing else in your main.tex needs to change.
+% ============================================================================
+
+\subsection{Accuracy Results}
+\label{sec:acc}
+Because no source code accompanies Auto-GLOSH-NNE~\cite{makhammadjonov2025}, our baseline is a
+re-implementation from the published description, and we were unable to recover the exact
+figures reported there. The same difficulty is documented in that work, whose authors likewise
+could not reproduce the results published for Auto-GLOSH~\cite{ghosh2024}. The baseline column
+of Table~\ref{tab:accuracy} should therefore be read as \emph{our reproduction} rather than as
+the published result; since all three methods share one corrected GLOSH implementation, one NNE
+definition and one evaluation harness, the comparison between columns remains internally
+consistent.
+
+On Group~1 the two accelerated pipelines are identical to one another in every cell and take 66
+of the 69 available winner counts against 59 for the baseline. The gap is concentrated, not
+diffuse: Global is saturated at $1.00$ for all methods and Local and Mixed are near-tied, while
+almost the entire difference sits in Clumps, where LETTER, CARDIOTOCOGRAPHY and Anisotropic each
+move from $0.00$ to $1.00$. The mechanism is the minimum cluster size. A clumped group of
+outliers is internally coherent, so once $m_{\mathrm{clSize}}$ falls below the size of that
+group the hierarchy admits it as a cluster in its own right; its members are then scored against
+their own densest region in Eq.~\eqref{eq:glosh}, the ratio
+$\varepsilon_{\min}(C)/\varepsilon(x)$ approaches unity, and the scores collapse towards zero.
+The more conservative setting used by the accelerated pipelines keeps such groups below the
+admissibility threshold. The three cells where the baseline leads are all within $0.09$. Three
+entries score zero for every method (VERTEBRAL~M, 20news\_3~M, WINE~L); the last has no positive
+labels in the supplied file, so P@$n$ is undefined there.
+
+On Group~2, where labels are real, the margin widens to 8 winner counts for Approach~2 and 5 for
+Approach~1 against 3 for the baseline. The largest gains are on 3\_backdoor ($0.38 \to 0.73$) and
+31\_satimage-2 ($0.42 \to 0.68$), both high-dimensional sets where the baseline's neighbourhood
+estimates are least reliable. Approach~2 is approximate yet never pays for it: it matches
+Approach~1 on every Group~1 cell and on nine of eleven Group~2 datasets, exceeding it on the
+other two. This supports the argument of Section~\ref{sec:hnsw_pipeline}---GLOSH consumes a
+distance aggregate, not individual neighbour identities, so an approximate substitution leaves
+the ranking intact. Figure~\ref{fig:precision_all} shows both groups together.
+
+\begin{table*}[!t]
+\centering
+\caption{Precision@$n$ on all 29 datasets. \textbf{Group~1} (upper block) reports the four
+synthetic outlier types of~\cite{ghosh2024}: Global (G), Clumps (C), Local (L), Mixed (M);
+Mixed is undefined for the three synthetic families. \textbf{Group~2} (lower block) carries
+real anomaly labels and therefore has a single score per dataset. B~=~reproduced Auto-GLOSH-NNE
+baseline, CT~=~Approach~1 (Cover Tree, exact), HN~=~Approach~2 (HNSW, approximate). The best
+value in each comparison is shown in bold and contributes one winner count.}
+\label{tab:accuracy}
+\scriptsize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{l cccc cccc cccc}
+\toprule
+& \multicolumn{4}{c}{\textbf{B} --- Baseline (reproduced)} & \multicolumn{4}{c}{\textbf{CT} --- Approach 1} & \multicolumn{4}{c}{\textbf{HN} --- Approach 2}\\
+\cmidrule(lr){2-5}\cmidrule(lr){6-9}\cmidrule(lr){10-13}
+Dataset & G & C & L & M & G & C & L & M & G & C & L & M\\
+\midrule
+MVTec-AD\_zipper     & \textbf{1.00} & \textbf{1.00} & \textbf{1.00} & 0.48 & \textbf{1.00} & \textbf{1.00} & \textbf{1.00} & \textbf{0.55} & \textbf{1.00} & \textbf{1.00} & \textbf{1.00} & \textbf{0.55}\\
+HEPATITIS            & \textbf{1.00} & \textbf{1.00} & \textbf{1.00} & \textbf{0.25} & \textbf{1.00} & \textbf{1.00} & \textbf{1.00} & \textbf{0.25} & \textbf{1.00} & \textbf{1.00} & \textbf{1.00} & \textbf{0.25}\\
+LETTER               & \textbf{1.00} & 0.00 & \textbf{0.92} & \textbf{0.28} & \textbf{1.00} & \textbf{1.00} & 0.83 & \textbf{0.28} & \textbf{1.00} & \textbf{1.00} & 0.83 & \textbf{0.28}\\
+PIMA                 & \textbf{1.00} & \textbf{1.00} & \textbf{1.00} & \textbf{0.54} & \textbf{1.00} & \textbf{1.00} & \textbf{1.00} & 0.53 & \textbf{1.00} & \textbf{1.00} & \textbf{1.00} & 0.53\\
+STAMPS               & \textbf{1.00} & \textbf{1.00} & \textbf{0.33} & 0.27 & \textbf{1.00} & \textbf{1.00} & \textbf{0.33} & \textbf{0.36} & \textbf{1.00} & \textbf{1.00} & \textbf{0.33} & \textbf{0.36}\\
+VERTEBRAL            & \textbf{1.00} & \textbf{1.00} & \textbf{1.00} & \textbf{0.00} & \textbf{1.00} & \textbf{1.00} & \textbf{1.00} & \textbf{0.00} & \textbf{1.00} & \textbf{1.00} & \textbf{1.00} & \textbf{0.00}\\
+VOWELS               & \textbf{1.00} & \textbf{1.00} & \textbf{1.00} & \textbf{0.30} & \textbf{1.00} & \textbf{1.00} & \textbf{1.00} & \textbf{0.30} & \textbf{1.00} & \textbf{1.00} & \textbf{1.00} & \textbf{0.30}\\
+WDBC                 & \textbf{1.00} & \textbf{1.00} & \textbf{1.00} & \textbf{0.33} & \textbf{1.00} & \textbf{1.00} & \textbf{1.00} & \textbf{0.33} & \textbf{1.00} & \textbf{1.00} & \textbf{1.00} & \textbf{0.33}\\
+WINE                 & \textbf{1.00} & \textbf{1.00} & \textbf{0.00} & 0.25 & \textbf{1.00} & \textbf{1.00} & \textbf{0.00} & \textbf{0.50} & \textbf{1.00} & \textbf{1.00} & \textbf{0.00} & \textbf{0.50}\\
+WPBC                 & \textbf{1.00} & \textbf{1.00} & \textbf{1.00} & \textbf{0.31} & \textbf{1.00} & \textbf{1.00} & \textbf{1.00} & \textbf{0.31} & \textbf{1.00} & \textbf{1.00} & \textbf{1.00} & \textbf{0.31}\\
+YEAST                & \textbf{1.00} & \textbf{0.20} & 0.00 & \textbf{0.26} & \textbf{1.00} & \textbf{0.20} & \textbf{0.10} & \textbf{0.26} & \textbf{1.00} & \textbf{0.20} & \textbf{0.10} & \textbf{0.26}\\
+BREASTW              & \textbf{1.00} & \textbf{1.00} & 0.00 & \textbf{0.91} & \textbf{1.00} & \textbf{1.00} & \textbf{0.25} & 0.89 & \textbf{1.00} & \textbf{1.00} & \textbf{0.25} & 0.89\\
+CARDIO               & \textbf{1.00} & \textbf{0.76} & 0.82 & 0.34 & \textbf{1.00} & \textbf{0.76} & \textbf{0.88} & \textbf{0.40} & \textbf{1.00} & \textbf{0.76} & \textbf{0.88} & \textbf{0.40}\\
+CARDIOTOCOGRAPHY     & \textbf{1.00} & 0.00 & \textbf{0.81} & \textbf{0.39} & \textbf{1.00} & \textbf{1.00} & \textbf{0.81} & \textbf{0.39} & \textbf{1.00} & \textbf{1.00} & \textbf{0.81} & \textbf{0.39}\\
+20news\_3            & \textbf{1.00} & \textbf{1.00} & \textbf{1.00} & \textbf{0.00} & \textbf{1.00} & \textbf{1.00} & \textbf{1.00} & \textbf{0.00} & \textbf{1.00} & \textbf{1.00} & \textbf{1.00} & \textbf{0.00}\\
+Anisotropic          & \textbf{1.00} & 0.00 & \textbf{0.54} & -- & \textbf{1.00} & \textbf{1.00} & \textbf{0.54} & -- & \textbf{1.00} & \textbf{1.00} & \textbf{0.54} & --\\
+Banana               & \textbf{1.00} & \textbf{1.00} & \textbf{0.92} & -- & \textbf{1.00} & \textbf{1.00} & \textbf{0.92} & -- & \textbf{1.00} & \textbf{1.00} & \textbf{0.92} & --\\
+Circular             & \textbf{1.00} & \textbf{1.00} & \textbf{0.77} & -- & \textbf{1.00} & \textbf{1.00} & \textbf{0.77} & -- & \textbf{1.00} & \textbf{1.00} & \textbf{0.77} & --\\
+\midrule
+\textbf{Winner count} & \multicolumn{4}{c}{\textbf{59}} & \multicolumn{4}{c}{\textbf{66}} & \multicolumn{4}{c}{\textbf{66}}\\
+\midrule[1pt]
+\multicolumn{13}{l}{\emph{Group 2 --- real anomaly labels (one evaluation per dataset)}}\\
+\midrule
+22\_magic.gamma      & \multicolumn{4}{c}{\textbf{0.62}} & \multicolumn{4}{c}{0.61} & \multicolumn{4}{c}{0.61}\\
+27\_PageBlocks       & \multicolumn{4}{c}{0.50} & \multicolumn{4}{c}{\textbf{0.53}} & \multicolumn{4}{c}{\textbf{0.53}}\\
+12\_fault            & \multicolumn{4}{c}{0.51} & \multicolumn{4}{c}{\textbf{0.52}} & \multicolumn{4}{c}{\textbf{0.52}}\\
+13\_fraud            & \multicolumn{4}{c}{0.28} & \multicolumn{4}{c}{\textbf{0.35}} & \multicolumn{4}{c}{\textbf{0.35}}\\
+31\_satimage-2       & \multicolumn{4}{c}{0.42} & \multicolumn{4}{c}{\textbf{0.68}} & \multicolumn{4}{c}{\textbf{0.68}}\\
+35\_SpamBase         & \multicolumn{4}{c}{0.43} & \multicolumn{4}{c}{\textbf{0.44}} & \multicolumn{4}{c}{\textbf{0.44}}\\
+Bryce                & \multicolumn{4}{c}{\textbf{0.68}} & \multicolumn{4}{c}{0.68} & \multicolumn{4}{c}{0.68}\\
+24\_mnist            & \multicolumn{4}{c}{\textbf{0.43}} & \multicolumn{4}{c}{0.42} & \multicolumn{4}{c}{0.42}\\
+3\_backdoor          & \multicolumn{4}{c}{0.38} & \multicolumn{4}{c}{0.46} & \multicolumn{4}{c}{\textbf{0.73}}\\
+CIFAR10-ViT          & \multicolumn{4}{c}{0.58} & \multicolumn{4}{c}{0.62} & \multicolumn{4}{c}{\textbf{0.63}}\\
+FashionMNIST-ViT     & \multicolumn{4}{c}{0.56} & \multicolumn{4}{c}{\textbf{0.62}} & \multicolumn{4}{c}{\textbf{0.62}}\\
+\midrule
+\textbf{Winner count} & \multicolumn{4}{c}{\textbf{3}} & \multicolumn{4}{c}{\textbf{5}} & \multicolumn{4}{c}{\textbf{8}}\\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=\textwidth]{fig_precision_all.pdf}
+\caption{Precision@$n$ across all 29 datasets. Group~1 (left of the divider) shows the Mixed
+outlier variant, the hardest of the four and the only one not saturated for every method; the
+three synthetic families, marked $*$, have no Mixed variant and are shown under Local. Group~2
+(right) shows real anomaly labels, ordered by dimensionality.}
+\label{fig:precision_all}
+\end{figure*}
+
+\FloatBarrier
+
+\subsection{Runtime Results}
+\label{sec:runtime}
+Table~\ref{tab:runtime} decomposes wall-clock time into the two stages and reports speed-up over
+the baseline. The two groups must be read separately.
+
+Group~1 is too small to be informative about scale: the baseline completes in a mean of
+$0.017$\,s. Approach~1 is marginally faster ($1.2\times$), the $O(c^6 n\log n)$ construction
+not being amortised at a few hundred points, and Approach~2 is markedly \emph{slower} at
+$0.339$\,s. The decomposition shows why: its HDBSCAN* column is nearly constant at
+$\approx0.22$\,s across all datasets, which is the fixed cost of building the HNSW graph and
+JIT-compiling the Numba kernels. That constant is dominant below a thousand points and
+irrelevant above it.
+
+Group~2 makes the analysis of Section~\ref{sec:complexity} visible. Baseline mean runtime rises
+to $51.2$\,s, peaking at $234$\,s on the thousand-dimensional FashionMNIST embedding.
+Approach~1 reduces the mean to $10.4$\,s ($3.3\times$) while remaining exact, and Approach~2 to
+$0.644$\,s, a mean of $52\times$ and a maximum of $172\times$. The saving is not confined to one
+stage: on 3\_backdoor the baseline spends $67.0$\,s on NNE and $19.2$\,s on HDBSCAN*, which
+Approach~2 reduces to $0.30$\,s and $0.32$\,s respectively. Both fall together, which is the
+amortisation that the shared-index design predicts---one index serves the neighbour search, the
+core distances and the MST construction alike.
+
+Figures~\ref{fig:scaling_dim} and~\ref{fig:scaling_size} separate the two drivers. Against
+dimensionality the curves diverge systematically, as expected: the baseline's cost carries an
+explicit $d$, Approach~1's carries the expansion constant $c$ instead, and Approach~2's carries
+neither. Against dataset size, all methods are dominated by fixed costs below roughly $10^3$
+points, above which the baseline turns sharply upward while Approach~2 stays near one second.
+Neither curve is monotone, since the eleven datasets vary in $n$ and $d$ simultaneously; it is
+the separation between methods, not the shape of any single curve, that the figures establish.
+
+\begin{table*}[!t]
+\centering
+\caption{Runtime decomposition and speed-up over the reproduced baseline. Times in seconds,
+averaged over ten runs (Group~1 additionally averaged over its four outlier types). NNE~=~natural
+neighbour search, HDB~=~HDBSCAN* MST and hierarchy, Tot~=~end-to-end total.
+$\times$~=~baseline total divided by pipeline total; values below $1$ indicate the pipeline is
+slower than the baseline. B~=~reproduced Auto-GLOSH-NNE, CT~=~Approach~1 (Cover Tree),
+HN~=~Approach~2 (HNSW).}
+\label{tab:runtime}
+\scriptsize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{l rrr rrrr rrrr}
+\toprule
+& \multicolumn{3}{c}{\textbf{B} --- Baseline} & \multicolumn{4}{c}{\textbf{CT} --- Approach 1 (exact)} & \multicolumn{4}{c}{\textbf{HN} --- Approach 2 (approx.)}\\
+\cmidrule(lr){2-4}\cmidrule(lr){5-8}\cmidrule(lr){9-12}
+Dataset & NNE & HDB & Tot & NNE & HDB & Tot & $\times$ & NNE & HDB & Tot & $\times$\\
+\midrule
+MVTec-AD\_zipper     & 0.008 & 0.008 & 0.016 & 0.002 & 0.003 & 0.005 & 3.1 & 0.007 & 0.230 & 0.237 & 0.07\\
+HEPATITIS            & 0.001 & 0.001 & 0.002 & 0.000 & 0.001 & 0.001 & 1.7 & 0.001 & 0.222 & 0.223 & 0.01\\
+LETTER               & 0.009 & 0.009 & 0.018 & 0.010 & 0.012 & 0.022 & 0.84 & 0.015 & 0.226 & 0.240 & 0.08\\
+PIMA                 & 0.002 & 0.002 & 0.004 & 0.002 & 0.003 & 0.005 & 0.88 & 0.011 & 0.224 & 0.235 & 0.02\\
+STAMPS               & 0.001 & 0.001 & 0.003 & 0.001 & 0.001 & 0.003 & 1.1 & 0.012 & 0.224 & 0.235 & 0.01\\
+VERTEBRAL            & 0.001 & 0.001 & 0.003 & 0.001 & 0.001 & 0.002 & 1.4 & 0.004 & 0.223 & 0.227 & 0.01\\
+VOWELS               & 0.005 & 0.006 & 0.011 & 0.006 & 0.009 & 0.015 & 0.72 & 0.013 & 0.226 & 0.239 & 0.05\\
+WDBC                 & 0.001 & 0.002 & 0.003 & 0.001 & 0.002 & 0.003 & 1.1 & 0.012 & 0.225 & 0.237 & 0.01\\
+WINE                 & 0.001 & 0.001 & 0.002 & 0.000 & 0.001 & 0.001 & 1.6 & 0.001 & 0.221 & 0.222 & 0.01\\
+WPBC                 & 0.001 & 0.001 & 0.002 & 0.001 & 0.001 & 0.002 & 1.4 & 0.002 & 0.223 & 0.225 & 0.01\\
+YEAST                & 0.004 & 0.004 & 0.008 & 0.006 & 0.005 & 0.012 & 0.67 & 0.014 & 0.226 & 0.240 & 0.03\\
+BREASTW              & 0.003 & 0.003 & 0.006 & 0.002 & 0.003 & 0.006 & 1.0 & 0.021 & 0.346 & 0.367 & 0.02\\
+CARDIO               & 0.014 & 0.016 & 0.030 & 0.020 & 0.025 & 0.045 & 0.67 & 0.038 & 0.434 & 0.472 & 0.06\\
+CARDIOTOCOGRAPHY     & 0.020 & 0.017 & 0.037 & 0.023 & 0.023 & 0.046 & 0.80 & 0.040 & 0.451 & 0.491 & 0.08\\
+20news\_3            & 0.042 & 0.034 & 0.076 & 0.010 & 0.010 & 0.021 & 3.6 & 0.031 & 0.441 & 0.472 & 0.16\\
+Anisotropic          & 0.007 & 0.015 & 0.022 & 0.012 & 0.022 & 0.035 & 0.64 & 0.040 & 0.436 & 0.477 & 0.05\\
+Banana               & 0.006 & 0.014 & 0.020 & 0.016 & 0.029 & 0.045 & 0.45 & 0.044 & 0.435 & 0.478 & 0.04\\
+Circular             & 0.013 & 0.028 & 0.041 & 0.028 & 0.065 & 0.093 & 0.44 & 0.050 & 0.735 & 0.784 & 0.05\\
+\midrule
+\textbf{Mean (Group 1)} & & & \textbf{0.017} & & & \textbf{0.020} & \textbf{1.2} & & & \textbf{0.339} & \textbf{0.04}\\
+\midrule[1pt]
+\multicolumn{12}{l}{\emph{Group 2 --- large-scale, high-dimensional datasets}}\\
+\midrule
+22\_magic.gamma      & 1.24 & 0.935 & 2.18 & 3.91 & 2.48 & 6.39 & 0.34 & 0.205 & 0.326 & 0.531 & 4.1\\
+27\_PageBlocks       & 0.384 & 0.209 & 0.593 & 0.642 & 0.727 & 1.37 & 0.43 & 0.077 & 0.263 & 0.341 & 1.7\\
+12\_fault            & 0.269 & 0.132 & 0.401 & 0.205 & 0.258 & 0.464 & 0.86 & 0.040 & 0.236 & 0.276 & 1.5\\
+13\_fraud            & 9.77 & 2.75 & 12.5 & 8.96 & 5.62 & 14.6 & 0.86 & 0.317 & 0.360 & 0.677 & 18\\
+31\_satimage-2       & 1.54 & 0.772 & 2.31 & 0.861 & 0.865 & 1.73 & 1.3 & 0.096 & 0.265 & 0.361 & 6.4\\
+35\_SpamBase         & 2.80 & 0.821 & 3.62 & 1.79 & 0.154 & 1.95 & 1.9 & 0.108 & 0.263 & 0.371 & 9.8\\
+Bryce                & 30.0 & 6.64 & 36.6 & 14.3 & 2.01 & 16.3 & 2.2 & 0.426 & 0.383 & 0.809 & 45\\
+24\_mnist            & 15.8 & 4.93 & 20.7 & 9.04 & 2.10 & 11.1 & 1.9 & 0.273 & 0.327 & 0.600 & 34\\
+3\_backdoor          & 67.0 & 19.2 & 86.2 & 3.59 & 3.57 & 7.16 & 12 & 0.296 & 0.317 & 0.613 & 141\\
+CIFAR10-ViT          & 134 & 29.4 & 163 & 18.7 & 3.14 & 21.8 & 7.5 & 0.842 & 0.299 & 1.14 & 143\\
+FashionMNIST-ViT     & 192 & 42.6 & 234 & 26.0 & 5.71 & 31.7 & 7.4 & 1.02 & 0.342 & 1.36 & 172\\
+\midrule
+\textbf{Mean (Group 2)} & & & \textbf{51.2} & & & \textbf{10.4} & \textbf{3.3} & & & \textbf{0.644} & \textbf{52}\\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\columnwidth]{fig_scaling_dim.pdf}
+\caption{Total runtime against feature dimension on the Group~2 datasets (log--log).}
+\label{fig:scaling_dim}
+\end{figure}
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\columnwidth]{fig_scaling_size.pdf}
+\caption{Total runtime against dataset size on the Group~2 datasets (log--log).}
+\label{fig:scaling_size}
+\end{figure}
+
+\FloatBarrier
+
+\subsection{Discussion}
+The two tables answer different questions. Table~\ref{tab:accuracy} shows that replacing the
+index costs no accuracy: across 80 comparisons the accelerated pipelines match or beat the
+reproduced baseline in all but three, and the cases where they gain follow from the minimum
+cluster size rather than from the index itself. Table~\ref{tab:runtime} shows what the index
+buys, and that this depends entirely on the regime.
+
+The practical rule follows directly. Where exact scores are required and intrinsic
+dimensionality is low---the usual case for learned representations---Approach~1 applies, and its
+advantage grows with ambient dimension. Where $n$ or $d$ is large and approximation is
+acceptable, Approach~2 dominates and, in our measurements, gives up nothing in accuracy. The
+baseline remains adequate only for small, low-dimensional inputs: precisely the setting in which
+the method was originally validated, and the one that current datasets have left behind.

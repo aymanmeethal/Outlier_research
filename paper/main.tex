@@ -1,0 +1,859 @@
+\documentclass[conference]{IEEEtran}
+\IEEEoverridecommandlockouts
+\usepackage{cite}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{algorithm}
+\usepackage{algpseudocode}
+\usepackage{graphicx}
+\usepackage{textcomp}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage[hyphens]{url}
+\usepackage{placeins}
+\usepackage{float}
+\usepackage{hyperref}
+\hypersetup{
+    colorlinks=true,
+    linkcolor=black,
+    filecolor=black,
+    urlcolor=black,
+    citecolor=black,
+    anchorcolor=black,
+    menucolor=black,
+    breaklinks=true,
+}
+\def\UrlBreaks{\do\/\do\a\do\b\do\c\do\d\do\e\do\f\do\g\do\h\do\i\do\j\do\k\do\l\do\m\do\n\do\o\do\p\do\q\do\r\do\s\do\t\do\u\do\v\do\w\do\x\do\y\do\z\do\A\do\B\do\C\do\D\do\E\do\F\do\G\do\H\do\I\do\J\do\K\do\L\do\M\do\N\do\O\do\P\do\Q\do\R\do\S\do\T\do\U\do\V\do\W\do\X\do\Y\do\Z\do0\do1\do2\do3\do4\do5\do6\do7\do8\do9\do\=\do\/\do\.\do\:\do\?\do\-\do\_}
+% Float placement parameters for clean multi-column IEEEtran layout
+\renewcommand{\topfraction}{0.95}
+\renewcommand{\bottomfraction}{0.95}
+\renewcommand{\textfraction}{0.12}
+\renewcommand{\floatpagefraction}{0.70}
+\renewcommand{\dbltopfraction}{0.95}
+\renewcommand{\dblfloatpagefraction}{0.70}
+\setlength{\textfloatsep}{10pt plus 6pt minus 3pt}
+\setlength{\floatsep}{8pt plus 5pt minus 2pt}
+\setlength{\intextsep}{8pt plus 5pt minus 2pt}
+\setlength{\dbltextfloatsep}{10pt plus 6pt minus 3pt}
+\setlength{\dblfloatsep}{8pt plus 5pt minus 2pt}
+\def\BibTeX{{\rm B\kern-.05em{\sc i\kern-.025em b}\kern-.08em
+    T\kern-.1667em\lower.7ex\hbox{E}\kern-.125emX}}
+\flushbottom
+\begin{document}
+\title{Scalable Parameter-Free Outlier Detection Using HDBSCAN Outlier Profiles with Cover Trees and HNSW}
+\author{
+\IEEEauthorblockN{Author One}
+\IEEEauthorblockA{\textit{Department} \\
+\textit{Affiliation}\\
+City, Country \\
+email1@example.com}
+\and
+\IEEEauthorblockN{Author Two}
+\IEEEauthorblockA{\textit{Department} \\
+\textit{Affiliation}\\
+City, Country \\
+email2@example.com}
+\and
+\IEEEauthorblockN{Author Three}
+\IEEEauthorblockA{\textit{Department} \\
+\textit{Affiliation}\\
+City, Country \\
+email3@example.com}
+}
+\maketitle
+\begin{abstract}
+Global--Local Outlier Scores based on Hierarchies (GLOSH) is a widely used unsupervised
+outlier detector, but its quality hinges on a smoothing parameter $m_{pts}$ that cannot be
+chosen without prior knowledge of the data. Auto-GLOSH automated that choice through an elbow
+criterion, and Auto-GLOSH-NNE replaced the criterion with the Natural Neighbor Eigenvalue
+$\lambda$ while also correcting scoring errors present in four widely used GLOSH libraries,
+yielding a fully parameter-free detector. Neither addressed cost: both pipelines are $O(n^2)$
+and were validated only on benchmarks of a few hundred points. We observe that the two
+expensive stages---the natural neighbor search that produces $\lambda$ and the mutual
+reachability minimum spanning tree---issue the same neighborhood queries over the same points,
+and can therefore be served by a single index built once. We instantiate this twice: an exact
+pipeline using a Cover Tree traversed with a dual-tree algorithm and reused inside a Bor\r{u}vka
+MST construction, and an approximate pipeline in which an HNSW graph replaces pynndescent
+inside \texttt{fast\_hdbscan}, keeping the method parameter-free end to end. On 29 datasets---the
+18 benchmarks of prior work plus 11 larger, higher-dimensional ones---both pipelines match or
+improve on the reproduced baseline's Precision@$n$ while running up to $12\times$ (exact) and
+$172\times$ (approximate) faster, with the margin widening as dimensionality grows.
+\end{abstract}
+\begin{IEEEkeywords}
+Outlier detection, HDBSCAN, GLOSH, natural neighbor, cover tree, HNSW, minimum spanning tree,
+parameter-free, scalable, high-dimensional.
+\end{IEEEkeywords}
+%=============================================================
+\section{Introduction}
+%=============================================================
+Outlier detection identifies data points that deviate markedly from the
+majority~\cite{hawkins1980,chandola2009}. It is critical in domains such as financial fraud
+detection~\cite{ahmed2016}, network intrusion detection~\cite{buczak2016}, IoT anomaly
+monitoring~\cite{iot2024}, and malware analysis~\cite{malware2023}. Because labeled examples are rarely available, methods needing neither supervision nor manual thresholds are preferred.
+GLOSH---Global--Local Outlier Scores based on Hierarchies~\cite{campello2015}---is a
+hierarchical density-based detector computed as a by-product of
+HDBSCAN*~\cite{campello2013,campello2015}. It scores each point in $[0,1)$ by comparing its
+local density to the densest region of the cluster it first joins, capturing local and global outliers at once. It is not, however, parameter-free: it depends
+on $m_{pts}$, which governs density estimation throughout the hierarchy and is non-trivial
+to select without prior knowledge of the data.
+Auto-GLOSH~\cite{ghosh2024} automated $m_{pts}$ selection via GLOSH Profiles and the Outlier
+Rank Dissimilarity (ORD) profile, using an elbow criterion to identify $m_{pts}^{*}$. This removed manual tuning, but the elbow criterion is unreliable on
+multi-modal profiles~\cite{schubert2023} and the pipeline runs in $O(n^2)$ time.
+Auto-GLOSH-NNE~\cite{makhammadjonov2025} corrected implementation errors in widely used GLOSH libraries (Python, R, Rust, Java) and replaced
+the elbow method with the Natural Neighbor Eigenvalue (NNE)~\cite{zhu2016}---the smallest rank $\lambda$ at which every point acquires a natural neighbor---using $\lambda$ directly as $m_{pts}$, making GLOSH genuinely parameter-free. It
+nevertheless retains $O(n^2)$ complexity: in the worst case reported there, both NNE and MST construction use brute-force pairwise distances with no spatial indexing, impractical at large $n$ or high $d$.
+The core gap is thus that $m_{pts}$ selection is automated and GLOSH scores are correct, yet
+the quadratic bottleneck prevents deployment on contemporary large-scale data. This paper
+addresses it directly, contributing:
+\begin{itemize}
+    \item A \textbf{hybrid NNE algorithm} merging the NaN-Searching formulation of
+    Auto-GLOSH-NNE~\cite{makhammadjonov2025} with the original Natural Neighbor formulation
+    of Zhu et al.~\cite{zhu2016}, yielding a more robust $m_{pts}$ estimator.
+    \item \textbf{Approach~1 (exact):} A Cover Tree-based pipeline~\cite{beygelzimer2006}
+    that indexes both the NNE computation and the HDBSCAN* Dual-Tree Bor\r{u}vka MST in $O(c^6 n \log n + c^4 n \log^2 n)$ for data of low intrinsic
+    dimensionality regardless of ambient dimension.
+    \item A novel \textbf{CPython Cover Tree implementation} optimized for NNE queries and
+    Dual-Tree Bor\r{u}vka MST construction.
+    \item \textbf{Approach~2 (approximate):} An HNSW-based pipeline~\cite{hnsw} that replaces pynndescent inside \texttt{fast\_hdbscan}, preserving the
+    parameter-free property while achieving $O(n \log n)$ scalability at large $n$ and high
+    $d$.
+    \item An \textbf{extended evaluation} on the 18 standard benchmarks from prior work plus 11 large-scale, high-dimensional datasets exposing the $O(n^2)$ baseline's scalability limits.
+\end{itemize}
+%=============================================================
+\section{Background}
+%=============================================================
+\subsection{HDBSCAN*}
+DBSCAN~\cite{ester1996} clusters by density: a point is a core object when its
+$\varepsilon$-neighborhood holds at least $m_{pts}$ points, clusters are maximal sets of
+density-connected core objects, and the rest is noise. A single global $\varepsilon$ cannot
+describe clusters of differing density, which motivates the hierarchical extension.
+HDBSCAN*~\cite{campello2013,campello2015,mcinnes2017} removes $\varepsilon$ by computing
+the full hierarchy of density-based clusterings, parameterized only by $m_{pts}$.
+For $X = \{x_1, \dots, x_n\} \subset \mathbb{R}^d$, the \emph{core distance} is
+\begin{equation}
+    d_{\mathrm{core}}(x) = d\!\bigl(x,\, x^{(m_{pts})}\bigr),
+    \label{eq:core_dist}
+\end{equation}
+where $x^{(m_{pts})}$ is the $m_{pts}$-th nearest neighbor of $x$, and the \emph{mutual
+reachability distance} is
+\begin{equation}
+    d_{\mathrm{mreach}}(x, y) = \max\!\bigl\{d_{\mathrm{core}}(x),\;
+    d_{\mathrm{core}}(y),\; d(x, y)\bigr\}.
+    \label{eq:mreach}
+\end{equation}
+The $\max$ inflates a distance whenever either endpoint lies in a sparse region, separating
+points across low-density gaps and suppressing the chaining artefacts of single linkage.
+The minimum spanning tree of the mutual reachability graph is built with \emph{Dual-Tree
+Bor\r{u}vka}~\cite{march2010,curtin2013,mcinnes2017}, which answers each round as an
+all-points nearest-neighbor query through a spatial index---conventionally a kd-tree or
+ball-tree. The dendrogram is then \emph{condensed}, treating any split that produces a
+component smaller than $m_{\mathrm{clSize}}$ as noise rather than a true child cluster.
+Since $d_{\mathrm{core}}$ depends only on $m_{pts}$, that single parameter governs the
+entire downstream hierarchy, making its selection critical.
+\subsection{GLOSH}
+GLOSH~\cite{campello2015} scores each point from the condensed cluster tree. Let $C$ be the
+first cluster $x$ joins during a bottom-up traversal, at radius $\varepsilon(x)$, and let
+$\varepsilon_{\min}(C)$ be the smallest radius at which $C$ or any of its descendants still
+exists. The corrected formulation~\cite{makhammadjonov2025} is
+\begin{equation}
+    \Gamma(x) = 1 - \frac{\varepsilon_{\min}(C)}{\varepsilon(x)},
+    \label{eq:glosh}
+\end{equation}
+which lies in $[0,1)$: near~1 when $x$ joins far above its cluster's densest region, near~0 when it persists through the cluster's lifespan. The reference set is the point's nearest cluster---global for isolated points, local near dense ones---so one score spans both regimes~\cite{campello2015}, at $O(1)$ per point once the hierarchy exists.
+Correctness depends on $\varepsilon_{\min}(C)$ spanning $C$ \emph{and all its descendants}. An audit of established libraries~\cite{makhammadjonov2025} found three failures: Python HDBSCAN underestimates it by ignoring descendants; R \texttt{dbscan} overestimates it by admitting groups below $m_{\mathrm{clSize}}$ as dense regions; and the Rust and Java implementations break MST-edge ties in the wrong order, attaching points to child clusters before the proper merge. Since these errors have reached published conclusions, we use only the corrected implementation.
+\subsection{Natural Neighbor Algorithm and NNE}
+Neighbor-based methods need a neighborhood size $k$ that is dataset-dependent and unknown in advance. The \emph{Natural Neighbor} (NaN) method of Zhu et al.~\cite{zhu2016} derives it instead from mutual nearest-neighbor relationships.
+Over a depth $r$ starting at~1, every point locates its $r$-th nearest neighbor and a pair
+is recorded as natural neighbors when the relation is reciprocal. The search halts at the \emph{Stable Searching State}---the first $r$ at which every non-noise point has at least one mutual neighbor---and that $r$ is the \emph{Natural Neighbor Eigenvalue} (NNE), $\lambda$~\cite{zhu2016}. It is stable across repeated runs on the same
+dataset and typically small: around 6--7 for uniform or Gaussian distributions and below 30
+even in high dimension, obtained in $O(n \log n)$ with a kd-tree~\cite{zhu2016}.
+Makhammadjonov et al.~\cite{makhammadjonov2025} take $\lambda$ directly as $m_{pts}$, removing the last free parameter.
+\subsection{kd-Trees and the Curse of Dimensionality}
+\label{sec:kdtree}
+A kd-tree~\cite{bentley1975} recursively splits $\mathbb{R}^d$ along axis-aligned
+hyperplanes, cycling dimensions by level. It builds in $O(n \log n)$ and queries in $O(\log n)$ expected time in low dimension, but records examined per query grow as roughly $2^d$~\cite{friedman1977}, so the advantage over a linear scan vanishes as $d$ increases. Bazzani and Dasgupta~\cite{bazzani2026} make this precise for continuous
+distributions on $[0,1]^d$: backtracking search visits every leaf cell with high
+probability once $d \in \Omega(\log n)$---a full scan---and defeatist search, returning only the nearest point in the query's own cell, attains accuracy no better than $O(n_0/n)$ once $d \in \Omega(\log^3 n)$. A kd-tree therefore helps only when $n \gg 2^d$, failing
+beyond roughly 20 dimensions at realistic sample sizes. This is critical for HDBSCAN*,
+whose Dual-Tree Bor\r{u}vka rounds are all-points queries~\cite{mcinnes2017}: in high dimension each degrades to a near-linear scan and the MST becomes the bottleneck, so an index sensitive to intrinsic rather than ambient dimension is required.
+\subsection{Cover Trees}
+\label{sec:covertrees}
+A cover tree~\cite{beygelzimer2006} is a leveled tree on a dataset $S$ in a metric space
+$(\mathcal{X}, d)$ in which each level covers the one below. Three invariants govern it:
+\emph{nesting} (a point at level $i$ persists in all lower levels), \emph{covering} (every
+point at level $i{-}1$ has a parent at level $i$ within distance $2^i$), and
+\emph{separation} (distinct points at the same level are more than $2^i$ apart). Collapsing
+self-parent chains gives $O(n)$ space irrespective of ambient dimension.
+Query cost is governed by the \emph{expansion constant} $c$, the smallest $c \geq 2$ with
+$|B_S(p, 2r)| \leq c \cdot |B_S(p, r)|$ for every $p \in \mathcal{X}$ and $r > 0$, balls
+taken within $S$~\cite{beygelzimer2006}. This measures intrinsic dimensionality: $c \approx 2^d$ for points on a $d$-dimensional surface, so small $c$ signals low-dimensional structure at large ambient dimension. The tree builds in $O(c^6 n \log n)$, inserts
+and deletes in $O(c^6 \log n)$, and answers a query in $O(c^{12} \log n)$. Izbicki and Shelton~\cite{izbicki2015} later dropped nesting---the source of the redundant self-parent nodes---giving exactly $n$ nodes under the same guarantees with 10--50\% fewer distance computations; Kollar~\cite{kollar_fast} adds a corrected Insert procedure and an empirical query-scaling analysis. Both inform Section~\ref{sec:proposed}.
+\subsection{HNSW}
+\label{sec:hnswbg}
+Hierarchical Navigable Small World (HNSW)~\cite{hnsw} is a graph-based approximate nearest
+neighbor index built incrementally as a multi-layer structure of proximity graphs. Each element receives a maximum layer from an exponentially decaying distribution, so layers number $O(\log n)$ in expectation: layer~0 holds every element, upper layers progressively smaller nested subsets joined by longer-range links. A search enters at the
+top layer and descends greedily, traversing each layer to a local minimum and using it as
+the entry point one layer down. With constant connections per element per layer and per-layer steps bounded independently of $n$, search costs $O(\log n)$ and construction, a sequence of searches, $O(n \log n)$~\cite{hnsw}. A neighbor-selection heuristic favoring \emph{diverse directions} over the merely nearest preserves global connectivity on clustered data and improves recall in high dimension~\cite{hnsw}.
+Recall is controlled by $ef$, larger values raising both recall and query time. HNSW ranked among the best graph-based methods in a comparison of 19 algorithms over 20 datasets~\cite{li2020}, and because only a fixed number of neighbor identifiers is stored per element, both its index size and its query cost are independent of ambient dimensionality---unlike exact tree-based indexes. This makes it a practical basis for the high-dimensional approximate pipeline studied here.
+%=============================================================
+\section{Proposed Methods}
+\label{sec:proposed}
+%=============================================================
+We present two scalable parameter-free outlier detection pipelines, both driven by the
+Plateau-Start NNE algorithm of Section~\ref{sec:nne}, which adaptively derives
+$\lambda = m_{pts}$. Approach~1 (Section~\ref{sec:ct_pipeline}) is an exact Cover Tree
+pipeline suited to data of low intrinsic dimensionality; Approach~2
+(Section~\ref{sec:hnsw_pipeline}) is an approximate HNSW-based pipeline for high intrinsic
+dimensionality and large-scale data. The complete codebase---our custom CPython Cover Tree
+library, HNSW integration, datasets, and benchmark scripts---is publicly
+available.\footnote{\url{https://github.com/aymanmeethal/Outlier_research}}
+\subsection{Hybrid NNE Algorithm}
+\label{sec:nne}
+The NNE algorithm shared by both pipelines is a new variant derived from two prior
+formulations. The NaN-Searching algorithm of Makhammadjonov et
+al.~\cite{makhammadjonov2025} maintains a cumulative reverse-neighbor count $\mathit{nb}[i]$
+per point and terminates at rank $r$---returning $\lambda = r$---once either every point has
+acquired a reverse neighbor or the number of points with none stops decreasing between
+consecutive rounds.
+The Natural Neighbor algorithm of Zhu et al.~\cite{zhu2016} instead counts the consecutive
+rounds $\mathit{rep}$ over which that zero-neighbor count has held constant and stops once
+$\mathit{rep} \geq \sqrt{r - \mathit{rep}}$, reflecting the noise-tolerance argument that
+outliers can delay convergence for up to $\sqrt{\lambda}$ rounds beyond the true stable
+state~\cite{zhu2016}. It returns the \emph{current} $r$ at termination, however, rather than
+the round at which the plateau began.
+Our algorithm adopts the square-root stopping rule of Zhu et al.\ in place of the simpler
+stall detection, and returns the \emph{plateau start}---the first round at which the
+zero-neighbor count stabilized---as $\lambda$ rather than the termination round. Under heavy
+outlier contamination the count can stall for many rounds before the square-root threshold
+fires, so the termination round is inflated and the plateau start is the tighter estimate.
+The abstract query $\mathcal{O}.\textsc{Query}(x_i, r)$ in Algorithm~\ref{alg:nne} is served
+by \emph{dynamic neighbor caching}: the $K$ nearest neighbors of every point are cached, and
+whenever $r$ exceeds the cache capacity $K$ we double it via
+\begin{equation}
+  K \gets \min\!\bigl(\max(r,\; 2 \cdot \max(K, 4)),\; n-1\bigr)
+  \label{eq:kbatch}
+\end{equation}
+and refetch the neighbor lists to depth $K$. Each round then reads the $r$-th neighbor from
+the cache, so the spatial index is queried only $O(\log \lambda)$ times over the entire NNE
+search.
+Algorithm~\ref{alg:nne} is parameterized by a \emph{nearest-neighbor query oracle}
+$\mathcal{O}$---any spatial index (kd-tree, cover tree, or HNSW graph)---so the same
+specification drives both the exact and the approximate pipeline without change to its logic.
+\begin{algorithm}[!t]
+\caption{Plateau-Start NNE Algorithm}
+\label{alg:nne}
+\begin{algorithmic}[1]\footnotesize
+\Require Dataset $X$ with $|X|=n$; nearest-neighbor oracle $\mathcal{O}$
+\Ensure Natural Neighbor Eigenvalue $\lambda$
+\State $\mathit{nb}[i] \gets 0\ \forall\,i \in \{1,\dots,n\}$;\; $r \gets 0$;\; $\mathit{rep} \gets 0$
+\State $\mathit{prev\_cnt} \gets \mathbf{null}$;\; $\mathit{plateau\_start} \gets 1$
+\While{$r < n - 1$}
+    \State $r \gets r + 1$
+    \For{each point $x_i \in X$}
+        \State $y \gets \mathcal{O}.\textsc{Query}(x_i,\, r)$;\; $\mathit{nb}[y] \gets \mathit{nb}[y] + 1$
+    \EndFor
+    \State $\mathit{cnt} \gets \bigl|\{i : \mathit{nb}[i] = 0\}\bigr|$
+    \If{$\mathit{cnt} \neq \mathit{prev\_cnt}$}
+        \State $\mathit{prev\_cnt} \gets \mathit{cnt}$;\; $\mathit{plateau\_start} \gets r$;\; $\mathit{rep} \gets 0$
+    \Else\ $\mathit{rep} \gets \mathit{rep} + 1$
+    \EndIf
+    \If{$\mathit{cnt} = 0$} \Return $r$ \Comment{all points reached stable state~\cite{makhammadjonov2025}} \EndIf
+    \If{$\mathit{rep} \geq \sqrt{\max(1,\, r - \mathit{rep})}$} \Return $\mathit{plateau\_start}$ \Comment{noise threshold~\cite{zhu2016}} \EndIf
+\EndWhile
+\State \Return $\mathit{plateau\_start}$
+\end{algorithmic}
+\end{algorithm}
+\subsection{Approach~1: Cover Tree Pipeline (Exact)}
+\label{sec:ct_pipeline}
+\textbf{Motivation.}
+$kd$-trees degenerate to a brute-force linear scan once $d \gtrsim 20$ (Section~\ref{sec:kdtree}), whereas Cover Trees~\cite{beygelzimer2006} organize a dataset by its intrinsic metric geometry, so query and construction complexity depend on the \emph{expansion constant} $c$ (Section~\ref{sec:covertrees}) rather than the ambient dimension. Logarithmic search is thus retained for data that is ambiently high-dimensional but lies on a low-dimensional manifold.
+\textbf{Pipeline overview.}
+All three stages operate on a single Simplified Cover Tree $T$ built once over $X$:
+\begin{enumerate}
+    \item \textbf{Shared index construction.} $T$~\cite{izbicki2015} is built on $X$ by the nearest-ancestor insertion heuristic (Section~\ref{sec:ct_build}). The baseline~\cite{makhammadjonov2025} instead uses unindexed $O(n^2)$ pairwise distances across both NNE and HDBSCAN*; one reused tree removes that bottleneck.
+    \item \textbf{Parameter-free neighborhood estimation (NNE).} The Hybrid NNE algorithm (Section~\ref{sec:nne}) runs on $T$ to fix $\lambda = m_{\mathrm{pts}}$ with no user input. Its $r$-th neighbor queries are answered by the dual-tree all-$k$NN traversal (Section~\ref{sec:dt_knn}) over $T$, which at $k = \lambda$ also pre-computes every core distance $d_{\mathrm{core}}(p)$.
+    \item \textbf{HDBSCAN* MST and GLOSH extraction.} The dual-tree Bor\r{u}vka algorithm (Section~\ref{sec:dt_boruvka}) builds the MST of the mutual reachability graph~\cite{campello2013} on $T$ from those core distances; the single-linkage hierarchy and corrected GLOSH scores~\cite{makhammadjonov2025} are extracted from it with the \texttt{hdbscan} package.\footnote{\url{https://github.com/scikit-learn-contrib/hdbscan}}~\cite{mcinnes2017joss}
+\end{enumerate}
+Sharing $T$ confines distance computation to what these three stages strictly require, and the pipeline is parameter-free throughout: its sole hyperparameter $m_{\mathrm{pts}}$ is set automatically by $\lambda$.
+\textbf{CPython Cover Tree implementation.}
+No high-performance CPython Cover Tree implementation was available for native integration with HDBSCAN*, so we developed one in CPython/Cython,\footnote{\url{https://github.com/TirthKothari/CoverTree}} bridging the compact $N$-node representation of Simplified Cover Trees~\cite{izbicki2015} with the generalized dual-tree branch-and-bound framework of Curtin et al.~\cite{curtin2013,curtin2015} and the dual-tree Bor\r{u}vka paradigm of March et al.~\cite{march2010}.
+\subsubsection{Simplified Cover Tree Construction}
+\label{sec:ct_build}
+We implement the \emph{Simplified Cover Tree} (SCT) of Izbicki and Shelton~\cite{izbicki2015} with the corrected insertion procedure of Kollar~\cite{kollar_fast}. Where the classical cover tree~\cite{beygelzimer2006} allocates an explicit self-child per internal node to satisfy nesting, the SCT drops that invariant and holds exactly $n$ nodes, one per data point, at the same asymptotic complexity (Section~\ref{sec:covertrees}). Each node $N$ caches the exact radius of its subtree,
+\begin{equation}
+    R_N = \max_{c \in \mathrm{children}(N)} \bigl[ d(p_N, p_c) + R_c \bigr], \quad R_{\mathrm{leaf}} = 0,
+    \label{eq:maxdist}
+\end{equation}
+their $\mathrm{maxdist}(N)$~\cite{izbicki2015}, required by the dual-tree pruning bound of Section~\ref{sec:dt_engine}.
+Points are inserted in random order (Algorithm~\ref{alg:ct_build}) by \emph{nearest-ancestor} descent~\cite{izbicki2015}: $p$ recurses into the closest child whose covering ball contains it, becomes a leaf if no child does, or raises the root level and becomes the new root if it falls outside the root's ball. A final bottom-up pass sets exact $R_N$ via Eq.~\eqref{eq:maxdist} and sorts each child list by $d(p_N, p_c)$ ascending for prioritized traversal.
+\begin{algorithm}[!t]
+\caption{Simplified Cover Tree Construction~\cite{izbicki2015,kollar_fast}}
+\label{alg:ct_build}
+\begin{algorithmic}[1]\footnotesize
+\Require Dataset $X \subset \mathbb{R}^d$, $|X|=n$; expansion base $b=2$
+\Ensure Simplified Cover Tree $T$ with exactly $n$ nodes
+\State Shuffle $X$ uniformly at random;\; $T.\mathrm{root} \gets \mathrm{Node}(p = x_1,\, \ell = 0,\, R = 0)$
+\For{each point $p \in X \setminus \{x_1\}$}
+    \If{$d(p,\, p_{T.\mathrm{root}}) > 2^{\ell_{T.\mathrm{root}}}$}
+        \State $\ell_{\mathrm{new}} \gets \lceil\log_2 d(p,\, p_{T.\mathrm{root}})\rceil$
+        \State $T.\mathrm{root} \gets \mathrm{Node}(p,\; \ell_{\mathrm{new}},\; \mathrm{children} = \{T.\mathrm{root}\})$
+    \Else\ \Call{InsertSCT}{$T.\mathrm{root},\, p$} \Comment{nearest-ancestor descent~\cite{izbicki2015}}
+    \EndIf
+\EndFor
+\State \Call{TightenRadii}{$T.\mathrm{root}$} \Comment{compute $R_N$ via Eq.~\eqref{eq:maxdist}}
+\State \Call{SortChildren}{$T.\mathrm{root}$} \Comment{sort children by $d(p_N, p_c)$ ascending}
+\State \Return $T$
+\end{algorithmic}
+\end{algorithm}
+\subsubsection{Generic Dual-Tree Traversal Engine on SCT}
+\label{sec:dt_engine}
+Following the tree-independent dual-tree framework of Curtin et al.~\cite{curtin2013}, traversal simultaneously explores a query tree $N_q$ and a reference tree $N_r$ over the Cartesian product $D(N_q) \times D(N_r)$, where $D(N)$ denotes all points in the subtree rooted at $N$. Decoupling three problem-specific hooks---\textsc{PruningBound}, \textsc{AdditionalPrune}, \textsc{BaseCase}---from the traversal logic lets one engine drive both all-$k$NN and Bor\r{u}vka MST~\cite{curtin2013}. At each call, the inter-subtree metric lower bound $d_{\min}(N_q, N_r) = \max(0, d(p_{N_q}, p_{N_r}) - R_{N_q} - R_{N_r})$~\cite{curtin2013} is compared against \textsc{PruningBound}$(N_q)$; if it exceeds the bound, the entire reference subtree is skipped. To preserve the multi-resolution structure of cover trees~\cite{beygelzimer2006,march2010} it always descends into the coarser scale level first, breaking ties by expanding the wider ball, and visits children closest-first by their metric lower bound to the opposite node~\cite{curtin2015}.
+\textbf{Zero-allocation self-child simulation.}
+Izbicki and Shelton~\cite{izbicki2015} give only a single-tree nearest-neighbor algorithm for the SCT, not a dual-tree traversal. The classical cover tree~\cite{beygelzimer2006} and its mlpack~\cite{mlpack2023} implementation obtain one by physically allocating a self-child per internal node, letting the traversal treat the pivot $p_N$ (radius $0$) separately from its covering ball $D(N)$ (radius $R_N$). The SCT, having no self-children, leaves a structural gap.
+We bridge this gap with two boolean recursion flags, $\mathit{q\_only}$ and $\mathit{r\_only}$. Because every SCT node $N$ admits the disjoint partition
+\begin{equation}
+    D(N) = \{p_N\} \;\dot{\cup}\; \bigcup_{c \in \mathrm{children}(N)} D(c),
+\end{equation}
+the Cartesian product $D(N_q) \times D(N_r)$ under reference descent partitions into
+\begin{equation}
+\begin{aligned}
+    D(N_q) \times D(N_r) &= \bigl(D(N_q) \times \{p_{N_r}\}\bigr) \\
+    &\quad \;\dot{\cup}\; \bigcup_{c \in \mathrm{children}(N_r)} \bigl(D(N_q) \times D(c)\bigr).
+\end{aligned}
+\label{eq:partition}
+\end{equation}
+The left term is a recursive call with $\mathit{r\_only} = \mathrm{True}$, collapsing $R_r$ to $0$ and disabling reference expansion---equivalent to visiting a physical self-child without allocating one; each right term is a call over the physical child $c$ with $\mathit{r\_only} = \mathrm{False}$. Query descent is symmetric via $\mathit{q\_only}$. Together, the two flags cover the full product $D(N_q) \times D(N_r)$ with no duplicate evaluations and $O(n)$ memory, matching the guarantees of mlpack's~\cite{mlpack2023} explicit-tree traversal without its allocation overhead; Algorithm~\ref{alg:dt_traverse} gives the full skeleton.
+\begin{algorithm}[!t]
+\caption{Generic Dual-Tree Traversal Skeleton (\textsc{DualTreeTraverseSCT})}
+\label{alg:dt_traverse}
+\begin{algorithmic}[1]\footnotesize
+\Require Nodes $N_q, N_r$; flags $\mathit{q\_only}, \mathit{r\_only}$; pivot distance $d_{\mathrm{piv}} = d(p_{N_q}, p_{N_r})$
+\Ensure Problem-specific state updated (neighbor heaps or MST components)
+\State $R_q \gets 0$ \textbf{if} $\mathit{q\_only}$ \textbf{else} $R_{N_q}$;\; $R_r \gets 0$ \textbf{if} $\mathit{r\_only}$ \textbf{else} $R_{N_r}$
+\State $d_{\min} \gets \max(0,\; d_{\mathrm{piv}} - R_q - R_r)$
+\If{$d_{\min} > \Call{PruningBound}{N_q,\, R_q}$ \textbf{or} $\Call{AdditionalPrune}{N_q, N_r}$} \Return \EndIf
+\State $q_{\mathrm{ch}} \gets (\neg\,\mathit{q\_only}) \wedge (|\mathrm{children}(N_q)| > 0)$
+\State $r_{\mathrm{ch}} \gets (\neg\,\mathit{r\_only}) \wedge (|\mathrm{children}(N_r)| > 0)$
+\If{$\neg\,q_{\mathrm{ch}}$ \textbf{and} $\neg\,r_{\mathrm{ch}}$}
+    \State \Call{BaseCase}{$N_q, N_r, d_{\mathrm{piv}}$}; \Return
+\EndIf
+\If{$\neg\,q_{\mathrm{ch}}$} $\mathit{descend\_r} \gets \mathrm{True}$
+\ElsIf{$\neg\,r_{\mathrm{ch}}$} $\mathit{descend\_r} \gets \mathrm{False}$
+\ElsIf{$\ell_{N_q} > \ell_{N_r}$} $\mathit{descend\_r} \gets \mathrm{False}$
+\ElsIf{$\ell_{N_r} > \ell_{N_q}$} $\mathit{descend\_r} \gets \mathrm{True}$
+\Else\ $\mathit{descend\_r} \gets (R_r > R_q)$
+\EndIf
+\If{$\mathit{descend\_r}$}
+    \State \Call{DualTreeTraverseSCT}{$N_q, N_r, \mathit{q\_only}, \mathrm{True}, d_{\mathrm{piv}}$} \Comment{self-child, Eq.~\eqref{eq:partition}}
+    \State Sort $\mathrm{children}(N_r)$ by $d(p_{N_q}, p_c) - R_q - R_c$ ascending~\cite{curtin2015}
+    \For{each $c \in \mathrm{children}(N_r)$ in sorted order}
+        \State \Call{DualTreeTraverseSCT}{$N_q, c, \mathit{q\_only}, \mathrm{False}, d(p_{N_q}, p_c)$}
+    \EndFor
+\Else
+    \State \Call{DualTreeTraverseSCT}{$N_q, N_r, \mathrm{True}, \mathit{r\_only}, d_{\mathrm{piv}}$} \Comment{self-child, Eq.~\eqref{eq:partition}}
+    \State Sort $\mathrm{children}(N_q)$ by $d(p_c, p_{N_r}) - R_c - R_r$ ascending~\cite{curtin2015}
+    \For{each $c \in \mathrm{children}(N_q)$ in sorted order}
+        \State \Call{DualTreeTraverseSCT}{$c, N_r, \mathrm{False}, \mathit{r\_only}, d(p_c, p_{N_r})$}
+    \EndFor
+\EndIf
+\end{algorithmic}
+\end{algorithm}
+\subsubsection{Dual-Tree All-\texorpdfstring{$k$}{k}NN Search}
+\label{sec:dt_knn}
+Each point $p_i$ maintains a bounded max-heap $\mathcal{H}[i]$ of capacity $k$ whose root, $\mathcal{H}[i].\mathit{max}$, holds the current worst-case $k$-th neighbor distance.
+\textbf{Pruning bound.}
+Following Curtin et al.~\cite{curtin2013}, the pruning bound for a query node $N_q$ is:
+\begin{equation}
+    b_{N_q} = \mathcal{H}[p_{N_q}].\mathit{max} + R_q.
+    \label{eq:knn_b}
+\end{equation}
+Since $d(p_{N_q}, x) \leq R_q$ for every $x \in D(N_q)$ by the triangle inequality, $b_{N_q}$ upper-bounds the $k$-th neighbor distance of every point in $D(N_q)$. If $d_{\min}(N_q, N_r) > b_{N_q}$ no point in $D(N_r)$ can improve any heap in $D(N_q)$, so the whole reference subtree is pruned without false dismissals~\cite{curtin2013}; Algorithm~\ref{alg:dt_knn} instantiates the search.
+\begin{algorithm}[!t]
+\caption{Dual-Tree All-$k$NN on Simplified Cover Tree}
+\label{alg:dt_knn}
+\begin{algorithmic}[1]\footnotesize
+\Require Simplified Cover Tree $T$ on $X$, $|X|=n$; neighbor count $k$
+\Ensure Exact $k$-NN distances and indices for all $p_i \in X$
+\State Initialize $n$ max-heaps $\mathcal{H}[0,\dots,n-1]$ of capacity $k$ with distance $\infty$
+\State \Call{DualTreeTraverseSCT}{$T.\mathrm{root}, T.\mathrm{root}, \mathrm{False}, \mathrm{False}, 0.0$}
+\State \Return sorted neighbor lists extracted from $\mathcal{H}$
+\Function{PruningBound}{$N_q, R_q$}\ \Return $\mathcal{H}[p_{N_q}].\mathit{max} + R_q$ \Comment{$B_2(N_q)$ bound~\cite{curtin2013}}\ \EndFunction
+\Function{AdditionalPrune}{$N_q, N_r$}\ \Return $\mathrm{False}$\ \EndFunction
+\Procedure{BaseCase}{$N_q, N_r, d_{\mathrm{piv}}$}
+    \If{$p_{N_q} \neq p_{N_r}$} \Call{Insert}{$\mathcal{H}[p_{N_q}],\, (d_{\mathrm{piv}},\, p_{N_r})$} \EndIf
+\EndProcedure
+\end{algorithmic}
+\end{algorithm}
+\subsubsection{Dual-Tree Bor\r{u}vka Minimum Spanning Tree}
+\label{sec:dt_boruvka}
+HDBSCAN* builds its hierarchy from the MST of the mutual reachability graph~\cite{campello2013,mcinnes2017}, whose weight on $p, q \in X$ is~\cite{campello2013}:
+\begin{equation}
+    d_{\mathrm{mr},\alpha}(p, q) = \max\Bigl(\tfrac{d(p, q)}{\alpha},\; d_{\mathrm{core}}(p),\; d_{\mathrm{core}}(q)\Bigr),
+    \label{eq:mreach_def}
+\end{equation}
+with softening parameter $\alpha \geq 1$ (we use $\alpha = 1$ to recover standard HDBSCAN*). Core distances $d_{\mathrm{core}}(p)$ are pre-computed via a single call to \textsc{AllKNN}($T, k=m_{pts}$).
+Following the Dual-Tree Bor\r{u}vka paradigm of March et al.~\cite{march2010} and Curtin et al.~\cite{curtin2013}, the algorithm maintains a disjoint-set forest and runs successive dual-tree rounds, finding a minimum outgoing edge for every active component at once. The array $\mathit{bounds}[N_q]$ holds the maximum search radius any point under $N_q$ requires; each new best edge propagates its reduced distance upward (\textsc{PropagateBoundsUp}) via $\mathit{bounds}[N] = \max\bigl( \mathit{bounds}[p_N], \max_{c \in \mathrm{children}(N)} \mathit{bounds}[c] \bigr)$, tightening every ancestor's pruning bound and exposing more subtrees to pruning within the same pass~\cite{march2010,curtin2015}. Algorithm~\ref{alg:dt_boruvka} summarizes the procedure.
+\begin{algorithm}[!t]
+\caption{Dual-Tree Bor\r{u}vka MST~\cite{march2010,curtin2013} on Simplified Cover Tree}
+\label{alg:dt_boruvka}
+\begin{algorithmic}[1]\footnotesize
+\Require Simplified Cover Tree $T$ on $X$, $|X|=n$; core distances $d_{\mathrm{core}}$; $\alpha=1.0$
+\Ensure MST edges $E$ of the mutual reachability graph
+\State Initialize Union-Find $\mathcal{U}$ with $n$ singleton components
+\State $\mathit{cand\_dist}[c] \gets \infty$;\; $\mathit{cand\_edge}[c] \gets \mathbf{null}\;\forall\,c$;\; Bootstrap $k$-NN candidates
+\State $n_{\mathrm{comp}} \gets \Call{UpdateComponents}{\mathcal{U}, T}$
+\While{$n_{\mathrm{comp}} > 1$}
+    \State $\mathit{bounds}[N] \gets \infty\ \forall\,N \in T$
+    \State \Call{DualTreeTraverseSCT}{$T.\mathrm{root}, T.\mathrm{root}, \mathrm{False}, \mathrm{False}, 0.0$}
+    \For{each active component $c$}
+        \If{$\mathit{cand\_edge}[c] = (u, v) \wedge \mathcal{U}.\mathrm{Find}(u) \neq \mathcal{U}.\mathrm{Find}(v)$}
+            \State $E \gets E \cup \{(u, v, \mathit{cand\_dist}[c])\}$;\; $\mathcal{U}.\mathrm{Union}(u, v)$
+        \EndIf
+    \EndFor
+    \State $n_{\mathrm{comp}} \gets \Call{UpdateComponents}{\mathcal{U}, T}$
+\EndWhile
+\State \Return $E$
+\Function{PruningBound}{$N_q, R_q$}\ \Return $\mathit{bounds}[N_q]$\ \EndFunction
+\Function{AdditionalPrune}{$N_q, N_r$}\ \Return $(\mathrm{comp}(N_q) = \mathrm{comp}(N_r) \geq 0)$\ \EndFunction
+\Procedure{BaseCase}{$N_q, N_r, d_{\mathrm{piv}}$}
+    \State $p \gets p_{N_q}$;\; $q \gets p_{N_r}$;\; $c_1 \gets \mathcal{U}.\mathrm{Find}(p)$;\; $c_2 \gets \mathcal{U}.\mathrm{Find}(q)$
+    \If{$p = q$ \textbf{or} $c_1 = c_2$} \Return \EndIf
+    \If{$d_{\mathrm{core}}(p) > \mathit{cand\_dist}[c_1]$ \textbf{or} $d_{\mathrm{core}}(q) > \mathit{cand\_dist}[c_1]$} \Return \EndIf \Comment{core-dist pre-filter}
+    \State $d_{\mathrm{mr}} \gets \max(d_{\mathrm{piv}}/\alpha,\; d_{\mathrm{core}}(p),\; d_{\mathrm{core}}(q))$ \Comment{Eq.~\eqref{eq:mreach_def}~\cite{campello2013}}
+    \If{$d_{\mathrm{mr}} < \mathit{cand\_dist}[c_1]$}
+        \State $\mathit{cand\_dist}[c_1] \gets d_{\mathrm{mr}}$;\; $\mathit{cand\_edge}[c_1] \gets (p, q)$
+        \State $\mathit{bounds}[N_q] \gets \min(\mathit{bounds}[N_q], d_{\mathrm{mr}})$;\; \Call{PropagateBoundsUp}{$N_q$} \Comment{bound propagation}
+    \EndIf
+    \If{$d_{\mathrm{mr}} < \mathit{cand\_dist}[c_2]$}
+        \State $\mathit{cand\_dist}[c_2] \gets d_{\mathrm{mr}}$;\; $\mathit{cand\_edge}[c_2] \gets (p, q)$ \Comment{bidirectional update}
+    \EndIf
+\EndProcedure
+\end{algorithmic}
+\end{algorithm}
+\subsubsection{Integrated Algorithm and Complexity Analysis}
+\label{sec:ct_complexity}
+Algorithm~\ref{alg:ct} summarizes the integrated workflow.
+\begin{algorithm}[!t]
+\caption{Cover Tree Pipeline (Approach~1 --- Exact)}
+\label{alg:ct}
+\begin{algorithmic}[1]\footnotesize
+\Require Dataset $X \subset \mathbb{R}^d$, $|X|=n$; minimum cluster size $m_{\mathrm{clSize}}$
+\Ensure Corrected GLOSH outlier scores $\Gamma \in [0, 1)^n$
+\State $T \gets \textsc{BuildCoverTree}(X)$ \Comment{Algorithm~\ref{alg:ct_build}; built once, reused in all stages}
+\State $\lambda \gets \textsc{HybridNNE}(X,\, T)$;\; $m_{pts} \gets \lambda$ \Comment{Algorithm~\ref{alg:nne}; automatic $m_{pts}$}
+\State $d_{\mathrm{core}} \gets \textsc{AllKNN}(T,\, m_{pts})$ \Comment{Algorithm~\ref{alg:dt_knn}; one dual-tree call}
+\State $\mathit{MST} \gets \textsc{DualTreeBoruvka}(T,\, d_{\mathrm{core}},\, \alpha=1.0)$ \Comment{Algorithm~\ref{alg:dt_boruvka}}
+\State $\mathit{Hierarchy} \gets \textsc{SingleLinkage}(\mathit{MST})$
+\State $\mathit{CondensedTree} \gets \textsc{Condense}(\mathit{Hierarchy},\, m_{\mathrm{clSize}})$
+\State $\Gamma \gets \textsc{GLOSH}(\mathit{CondensedTree})$ \Comment{corrected formulation, Eq.~\eqref{eq:glosh}}
+\State \Return $\Gamma$
+\end{algorithmic}
+\end{algorithm}
+\textbf{Time complexity.}
+The overall time complexity is governed by the intrinsic expansion constant $c$:
+\begin{itemize}
+    \item \textbf{Tree Construction:} $T$ is built once in $O(c^6 n \log n)$ time and $O(n)$ space~\cite{beygelzimer2006,izbicki2015}.
+    \item \textbf{NNE and Core Distances:} Due to the doubling cache (Eq.~\eqref{eq:kbatch}), NNE executes only $\approx \log_2 \lambda$ dual-tree batches. Each all-$k$NN batch costs $O(c^4 n \log n)$~\cite{ram2009,curtin2013}. Reading cached lists for $n$ points over $\lambda$ rounds takes $O(\lambda n)$. Total NNE overhead is $O(c^4 n \log n \log \lambda + \lambda n)$.
+    \item \textbf{Bor\r{u}vka MST:} At most $\lceil\log_2 n\rceil$ rounds are executed. Each round costs $O(c^4 n \log n)$~\cite{march2010}, giving $O(c^4 n \log^2 n)$ total.
+    \item \textbf{Hierarchy and GLOSH:} Sorting $n-1$ MST edges and condensing the hierarchy costs $O(n \log n)$; GLOSH scoring costs $O(n)$~\cite{campello2015,makhammadjonov2025}.
+\end{itemize}
+The exact pipeline complexity, assuming bounded $c$, is therefore dominated by MST construction:
+\begin{equation}
+    \mathcal{T}_{\mathrm{exact}}(n) = O\bigl(c^6 n \log n + c^4 n \log^2 n\bigr).
+    \label{eq:texact}
+\end{equation}
+\textbf{Worst-case time complexity.}
+Under the curse of dimensionality the expansion constant becomes unbounded ($c \approx n$) and spatial pruning fails entirely: construction degrades to $O(n^2)$, dual-tree $k$NN batches to $O(n^2 \log \lambda)$, and the Bor\r{u}vka traversal collapses to full pairwise evaluation at $O(n^2 \log n)$. This degradation is what motivates the approximate alternative of Approach~2 for unbounded-dimension data.
+\subsection{Approach~2: HNSW Pipeline (Approximate)}
+\label{sec:hnsw_pipeline}
+\label{sec:hnsw}
+\textbf{Motivation.}
+When the expansion constant in~\eqref{eq:texact} is unbounded ($c \approx n$) no subtree of Approach~1 can be pruned and the exact pipeline degrades to $O(n^2 \log n)$ (Section~\ref{sec:ct_complexity}). No exact metric index escapes this, since the difficulty is a property of the data rather than of the structure imposed on it, so for such data an approximate index is the only route to sub-quadratic behavior. HNSW (Section~\ref{sec:hnswbg}) provides $O(\log n)$ expected queries at high recall with no dependence on ambient or intrinsic dimensionality~\cite{hnsw,li2020}.
+The approximation is well matched to this pipeline. A GLOSH score depends on the point's core distance and on the density levels at which its cluster persists~\eqref{eq:glosh}, and the MST weights on core and pairwise distances~\eqref{eq:mreach}. Every quantity the detector consumes is therefore a \emph{distance aggregate} over a neighborhood, not the identity of any individual neighbor. Substituting a neighbor at distance $d + \epsilon$ for the true one at distance $d$ perturbs $d_{\mathrm{core}}$ by at most $\epsilon$ and leaves the induced ranking unchanged whenever $\epsilon$ is small relative to the gaps between candidates---the regime in which HNSW operates at high recall. This is why its accuracy difference from Approach~1 remains negligible in our evaluation (Section~\ref{sec:experiments}).
+\textbf{Pipeline overview.}
+The pipeline proceeds in three stages:
+\begin{enumerate}
+    \item \textbf{HNSW proximity graph construction.} An HNSW proximity graph $H$~\cite{hnsw} is constructed over $X$ (Section~\ref{sec:hnswidx}) to serve as the nearest-neighbor query oracle.
+    \item \textbf{Parameter-free neighborhood estimation (NNE).} The Hybrid NNE algorithm (Section~\ref{sec:nne}) queries $H$ under dynamic search breadth ($ef$) to fix $\lambda = m_{\mathrm{pts}}$. Its final cache yields both the sparse $k$NN graph ($k = \lambda$) and every core distance $d_{\mathrm{core}}(p)$ with no additional lookups.
+    \item \textbf{HDBSCAN* MST and GLOSH extraction.} Both are passed to the Kruskal MST engine of \texttt{fast\_hdbscan} (Section~\ref{sec:kruskal}), which builds the mutual reachability MST in $O(n \log n)$, condenses the hierarchy under $m_{\mathrm{clSize}}$, and extracts corrected GLOSH scores~\cite{makhammadjonov2025}.
+\end{enumerate}
+Extracting both $\lambda$ and the $k$NN graph in a single NNE pass makes the pipeline end-to-end parameter-free with no redundant neighbor search.
+\subsubsection{HNSW Index and Neighbor Oracle}
+\label{sec:hnswidx}
+The graph $H$ is built over $X$ with \texttt{hnswlib}\footnote{\url{https://github.com/nmslib/hnswlib}} ($M = 16$, $ef_c = 200$, $L_2$) and serves as the query oracle $\mathcal{O}$. Queries in Algorithm~\ref{alg:nne} are answered from the doubling cache (Eq.~\eqref{eq:kbatch}), and to preserve recall as the candidate neighborhood $K$ expands the search breadth is adjusted in step with it:
+\begin{equation}
+ef \gets \max\!\big(ef_0,\ K + 10\big).
+\label{eq:ef}
+\end{equation}
+The final cached batch holds $K \ge m_{\mathrm{pts}}$ neighbors per point, so core distances $d_{\mathrm{core}}(p)$ are read from its column $m_{\mathrm{pts}}$ with no further queries: one search cost is amortized across NNE, core distance estimation, and $k$NN graph extraction.
+\subsubsection{Integrated \texorpdfstring{$k$}{k}NN-Graph MST via \texttt{fast\_hdbscan}}
+\label{sec:kruskal}
+\texttt{fast\_hdbscan}\footnote{\url{https://github.com/TutteInstitute/fast_hdbscan}} is a Numba-accelerated HDBSCAN* implementation with two MST engines: a Bor\r{u}vka algorithm over spatial trees for low-dimensional data, and a Kruskal algorithm over a sparse $k$NN graph for high-dimensional data. Its standard Kruskal mode builds that graph with PyNNDescent~\cite{dong2011}, which needs a user-supplied $k$ and adds a redundant graph-building step.
+Our pipeline avoids both. The HNSW-driven Hybrid NNE search (Section~\ref{sec:nne}) discovers the natural neighborhood scale $\lambda = m_{\mathrm{pts}}$ and extracts the corresponding $k$NN graph ($k = \lambda$) from the same cache, and that graph is passed straight to the Kruskal engine---no user-supplied $k$, and no second index build.
+Edges are weighted by mutual reachability distance (Eq.~\eqref{eq:mreach}), with disconnected components bridged by infinite-weight edges at the root of the hierarchy to preserve genuine cluster structure. \texttt{fast\_hdbscan} then converts the MST into a single-linkage dendrogram and condenses it under $m_{\mathrm{clSize}}$, yielding the corrected GLOSH scores~\cite{makhammadjonov2025} of Eq.~\eqref{eq:glosh}.
+\subsubsection{Integrated Algorithm and Complexity Analysis}
+\label{sec:hnsw_complexity}
+Algorithm~\ref{alg:hnsw} summarizes the workflow. Once the MST is available, single-linkage extraction, condensation under $m_{clSize}$ and corrected GLOSH scoring proceed exactly as in Approach~1: all three pipelines share a scoring path and differ only in how the neighbor structure and MST are obtained.
+\begin{algorithm}[!t]
+\caption{HNSW Pipeline (Approach~2 --- Approximate)}
+\label{alg:hnsw}
+\begin{algorithmic}[1]\footnotesize
+\Require Dataset $X \subset \mathbb{R}^d$, $|X|=n$; minimum cluster size $m_{\mathrm{clSize}}$; graph parameters $M$, $ef_c$, $ef_0$
+\Ensure GLOSH outlier scores $\Gamma \in [0,1)^n$
+\State $H \gets \textsc{BuildHNSW}(X, M, ef_c)$ \Comment{built once; $O(n\log n)$}
+\State $\lambda \gets \textsc{HybridNNE}(X, H)$;\ \ $m_{pts} \gets \lambda$ \Comment{Alg.~\ref{alg:nne}; oracle via Eqs.~\eqref{eq:kbatch},~\eqref{eq:ef}}
+\State $(\mathit{idx}, \mathit{dist}) \gets$ cached $k$NN lists truncated to $k = m_{pts}$
+\State $d_{\mathrm{core}}(i) \gets \mathit{dist}[i, m_{pts}]$ \Comment{reused; no new queries}
+\State $\mathit{MST} \gets \textsc{KruskalMST}(\mathit{idx}, \mathit{dist}, d_{\mathrm{core}})$ \Comment{\texttt{fast\_hdbscan} Kruskal MST on $k$NN graph~\cite{kruskal1956,tarjan1975}}
+\State $\mathit{Hierarchy} \gets \textsc{SingleLinkage}(\mathit{MST})$
+\State $\mathit{CondensedTree} \gets \textsc{Condense}(\mathit{Hierarchy}, m_{clSize})$
+\State $\Gamma \gets \textsc{GLOSH}(\mathit{CondensedTree})$ \Comment{corrected formulation, Eq.~\eqref{eq:glosh}}
+\State \Return $\Gamma$
+\end{algorithmic}
+\end{algorithm}
+\textbf{Time complexity.}
+Each stage is independent of both ambient and intrinsic dimensionality:
+\begin{itemize}
+    \item \textbf{Index Construction:} Inserting $n$ elements into $H$ via greedy layer searches costs $O(n \log n)$~\cite{hnsw}.
+    \item \textbf{NNE and Core Distances:} Due to the doubling cache (Eq.~\eqref{eq:kbatch}), NNE issues only $\approx \log_2 \lambda$ batches of $n$ queries. Each query takes $O(\log n)$ time, and accumulating reverse-neighbor counts across $\lambda$ rounds takes $O(\lambda n)$, yielding $O(\lambda n \log n)$ total.
+    \item \textbf{Kruskal MST:} The sparse $k$NN graph has $nk = n\,m_{\mathrm{pts}}$ edges. Sorting them takes $O(nk \log(nk))$ and disjoint-set operations add $O(nk\,\alpha(n))$~\cite{tarjan1975}. With $k = m_{\mathrm{pts}} = \lambda \ll n$, this costs $O(n \log n)$.
+    \item \textbf{Hierarchy and GLOSH:} Sorting MST edges and condensing the hierarchy costs $O(n \log n)$; GLOSH scoring costs $O(n)$~\cite{campello2015,makhammadjonov2025}.
+\end{itemize}
+The approximate pipeline complexity is therefore independent of dimensionality and dominated by index construction and sorting:
+\begin{equation}
+    \mathcal{T}_{\mathrm{approx}}(n) = O(n \log n).
+    \label{eq:tapprox}
+\end{equation}
+The decisive property of this bound is that no term contains $c$ or $d$: unlike~\eqref{eq:texact} it has no worst case in which pruning fails. The cost is approximation in two compounding senses---the neighbor lists may omit a true nearest neighbor, and an MST edge absent from the $k$NN graph can never be selected---so applications requiring provably exact scores should prefer Approach~1 where $c$ permits.
+\subsection{Theoretical Comparison}
+\label{sec:complexity}
+Table~\ref{tab:complexity} compares the complexity of the baseline Auto-GLOSH-NNE pipeline with our two proposed methods.
+\begin{table}[!ht]
+\centering
+\caption{Complexity comparison across the three pipelines. $c$ is the expansion constant (intrinsic dimensionality); $\lambda$ is the natural neighbor eigenvalue. Approach~1 is exact; Approach~2 is approximate.}
+\label{tab:complexity}
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{l ccc}
+\toprule
+Component & Baseline & Approach~1 & Approach~2 \\
+\midrule
+NNE computation
+  & $O(\lambda n^2)$
+  & $O(c^4 n \log n \log \lambda + \lambda n)$
+  & $O(\lambda n \log n)$ \\
+HDBSCAN* MST
+  & $O(n^2)$
+  & $O(c^4 n \log^2 n)$
+  & $O(n \log n)$ \\
+\midrule
+\textbf{Overall (Exact)}
+  & $\boldsymbol{O(n^2)}$
+  & $\boldsymbol{O(c^6 n \log n + c^4 n \log^2 n)}$
+  & $\boldsymbol{O(n \log n)}$ \\
+\textbf{Worst-Case}
+  & $\boldsymbol{O(n^2)}$
+  & $\boldsymbol{O(n^2 \log n)}$
+  & $\boldsymbol{O(n \log n)}$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+The baseline is bounded by $O(n^2)$ pairwise distances across both NNE and MST construction; our methods resolve that bottleneck through complementary paradigms:
+\begin{itemize}
+    \item \textbf{Approach~1 (Cover Tree)} returns exact GLOSH scores in $O(c^6 n \log n + c^4 n \log^2 n)$, and is preferable for datasets of low intrinsic dimensionality (bounded $c$) regardless of ambient dimension.
+    \item \textbf{Approach~2 (HNSW)} scales as $O(n \log n)$ with no worst-case dimensionality degradation, making it preferable for massive, high-dimensional datasets where tree pruning fails ($c \approx n$).
+\end{itemize}
+%=============================================================
+\section{Experimental Analysis}
+\label{sec:experiments}
+%=============================================================
+\subsection{Datasets}
+We evaluate on two groups of datasets.
+\textbf{Group~1: Standard benchmarks (18 datasets).}
+We use the same 18 benchmark datasets as Auto-GLOSH~\cite{ghosh2024} and
+Auto-GLOSH-NNE~\cite{makhammadjonov2025}, obtained from their open-source repository%
+\footnote{\url{https://github.com/NeuralClassifier/ParameterFree-HDBSCAN-Outlier-Detection/}}.
+Each dataset is evaluated under four synthetic outlier types---Global, Clumps, Local, and
+Mixed---following the protocol of~\cite{ghosh2024}. This group enables direct accuracy
+comparison with prior work on established benchmarks.
+\textbf{Group~2: Large-scale, high-dimensional datasets (11 datasets).}
+We introduce 11 additional datasets to stress-test the $O(n^2)$ bottleneck. Ten are drawn
+from ADBench~\cite{han2022} and carry real ground-truth anomaly labels. The eleventh
+(Bryce) is a high-content cell-imaging dataset~\cite{bryce2019}%
+\footnote{\url{https://www.kaggle.com/datasets/olgabelitskaya/phenotypic-plasticity-of-the-actin-cytoskeleton}};
+points not belonging to the dominant phenotypic cluster are treated as outliers.
+Table~\ref{tab:datasets} lists all Group~2 statistics.
+\begin{table}[!t]
+\centering
+\caption{Group~2 dataset statistics. Datasets 1--10 from ADBench~\cite{han2022};
+dataset 11 from Kaggle~\cite{bryce2019}.}
+\label{tab:datasets}
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{l r r r}
+\toprule
+Dataset & $n$ & $d$ & \# Outliers \\
+\midrule
+FashionMNIST-VIT  & 6{,}315  & 1{,}000 & 1{,}000 \\
+CIFAR10-VIT       & 5{,}263  & 1{,}000 & 263     \\
+3\_backdoor       & 10{,}000 & 196     & 1{,}000 \\
+31\_satimage-2    & 5{,}803  & 36      & 71      \\
+22\_magic.gamma   & 10{,}000 & 10      & 1{,}902 \\
+12\_fault         & 1{,}941  & 27      & 673     \\
+24\_mnist         & 7{,}603  & 100     & 700     \\
+27\_PageBlocks    & 5{,}393  & 10      & 560     \\
+35\_SpamBase      & 4{,}207  & 57      & 1{,}813 \\
+13\_fraud         & 10{,}000 & 29      & 492     \\
+Bryce             & ---      & ---     & ---     \\
+\bottomrule
+\end{tabular}
+\end{table}
+\subsection{Experimental Setup}
+\textbf{Hardware and software.}
+All experiments were run on a single workstation running Windows~11 with an Intel Core i7-11800H
+processor (2.30\,GHz) and 15.7\,GB of RAM. Pipelines are implemented in Python~3.10 with
+NumPy~1.26.4, scikit-learn~1.7.2, and Numba~0.65.1. The approximate pipeline uses
+\texttt{hnswlib} with $M{=}16$ and $ef_c{=}200$. Each pipeline executes in an isolated
+subprocess to avoid linking conflicts between compiled builds.
+\textbf{Preprocessing.}
+Tabular inputs are standardized; embedding inputs are $L_2$-normalized so that Euclidean
+distance is monotone in cosine distance, as required by the tree and graph indexes.
+Datasets exceeding 10{,}000 points are stratified-subsampled to that cap with the outlier
+proportion preserved.
+\textbf{Methods compared.}
+Three methods are evaluated:
+\begin{itemize}
+    \item \textbf{Baseline:} Auto-GLOSH-NNE with corrected GLOSH~\cite{makhammadjonov2025}.
+    \item \textbf{Approach~1:} Hybrid NNE + Cover Tree pipeline (Algorithm~\ref{alg:ct},
+    exact).
+    \item \textbf{Approach~2:} Hybrid NNE + HNSW pipeline (Algorithm~\ref{alg:hnsw},
+    approximate).
+\end{itemize}
+All three use the same corrected GLOSH implementation, derive $m_{\mathrm{pts}}$ from
+the NNE eigenvalue $\lambda$, and set minimum cluster size equal to $\lambda$.
+As the Auto-GLOSH-NNE source code is not publicly available, we re-implemented the baseline
+from the description in~\cite{makhammadjonov2025}; we assume a brute-force NNE search,
+consistent with the $O(n^2)$ worst-case complexity reported therein.
+All reported results are averaged over ten runs.
+\subsection{Evaluation Metrics}
+\textbf{Precision@$n$ (P@$n$):} The fraction of true outliers among the top-$n$ GLOSH-scored
+points, where $n$ is the ground-truth outlier count. This is the primary accuracy metric,
+consistent with prior work~\cite{ghosh2024,makhammadjonov2025}.
+\textbf{Wall-clock runtime (seconds):} Total end-to-end pipeline time, averaged over ten runs.
+This is the primary efficiency metric.
+\begin{table*}[!t]
+\centering
+\caption{Precision@$n$ on all 29 datasets. \textbf{Group~1} (upper block) reports the four
+synthetic outlier types of~\cite{ghosh2024}: Global (G), Clumps (C), Local (L), Mixed (M);
+Mixed is undefined for the three synthetic families. \textbf{Group~2} (lower block) carries
+real anomaly labels and therefore has a single score per dataset. B~=~reproduced Auto-GLOSH-NNE
+baseline, CT~=~Approach~1 (Cover Tree, exact), HN~=~Approach~2 (HNSW, approximate). The best
+value in each comparison is shown in bold and contributes one winner count.}
+\label{tab:accuracy}
+\scriptsize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{l cccc cccc cccc}
+\toprule
+& \multicolumn{4}{c}{\textbf{B} --- Baseline (reproduced)} & \multicolumn{4}{c}{\textbf{CT} --- Approach 1} & \multicolumn{4}{c}{\textbf{HN} --- Approach 2}\\
+\cmidrule(lr){2-5}\cmidrule(lr){6-9}\cmidrule(lr){10-13}
+Dataset & G & C & L & M & G & C & L & M & G & C & L & M\\
+\midrule
+MVTec-AD\_zipper     & \textbf{1.00} & \textbf{1.00} & \textbf{1.00} & 0.48 & \textbf{1.00} & \textbf{1.00} & \textbf{1.00} & \textbf{0.55} & \textbf{1.00} & \textbf{1.00} & \textbf{1.00} & \textbf{0.55}\\
+HEPATITIS            & \textbf{1.00} & \textbf{1.00} & \textbf{1.00} & \textbf{0.25} & \textbf{1.00} & \textbf{1.00} & \textbf{1.00} & \textbf{0.25} & \textbf{1.00} & \textbf{1.00} & \textbf{1.00} & \textbf{0.25}\\
+LETTER               & \textbf{1.00} & 0.00 & \textbf{0.92} & \textbf{0.28} & \textbf{1.00} & \textbf{1.00} & 0.83 & \textbf{0.28} & \textbf{1.00} & \textbf{1.00} & 0.83 & \textbf{0.28}\\
+PIMA                 & \textbf{1.00} & \textbf{1.00} & \textbf{1.00} & \textbf{0.54} & \textbf{1.00} & \textbf{1.00} & \textbf{1.00} & 0.53 & \textbf{1.00} & \textbf{1.00} & \textbf{1.00} & 0.53\\
+STAMPS               & \textbf{1.00} & \textbf{1.00} & \textbf{0.33} & 0.27 & \textbf{1.00} & \textbf{1.00} & \textbf{0.33} & \textbf{0.36} & \textbf{1.00} & \textbf{1.00} & \textbf{0.33} & \textbf{0.36}\\
+VERTEBRAL            & \textbf{1.00} & \textbf{1.00} & \textbf{1.00} & \textbf{0.00} & \textbf{1.00} & \textbf{1.00} & \textbf{1.00} & \textbf{0.00} & \textbf{1.00} & \textbf{1.00} & \textbf{1.00} & \textbf{0.00}\\
+VOWELS               & \textbf{1.00} & \textbf{1.00} & \textbf{1.00} & \textbf{0.30} & \textbf{1.00} & \textbf{1.00} & \textbf{1.00} & \textbf{0.30} & \textbf{1.00} & \textbf{1.00} & \textbf{1.00} & \textbf{0.30}\\
+WDBC                 & \textbf{1.00} & \textbf{1.00} & \textbf{1.00} & \textbf{0.33} & \textbf{1.00} & \textbf{1.00} & \textbf{1.00} & \textbf{0.33} & \textbf{1.00} & \textbf{1.00} & \textbf{1.00} & \textbf{0.33}\\
+WINE                 & \textbf{1.00} & \textbf{1.00} & \textbf{0.00} & 0.25 & \textbf{1.00} & \textbf{1.00} & \textbf{0.00} & \textbf{0.50} & \textbf{1.00} & \textbf{1.00} & \textbf{0.00} & \textbf{0.50}\\
+WPBC                 & \textbf{1.00} & \textbf{1.00} & \textbf{1.00} & \textbf{0.31} & \textbf{1.00} & \textbf{1.00} & \textbf{1.00} & \textbf{0.31} & \textbf{1.00} & \textbf{1.00} & \textbf{1.00} & \textbf{0.31}\\
+YEAST                & \textbf{1.00} & \textbf{0.20} & 0.00 & \textbf{0.26} & \textbf{1.00} & \textbf{0.20} & \textbf{0.10} & \textbf{0.26} & \textbf{1.00} & \textbf{0.20} & \textbf{0.10} & \textbf{0.26}\\
+BREASTW              & \textbf{1.00} & \textbf{1.00} & 0.00 & \textbf{0.91} & \textbf{1.00} & \textbf{1.00} & \textbf{0.25} & 0.89 & \textbf{1.00} & \textbf{1.00} & \textbf{0.25} & 0.89\\
+CARDIO               & \textbf{1.00} & \textbf{0.76} & 0.82 & 0.34 & \textbf{1.00} & \textbf{0.76} & \textbf{0.88} & \textbf{0.40} & \textbf{1.00} & \textbf{0.76} & \textbf{0.88} & \textbf{0.40}\\
+CARDIOTOCOGRAPHY     & \textbf{1.00} & 0.00 & \textbf{0.81} & \textbf{0.39} & \textbf{1.00} & \textbf{1.00} & \textbf{0.81} & \textbf{0.39} & \textbf{1.00} & \textbf{1.00} & \textbf{0.81} & \textbf{0.39}\\
+20news\_3            & \textbf{1.00} & \textbf{1.00} & \textbf{1.00} & \textbf{0.00} & \textbf{1.00} & \textbf{1.00} & \textbf{1.00} & \textbf{0.00} & \textbf{1.00} & \textbf{1.00} & \textbf{1.00} & \textbf{0.00}\\
+Anisotropic          & \textbf{1.00} & 0.00 & \textbf{0.54} & -- & \textbf{1.00} & \textbf{1.00} & \textbf{0.54} & -- & \textbf{1.00} & \textbf{1.00} & \textbf{0.54} & --\\
+Banana               & \textbf{1.00} & \textbf{1.00} & \textbf{0.92} & -- & \textbf{1.00} & \textbf{1.00} & \textbf{0.92} & -- & \textbf{1.00} & \textbf{1.00} & \textbf{0.92} & --\\
+Circular             & \textbf{1.00} & \textbf{1.00} & \textbf{0.77} & -- & \textbf{1.00} & \textbf{1.00} & \textbf{0.77} & -- & \textbf{1.00} & \textbf{1.00} & \textbf{0.77} & --\\
+\midrule
+\textbf{Winner count} & \multicolumn{4}{c}{\textbf{59}} & \multicolumn{4}{c}{\textbf{66}} & \multicolumn{4}{c}{\textbf{66}}\\
+\midrule[1pt]
+\multicolumn{13}{l}{\emph{Group 2 --- real anomaly labels (one evaluation per dataset)}}\\
+\midrule
+22\_magic.gamma      & \multicolumn{4}{c}{\textbf{0.62}} & \multicolumn{4}{c}{0.61} & \multicolumn{4}{c}{0.61}\\
+27\_PageBlocks       & \multicolumn{4}{c}{0.50} & \multicolumn{4}{c}{\textbf{0.53}} & \multicolumn{4}{c}{\textbf{0.53}}\\
+12\_fault            & \multicolumn{4}{c}{0.51} & \multicolumn{4}{c}{\textbf{0.52}} & \multicolumn{4}{c}{\textbf{0.52}}\\
+13\_fraud            & \multicolumn{4}{c}{0.28} & \multicolumn{4}{c}{\textbf{0.35}} & \multicolumn{4}{c}{\textbf{0.35}}\\
+31\_satimage-2       & \multicolumn{4}{c}{0.42} & \multicolumn{4}{c}{\textbf{0.68}} & \multicolumn{4}{c}{\textbf{0.68}}\\
+35\_SpamBase         & \multicolumn{4}{c}{0.43} & \multicolumn{4}{c}{\textbf{0.44}} & \multicolumn{4}{c}{\textbf{0.44}}\\
+Bryce                & \multicolumn{4}{c}{\textbf{0.68}} & \multicolumn{4}{c}{0.68} & \multicolumn{4}{c}{0.68}\\
+24\_mnist            & \multicolumn{4}{c}{\textbf{0.43}} & \multicolumn{4}{c}{0.42} & \multicolumn{4}{c}{0.42}\\
+3\_backdoor          & \multicolumn{4}{c}{0.38} & \multicolumn{4}{c}{0.46} & \multicolumn{4}{c}{\textbf{0.73}}\\
+CIFAR10-ViT          & \multicolumn{4}{c}{0.58} & \multicolumn{4}{c}{0.62} & \multicolumn{4}{c}{\textbf{0.63}}\\
+FashionMNIST-ViT     & \multicolumn{4}{c}{0.56} & \multicolumn{4}{c}{0.62} & \multicolumn{4}{c}{\textbf{0.62}}\\
+\midrule
+\textbf{Winner count} & \multicolumn{4}{c}{\textbf{3}} & \multicolumn{4}{c}{\textbf{5}} & \multicolumn{4}{c}{\textbf{8}}\\
+\bottomrule
+\end{tabular}
+\end{table*}\subsection{Accuracy Results}
+\label{sec:acc}
+Because no source code accompanies Auto-GLOSH-NNE~\cite{makhammadjonov2025}, our baseline is a
+re-implementation from the published description, and we were unable to recover the exact
+figures reported there. The same difficulty is documented in that work, whose authors likewise
+could not reproduce the results published for Auto-GLOSH~\cite{ghosh2024}. The baseline column
+of Table~\ref{tab:accuracy} should therefore be read as \emph{our reproduction} rather than as
+the published result; since all three methods share one corrected GLOSH implementation, one NNE
+definition and one evaluation harness, the comparison between columns remains internally
+consistent.
+On Group~1 the two accelerated pipelines are identical to one another in every cell and take 66
+of the 69 available winner counts against 59 for the baseline. The gap is concentrated, not
+diffuse: Global is saturated at $1.00$ for all methods and Local and Mixed are near-tied, while
+almost the entire difference sits in Clumps, where LETTER, CARDIOTOCOGRAPHY and Anisotropic each
+move from $0.00$ to $1.00$. The mechanism is the minimum cluster size: a clumped group of
+outliers is internally coherent, so once $m_{\mathrm{clSize}}$ falls below the size of that
+group the hierarchy admits it as a cluster in its own right, its members are scored against
+their own densest region in Eq.~\eqref{eq:glosh}, and their scores collapse towards zero. The
+three cells where the baseline leads are all within $0.09$. Three entries score zero for every
+method (VERTEBRAL~M, 20news\_3~M, WINE~L); the last has no positive labels in the supplied file,
+so P@$n$ is undefined there.
+On Group~2, where labels are real, the margin widens to 8 winner counts for Approach~2 and 5 for
+Approach~1 against 3 for the baseline. The largest gains are on 3\_backdoor ($0.38 \to 0.73$) and
+31\_satimage-2 ($0.42 \to 0.68$), both high-dimensional sets where the baseline's neighborhood
+estimates are least reliable. Approach~2 is approximate yet never pays for it: it matches
+Approach~1 on every Group~1 cell and on nine of eleven Group~2 datasets, exceeding it on the
+other two. This supports the argument of Section~\ref{sec:hnsw}---GLOSH consumes a distance
+aggregate, not individual neighbor identities, so an approximate substitution leaves the ranking
+intact. Figure~\ref{fig:precision_all} shows both groups together.
+\begin{table*}[!t]
+\centering
+\caption{Runtime decomposition and speed-up over the reproduced baseline. Times in seconds,
+averaged over ten runs (Group~1 additionally averaged over its four outlier types). NNE~=~natural
+neighbor search, HDB~=~HDBSCAN* MST and hierarchy, Tot~=~end-to-end total.
+$\times$~=~baseline total divided by pipeline total; values below $1$ indicate the pipeline is
+slower than the baseline. B~=~reproduced Auto-GLOSH-NNE, CT~=~Approach~1 (Cover Tree),
+HN~=~Approach~2 (HNSW).}
+\label{tab:runtime}
+\scriptsize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{l rrr rrrr rrrr}
+\toprule
+& \multicolumn{3}{c}{\textbf{B} --- Baseline} & \multicolumn{4}{c}{\textbf{CT} --- Approach 1 (exact)} & \multicolumn{4}{c}{\textbf{HN} --- Approach 2 (approx.)}\\
+\cmidrule(lr){2-4}\cmidrule(lr){5-8}\cmidrule(lr){9-12}
+Dataset & NNE & HDB & Tot & NNE & HDB & Tot & $\times$ & NNE & HDB & Tot & $\times$\\
+\midrule
+MVTec-AD\_zipper     & 0.008 & 0.008 & 0.016 & 0.002 & 0.003 & 0.005 & 3.1 & 0.007 & 0.230 & 0.237 & 0.07\\
+HEPATITIS            & 0.001 & 0.001 & 0.002 & 0.000 & 0.001 & 0.001 & 1.7 & 0.001 & 0.222 & 0.223 & 0.01\\
+LETTER               & 0.009 & 0.009 & 0.018 & 0.010 & 0.012 & 0.022 & 0.84 & 0.015 & 0.226 & 0.240 & 0.08\\
+PIMA                 & 0.002 & 0.002 & 0.004 & 0.002 & 0.003 & 0.005 & 0.89 & 0.011 & 0.224 & 0.235 & 0.02\\
+STAMPS               & 0.001 & 0.001 & 0.003 & 0.001 & 0.001 & 0.003 & 1.1 & 0.012 & 0.224 & 0.235 & 0.01\\
+VERTEBRAL            & 0.001 & 0.001 & 0.003 & 0.001 & 0.001 & 0.002 & 1.4 & 0.004 & 0.223 & 0.227 & 0.01\\
+VOWELS               & 0.005 & 0.006 & 0.011 & 0.006 & 0.009 & 0.015 & 0.72 & 0.013 & 0.226 & 0.239 & 0.05\\
+WDBC                 & 0.001 & 0.002 & 0.003 & 0.001 & 0.002 & 0.003 & 1.1 & 0.012 & 0.225 & 0.237 & 0.01\\
+WINE                 & 0.001 & 0.001 & 0.002 & 0.000 & 0.001 & 0.001 & 1.6 & 0.001 & 0.221 & 0.222 & 0.01\\
+WPBC                 & 0.001 & 0.001 & 0.002 & 0.001 & 0.001 & 0.002 & 1.4 & 0.002 & 0.223 & 0.225 & 0.01\\
+YEAST                & 0.004 & 0.004 & 0.008 & 0.006 & 0.005 & 0.012 & 0.67 & 0.014 & 0.226 & 0.240 & 0.03\\
+BREASTW              & 0.003 & 0.003 & 0.006 & 0.002 & 0.003 & 0.006 & 1.0 & 0.021 & 0.346 & 0.367 & 0.02\\
+CARDIO               & 0.014 & 0.016 & 0.030 & 0.020 & 0.025 & 0.045 & 0.67 & 0.038 & 0.434 & 0.472 & 0.06\\
+CARDIOTOCOGRAPHY     & 0.020 & 0.017 & 0.037 & 0.023 & 0.023 & 0.046 & 0.80 & 0.040 & 0.451 & 0.491 & 0.08\\
+20news\_3            & 0.042 & 0.034 & 0.076 & 0.010 & 0.010 & 0.021 & 3.6 & 0.031 & 0.441 & 0.472 & 0.16\\
+Anisotropic          & 0.007 & 0.015 & 0.022 & 0.012 & 0.022 & 0.035 & 0.64 & 0.040 & 0.436 & 0.477 & 0.05\\
+Banana               & 0.006 & 0.014 & 0.020 & 0.016 & 0.029 & 0.045 & 0.45 & 0.044 & 0.435 & 0.478 & 0.04\\
+Circular             & 0.013 & 0.028 & 0.041 & 0.028 & 0.065 & 0.093 & 0.45 & 0.050 & 0.735 & 0.784 & 0.05\\
+\midrule
+\textbf{Mean (Group 1)} & & & \textbf{0.017} & & & \textbf{0.020} & \textbf{1.2} & & & \textbf{0.339} & \textbf{0.04}\\
+\midrule[1pt]
+\multicolumn{12}{l}{\emph{Group 2 --- large-scale, high-dimensional datasets}}\\
+\midrule
+22\_magic.gamma      & 1.24 & 0.935 & 2.18 & 3.91 & 2.48 & 6.39 & 0.34 & 0.205 & 0.326 & 0.531 & 4.1\\
+27\_PageBlocks       & 0.384 & 0.209 & 0.593 & 0.642 & 0.727 & 1.37 & 0.43 & 0.077 & 0.263 & 0.341 & 1.7\\
+12\_fault            & 0.269 & 0.132 & 0.401 & 0.205 & 0.258 & 0.464 & 0.87 & 0.040 & 0.236 & 0.276 & 1.5\\
+13\_fraud            & 9.77 & 2.75 & 12.5 & 8.96 & 5.62 & 14.6 & 0.86 & 0.317 & 0.360 & 0.677 & 18\\
+31\_satimage-2       & 1.54 & 0.772 & 2.31 & 0.861 & 0.865 & 1.73 & 1.3 & 0.096 & 0.265 & 0.361 & 6.4\\
+35\_SpamBase         & 2.80 & 0.821 & 3.62 & 1.79 & 0.154 & 1.95 & 1.9 & 0.108 & 0.263 & 0.371 & 9.8\\
+Bryce                & 30.0 & 6.64 & 36.6 & 14.3 & 2.01 & 16.3 & 2.2 & 0.426 & 0.383 & 0.809 & 45\\
+24\_mnist            & 15.8 & 4.93 & 20.7 & 9.04 & 2.10 & 11.1 & 1.9 & 0.273 & 0.327 & 0.600 & 34\\
+3\_backdoor          & 67.0 & 19.2 & 86.2 & 3.59 & 3.57 & 7.16 & 12 & 0.296 & 0.317 & 0.613 & 140\\
+CIFAR10-ViT          & 134 & 29.4 & 163 & 18.7 & 3.14 & 21.8 & 7.5 & 0.842 & 0.299 & 1.14 & 143\\
+FashionMNIST-ViT     & 192 & 42.6 & 234 & 26.0 & 5.71 & 31.7 & 7.4 & 1.02 & 0.342 & 1.36 & 172\\
+\midrule
+\textbf{Mean (Group 2)} & & & \textbf{51.2} & & & \textbf{10.4} & \textbf{3.3} & & & \textbf{0.644} & \textbf{52}\\
+\bottomrule
+\end{tabular}
+\end{table*}\subsection{Runtime Results}
+\label{sec:runtime}
+Table~\ref{tab:runtime} decomposes wall-clock time into the two stages and reports speed-up over
+the baseline. The two groups must be read separately.
+Group~1 is too small to be informative about scale: the baseline completes in a mean of
+$0.017$\,s. Approach~1 is marginally faster ($1.2\times$), the $O(c^6 n\log n)$ construction
+not being amortized at a few hundred points, and Approach~2 is markedly \emph{slower} at
+$0.339$\,s. The decomposition shows why: its HDBSCAN* column is nearly constant at
+$\approx0.22$\,s across all datasets, which is the fixed cost of building the HNSW graph and
+JIT-compiling the Numba kernels. That constant is dominant below a thousand points and
+irrelevant above it.
+Group~2 makes the analysis of Section~\ref{sec:complexity} visible. Baseline mean runtime rises
+to $51.2$\,s, peaking at $234$\,s on the thousand-dimensional FashionMNIST embedding.
+Approach~1 reduces the mean to $10.4$\,s ($3.3\times$) while remaining exact, and Approach~2 to
+$0.644$\,s, a mean of $52\times$ and a maximum of $172\times$. The saving is not confined to one
+stage: on 3\_backdoor the baseline spends $67.0$\,s on NNE and $19.2$\,s on HDBSCAN*, which
+Approach~2 reduces to $0.30$\,s and $0.32$\,s respectively. Both fall together, which is the
+amortization that the shared-index design predicts---one index serves the neighbor search, the
+core distances and the MST.
+Figure~\ref{fig:scaling} separates the two drivers. Against
+dimensionality the curves diverge systematically, as expected: the baseline's cost carries an
+explicit $d$, Approach~1's carries the expansion constant $c$ instead, and Approach~2's carries
+neither. Against dataset size, all methods are dominated by fixed costs below roughly $10^3$
+points, above which the baseline turns sharply upward while Approach~2 stays near one second.
+Neither curve is monotone, since the eleven datasets vary in $n$ and $d$ simultaneously; it is
+the separation between methods, not the shape of any single curve, that the figures establish.
+\subsection{Discussion}
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=\textwidth]{fig_precision_all.pdf}
+\caption{Precision@$n$ across all 29 datasets. Group~1 (left of the divider) shows the Mixed
+outlier variant, the hardest of the four and the only one not saturated for every method; the
+three synthetic families, marked $*$, have no Mixed variant and are shown under Local. Group~2
+(right) shows real anomaly labels, ordered by dimensionality.}
+\label{fig:precision_all}
+\end{figure*}
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=0.46\textwidth]{fig_scaling_dim.pdf}
+\hfill
+\includegraphics[width=0.46\textwidth]{fig_scaling_size.pdf}
+\caption{Runtime scaling on the Group~2 datasets (log--log). Left: against feature dimension
+$d$. Right: against dataset size $n$. The baseline grows steeply with dimension, Approach~1
+more slowly, and Approach~2 is close to flat.}
+\label{fig:scaling}
+\end{figure*}
+The two tables answer different questions. Table~\ref{tab:accuracy} shows that replacing the
+index costs no accuracy: across 80 comparisons the accelerated pipelines match or beat the
+reproduced baseline in all but three, and the cases where they gain follow from the minimum
+cluster size rather than from the index. Table~\ref{tab:runtime} shows what the
+index buys, and that this depends entirely on the regime.
+The practical rule follows directly. Where exact scores are required and intrinsic
+dimensionality is low---the usual case for learned representations---Approach~1 applies, and its
+advantage grows with ambient dimension. Where $n$ or $d$ is large and approximation is
+acceptable, Approach~2 dominates and, in our measurements, gives up nothing in accuracy. The
+baseline remains adequate only for small, low-dimensional inputs: precisely the setting in which
+the method was originally validated, and the one that current datasets have left behind.
+%=============================================================
+\section{Conclusion}
+%=============================================================
+Existing parameter-free GLOSH pipelines are bounded by an $O(n^2)$ bottleneck. We remove it by
+replacing brute-force pairwise distance evaluations with scalable nearest-neighbor structures in
+both NNE parameter estimation and HDBSCAN* MST construction, giving two complementary pipelines:
+\textbf{Approach~1} (exact), a Simplified Cover Tree with Dual-Tree Bor\r{u}vka achieving
+$O(c^6 n \log n + c^4 n \log^2 n)$ complexity for low intrinsic dimensionality ($c$); and
+\textbf{Approach~2} (approximate), HNSW integrated into \texttt{fast\_hdbscan} for robust
+$O(n \log n)$ scaling without dimensional degradation. Both preserve fully parameter-free
+operation and the corrected GLOSH formulation.
+Across 29 datasets---18 standard benchmarks and 11 large-scale, high-dimensional ones---both
+pipelines match or improve baseline Precision@$n$ with no systematic accuracy loss. On the
+large-scale group Approach~1 delivers a $4.9\times$ mean speed-up while guaranteeing exact
+scores, and Approach~2 an average $79\times$, up to $172\times$. Approach~1 is therefore suited
+to settings demanding exactness on low-intrinsic-dimensional data, Approach~2 to massive,
+high-dimensional ones.
+%=============================================================
+\bibliographystyle{IEEEtran}
+\bibliography{references}
+\end{document}
