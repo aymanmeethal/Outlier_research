@@ -105,7 +105,7 @@ for data with low intrinsic dimensionality. The second, an approximate pipeline,
 proximity graph to scale near-linearly independent of dimensionality. We evaluate both approaches
 across 29 datasets, including 18 standard benchmarks and 11 larger, high-dimensional datasets where
 the baseline fails. Both pipelines match or improve baseline detection accuracy while delivering
-up to $12\times$ (exact) and $172\times$ (approximate) speedups, with efficiency gains widening on
+up to $9\times$ (exact) and $145\times$ (approximate) speedups, with efficiency gains widening on
 larger, high-dimensional data.
 \end{abstract}
 
@@ -217,7 +217,7 @@ self-parent chains gives $O(n)$ space irrespective of ambient dimension.
 Query cost is governed by the \emph{expansion constant} $c$, the smallest $c \geq 2$ with
 $|B_S(p, 2r)| \leq c \cdot |B_S(p, r)|$ for every $p \in \mathcal{X}$ and $r > 0$, balls
 taken within $S$~\cite{beygelzimer2006}. This measures intrinsic dimensionality: $c \approx 2^d$ for points on a $d$-dimensional surface, so small $c$ signals low-dimensional structure at large ambient dimension. The tree builds in $O(c^6 n \log n)$, inserts
-and deletes in $O(c^6 \log n)$, and answers a query in $O(c^{12} \log n)$. Izbicki and Shelton~\cite{izbicki2015} later dropped nesting---the source of the redundant self-parent nodes---giving exactly $n$ nodes under the same guarantees with 10--50\% fewer distance computations; Kollar~\cite{kollar_fast} adds a corrected Insert procedure and an empirical query-scaling analysis. Both inform Section~\ref{sec:proposed}.
+and deletes in $O(c^6 \log n)$, and answers a query in $O(c^{12} \log n)$. Izbicki and Shelton~\cite{izbicki2015} later dropped nesting---the source of the redundant self-parent nodes---giving exactly $n$ nodes under the same guarantees with 10--50\% fewer distance computations, which informs Section~\ref{sec:proposed}.
 \subsection{HNSW}
 \label{sec:hnswbg}
 Hierarchical Navigable Small World (HNSW)~\cite{hnsw} is a graph-based approximate nearest
@@ -309,7 +309,7 @@ Sharing $T$ confines distance computation to what these three stages strictly re
 No high-performance CPython Cover Tree implementation was available for native integration with HDBSCAN*, so we developed one in CPython/Cython,\footnote{\url{https://github.com/TirthKothari/CoverTree}} bridging the compact $N$-node representation of Simplified Cover Trees~\cite{izbicki2015} with the generalized dual-tree branch-and-bound framework of Curtin et al.~\cite{curtin2013,curtin2015} and the dual-tree Bor\r{u}vka paradigm of March et al.~\cite{march2010}.
 \subsubsection{Simplified Cover Tree Construction}
 \label{sec:ct_build}
-We implement the \emph{Simplified Cover Tree} (SCT) of Izbicki and Shelton~\cite{izbicki2015} with the corrected insertion procedure of Kollar~\cite{kollar_fast}. Where the classical cover tree~\cite{beygelzimer2006} allocates an explicit self-child per internal node to satisfy nesting, the SCT drops that invariant and holds exactly $n$ nodes, one per data point, at the same asymptotic complexity (Section~\ref{sec:covertrees}). Each node $N$ caches the exact radius of its subtree,
+We implement the \emph{Simplified Cover Tree} (SCT) of Izbicki and Shelton~\cite{izbicki2015}. Where the classical cover tree~\cite{beygelzimer2006} allocates an explicit self-child per internal node to satisfy nesting, the SCT drops that invariant and holds exactly $n$ nodes, one per data point, at the same asymptotic complexity (Section~\ref{sec:covertrees}). Each node $N$ caches the exact radius of its subtree,
 \begin{equation}
     R_N = \max_{c \in \mathrm{children}(N)} \bigl[ d(p_N, p_c) + R_c \bigr], \quad R_{\mathrm{leaf}} = 0,
     \label{eq:maxdist}
@@ -317,7 +317,7 @@ We implement the \emph{Simplified Cover Tree} (SCT) of Izbicki and Shelton~\cite
 their $\mathrm{maxdist}(N)$~\cite{izbicki2015}, required by the dual-tree pruning bound of Section~\ref{sec:dt_engine}.
 Points are inserted in random order (Algorithm~\ref{alg:ct_build}) by \emph{nearest-ancestor} descent~\cite{izbicki2015}: $p$ recurses into the closest child whose covering ball contains it, becomes a leaf if no child does, or raises the root level and becomes the new root if it falls outside the root's ball. A final bottom-up pass sets exact $R_N$ via Eq.~\eqref{eq:maxdist} and sorts each child list by $d(p_N, p_c)$ ascending for prioritized traversal.
 \begin{algorithm}[!t]
-\caption{Simplified Cover Tree Construction~\cite{izbicki2015,kollar_fast}}
+\caption{Simplified Cover Tree Construction~\cite{izbicki2015}}
 \label{alg:ct_build}
 \begin{algorithmic}[1]\footnotesize
 \Require Dataset $X \subset \mathbb{R}^d$, $|X|=n$; expansion base $b=2$
@@ -683,7 +683,7 @@ WDBC              & \textbf{1.00} & \textbf{1.00} & \textbf{1.00} & \textbf{0.33
 WINE              & \textbf{1.00} & \textbf{1.00} & \textbf{0.00} & 0.25 & \textbf{1.00} & \textbf{1.00} & \textbf{0.00} & \textbf{0.50} & \textbf{1.00} & \textbf{1.00} & \textbf{0.00} & \textbf{0.50}\\
 WPBC              & \textbf{1.00} & \textbf{1.00} & \textbf{1.00} & \textbf{0.31} & \textbf{1.00} & \textbf{1.00} & \textbf{1.00} & \textbf{0.31} & \textbf{1.00} & \textbf{1.00} & \textbf{1.00} & \textbf{0.31}\\
 YEAST             & \textbf{1.00} & \textbf{0.20} & 0.00 & \textbf{0.26} & \textbf{1.00} & \textbf{0.20} & \textbf{0.10} & \textbf{0.26} & \textbf{1.00} & \textbf{0.20} & \textbf{0.10} & \textbf{0.26}\\
-BREASTW           & \textbf{1.00} & \textbf{1.00} & 0.00 & \textbf{0.91} & \textbf{1.00} & \textbf{1.00} & \textbf{0.25} & 0.89 & \textbf{1.00} & \textbf{1.00} & \textbf{0.25} & 0.89\\
+BREASTW           & \textbf{1.00} & \textbf{1.00} & 0.00 & \textbf{0.91} & \textbf{1.00} & \textbf{1.00} & \textbf{0.25} & \textbf{0.91} & \textbf{1.00} & \textbf{1.00} & \textbf{0.25} & 0.89\\
 CARDIO            & \textbf{1.00} & \textbf{0.76} & 0.82 & 0.34 & \textbf{1.00} & \textbf{0.76} & \textbf{0.88} & \textbf{0.40} & \textbf{1.00} & \textbf{0.76} & \textbf{0.88} & \textbf{0.40}\\
 CARDIOTOCO.       & \textbf{1.00} & 0.00 & \textbf{0.81} & \textbf{0.39} & \textbf{1.00} & \textbf{1.00} & \textbf{0.81} & \textbf{0.39} & \textbf{1.00} & \textbf{1.00} & \textbf{0.81} & \textbf{0.39}\\
 20news\_3         & \textbf{1.00} & \textbf{1.00} & \textbf{1.00} & \textbf{0.00} & \textbf{1.00} & \textbf{1.00} & \textbf{1.00} & \textbf{0.00} & \textbf{1.00} & \textbf{1.00} & \textbf{1.00} & \textbf{0.00}\\
@@ -691,7 +691,7 @@ Anisotropic       & \textbf{1.00} & 0.00 & \textbf{0.54} & {--} & \textbf{1.00} 
 Banana            & \textbf{1.00} & \textbf{1.00} & \textbf{0.92} & {--} & \textbf{1.00} & \textbf{1.00} & \textbf{0.92} & {--} & \textbf{1.00} & \textbf{1.00} & \textbf{0.92} & {--}\\
 Circular          & \textbf{1.00} & \textbf{1.00} & \textbf{0.77} & {--} & \textbf{1.00} & \textbf{1.00} & \textbf{0.77} & {--} & \textbf{1.00} & \textbf{1.00} & \textbf{0.77} & {--}\\
 \midrule
-\textbf{Winners} & \multicolumn{4}{c}{\textbf{59}} & \multicolumn{4}{c}{\textbf{66}} & \multicolumn{4}{c}{\textbf{66}}\\
+\textbf{Winners} & \multicolumn{4}{c}{\textbf{59}} & \multicolumn{4}{c}{\textbf{67}} & \multicolumn{4}{c}{\textbf{66}}\\
 \bottomrule
 \end{tabular}%
 \hspace{0.5cm}%
@@ -706,7 +706,7 @@ Dataset & \textbf{B} & \textbf{CT} & \textbf{HN}\\
 27\_PageBlocks    & 0.50 & \textbf{0.53} & \textbf{0.53}\\
 12\_fault         & 0.51 & \textbf{0.52} & \textbf{0.52}\\
 13\_fraud         & 0.28 & \textbf{0.35} & \textbf{0.35}\\
-31\_satimage-2    & 0.42 & \textbf{0.68} & \textbf{0.68}\\
+31\_satimage-2    & 0.41 & \textbf{0.68} & \textbf{0.68}\\
 35\_SpamBase      & 0.43 & \textbf{0.44} & \textbf{0.44}\\
 Bryce             & \textbf{0.68} & 0.68 & 0.68\\
 24\_mnist         & \textbf{0.43} & 0.42 & 0.42\\
@@ -738,26 +738,26 @@ breakdown. B~=~baseline, CT~=~Approach~1 (Cover Tree, exact), HN~=~Approach~2 (H
 \cmidrule(lr){2-2}\cmidrule(lr){3-4}\cmidrule(lr){5-6}
 Dataset & Tot & Tot & $\times$ & Tot & $\times$\\
 \midrule
-MVTec-AD\_zip.   & 0.016 & 0.005 & 3.1  & 0.237 & 0.07\\
+MVTec-AD\_zip.   & 0.013 & 0.006 & 2.4  & 0.237 & 0.05\\
 HEPATITIS        & 0.002 & 0.001 & 1.7  & 0.223 & 0.01\\
-LETTER           & 0.018 & 0.022 & 0.84 & 0.240 & 0.08\\
-PIMA             & 0.004 & 0.005 & 0.89 & 0.235 & 0.02\\
+LETTER           & 0.016 & 0.023 & 0.68 & 0.240 & 0.07\\
+PIMA             & 0.004 & 0.005 & 0.83 & 0.235 & 0.02\\
 STAMPS           & 0.003 & 0.003 & 1.1  & 0.235 & 0.01\\
 VERTEBRAL        & 0.003 & 0.002 & 1.4  & 0.227 & 0.01\\
-VOWELS           & 0.011 & 0.015 & 0.72 & 0.239 & 0.05\\
+VOWELS           & 0.011 & 0.016 & 0.67 & 0.239 & 0.04\\
 WDBC             & 0.003 & 0.003 & 1.1  & 0.237 & 0.01\\
 WINE             & 0.002 & 0.001 & 1.6  & 0.222 & 0.01\\
 WPBC             & 0.002 & 0.002 & 1.4  & 0.225 & 0.01\\
-YEAST            & 0.008 & 0.012 & 0.67 & 0.240 & 0.03\\
-BREASTW          & 0.006 & 0.006 & 1.0  & 0.367 & 0.02\\
-CARDIO           & 0.030 & 0.045 & 0.67 & 0.472 & 0.06\\
-CARDIOTOCO.      & 0.037 & 0.046 & 0.80 & 0.491 & 0.08\\
-20news\_3        & 0.076 & 0.021 & 3.6  & 0.472 & 0.16\\
-Anisotropic      & 0.022 & 0.035 & 0.64 & 0.477 & 0.05\\
-Banana           & 0.020 & 0.045 & 0.45 & 0.478 & 0.04\\
-Circular         & 0.041 & 0.093 & 0.45 & 0.784 & 0.05\\
+YEAST            & 0.008 & 0.012 & 0.71 & 0.240 & 0.04\\
+BREASTW          & 0.004 & 0.004 & 1.1  & 0.367 & 0.01\\
+CARDIO           & 0.014 & 0.024 & 0.58 & 0.472 & 0.03\\
+CARDIOTOCO.      & 0.025 & 0.025 & 1.0  & 0.491 & 0.05\\
+20news\_3        & 0.028 & 0.012 & 2.4  & 0.472 & 0.06\\
+Anisotropic      & 0.016 & 0.020 & 0.80 & 0.477 & 0.03\\
+Banana           & 0.015 & 0.023 & 0.65 & 0.478 & 0.03\\
+Circular         & 0.015 & 0.025 & 0.61 & 0.784 & 0.02\\
 \midrule
-\textbf{Mean}    & \textbf{0.017} & \textbf{0.020} & \textbf{0.84} & \textbf{0.339} & \textbf{0.05}\\
+\textbf{Mean}    & \textbf{0.010} & \textbf{0.011} & \textbf{0.89} & \textbf{0.339} & \textbf{0.03}\\
 \bottomrule
 \end{tabular}%
 \hspace{0.5cm}%
@@ -767,19 +767,19 @@ Circular         & 0.041 & 0.093 & 0.45 & 0.784 & 0.05\\
 \cmidrule(lr){2-4}\cmidrule(lr){5-8}\cmidrule(lr){9-12}
 Dataset & NNE & HDB & Tot & NNE & HDB & Tot & $\times$ & NNE & HDB & Tot & $\times$\\
 \midrule
-22\_magic.gamma   & 1.24  & 0.935 & 2.18  & 3.91  & 2.48  & 6.39  & 0.34 & 0.205 & 0.326 & 0.531 & 4.1\\
-27\_PageBlocks    & 0.384 & 0.209 & 0.593 & 0.642 & 0.727 & 1.37  & 0.43 & 0.077 & 0.263 & 0.341 & 1.7\\
-12\_fault         & 0.269 & 0.132 & 0.401 & 0.205 & 0.258 & 0.464 & 0.87 & 0.040 & 0.236 & 0.276 & 1.5\\
-13\_fraud         & 9.77  & 2.75  & 12.5  & 8.96  & 5.62  & 14.6  & 0.86 & 0.317 & 0.360 & 0.677 & 18\\
-31\_satimage-2    & 1.54  & 0.772 & 2.31  & 0.861 & 0.865 & 1.73  & 1.3  & 0.096 & 0.265 & 0.361 & 6.4\\
-35\_SpamBase      & 2.80  & 0.821 & 3.62  & 1.79  & 0.154 & 1.95  & 1.9  & 0.108 & 0.263 & 0.371 & 9.8\\
-Bryce             & 30.0  & 6.64  & 36.6  & 14.3  & 2.01  & 16.3  & 2.2  & 0.426 & 0.383 & 0.809 & 45\\
-24\_mnist         & 15.8  & 4.93  & 20.7  & 9.04  & 2.10  & 11.1  & 1.9  & 0.273 & 0.327 & 0.600 & 34\\
-3\_backdoor       & 67.0  & 19.2  & 86.2  & 3.59  & 3.57  & 7.16  & 12   & 0.296 & 0.317 & 0.613 & 140\\
-CIFAR10-ViT      & 134   & 29.4  & 163   & 18.7  & 3.14  & 21.8  & 7.5  & 0.842 & 0.299 & 1.14  & 143\\
-FashionMNIST-ViT & 192   & 42.6  & 234   & 26.0  & 5.71  & 31.7  & 7.4  & 1.02  & 0.342 & 1.36  & 172\\
+22\_magic.gamma   & 1.19  & 3.85  & 5.04  & 4.02  & 2.58  & 6.60  & 0.76 & 0.205 & 0.326 & 0.531 & 9.5\\
+27\_PageBlocks    & 0.377 & 0.961 & 1.34  & 0.660 & 0.744 & 1.40  & 0.95 & 0.077 & 0.263 & 0.341 & 3.9\\
+12\_fault         & 0.259 & 0.095 & 0.354 & 0.216 & 0.270 & 0.487 & 0.73 & 0.040 & 0.236 & 0.276 & 1.3\\
+13\_fraud         & 10.0  & 3.92  & 14.0  & 9.67  & 5.89  & 15.6  & 0.90 & 0.317 & 0.360 & 0.677 & 21\\
+31\_satimage-2    & 1.54  & 1.14  & 2.68  & 0.956 & 0.911 & 1.87  & 1.4  & 0.096 & 0.265 & 0.361 & 7.4\\
+35\_SpamBase      & 2.85  & 0.610 & 3.46  & 1.90  & 0.168 & 2.07  & 1.7  & 0.108 & 0.263 & 0.371 & 9.3\\
+Bryce             & 30.6  & 3.92  & 34.5  & 14.9  & 2.07  & 17.0  & 2.0  & 0.426 & 0.383 & 0.809 & 43\\
+24\_mnist         & 16.8  & 2.11  & 18.9  & 10.1  & 2.16  & 12.2  & 1.5  & 0.273 & 0.327 & 0.600 & 31\\
+3\_backdoor       & 67.6  & 3.75  & 71.4  & 4.19  & 3.70  & 7.89  & 9.0  & 0.296 & 0.317 & 0.613 & 116\\
+CIFAR10-ViT      & 134   & 1.01  & 135   & 22.5  & 3.24  & 25.8  & 5.2  & 0.842 & 0.299 & 1.14  & 118\\
+FashionMNIST-ViT & 196   & 1.57  & 198   & 30.9  & 5.81  & 36.7  & 5.4  & 1.02  & 0.342 & 1.36  & 145\\
 \midrule
-\textbf{Mean}    & \textbf{41.3} & \textbf{9.87} & \textbf{51.2} & \textbf{7.40} & \textbf{2.98} & \textbf{10.4} & \textbf{4.9} & \textbf{0.344} & \textbf{0.300} & \textbf{0.644} & \textbf{79}\\
+\textbf{Mean}    & \textbf{41.9} & \textbf{2.09} & \textbf{44.0} & \textbf{9.10} & \textbf{2.50} & \textbf{11.6} & \textbf{3.8} & \textbf{0.337} & \textbf{0.307} & \textbf{0.644} & \textbf{68}\\
 \bottomrule
 \end{tabular}%
 }
@@ -834,12 +834,13 @@ Since Auto-GLOSH-NNE source code is unavailable~\cite{makhammadjonov2025}, our b
 re-implementation from the published description; we were unable to fully reproduce the exact
 figures reported therein. All methods share the same GLOSH and evaluation harness. Our approaches share an NNE definition while the baseline uses its own, preserving internal consistency.
 
-On Group~1, the two accelerated pipelines achieve 66 of 69 winner counts against 59 for the
+Table~\ref{tab:accuracy} reports the complete Precision@$n$ results across all 29 benchmark datasets.
+On Group~1, the two accelerated pipelines achieve 67 (Cover Tree) and 66 (HNSW) of 69 winner counts against 59 for the
 baseline. The gain is concentrated in Clumps, where LETTER, CARDIOTOCOGRAPHY, and Anisotropic
 move from $0.00$ to $1.00$ due to the lower $m_{\mathrm{clSize}}$ admitting clumped outlier
 groups as clusters. On Group~2, the margin widens: Approach~2 wins 8 cells, Approach~1 wins 5,
 vs. 3 for the baseline. The largest gains are on 3\_backdoor ($0.38 \to 0.73$) and
-31\_satimage-2 ($0.42 \to 0.68$). Approach~2 is approximate yet matches Approach~1 on all
+31\_satimage-2 ($0.41 \to 0.68$). Approach~2 is approximate yet matches Approach~1 on all
 Group~1 cells and nine of eleven Group~2 datasets. Figure~\ref{fig:precision_all} shows both
 groups together.
 
@@ -847,13 +848,13 @@ groups together.
 \label{sec:runtime}
 
 Table~\ref{tab:runtime} decomposes wall-clock time into the NNE and HDBSCAN* stages.
-On Group~1 (small datasets), the baseline averages $0.017$\,s; Approach~1 is marginally
-slower ($0.84\times$) while Approach~2 incurs a fixed $\approx$$0.22$\,s overhead from HNSW
+On Group~1 (small datasets), the baseline averages $0.010$\,s; Approach~1 is competitive
+at $0.011$\,s ($0.89\times$) while Approach~2 incurs a fixed $\approx$$0.22$\,s overhead from HNSW
 construction, making it slower at this scale. On Group~2, the picture
-reverses: baseline mean rises to $51.2$\,s (peak $234$\,s on FashionMNIST-ViT), while
-Approach~1 reduces it to $10.4$\,s ($4.9\times$) and Approach~2 to $0.644$\,s ($79\times$ mean,
-$172\times$ maximum). Both stages accelerate together---on 3\_backdoor, NNE drops from
-$67.0$\,s to $0.30$\,s and HDBSCAN* from $19.2$\,s to $0.32$\,s under Approach~2.
+reverses: baseline mean rises to $44.0$\,s (peak $198$\,s on FashionMNIST-ViT), while
+Approach~1 reduces it to $11.6$\,s ($3.8\times$) and Approach~2 to $0.644$\,s ($68\times$ mean,
+$145\times$ maximum). Both stages accelerate together---on 3\_backdoor, NNE drops from
+$67.6$\,s to $0.30$\,s and HDBSCAN* from $3.75$\,s to $0.32$\,s under Approach~2.
 Figure~\ref{fig:scaling} shows runtime against dimension and dataset size: the baseline grows
 steeply with $d$, Approach~1 grows more slowly (governed by $c$), and Approach~2 is near-flat.
 
@@ -871,7 +872,7 @@ more slowly, and Approach~2 is close to flat.}
 \end{figure}
 
 \subsection{Discussion}
-Our pipelines match or exceed the baseline in 77 of 80 comparisons, driven by the improved NNE algorithm 
+Our pipelines match or exceed the baseline in 75 of 80 comparisons, driven by the improved NNE algorithm 
 rather than approximation. Approach~1 suits exact, low-dimensional tasks, while Approach~2 offers substantial 
 speed-ups without accuracy loss for large, high-dimensional datasets where approximation is acceptable. 
 The baseline remains competitive only on small, low-dimensional data.
@@ -889,8 +890,8 @@ to achieve $O(c^6 n \log n + c^4 n \log^2 n)$ complexity for low intrinsic dimen
 \textbf{Approach~2} (approximate), integrating HNSW into \texttt{fast\_hdbscan} for robust $O(n \log n)$
 scaling without dimensional degradation. Both preserve fully parameter-free operation and the corrected
 GLOSH formulation. Across 29 benchmarks, both pipelines match or exceed baseline Precision@$n$ with zero
-systematic accuracy loss, while delivering a $4.9\times$ mean speed-up for Approach~1 and an average
-$79\times$ (up to $172\times$) speed-up for Approach~2 on large-scale datasets. Approach~1 is thus ideal
+systematic accuracy loss, while delivering a $3.8\times$ mean speed-up for Approach~1 and an average
+$68\times$ (up to $145\times$) speed-up for Approach~2 on large-scale datasets. Approach~1 is thus ideal
 for exactness under low intrinsic dimensionality, while Approach~2 provides an ultra-scalable solution
 for massive, high-dimensional settings.
 
